@@ -15,7 +15,10 @@
     <!-- a completed step opened view only (28 Nov 2026), the factoring strip with the GL tran sets it posted -->
     <p v-if="view" class="fc-viewonly" role="status"><span class="fa fa-eye" aria-hidden="true"></span>
       <span>{{ tr('View only: this step is completed. Nothing can be changed here.') }}</span>
-      <span v-if="step.glTranSetIds?.length" class="fc-viewonly-gl">{{ tr('GL Tran Set ID') }}: <b v-for="g in step.glTranSetIds" :key="g" class="fc-ref">{{ g }}</b></span>
+      <span v-if="step.glTranSetIds?.length" class="fc-viewonly-gl">{{ tr('GL Tran Set ID') }}:
+        <template v-for="g in step.glTranSetIds" :key="g"><b class="fc-ref">{{ g }}</b>
+          <RouterLink class="fc-viewonly-open" :to="{ name: 'gl-journals', hash: `#tran=${encodeURIComponent(g)}` }" :title="tr('Open the GL journals of this tran set')">
+            <span class="fa fa-external-link" aria-hidden="true"></span>{{ tr('View') }}</RouterLink></template></span>
       <span v-else class="fc-viewonly-gl fc-viewonly-none">{{ tr('No GL entries posted by this step') }}</span></p>
 
     <!-- the deal at a glance, for the step holder -->
@@ -560,6 +563,10 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .fc-viewonly { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: var(--fin-teal-50);
   color: var(--fin-ink); font-weight: 600; }
 .fc-viewonly .fa { color: var(--fin-teal-600); }
+.fc-viewonly-open { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid var(--fin-teal-600, #0f7c86); border-radius: 6px;
+  background: #fff; font-size: 12.5px; font-weight: 600; color: var(--fin-teal-700, #0b5c64); text-decoration: none; }
+.fc-viewonly-open:hover { background: var(--fin-teal-600, #0f7c86); color: #fff; }
+.fc-viewonly-open:hover .fa { color: #fff; }
 .fc-viewonly-gl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }
 .fc-viewonly-none { color: #34495a; font-weight: 400; }
 .fc-ref { color: var(--fin-teal-700, #0b5c64); }

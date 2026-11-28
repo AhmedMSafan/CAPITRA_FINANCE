@@ -58,6 +58,7 @@ function renderFilters(){var d=S.d;
   if(f){$('#gsF [data-f]').each(function(){var k=$(this).data('f');if(f[k]){$(this).val(f[k]);again=true;}});
     var segOn=false;$('#gsF [data-seg]').each(function(){var k=$(this).data('seg');if(f.segments&& f.segments[k]){$(this).val(f.segments[k]);again=true;segOn=true;}});if(segOn)toggleMore(true);}
   else if(d.currentPeriod){$('#gsPer').val(d.currentPeriod);again=true;}
+  var tr=/tran=([^&]+)/.exec(location.hash||'');if(tr){$('#gsF [data-f],#gsF [data-seg]').val('');$('#gsQ').val(decodeURIComponent(tr[1]));S.stage='';again=true;}
   return again;
 }
 function toggleMore(on){$('#gsMore').toggleClass('show',on);$('#gsMoreBtn').attr('aria-expanded',on).text(on?'Hide account filter':'Filter by account');}
