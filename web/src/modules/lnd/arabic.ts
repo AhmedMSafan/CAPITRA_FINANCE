@@ -789,6 +789,5 @@ export const LND_AR: Record<string, string> = {
   'An individual customer has only the Client role.': 'العميل الفرد له دور العميل فقط.',
   'Next: done from the Inbox': 'التالية: تُنفّذ من صندوق المهام',
   'Open the GL journals of this tran set': 'افتح قيود دفتر الأستاذ لهذه المجموعة',
-  'Claim payment': 'سداد المطالبة',
-  'Cash': 'نقدي'
+  'Claim payment': 'سداد المطالبة'
 }
