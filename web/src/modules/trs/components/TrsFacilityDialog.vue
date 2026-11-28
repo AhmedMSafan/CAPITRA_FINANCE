@@ -29,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import { todayIso as localToday } from '@/shared/format/datetime'
 import { ref, watch } from 'vue'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
@@ -43,7 +44,7 @@ const busy = ref(false)
 const form = ref<TrsFacilityForm>(blank())
 
 function blank(): TrsFacilityForm {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   return { bankId: props.bankId ?? props.banks[0]?.bankId ?? 0, facilityRef: '', facilityTypeCode: 'RCF', currencyCode: 'EGP', approvedLimit: 0,
     interestRateType: 'FLOATING', baseRateCode: null, marginBps: null, allInRatePct: null, startDate: today, maturityDate: today, isRevolving: true,
     facilityStatus: 'ACTIVE' }

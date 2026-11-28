@@ -304,6 +304,7 @@
 </template>
 
 <script setup lang="ts">
+import { todayIso as localToday } from '@/shared/format/datetime'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -369,7 +370,7 @@ const amounts = ref<Record<string, number | string>>({})
 const t = ref<CfTerms | null>(null)
 const o = computed(() => step.value?.terms ?? null)
 const touched = new Set<string>()
-const todayIso = new Date().toISOString().slice(0, 10)
+const todayIso = localToday()
 const delivery = reactive({ deliveryDate: todayIso as string | null, deliveryNoteNo: '', serialNo: '', customerConfirmed: false })
 const financedNow = computed(() => (props.loan.goods ? props.loan.goods.priceAmount - props.loan.goods.downPaymentAmount : props.loan.principalAmount))
 const heldDown = computed(() => (props.loan.claim?.statusCode === 'PAID' ? props.loan.claim.downPaymentAmount : 0))
