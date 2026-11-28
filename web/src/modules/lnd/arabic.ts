@@ -788,5 +788,6 @@ export const LND_AR: Record<string, string> = {
   'Compliance profile saved.': 'تم حفظ ملف الامتثال.',
   'An individual customer has only the Client role.': 'العميل الفرد له دور العميل فقط.',
   'Next: done from the Inbox': 'التالية: تُنفّذ من صندوق المهام',
-  'Open the GL journals of this tran set': 'افتح قيود دفتر الأستاذ لهذه المجموعة'
+  'Open the GL journals of this tran set': 'افتح قيود دفتر الأستاذ لهذه المجموعة',
+  'Claim payment': 'سداد المطالبة'
 }

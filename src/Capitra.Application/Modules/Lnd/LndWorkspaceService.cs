@@ -136,7 +136,22 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, IClock clock, LndR
             var t = txns[e.TxnId];
             return new LndWsPaymentDto(t.RepaymentTxnId, t.RepaymentNumber, numbers[e.LoanId], e.EventCode, t.ValueDate, t.RepaymentMethod, t.ReceiptAmount,
                 t.AllocatedAmount, t.StatusCode);
-        }).OrderByDescending(x => x.ValueDate).ThenByDescending(x => x.RepaymentTxnId).ToList();
+        }).ToList();
+        // the claim payments of the consumer finances (Ahmed, 29 Nov 2026): paid in Collection, listed here as "Claim payment"
+        var claimPays = await db.Set<LndCfClaimPayment>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToListAsync(cancellationToken);
+        var claimTxnIds = claimPays.Where(x => x.RepaymentTxnId != null).Select(x => x.RepaymentTxnId!.Value).Distinct().ToList();
+        var claimTxns = await db.Set<ColRepaymentTransaction>().AsNoTracking().Where(x => claimTxnIds.Contains(x.RepaymentTxnId))
+            .ToDictionaryAsync(x => x.RepaymentTxnId, cancellationToken);
+        foreach (var cp in claimPays)
+        {
+            var t = cp.RepaymentTxnId is { } tid ? claimTxns.GetValueOrDefault(tid) : null;
+            payments.Add(t is null
+                ? new LndWsPaymentDto(-cp.ClaimPaymentId, cp.PaymentReference ?? "—", numbers[cp.LoanId], "CF_CLAIM", cp.PaymentDate, cp.PaymentMethodCode,
+                    cp.PaymentAmount, cp.PaymentAmount, "POSTED")
+                : new LndWsPaymentDto(t.RepaymentTxnId, t.RepaymentNumber, numbers[cp.LoanId], "CF_CLAIM", t.ValueDate, t.RepaymentMethod, t.ReceiptAmount,
+                    cp.PaymentAmount, t.StatusCode));
+        }
+        payments = payments.OrderByDescending(x => x.ValueDate).ThenByDescending(x => x.RepaymentTxnId).ToList();
 
         var active = rows.Where(x => x.StatusCode == St.Active).ToList();
         var summary = new LndWsSummaryDto(active.Count, active.Sum(x => x.PrincipalOutstanding), active.Sum(x => x.OverdueAmount),
