@@ -9,7 +9,8 @@
           <template v-if="loan"><RouterLink :to="{ name: 'lnd-customer', params: { clientId: loan.clientId } }">{{ loan.clientName }}</RouterLink><span aria-hidden="true">›</span></template>
           <b>{{ loan?.loanNumber ?? '' }}</b>
         </nav>
-        <h1>{{ loan?.loanNumber ?? tr('Finance') }} <span v-if="loan" class="fx-chip" :class="CHIP[loan.statusCode] ?? 'fx-chip--teal'">{{ tr(STATUS[loan.statusCode] ?? loan.statusCode) }}</span></h1>
+        <!-- a step's working or view-only screen: the step's name comes first in the title (29 Nov 2026) -->
+        <h1><template v-if="stepTitle && stepShown"><span class="lp-step">{{ tr(stepTitle) }}</span><span class="lp-sep" aria-hidden="true">·</span></template>{{ loan?.loanNumber ?? tr('Finance') }} <span v-if="loan" class="fx-chip" :class="CHIP[loan.statusCode] ?? 'fx-chip--teal'">{{ tr(STATUS[loan.statusCode] ?? loan.statusCode) }}</span></h1>
       </div>
       <div class="fx-actions">
         <button v-if="loan && canEdit && loan.statusCode === 'APPROVED' && !loan.goods?.supplierApplicationId" type="button" class="fx-btn" @click="cancelling = true"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Cancel finance') }}</button>
@@ -22,7 +23,7 @@
       <!-- consumer finance (Ahmed, 28 Nov 2026, the factoring standard): the steps strip; the step's screen only from the Inbox (to work on it)
            or from a completed step's View (view only) -->
       <CfStepsStrip v-if="loan.goods?.supplierApplicationId" :loan-id="loan.loanId" :version="stepVersion" :current="viewStep ?? (route.query.inboxId ? null : 'CF_NEW')" />
-      <CfFinanceStep v-if="route.query.inboxId || viewStep" :loan="loan" :version="stepVersion" :view-step="viewStep" @changed="stepChanged" />
+      <CfFinanceStep v-if="route.query.inboxId || viewStep" :loan="loan" :version="stepVersion" :view-step="viewStep" @changed="stepChanged" @step="stepTitle = $event" />
       <!-- the finance (Ahmed, 27 Nov 2026): the same boxed layout as the steps; a box shows only once its part exists -->
       <section class="fx-card ln-card">
         <h3 class="ln-h"><button type="button" class="ln-tg" :aria-expanded="isOpen('finance')" @click="toggle('finance')"><span class="fa" :class="isOpen('finance') ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Finance') }}</button></h3>
@@ -407,6 +408,7 @@ const viewStep = computed(() => (route.query.view && typeof route.query.step ===
  */
 const folded = ref<Record<string, boolean>>({})
 const stepShown = computed(() => !!route.query.inboxId || !!viewStep.value)
+const stepTitle = ref<string | null>(null)
 const isOpen = (key: string) => folded.value[key] ?? !stepShown.value
 function toggle(key: string) {
   folded.value = { ...folded.value, [key]: !isOpen(key) }
@@ -706,4 +708,6 @@ h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .ln-charge { display: flex; align-items: center; gap: 12px; padding: 4px 0; font-size: 13.5px; }
 .ln-tg { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; }
 .ln-tg .fa-chevron-down, .ln-tg .fa-chevron-right { width: 12px; font-size: 12px; color: #34495a; }
+.lp-step { color: var(--fin-teal-700, #0b5c64); }
+.lp-sep { margin: 0 10px; color: #34495a; font-weight: 400; }
 </style>

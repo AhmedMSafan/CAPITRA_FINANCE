@@ -314,7 +314,7 @@ import CfRulesButton from './CfRulesButton.vue'
 import { CLAIM_LABELS, loansApi, type CfCharge, type CfCreditDecision, type CfStep, type CfTerms, type Loan } from '../api/loans.api'
 
 const props = defineProps<{ loan: Loan; version: number; viewStep?: string | null }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: []; step: [name: string | null] }>()
 const route = useRoute()
 const router = useRouter()
 
@@ -334,6 +334,8 @@ const ROLE: Record<string, string> = {
 }
 
 const step = ref<CfStep | null>(null)
+// the page title shows the step's name (29 Nov 2026)
+watch(() => step.value?.stepName ?? null, (n) => emit('step', n), { immediate: true })
 /** Rules and GL sits in the box it explains (Ahmed, 27 Nov 2026); someone viewing a step that is not theirs sees it in the title line. */
 const rulesInBox = computed(() => !!step.value && (step.value.isMine || step.value.viewOnly || step.value.stepCode === 'CF_SCHEDULE')
   && ['CF_CREDIT', 'CF_CHARGES', 'CF_SCHEDULE', 'CF_DELIVERY', 'CF_SUPPLIER_PAYMENT'].includes(step.value.stepCode))
