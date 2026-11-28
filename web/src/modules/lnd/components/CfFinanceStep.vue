@@ -236,12 +236,12 @@
           <tr><td class="cfl-l">{{ tr('Supplier paid by') }}</td><td class="cfl-v">{{ loan.delivery?.supplierPaymentDueDate ?? '—' }}</td></tr>
         </tbody></table>
         <table v-else class="cfl-rows"><tbody>
-          <tr><td class="cfl-l">{{ tr('Delivered on') }} *</td><td class="cfl-v"><input v-model="delivery.deliveryDate" type="date" class="fx-search" :max="todayIso"></td>
+          <tr><td class="cfl-l">{{ tr('Delivered on') }} *</td><td class="cfl-v"><input v-model="delivery.deliveryDate" type="date" class="fx-search" :max="todayIso"><small v-if="fe.deliveryDate" class="cfl-err">{{ tr(fe.deliveryDate[0] ?? '') }}</small></td>
             <td class="cfl-h">{{ tr('not before the schedule step, not in the future') }}</td></tr>
-          <tr><td class="cfl-l">{{ tr('Delivery note no.') }} *</td><td class="cfl-v"><input v-model="delivery.deliveryNoteNo" class="fx-search" maxlength="50"></td><td class="cfl-h"></td></tr>
-          <tr><td class="cfl-l">{{ tr('Serial / IMEI') }}</td><td class="cfl-v"><input v-model="delivery.serialNo" class="fx-search" maxlength="100"></td><td class="cfl-h"></td></tr>
+          <tr><td class="cfl-l">{{ tr('Delivery note no.') }} *</td><td class="cfl-v"><input v-model="delivery.deliveryNoteNo" class="fx-search" maxlength="50"><small v-if="fe.deliveryNoteNo" class="cfl-err">{{ tr(fe.deliveryNoteNo[0] ?? '') }}</small></td><td class="cfl-h"></td></tr>
+          <tr><td class="cfl-l">{{ tr('Serial / IMEI') }}</td><td class="cfl-v"><input v-model="delivery.serialNo" class="fx-search" maxlength="100"><small v-if="fe.serialNo" class="cfl-err">{{ tr(fe.serialNo[0] ?? '') }}</small></td><td class="cfl-h"></td></tr>
           <tr><td class="cfl-l">{{ tr('Delivery note (file)') }}</td><td class="cfl-v" colspan="2"><span class="c3-muted">{{ tr('Add the signed delivery note under Documents below.') }}</span></td></tr>
-          <tr><td colspan="3"><label class="cfs-confirm"><input v-model="delivery.customerConfirmed" type="checkbox">{{ tr('The customer received the goods and confirms they match the contract') }}</label></td></tr>
+          <tr><td colspan="3"><label class="cfs-confirm"><input v-model="delivery.customerConfirmed" type="checkbox">{{ tr('The customer received the goods and confirms they match the contract') }}</label><small v-if="fe.customerConfirmed" class="cfl-err">{{ tr(fe.customerConfirmed[0] ?? '') }}</small></td></tr>
         </tbody></table>
       </div>
       <div class="cfl-key">
@@ -272,13 +272,13 @@
             <select v-model="sp.bankAccountId" class="fx-select">
               <option :value="null" disabled>{{ tr('Choose the bank account') }}</option>
               <option v-for="a in step.accounts ?? []" :key="a.accountId" :value="a.accountId">{{ a.bankName }} · {{ a.accountRef }}</option>
-            </select></td><td class="cfl-h"></td></tr>
-          <tr><td class="cfl-l">{{ tr('Transfer reference') }} *</td><td class="cfl-v"><input v-model="sp.reference" class="fx-search" maxlength="100"></td><td class="cfl-h"></td></tr>
+            </select><small v-if="fe.bankAccountId" class="cfl-err">{{ tr(fe.bankAccountId[0] ?? '') }}</small></td><td class="cfl-h"></td></tr>
+          <tr><td class="cfl-l">{{ tr('Transfer reference') }} *</td><td class="cfl-v"><input v-model="sp.reference" class="fx-search" maxlength="100"><small v-if="fe.reference" class="cfl-err">{{ tr(fe.reference[0] ?? '') }}</small></td><td class="cfl-h"></td></tr>
           <tr :class="{ chg: commissionNow !== step.supplierDue.commissionAmount }"><td class="cfl-l">{{ tr('Commission') }}</td>
-            <td class="cfl-v"><input v-model.number="sp.commissionAmount" type="number" min="0" step="any" class="fx-search" :class="{ chg: commissionNow !== step.supplierDue.commissionAmount }"></td>
+            <td class="cfl-v"><input v-model.number="sp.commissionAmount" type="number" min="0" step="any" class="fx-search" :class="{ chg: commissionNow !== step.supplierDue.commissionAmount }"><small v-if="fe.commissionAmount" class="cfl-err">{{ tr(fe.commissionAmount[0] ?? '') }}</small></td>
             <td class="cfl-h">{{ tr('agreed') }} {{ step.supplierDue.commissionPct }}% = {{ money(step.supplierDue.commissionAmount) }}</td></tr>
           <tr v-if="commissionNow !== step.supplierDue.commissionAmount"><td class="cfl-l">{{ tr('Why the commission changed') }} *</td>
-            <td class="cfl-v" colspan="2"><input v-model="sp.commissionReason" class="fx-search" maxlength="500"></td></tr>
+            <td class="cfl-v" colspan="2"><input v-model="sp.commissionReason" class="fx-search" maxlength="500"><small v-if="fe.commissionReason" class="cfl-err">{{ tr(fe.commissionReason[0] ?? '') }}</small></td></tr>
         </tbody></table>
       </div>
       <div class="cfl-key">
@@ -309,6 +309,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import './cf-layout.css'
+import { ApiError } from '@/shared/api/http'
 import CfClaimDialog from './CfClaimDialog.vue'
 import CfRulesButton from './CfRulesButton.vue'
 import { CLAIM_LABELS, loansApi, type CfCharge, type CfCreditDecision, type CfStep, type CfTerms, type Loan } from '../api/loans.api'
@@ -444,6 +445,9 @@ const claimCharges = computed(() => (charges.value?.charges ?? []).filter((c) =>
 const claimDown = computed(() => (props.loan.goods?.downPaymentCollectorCode === 'COMPANY' ? props.loan.goods.downPaymentAmount : 0))
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+// a missing or wrong field shows in red under the field (29 Nov 2026); only an error with no field on the screen pops up
+const fe = ref<Record<string, string[]>>({})
+const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason']
 
 async function load() {
   try {
@@ -479,6 +483,7 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
     return
   }
   busy.value = true
+  fe.value = {}
   try {
     const list = charges.value?.charges ?? []
     const decision = deciding.value && action === 'ACCEPT' ? {
@@ -502,7 +507,12 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
     await router.replace({ query })
     emit('changed')
   } catch (err) {
-    showError(message(err))
+    const errors = err instanceof ApiError ? err.problem?.errors : undefined
+    if (errors) {
+      fe.value = errors
+      const other = Object.entries(errors).filter(([k]) => !FIELDS.includes(k)).flatMap(([, m]) => m)
+      if (other.length) showError(other.map((m) => tr(m)).join('\n'))
+    } else showError(message(err))
   } finally {
     busy.value = false
   }
