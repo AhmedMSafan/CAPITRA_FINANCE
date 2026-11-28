@@ -14,6 +14,7 @@
 .c3-wide { grid-column: 1 / -1; }
 .c3-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--fin-radius-sm); background: var(--fin-teal-50); color: var(--fin-teal-800); font-size: var(--fs-sm, 13px); }
 .c3-bad .fx-search, .c3-bad .fx-select { border-color: var(--fin-bad); }
+.c3-err { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--fin-bad, #b42318); }
 .c3-muted { color: var(--fin-muted); font-size: var(--fs-xs, 12px); }
 .c3-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 900px) { .c3-facts, .c3-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -12,12 +12,6 @@
       </div>
       <div class="lw-top">
         <RouterLink :to="{ name: 'lnd-loans' }" class="fx-btn"><span class="fa fa-list" aria-hidden="true"></span>{{ tr('All finances') }}</RouterLink>
-      <RouterLink to="/workflow/inbox" class="fc-inbox">
-        <span class="fc-inbox-ic" aria-hidden="true"><span class="fa fa-envelope-o"></span></span>
-        <span class="fc-inbox-copy"><b>{{ tr('Workflow Inbox') }}</b><small>{{ tr('View and process your assigned workflow tasks') }}</small></span>
-        <em>{{ inboxCount }}</em>
-        <span class="fa fa-arrow-right" aria-hidden="true"></span>
-      </RouterLink>
       </div>
     </div>
 
@@ -94,7 +88,6 @@ import '@/shared/styles/apex-fx-inbox.css'
 import { computed, onMounted, ref } from 'vue'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
-import { workflowService } from '@/modules/wfe/services/workflowService'
 import '@/modules/fct/pages/factoring.css'
 import { lendingWsApi, type LwCustomer } from '../api/workspace.api'
 
@@ -107,7 +100,6 @@ const money = (n: number) => egp.format(n)
 const loading = ref(false)
 const error = ref('')
 useFeedback({ errors: [error] })
-const inboxCount = ref(0)
 
 const customerName = ref('')
 const customerNumber = ref('')
@@ -151,11 +143,6 @@ onMounted(async () => {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
     loading.value = false
-  }
-  try {
-    inboxCount.value = (await workflowService.getMyInbox()).length
-  } catch {
-    inboxCount.value = 0
   }
 })
 </script>

@@ -55,20 +55,20 @@
       <p v-else class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr(makerChecker ? 'Saving a change removes the verification. Another user must verify it again.' : 'Saving a change removes the verification. Verify it again to make it count.') }}</p>
       <div class="c3-grid">
         <label v-if="!individual" class="fc-field" :class="bad('riskGrade')"><span>{{ tr('Risk Grade') }}</span>
-          <select v-model="form.riskGrade" class="fx-select"><option :value="null"></option><option v-for="v in RISK" :key="v" :value="v">{{ v }}</option></select></label>
+          <select v-model="form.riskGrade" class="fx-select"><option :value="null"></option><option v-for="v in RISK" :key="v" :value="v">{{ v }}</option></select><small v-if="errors['riskGrade']" class="c3-err">{{ tr(errors['riskGrade']?.[0] ?? '') }}</small></label>
         <label class="fc-field" :class="bad('kycStatus')"><span>{{ tr('KYC Status') }}<b> *</b></span>
-          <select v-model="form.kycStatus" class="fx-select"><option v-for="v in KYC" :key="v" :value="v">{{ v }}</option></select></label>
-        <label class="fc-field" :class="bad('kycExpiryDate')"><span>{{ tr('KYC Expiry Date') }}</span><input v-model="form.kycExpiryDate" type="date" class="fx-search"></label>
+          <select v-model="form.kycStatus" class="fx-select"><option v-for="v in KYC" :key="v" :value="v">{{ v }}</option></select><small v-if="errors['kycStatus']" class="c3-err">{{ tr(errors['kycStatus']?.[0] ?? '') }}</small></label>
+        <label class="fc-field" :class="bad('kycExpiryDate')"><span>{{ tr('KYC Expiry Date') }}</span><input v-model="form.kycExpiryDate" type="date" class="fx-search"><small v-if="errors['kycExpiryDate']" class="c3-err">{{ tr(errors['kycExpiryDate']?.[0] ?? '') }}</small></label>
         <label class="fc-field" :class="bad('amlStatus')"><span>{{ tr('AML Status') }}<b> *</b></span>
-          <select v-model="form.amlStatus" class="fx-select"><option v-for="v in AML" :key="v" :value="v">{{ v }}</option></select></label>
+          <select v-model="form.amlStatus" class="fx-select"><option v-for="v in AML" :key="v" :value="v">{{ v }}</option></select><small v-if="errors['amlStatus']" class="c3-err">{{ tr(errors['amlStatus']?.[0] ?? '') }}</small></label>
         <label class="fc-field"><span>{{ tr('AML Check Date') }}</span><input v-model="form.amlCheckDate" type="date" class="fx-search"></label>
         <label class="fc-field" :class="bad('sanctionsStatus')"><span>{{ tr('Sanctions Screening') }}<b> *</b></span>
-          <select v-model="form.sanctionsStatus" class="fx-select"><option v-for="v in SANCTIONS" :key="v" :value="v">{{ v }}</option></select></label>
+          <select v-model="form.sanctionsStatus" class="fx-select"><option v-for="v in SANCTIONS" :key="v" :value="v">{{ v }}</option></select><small v-if="errors['sanctionsStatus']" class="c3-err">{{ tr(errors['sanctionsStatus']?.[0] ?? '') }}</small></label>
         <label class="fc-field"><span>{{ tr('Blacklisted') }}</span>
           <select v-model="form.isBlacklisted" class="fx-select"><option :value="false">{{ tr('No') }}</option><option :value="true">{{ tr('Yes') }}</option></select></label>
         <label v-if="!individual" class="fc-field"><span>{{ tr('Next Review Date') }}</span><input v-model="form.nextReviewDate" type="date" class="fx-search"></label>
         <label v-if="form.isBlacklisted" class="fc-field c3-wide" :class="bad('blacklistReason')"><span>{{ tr('Blacklist Reason') }}<b> *</b></span>
-          <input v-model="form.blacklistReason" class="fx-search" maxlength="1000"></label>
+          <input v-model="form.blacklistReason" class="fx-search" maxlength="1000"><small v-if="errors['blacklistReason']" class="c3-err">{{ tr(errors['blacklistReason']?.[0] ?? '') }}</small></label>
         <label class="fc-field c3-wide"><span>{{ tr('Notes for the history') }}</span><input v-model="form.notes" class="fx-search" maxlength="1000"></label>
       </div>
       <template #footer>
@@ -119,6 +119,7 @@ const verifyNotes = ref('')
 const errors = ref<Record<string, string[]>>({})
 const form = reactive<CrmCompliance>({ ...p.value })
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
+const FORM_FIELDS = ['riskGrade', 'kycStatus', 'kycExpiryDate', 'amlStatus', 'sanctionsStatus', 'blacklistReason']
 
 function openEdit() {
   Object.assign(form, { ...p.value, notes: null, kycStatus: p.value.kycStatus || 'PENDING', amlStatus: p.value.amlStatus || 'PENDING', sanctionsStatus: p.value.sanctionsStatus || 'PENDING' })
@@ -135,8 +136,10 @@ async function run(action: () => Promise<void>, done: string, close: () => void)
     emit('changed')
   } catch (err) {
     if (err instanceof ApiError && err.problem?.errors) {
+      // a missing or wrong field shows in red under the field (29 Nov 2026); only an error with no field on the form pops up
       errors.value = err.problem.errors
-      showError(Object.values(err.problem.errors).flat().map((m) => tr(m)).join('\n'))
+      const other = Object.entries(err.problem.errors).filter(([k]) => !FORM_FIELDS.includes(k)).flatMap(([, m]) => m)
+      if (other.length) showError(other.map((m) => tr(m)).join('\n'))
     } else showError(err instanceof Error ? err.message : String(err))
   } finally {
     busy.value = false
