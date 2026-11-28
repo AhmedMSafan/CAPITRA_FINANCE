@@ -246,6 +246,7 @@
 </template>
 
 <script setup lang="ts">
+import { todayIso as localToday } from '@/shared/format/datetime'
 import { openScreeningManual } from '@/modules/scr/utils/manual'
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
@@ -285,7 +286,7 @@ const busy = ref(false)
 const errors = ref<Record<string, string>>({})
 const err = (k: string) => errors.value[k] ?? errors.value[k.charAt(0).toLowerCase() + k.slice(1)]
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => localToday()
 const blankCompany = (): ScrCompanyRequest => ({ companyCode: '', nameEn: '', nameAr: '', licenceNo: null, contactEmail: null, statusCode: 'ACTIVE', notes: null, pricePlanId: null, billingCycleCode: 'MONTHLY' })
 const blankLicence = (): ScrLicenceRequest => ({ maxUsers: 0, validFrom: today(), validTo: null, yearlyInquiryQuota: null, notes: null })
 const company = reactive<ScrCompanyRequest>(blankCompany())

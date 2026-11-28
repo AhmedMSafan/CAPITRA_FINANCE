@@ -591,7 +591,7 @@ import { tr } from '@/shared/layout/language'
 import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatAmount, formatPct } from '@/shared/format/money'
-import { formatDate } from '@/shared/format/datetime'
+import { formatDate, todayIso as localToday } from '@/shared/format/datetime'
 import { fieldErrors, messageOf } from '@/modules/collection/pages/collection'
 import FctDisbursementSummary from '@/modules/fct/components/FctDisbursementSummary.vue'
 import FctViewOnlyNote from '@/modules/fct/components/FctViewOnlyNote.vue'
@@ -841,7 +841,7 @@ function chequesFromSchedule() {
   if (chequeFile.value) { chequeFile.value = null; chequesPreviewed.value = false; if (chequeInput.value) chequeInput.value.value = '' }
   const dues = new Map<string, number>()
   for (const r of schedule.value) dues.set(r.dueDate, (dues.get(r.dueDate) ?? 0) + (Number(r.totalInstallment) || 0))
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const drawer = options.clients.find((o) => o.value === String(terms.clientId))?.label ?? ''
   const currency = options.currencies.find((o) => o.value === String(terms.currencyId))?.label ?? ''
   let id = Math.min(0, ...cheques.value.map((c) => c.chequeId))

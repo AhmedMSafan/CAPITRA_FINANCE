@@ -39,3 +39,11 @@ export function formatWeekday(value: string | Date): string {
 export function todayInCairo(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: DISPLAY_TIME_ZONE }).format(new Date())
 }
+
+const isoDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: DISPLAY_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+
+/** Today as yyyy-MM-dd in Cairo, the day the server uses (29 Nov 2026). Not toISOString(), which is the UTC day: in Cairo it is still
+ *  yesterday until 02:00, so a "today" default was refused by the server as before the schedule date. */
+export function todayIso(): string {
+  return isoDayFormat.format(new Date())
+}
