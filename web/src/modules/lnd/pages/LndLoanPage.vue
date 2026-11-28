@@ -21,7 +21,7 @@
     <template v-else>
       <!-- consumer finance (Ahmed, 28 Nov 2026, the factoring standard): the steps strip; the step's screen only from the Inbox (to work on it)
            or from a completed step's View (view only) -->
-      <CfStepsStrip v-if="loan.goods?.supplierApplicationId" :loan-id="loan.loanId" :version="stepVersion" :current="viewStep" />
+      <CfStepsStrip v-if="loan.goods?.supplierApplicationId" :loan-id="loan.loanId" :version="stepVersion" :current="viewStep ?? (route.query.inboxId ? null : 'CF_NEW')" />
       <CfFinanceStep v-if="route.query.inboxId || viewStep" :loan="loan" :version="stepVersion" :view-step="viewStep" @changed="stepChanged" />
       <!-- the finance (Ahmed, 27 Nov 2026): the same boxed layout as the steps; a box shows only once its part exists -->
       <section class="fx-card ln-card">
