@@ -1,7 +1,55 @@
 <template>
   <!-- App 100 (FINOVA launcher) page 1 "Home", region "Applications": the same markup and CSS (the page's inline CSS),
        with each card opening this app's module instead of an APEX application. -->
-  <div class="fm">
+  <!-- Home (Ahmed, 30 Nov 2026): the person's own work first, then the main applications and the common services.
+       The Mortgage, Collection and Lending sub-pages (group) keep the APEX launcher below. -->
+  <div v-if="!group" class="hm">
+    <div class="hm-hello">
+      <div>
+        <h1>{{ tr(greeting) }}{{ tr(',') }} {{ firstName }}</h1>
+        <p>{{ todayLong }}<template v-if="myTasks !== null"> · <b>{{ myTasks.length }}</b> {{ tr(myTasks.length === 1 ? 'task waiting for you' : 'tasks waiting for you') }}<template v-if="lateCount">, <b class="hm-bad">{{ lateCount }} {{ tr('late') }}</b></template></template></p>
+      </div>
+      <div class="hm-hello-r">
+        <label v-if="taskRoles.length > 1" class="hm-role">{{ tr('Showing work for') }}
+          <select v-model="role"><option value="">{{ tr('All my roles') }}</option><option v-for="r in taskRoles" :key="r" :value="r">{{ r }}</option></select>
+        </label>
+        <router-link class="hm-req" to="/workflow/start"><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Start a request') }}</router-link>
+      </div>
+    </div>
+
+    <div class="hm-h"><h2>{{ tr('Your work') }}</h2><span class="hm-ln"></span><router-link to="/workflow/inbox">{{ tr('Open inbox') }} ({{ myTasks?.length ?? 0 }}) →</router-link></div>
+    <div class="hm-box hm-tasks">
+      <div v-if="myTasks === null" class="hm-empty">{{ tr('Loading your tasks…') }}</div>
+      <div v-else-if="!shownTasks.length" class="hm-empty"><span class="fa fa-check-circle" aria-hidden="true"></span>{{ tr('Nothing is waiting for you. Well done.') }}</div>
+      <router-link v-for="r in shownTasks" :key="r.t.inboxId" class="hm-task" :to="{ name: 'workflow-task', params: { inboxId: r.t.inboxId } }" :style="{ '--c': r.color }">
+        <span class="hm-bar"></span>
+        <span class="hm-step"><small>{{ tr(r.line) }}</small>{{ tr(r.t.stepName || r.t.stepCode || r.t.subject || '') }}</span>
+        <span class="hm-who">{{ r.t.clientName || r.t.subject || '—' }}<small>{{ r.t.entityRef || r.t.workflowName || `#${r.t.taskId}` }}</small></span>
+        <span class="hm-amt">{{ r.amount }}</span>
+        <span class="hm-age" :class="r.cls">{{ r.age }}</span>
+        <span class="hm-start">{{ tr('Start') }} →</span>
+      </router-link>
+      <router-link v-if="filteredTasks.length > shownTasks.length" class="hm-more" to="/workflow/inbox">{{ tr('See all') }} {{ filteredTasks.length }} {{ tr('tasks in the inbox') }} →</router-link>
+    </div>
+
+    <div class="hm-h"><h2>{{ tr('Main applications') }}</h2><span class="hm-ln"></span><small>{{ tr('the business lines') }}</small></div>
+    <div class="hm-main">
+      <router-link v-for="app in mainApps" :key="app.name" :to="app.to!" class="hm-app" :style="{ '--c': app.color, '--cl': app.tint }">
+        <span class="hm-ico" v-html="icon(app.icon, 22)"></span><span class="hm-go" v-html="icon(ARROW, 16)"></span>
+        <b>{{ tr(app.name) }}</b><small>{{ tr(app.descr) }}</small>
+      </router-link>
+    </div>
+
+    <div class="hm-h"><h2>{{ tr('Common services') }}</h2><span class="hm-ln"></span><small>{{ tr('used by every business line') }}</small></div>
+    <div class="hm-common">
+      <router-link v-for="app in tier(2)" :key="app.name" :to="app.to!" class="hm-svc" :style="{ '--c': app.color, '--cl': app.tint }">
+        <span class="hm-ico hm-ico--s" v-html="icon(app.icon, 18)"></span>
+        <b>{{ tr(app.name === 'Customer Relationship Management' ? 'CRM' : app.name) }}<em v-if="app.inbox && myTasks?.length">{{ myTasks.length }}</em></b>
+      </router-link>
+    </div>
+  </div>
+
+  <div v-else class="fm">
     <section class="fm-hero">
       <div class="fm-hero-l">
         <span class="fm-eyebrow"><i></i>{{ tr('CAPITRA · Digital Finance Platform') }}</span>
@@ -59,6 +107,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import type { WorkflowInboxTask } from '@/modules/wfe/models/workflow'
 import { getUser } from '@/shared/auth/session'
 import { language, tr } from '@/shared/layout/language'
 import { workflowService } from '@/modules/wfe/services/workflowService'
@@ -165,17 +214,114 @@ const business = computed(() => tier(props.group ?? 1))
 // the live applications themselves: the Mortgage and Collection and Repayments cards only open their cards
 const live = computed(() => apps.filter((a) => a.to && !['Mortgage', 'Collection and Repayments'].includes(a.name)).length)
 
-const tasks = ref<number | null>(null)
+const myTasks = ref<WorkflowInboxTask[] | null>(null)
+const tasks = computed(() => myTasks.value?.length ?? null)
 onMounted(async () => {
   try {
-    tasks.value = (await workflowService.getMyInbox()).length
+    myTasks.value = await workflowService.getMyInbox()
   } catch {
-    tasks.value = null
+    myTasks.value = []
   }
 })
+
+// ---- the new Home (30 Nov 2026) ----
+const firstName = (user?.fullName?.trim() || user?.userName?.trim() || 'CAPITRA User').split(/\s+/)[0]
+const todayLong = new Date().toLocaleDateString(language.value === 'AR' ? 'ar-EG-u-nu-latn' : 'en-GB',
+  { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const MAIN_ORDER = ['Factoring', 'Retail Lending', 'Mortgage', 'Collection and Repayments', 'Screening']
+const mainApps = computed(() => MAIN_ORDER.map((n) => apps.find((a) => a.tier === 1 && a.name === n)).filter((a): a is App => !!a?.to))
+// each business line's colour, as on its card
+// (matched on the task's module, workflow or entity: LND / LENDING, FCT / FACTORING ...)
+const LINES: { keys: string[]; line: string; color: string }[] = [
+  { keys: ['LND', 'LEND'], line: 'Retail Lending', color: '#7A3E9D' }, { keys: ['FCT', 'FACTOR'], line: 'Factoring', color: '#00636D' },
+  { keys: ['SCR', 'SCREEN'], line: 'Screening', color: '#B4570E' }, { keys: ['MTG', 'MFF', 'MORTGAGE'], line: 'Mortgage', color: '#E87722' },
+  { keys: ['COL', 'COLLECT'], line: 'Collection', color: '#1E3A5F' }, { keys: ['CRM'], line: 'Customers', color: '#004A52' },
+  { keys: ['TRS', 'TREASUR'], line: 'Treasury', color: '#0E7490' }
+]
+function lineOf(t: WorkflowInboxTask) {
+  const text = [t.moduleCode, t.entityType, t.workflowCode].map((x) => (x || '').toUpperCase())
+  return LINES.find((l) => l.keys.some((k) => text.some((x) => x.startsWith(k)))) ?? { line: t.workflowName || 'Workflow', color: '#00636D' }
+}
+const role = ref('')
+const taskRoles = computed(() => [...new Set((myTasks.value ?? []).map((t) => t.assignedRole).filter((r): r is string => !!r))].sort())
+const DAY = 86_400_000
+function since(ms: number) {
+  const m = Math.max(1, Math.floor(ms / 60000))
+  return m < 60 ? `${m} ${tr('min')}` : m < 1440 ? `${Math.floor(m / 60)} ${tr(Math.floor(m / 60) === 1 ? 'hour' : 'hours')}` : `${Math.floor(m / 1440)} ${tr(Math.floor(m / 1440) === 1 ? 'day' : 'days')}`
+}
+// the same order and the same late / due soon rules as the Inbox
+const rows = computed(() => {
+  const now = Date.now()
+  return (myTasks.value ?? []).map((t) => {
+    const due = t.dueDate ? new Date(t.dueDate).getTime() : null
+    const soon = t.remindAt ? new Date(t.remindAt).getTime() : due !== null ? due - 2 * DAY : Infinity
+    const rank = due !== null && due < now ? 0 : due !== null && now >= soon ? 1 : 2
+    const waited = since(now - new Date(t.createdOn).getTime())
+    const l = lineOf(t)
+    return {
+      t, rank, due: due ?? Number.MAX_SAFE_INTEGER, line: l.line, color: l.color,
+      age: rank === 0 ? `${since(now - due!)} · ${tr('late')}` : rank === 1 ? `${waited} · ${tr('due soon')}` : waited,
+      cls: rank === 0 ? 'bad' : rank === 1 ? 'warn' : 'ok',
+      amount: t.amount != null ? `${t.currencyCode ?? ''} ${t.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim() : '—'
+    }
+  }).sort((a, b) => a.rank - b.rank || a.due - b.due || a.t.createdOn.localeCompare(b.t.createdOn))
+})
+const filteredTasks = computed(() => rows.value.filter((r) => !role.value || r.t.assignedRole === role.value))
+const shownTasks = computed(() => filteredTasks.value.slice(0, 6))
+const lateCount = computed(() => rows.value.filter((r) => r.rank === 0).length)
 </script>
 
 <style scoped>
+.hm { max-width: 1400px; margin: 0 auto; padding: 26px 28px 44px; color: #1d2b36; }
+.hm-hello { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.hm-hello h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.4px; }
+.hm-hello p { margin: 4px 0 0; font-size: 14.5px; color: #34495a; }
+.hm-bad { color: #b42318; }
+.hm-hello-r { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.hm-role, .hm-req { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid #e3e8ec; font-size: 13.5px; font-weight: 600; color: #1d2b36; text-decoration: none; }
+.hm-role select { border: 0; font: inherit; font-weight: 700; color: #00636D; background: none; }
+.hm-req:hover { border-color: #00636D; color: #00636D; }
+.hm-h { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px; }
+.hm-h h2 { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #1d2b36; }
+.hm-ln { flex: 1; height: 1px; background: #e3e8ec; }
+.hm-h a { font-size: 13.5px; font-weight: 700; color: #00636D; text-decoration: none; }
+.hm-h small { font-size: 13px; color: #34495a; }
+.hm-box { background: #fff; border: 1px solid #e3e8ec; border-radius: 14px; overflow: hidden; }
+.hm-empty { padding: 24px; text-align: center; color: #34495a; font-size: 14.5px; }
+.hm-empty .fa { margin-inline-end: 8px; color: #14734F; }
+.hm-task { display: grid; grid-template-columns: 6px minmax(0, 1.3fr) minmax(0, 1fr) 170px 150px 100px; gap: 16px; align-items: center;
+  padding: 13px 18px 13px 0; border-bottom: 1px solid #e3e8ec; color: #1d2b36; text-decoration: none; transition: background .15s; }
+.hm-task:hover { background: #f8fafb; }
+.hm-bar { align-self: stretch; background: var(--c); }
+.hm-step { font-weight: 800; font-size: 15px; }
+.hm-step small, .hm-who small { display: block; font-size: 12.5px; }
+.hm-step small { font-weight: 700; color: var(--c); text-transform: uppercase; letter-spacing: .3px; }
+.hm-who { font-size: 14px; font-weight: 600; }
+.hm-who small { font-weight: 500; color: #34495a; }
+.hm-amt { font-weight: 800; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hm-age { justify-self: start; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.hm-age.ok { background: #E7F6EF; color: #14734F; } .hm-age.warn { background: #FFF1E6; color: #B4570E; } .hm-age.bad { background: #FDECEA; color: #b42318; }
+.hm-start { justify-self: end; padding: 8px 14px; border-radius: 10px; background: #00636D; color: #fff; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+.hm-more { display: block; padding: 12px; text-align: center; font-weight: 700; font-size: 13.5px; color: #00636D; text-decoration: none; }
+.hm-main { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.hm-app { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 18px 16px 16px; border-radius: 14px; background: #fff; border: 1px solid #e3e8ec;
+  overflow: hidden; color: #1d2b36; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.hm-app::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--c); }
+.hm-app:hover { border-color: var(--c); box-shadow: 0 10px 24px rgba(2, 42, 47, .10); transform: translateY(-2px); }
+.hm-ico { width: 44px; height: 44px; margin-bottom: 8px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: #fff; }
+.hm-ico--s { width: 36px; height: 36px; margin: 0; border-radius: 10px; background: var(--cl); color: var(--c); }
+.hm-go { position: absolute; right: 14px; top: 16px; color: var(--c); }
+.hm-app b { font-size: 16px; font-weight: 800; }
+.hm-app small { font-size: 13px; line-height: 1.4; color: #34495a; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hm-common { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.hm-svc { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #fff; border: 1px solid #e3e8ec; color: #1d2b36; text-decoration: none; transition: border-color .15s; }
+.hm-svc:hover { border-color: var(--c); }
+.hm-svc b { font-size: 13.5px; font-weight: 700; }
+.hm-svc em { margin-inline-start: 6px; padding: 1px 7px; border-radius: 999px; background: #E87722; color: #fff; font-style: normal; font-size: 12px; }
+[dir='rtl'] .hm-go { right: auto; left: 14px; transform: scaleX(-1); }
+[dir='rtl'] .hm-task { padding: 13px 0 13px 18px; }
+@media (max-width: 1200px) { .hm-main { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hm-task { grid-template-columns: 6px minmax(0, 1fr) minmax(0, 1fr) auto; row-gap: 8px; } .hm-amt { text-align: start; } }
+@media (max-width: 640px) { .hm { padding: 18px 16px 32px; } .hm-main { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-task { grid-template-columns: 6px minmax(0, 1fr); } .hm-task > :not(.hm-bar) { grid-column: 2; } .hm-start { justify-self: start; } }
 .fm-back { order: 2; display: inline-flex; align-items: center; gap: 6px; margin: 0; line-height: 1; font-size: 13px; font-weight: 600; color: #00636D; text-decoration: none; white-space: nowrap; }
 .fm-back span { display: inline-flex; }
 /* the same smaller greeting as the Workflow Engine home: it carries the full name */
