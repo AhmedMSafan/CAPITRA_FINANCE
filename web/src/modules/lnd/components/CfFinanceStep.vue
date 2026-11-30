@@ -268,11 +268,6 @@
           <tr><td class="cfl-l">{{ tr('Paid') }}</td><td class="cfl-v">{{ loan.supplierPayment?.paidBy ?? '' }}</td></tr>
         </tbody></table>
         <table v-else class="cfl-rows"><tbody>
-          <tr><td class="cfl-l">{{ tr('Paid from') }} *</td><td class="cfl-v">
-            <select v-model="sp.bankAccountId" class="fx-select">
-              <option :value="null" disabled>{{ tr('Choose the bank account') }}</option>
-              <option v-for="a in step.accounts ?? []" :key="a.accountId" :value="a.accountId">{{ a.bankName }} · {{ a.accountRef }}</option>
-            </select><small v-if="fe.bankAccountId" class="cfl-err">{{ tr(fe.bankAccountId[0] ?? '') }}</small></td><td class="cfl-h"></td></tr>
           <tr><td class="cfl-l">{{ tr('Transfer reference') }} *</td><td class="cfl-v"><input v-model="sp.reference" class="fx-search" maxlength="100"><small v-if="fe.reference" class="cfl-err">{{ tr(fe.reference[0] ?? '') }}</small></td><td class="cfl-h"></td></tr>
           <tr :class="{ chg: commissionNow !== step.supplierDue.commissionAmount }"><td class="cfl-l">{{ tr('Commission') }}</td>
             <td class="cfl-v"><input v-model.number="sp.commissionAmount" type="number" min="0" step="any" class="fx-search" :class="{ chg: commissionNow !== step.supplierDue.commissionAmount }"><small v-if="fe.commissionAmount" class="cfl-err">{{ tr(fe.commissionAmount[0] ?? '') }}</small></td>
@@ -286,12 +281,15 @@
         <div class="cfl-tiles">
           <div class="cfl-tile"><small>{{ tr('Owed to the supplier') }} ({{ tr('Dr') }})</small><b>{{ money(step.supplierDue.payableAmount) }}</b></div>
           <div class="cfl-tile"><small>{{ tr('Commission income') }} ({{ tr('Cr') }})</small><b>{{ money(commissionNow) }}</b></div>
-          <div class="cfl-tile hl"><small>{{ tr('Net paid from the bank') }} ({{ tr('Cr') }})</small><b>{{ money(step.supplierDue.payableAmount - commissionNow) }}</b></div>
+          <div class="cfl-tile hl"><small>{{ tr('Net paid to the supplier') }} ({{ tr('Cr') }})</small><b>{{ money(step.supplierDue.payableAmount - commissionNow) }}</b></div>
           <div class="cfl-tile"><small>{{ tr('Pay by') }}</small><b>{{ step.supplierDue.dueDate ?? '—' }}</b></div>
         </div>
-        <p class="cfl-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The workflow ends; the finance stays active and is collected by its schedule.') }}</p>
+        <p class="cfl-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('A bank line is drawn into our account at that bank, then the supplier is paid from it. The workflow ends; the finance stays active and is collected by its schedule.') }}</p>
       </div>
     </div>
+    <CfFundingSources v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT' && step.funding && step.supplierDue && (step.isMine || view)" ref="fundingRef"
+                      :loan-id="loan.loanId" :funding="step.funding" :net="step.supplierDue.payableAmount - commissionNow" :view="view"
+                      :error="fe.sources?.[0] ?? fe.overrideReason?.[0] ?? null" @changed="load" />
 
     <div v-if="step.isMine" class="cfs-actions">
       <input v-model="comment" class="fx-search cfs-comment" maxlength="2000" :placeholder="tr('Comment (required to reject)')" :aria-label="tr('Comment')">
@@ -312,6 +310,7 @@ import { tr } from '@/shared/layout/language'
 import './cf-layout.css'
 import { ApiError } from '@/shared/api/http'
 import CfClaimDialog from './CfClaimDialog.vue'
+import CfFundingSources from './CfFundingSources.vue'
 import CfRulesButton from './CfRulesButton.vue'
 import { CLAIM_LABELS, loansApi, type CfCharge, type CfCreditDecision, type CfStep, type CfTerms, type Loan } from '../api/loans.api'
 
@@ -327,7 +326,7 @@ const HINT: Record<string, string> = {
   CF_CHARGES: 'Create the claim of the upfront charges; once Collection has it paid, accept. Charges added to the schedule are part of the principal.',
   CF_SCHEDULE: 'Once the claim is paid, check the finance amount and term, then accept to build the schedule.',
   CF_DELIVERY: "Record the delivery and the customer's receipt; accepting books the finance.",
-  CF_SUPPLIER_PAYMENT: 'Check what the supplier is owed and its commission, choose the bank account, then pay.',
+  CF_SUPPLIER_PAYMENT: 'Check what the supplier is owed and its commission, choose where the money comes from (own capital or bank lines), then pay.',
 }
 const ACCEPT: Record<string, string> = { CF_CREDIT: 'Approve', CF_SCHEDULE: 'Build schedule and accept', CF_DELIVERY: 'Accept and book', CF_SUPPLIER_PAYMENT: 'Pay the supplier' }
 const ROLE: Record<string, string> = {
@@ -393,6 +392,7 @@ const charges = computed(() => step.value?.charges ?? null)
 const deciding = computed(() => step.value?.stepCode === 'CF_CREDIT' && (step.value.isMine || step.value.viewOnly))
 /** A completed step opened view only. */
 const view = computed(() => !!step.value?.viewOnly)
+const fundingRef = ref<InstanceType<typeof CfFundingSources> | null>(null)
 const timing = (c: CfCharge) => timings.value[c.chargeCode] ?? c.timingCode
 /** The amount Credit typed (an empty box counts as the rule's amount); the tax follows it. */
 const amountOf = (c: CfCharge) => {
@@ -448,7 +448,7 @@ const claimDown = computed(() => (props.loan.goods?.downPaymentCollectorCode ===
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 // a missing or wrong field shows in red under the field (29 Nov 2026); only an error with no field on the screen pops up
 const fe = ref<Record<string, string[]>>({})
-const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason']
+const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources', 'overrideReason']
 
 async function load() {
   try {
@@ -497,7 +497,8 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
       ? { deliveryDate: delivery.deliveryDate, deliveryNoteNo: delivery.deliveryNoteNo.trim() || null, serialNo: delivery.serialNo.trim() || null, customerConfirmed: delivery.customerConfirmed }
       : undefined
     const paymentBody = step.value.stepCode === 'CF_SUPPLIER_PAYMENT' && action === 'ACCEPT'
-      ? { bankAccountId: sp.bankAccountId, reference: sp.reference.trim() || null, commissionAmount: commissionNow.value, commissionReason: sp.commissionReason.trim() || null }
+      ? { bankAccountId: null, reference: sp.reference.trim() || null, commissionAmount: commissionNow.value, commissionReason: sp.commissionReason.trim() || null,
+          sources: fundingRef.value?.lines() ?? [], overrideReason: fundingRef.value?.reason() ?? null }
       : undefined
     await loansApi.completeCfStep(props.loan.loanId, step.value.inboxId, action, comment.value.trim() || null, decision, deliveryBody, paymentBody)
     showSuccess(tr(action === 'ACCEPT' ? 'Step accepted.' : 'Finance rejected.'))
@@ -514,6 +515,8 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
       const other = Object.entries(errors).filter(([k]) => !FIELDS.includes(k)).flatMap(([, m]) => m)
       if (other.length) showError(other.map((m) => tr(m)).join('\n'))
     } else showError(message(err))
+    // a bank rule override saved for a second user's approval: show it waiting
+    if (step.value?.stepCode === 'CF_SUPPLIER_PAYMENT' && action === 'ACCEPT') await load()
   } finally {
     busy.value = false
   }

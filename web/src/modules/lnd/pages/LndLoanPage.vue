@@ -23,6 +23,14 @@
       <!-- consumer finance (Ahmed, 28 Nov 2026, the factoring standard): the steps strip; the step's screen only from the Inbox (to work on it)
            or from a completed step's View (view only) -->
       <CfStepsStrip v-if="loan.goods?.supplierApplicationId" :loan-id="loan.loanId" :version="stepVersion" :current="viewStep ?? (route.query.inboxId ? null : 'CF_NEW')" />
+      <!-- a bank rule override on the supplier payment's sources, waiting for a second user (30 Nov 2026): approved from here -->
+      <div v-if="pendingFunding" class="lp-override">
+        <span class="fa fa-hourglass-half" aria-hidden="true"></span>
+        <span><b>{{ tr('Supplier payment: bank rule override waiting for approval') }}</b>
+          <small>{{ pendingFunding.overrideReason }} · {{ tr('chosen by') }} {{ pendingFunding.overrideRequestedBy }}</small></span>
+        <button v-if="pendingFunding.canApproveOverride" type="button" class="fx-btn fx-btn--teal fx-btn--sm" @click="approveFunding">{{ tr('Approve override') }}</button>
+        <small v-else-if="pendingFunding.approveBlockedReason">{{ tr(pendingFunding.approveBlockedReason) }}</small>
+      </div>
       <CfFinanceStep v-if="route.query.inboxId || viewStep" :loan="loan" :version="stepVersion" :view-step="viewStep" @changed="stepChanged" @step="stepTitle = $event" />
       <!-- the finance (Ahmed, 27 Nov 2026): the same boxed layout as the steps; a box shows only once its part exists -->
       <section class="fx-card ln-card">
@@ -396,7 +404,7 @@ import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
 import { getUser } from '@/shared/auth/session'
-import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote } from '../api/loans.api'
+import { CLAIM_LABELS, claimTone, loansApi, type CfFunding, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number }>()
 const route = useRoute()
@@ -423,6 +431,25 @@ const money = (n: number) => egp.format(n)
 
 const canEdit = hasPermission('LND.LOAN.EDIT')
 const loan = ref<Loan | null>(null)
+// the supplier payment's sources when an override waits for a second user (not on the payer's own working screen)
+const funding = ref<CfFunding | null>(null)
+const pendingFunding = computed(() => !route.query.inboxId && funding.value?.status === 'RESERVED' && funding.value.overrideRequestedBy
+  && !funding.value.overrideApprovedBy ? funding.value : null)
+watch(() => [loan.value?.loanId, loan.value?.delivery?.deliveryDate, loan.value?.supplierPayment?.glTranSetId], async () => {
+  funding.value = null
+  const l = loan.value
+  if (!l?.goods?.supplierApplicationId || !l.delivery || l.supplierPayment?.glTranSetId) return
+  try { funding.value = await loansApi.cfFunding(l.loanId) } catch { funding.value = null }
+})
+async function approveFunding() {
+  if (!loan.value) return
+  try {
+    funding.value = await loansApi.approveCfFundingOverride(loan.value.loanId)
+    showSuccess(tr('Override approved. The supplier can be paid now.'))
+  } catch (err) {
+    showError(err instanceof Error ? err.message : String(err))
+  }
+}
 // the workflow step box reads again after the loan changed
 const stepVersion = ref(0)
 const claimShown = ref(false)
@@ -710,4 +737,7 @@ h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .ln-tg .fa-chevron-down, .ln-tg .fa-chevron-right { width: 12px; font-size: 12px; color: #34495a; }
 .lp-step { color: var(--fin-teal-700, #0b5c64); }
 .lp-sep { margin: 0 10px; color: #34495a; font-weight: 400; }
+.lp-override { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border-radius: 10px;
+  background: #fff8e6; border: 1px solid #f0c36d; color: #5a3a00; font-size: 14px; }
+.lp-override small { display: block; font-size: 12.5px; color: #5a3a00; }
 </style>

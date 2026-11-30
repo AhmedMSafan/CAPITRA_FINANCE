@@ -2,6 +2,7 @@ using Capitra.Application.Abstractions;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Fct;
+using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
 
 namespace Capitra.Application.Modules.Trs;
@@ -56,6 +57,25 @@ public static class TrsFundingProfiles
             .ToListAsync(cancellationToken);
         return rows.ToDictionary(x => x.DisbursementId,
             x => new TrsFundingProfile(BusinessLineOf(x.FactoringType, x.ProductMode), x.ProductCode, string.IsNullOrWhiteSpace(x.Segment) ? null : x.Segment.Trim()));
+    }
+
+    /// <summary>What each consumer finance or microfinance is (30 Nov 2026): its product's business line, its product and the customer's segment.</summary>
+    public static async Task<Dictionary<long, TrsFundingProfile>> LoadLoansAsync(ICapitraDbContext db, IEnumerable<long> loanIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = loanIds.Distinct().ToList();
+        if (ids.Count == 0) return [];
+        var rows = await (from l in db.Set<LndLoan>().AsNoTracking()
+                          where ids.Contains(l.LoanId)
+                          join p in db.Set<AdmProduct>() on l.ProductId equals p.ProductId into pj
+                          from p in pj.DefaultIfEmpty()
+                          join c in db.Set<CrmClient>() on l.ClientId equals c.ClientId into cj
+                          from c in cj.DefaultIfEmpty()
+                          select new { l.LoanId, Line = p == null ? null : p.BusinessLineCode, ProductCode = p == null ? null : p.ProductCode,
+                              Segment = c == null ? null : c.ClientSegment })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(x => x.LoanId, x => new TrsFundingProfile(string.IsNullOrWhiteSpace(x.Line) ? "CONSUMER_FINANCE" : x.Line.Trim().ToUpperInvariant(),
+            x.ProductCode, string.IsNullOrWhiteSpace(x.Segment) ? null : x.Segment.Trim()));
     }
 
     /// <summary>"business line Leasing", "product Invoice Discounting", "client segment SME".</summary>

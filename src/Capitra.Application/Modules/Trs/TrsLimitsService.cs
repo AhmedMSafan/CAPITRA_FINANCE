@@ -83,6 +83,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     [
         new("FACTORING", "Factoring"), new("REVERSE_FACTORING", "Reverse Factoring"), new("LEASING", "Leasing"),
         new("MORTGAGE", "Mortgage"), new("SUBSIDIZED_MORTGAGE", "Subsidized Mortgage"),
+        // retail lending (30 Nov 2026): a bank line can fund consumer finance or microfinance, and its rules can exclude or cap them
+        new("CONSUMER_FINANCE", "Consumer Finance"), new("MICROFINANCE", "Microfinance"),
     ];
 
     public static readonly IReadOnlyList<TrsOptionDto> FacilityTypes =
@@ -228,6 +230,15 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
                 .ToListAsync(cancellationToken)
             : [];
         var profiles = await TrsFundingProfiles.LoadAsync(db, byDisbursement.Select(x => x.DisbursementId), cancellationToken);
+        // and of each consumer finance or microfinance (30 Nov 2026)
+        var byLoan = dimensional
+            ? await db.Set<TrsSublimitMovement>().AsNoTracking().Where(x => x.LoanId != null).GroupBy(x => new { x.SublimitId, x.LoanId })
+                .Select(g => new { g.Key.SublimitId, LoanId = g.Key.LoanId!.Value, Amount = g.Sum(x => x.OutstandingChange + x.ReservedChange) })
+                .ToListAsync(cancellationToken)
+            : [];
+        var loanProfiles = await TrsFundingProfiles.LoadLoansAsync(db, byLoan.Select(x => x.LoanId), cancellationToken);
+        var heldBy = byDisbursement.Select(x => (x.SublimitId, Profile: profiles.GetValueOrDefault(x.DisbursementId), x.Amount))
+            .Concat(byLoan.Select(x => (x.SublimitId, Profile: loanProfiles.GetValueOrDefault(x.LoanId), x.Amount))).ToList();
 
         return [.. rules.Select(r =>
         {
@@ -248,9 +259,9 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
                 var rows = exposures.Where(x => subFacility.TryGetValue(x.SublimitId, out var fid) && inScope.Contains(fid));
                 IEnumerable<(string Key, string Name, decimal Amount)> bySubject = r.SubjectTypeCode switch
                 {
-                    "BUSINESS_LINE" or "PRODUCT" or "CLIENT_SEGMENT" => byDisbursement
+                    "BUSINESS_LINE" or "PRODUCT" or "CLIENT_SEGMENT" => heldBy
                         .Where(x => subFacility.TryGetValue(x.SublimitId, out var fid) && inScope.Contains(fid)
-                            && profiles.TryGetValue(x.DisbursementId, out var pr) && pr.Member(r.SubjectTypeCode) == r.SubjectValue)
+                            && x.Profile is { } pr && pr.Member(r.SubjectTypeCode) == r.SubjectValue)
                         .GroupBy(_ => r.SubjectValue!).Select(g => (g.Key, Cap(TrsFundingProfiles.Describe(r.SubjectTypeCode, g.Key, productNames)), g.Sum(x => x.Amount))),
                     "SELLER" => rows.Where(x => x.SellerClientId is not null).GroupBy(x => x.SellerClientId!.Value)
                         .Select(g => (g.Key.ToString(), clients.TryGetValue(g.Key, out var c) ? c.ClientName : g.Key.ToString(), g.Sum(x => x.Amount))),

@@ -91,3 +91,14 @@ line by line, before it is shown. A change of decision is made here first.
   KYC expiry not required (when given it still expires the KYC), and no second-person verification.
 - Companies keep the full compliance and 360 unchanged.
 
+
+## Supplier payment: source of funds from Treasury (30 Nov 2026)
+- Supplier payment uses factoring's Treasury limits: own capital and every bank sublimit in the currency, each with what is
+  available and why it fits or cannot be used; the bank rules apply with the customer as debtor and the supplier as seller.
+- Treasury business lines gain Consumer Finance and Microfinance, so a sublimit can fund them and a rule can exclude or cap them.
+- Reserve and draw in one step: Pay the supplier reserves and draws each bank line. Only an OVERRIDE that needs a second user stops
+  first: the lines stay reserved (LND_CF_FUNDINGS RESERVED) until another user approves, then Pay the supplier again.
+- GL (rule CF_SUPPLIER_PAYMENT, one tran set): journal 1 payable settled / commission / net paid from each source's account;
+  journal 2 the bank drawdown, DR our account at that bank / CR 220101 bank borrowings (added by migration CfFundingSources).
+- Repaying the bank from the finance's collections is a later phase; bank repayments stay in Treasury.
+- Finances already paid stay as they were (own capital; no funding lines).

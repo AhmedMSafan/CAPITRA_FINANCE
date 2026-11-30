@@ -225,11 +225,13 @@ public static class LndCfFinanceRules
         return new LndCfSupplierDueDto(payable, pct, commission, payable - commission, l.SupplierPaymentDueDate);
     }
 
-    /// <summary>The payment: a bank account, a reference, a commission from 0 to the amount owed, a reason when it is not the agreed one.</summary>
+    /// <summary>
+    /// The payment: a reference, a commission from 0 to the amount owed, a reason when it is not the agreed one. Where the money comes from
+    /// (own capital or bank lines) is checked by the funding (30 Nov 2026).
+    /// </summary>
     public static Dictionary<string, string[]> CheckSupplierPayment(LndCfSupplierPaymentRequest r, LndCfSupplierDueDto due)
     {
         var e = new Dictionary<string, string[]>();
-        if (r.BankAccountId is null) e["bankAccountId"] = ["Choose the bank account the supplier is paid from."];
         if (string.IsNullOrWhiteSpace(r.Reference)) e["reference"] = ["Enter the transfer reference."];
         else if (r.Reference.Trim().Length > 100) e["reference"] = ["The reference is longer than 100 characters."];
         var commission = Money.Round(r.CommissionAmount ?? due.CommissionAmount, 2);
@@ -261,7 +263,8 @@ public static class LndCfFinanceRules
 /// <summary>The open step of a finance, whether the signed-in user holds its task, and what the step shows.</summary>
 public sealed record LndCfStepDto(string StepCode, string StepName, long? InboxId, bool IsMine, LndCfChargesDto? Charges = null,
     IReadOnlyList<LndPayingAccountDto>? Accounts = null, decimal? ProductRatePct = null, decimal RateMarginPct = 0, LndCfTermsDto? Terms = null,
-    LndCfSupplierDueDto? SupplierDue = null, bool ClaimAtCredit = false, bool ViewOnly = false, IReadOnlyList<string>? GlTranSetIds = null);
+    LndCfSupplierDueDto? SupplierDue = null, bool ClaimAtCredit = false, bool ViewOnly = false, IReadOnlyList<string>? GlTranSetIds = null,
+    LndCfFundingDto? Funding = null);
 
 /// <summary>
 /// The financial values of a finance, its own copy (Ahmed, 27 Nov 2026): Credit approval can change every one of them for this finance.
@@ -293,7 +296,9 @@ public sealed record LndCfCompleteRequest(string? Action, string? Comment, IRead
 /// Supplier payment: our bank account it is paid from, the transfer reference, and the commission (the supplier's agreed %; another
 /// amount needs a reason).
 /// </summary>
-public sealed record LndCfSupplierPaymentRequest(long? BankAccountId, string? Reference, decimal? CommissionAmount, string? CommissionReason);
+/// <summary>Supplier payment: the reference, the commission and where the money comes from (Sources; BankAccountId is no longer used).</summary>
+public sealed record LndCfSupplierPaymentRequest(long? BankAccountId, string? Reference, decimal? CommissionAmount, string? CommissionReason,
+    IReadOnlyList<LndCfFundingLineDto>? Sources = null, string? OverrideReason = null);
 
 /// <summary>What the supplier is owed for a finance, its agreed commission, and the net paid.</summary>
 public sealed record LndCfSupplierDueDto(decimal PayableAmount, decimal CommissionPct, decimal CommissionAmount, decimal NetAmount, DateOnly? DueDate);
@@ -391,7 +396,7 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
 /// </summary>
 public sealed class LndCfFinanceWorkflowHandler(
     ICapitraDbContext db, IClock clock, CrmCustomer360Service customers, LndCfChargesPlanner planner,
-    ProductActionPosting posting, LndCfClaimService claims)
+    ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding)
     : IWfeTaskCompletionHandler
 {
     public bool CanHandle(WfeTaskContext context) =>
@@ -509,28 +514,19 @@ public sealed class LndCfFinanceWorkflowHandler(
             case LndCfFinanceRules.SupplierPayment:
             {
                 // Supplier payment (27 Nov 2026): the step's rule CF_SUPPLIER_PAYMENT: the amount owed settled, the commission earned,
-                // the net paid from our bank account
-                if (loan.SupplierPaymentBankAccountId is not { } accountId || loan.SupplierCommissionAmount is not { } commission)
-                    throw new BusinessRuleException("Enter the payment on the finance page first: the bank account, the reference and the commission.");
-                var bankGl = await db.Set<TrsBankAccount>().AsNoTracking().Where(x => x.AccountId == accountId).Select(x => x.ErpAccountCode).FirstOrDefaultAsync(cancellationToken);
-                if (string.IsNullOrWhiteSpace(bankGl)) throw new BusinessRuleException("The bank account has no GL account code. Set it in Treasury.");
+                // the net paid from the sources Treasury chose (30 Nov 2026): own capital, or bank lines drawn into our account at that bank
+                if (loan.SupplierCommissionAmount is not { } commission)
+                    throw new BusinessRuleException("Enter the payment on the finance page first: the sources of funds, the reference and the commission.");
                 var (_, businessLine, module, plan, ruleCode) = await planner.PlanAsync(loan, cancellationToken, LndCfFinanceRules.SupplierPayment);
                 if (plan is null) throw new BusinessRuleException($"The finance's product has no active rule {ruleCode} today. Add it in Admin Setup.");
                 var due = LndCfFinanceRules.SupplierDue(loan);
                 var net = due.PayableAmount - commission;
-                var amounts = new Dictionary<string, decimal> { ["PAYABLE_AMOUNT"] = due.PayableAmount, ["COMMISSION_AMOUNT"] = commission, ["NET_PAYMENT_AMOUNT"] = net };
-                var lines = ProductEventPosting.Build(plan, l => amounts.GetValueOrDefault(l.AmountCode ?? ""), bankGl.Trim());
                 var today = LndLoanService.CairoToday(clock);
                 var doc = new ProductActionDocument("LND_CF_SUPPLIER_PAYMENT", loan.LoanId.ToString(CultureInfo.InvariantCulture), loan.LoanNumber, today,
                     loan.CurrencyCode, $"Finance {loan.LoanNumber}: supplier paid {net:#,0.00} (commission {commission:#,0.00}), {loan.SupplierPaymentReference}");
-                try
-                {
-                    loan.SupplierPaymentGlTranSetId = await posting.PostLinesAsync(plan, lines, module, "Consumer finance supplier payment", "3100", businessLine, doc, cancellationToken);
-                }
-                catch (ApexProcessException ex)
-                {
-                    throw new BusinessRuleException($"GL posting failed, the supplier was not paid: {GlPostingApi.CleanMessage(ex.Message)}");
-                }
+                var (tranSet, mainAccount) = await funding.PayAsync(loan, plan, due.PayableAmount, commission, module, businessLine, doc, cancellationToken);
+                loan.SupplierPaymentGlTranSetId = tranSet;
+                loan.SupplierPaymentBankAccountId = mainAccount;
                 loan.SupplierPaidAt = clock.UtcNow;
                 loan.SupplierPaidBy = context.User;
                 db.Set<LndLoanEvent>().Add(new LndLoanEvent
@@ -580,7 +576,7 @@ public sealed class LndCfFinanceWorkflowHandler(
 /// </summary>
 public sealed class LndCfFinanceService(
     ICapitraDbContext db, WfeInbox inbox, LndCfChargesPlanner planner, IClock clock, ICurrentUser currentUser,
-    LndCfClaimService claims)
+    LndCfClaimService claims, LndCfFundingService funding)
 {
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -606,7 +602,8 @@ public sealed class LndCfFinanceService(
                 code is LndCfFinanceRules.Credit or LndCfFinanceRules.Charges ? await planner.WorkAsync(loan, null, ct) : null, null, rate, loan.RateMarginPct,
                 code == LndCfFinanceRules.Credit ? LndCfFinanceRules.Terms(loan) : null,
                 code == LndCfFinanceRules.SupplierPayment ? LndCfFinanceRules.SupplierDue(loan) : null,
-                code == LndCfFinanceRules.Credit && claimStep == LndCfFinanceRules.Credit, true, LndCfStepsService.GlOf(loan, code, claimStep));
+                code == LndCfFinanceRules.Credit && claimStep == LndCfFinanceRules.Credit, true, LndCfStepsService.GlOf(loan, code, claimStep),
+                code == LndCfFinanceRules.SupplierPayment ? await funding.GetAsync(loan, ct) : null);
         }
         var open = await db.Set<WfeStepInstance>().AsNoTracking()
             .Where(s => s.WorkflowInstanceId == run && s.StepStatus != WfeRuntime.Completed && s.StepStatus != WfeRuntime.Cancelled
@@ -626,14 +623,15 @@ public sealed class LndCfFinanceService(
         var step = open.ToUpperInvariant();
         LndCfChargesDto? charges = step is LndCfFinanceRules.Credit or LndCfFinanceRules.Charges
             ? await planner.WorkAsync(loan, null, ct, step == LndCfFinanceRules.Credit ? downPayment : null) : null;
-        IReadOnlyList<LndPayingAccountDto>? accounts = step is LndCfFinanceRules.Charges or LndCfFinanceRules.SupplierPayment && mine
+        IReadOnlyList<LndPayingAccountDto>? accounts = step is LndCfFinanceRules.Charges && mine
             ? await AccountsAsync(loan.CurrencyCode, ct) : null;
         var productRate = await db.Set<LndProductVersion>().AsNoTracking().Where(x => x.ProductVersionId == loan.ProductVersionId)
             .Select(x => (decimal?)x.AnnualRatePct).FirstOrDefaultAsync(ct);
         return new LndCfStepDto(open, LndCfFinanceRules.StepName(open), mine ? inboxId : null, mine, charges, accounts, productRate, loan.RateMarginPct,
             step == LndCfFinanceRules.Credit && mine ? LndCfFinanceRules.Terms(loan) : null,
             step == LndCfFinanceRules.SupplierPayment ? LndCfFinanceRules.SupplierDue(loan) : null,
-            step == LndCfFinanceRules.Credit && await planner.ClaimStepAsync(loan, ct) == LndCfFinanceRules.Credit);
+            step == LndCfFinanceRules.Credit && await planner.ClaimStepAsync(loan, ct) == LndCfFinanceRules.Credit,
+            Funding: step == LndCfFinanceRules.SupplierPayment ? await funding.GetAsync(loan, ct) : null);
     }
 
     /// <summary>
@@ -674,18 +672,19 @@ public sealed class LndCfFinanceService(
             var p = r.SupplierPayment ?? new LndCfSupplierPaymentRequest(null, null, null, null);
             var due = LndCfFinanceRules.SupplierDue(loan);
             var e = LndCfFinanceRules.CheckSupplierPayment(p, due);
-            var account = p.BankAccountId is { } accountId ? await db.Set<TrsBankAccount>().AsNoTracking().FirstOrDefaultAsync(x => x.AccountId == accountId, ct) : null;
-            if (p.BankAccountId is not null && (account is null || !account.IsActive || account.CurrencyCode != loan.CurrencyCode))
-                e["bankAccountId"] = ["Choose one of our active accounts in the finance's currency."];
-            else if (account is not null && string.IsNullOrWhiteSpace(account.ErpAccountCode))
-                e["bankAccountId"] = [$"Bank account {account.AccountRef} has no GL account code. Set it in Treasury."];
             if (e.Count > 0) throw new BusinessValidationException(e);
             var commission = Money.Round(p.CommissionAmount ?? due.CommissionAmount, 2);
             loan.SupplierCommissionAmount = commission;
             loan.SupplierCommissionReason = commission == due.CommissionAmount ? null : p.CommissionReason!.Trim();
-            loan.SupplierPaymentBankAccountId = p.BankAccountId;
             loan.SupplierPaymentReference = p.Reference!.Trim();
             await db.SaveChangesAsync(ct);
+            // where the money comes from (30 Nov 2026): a bank rule override that needs a second user keeps the sources reserved and stops here
+            if (!await funding.SaveAsync(loan, p.Sources, p.OverrideReason, due.PayableAmount - commission, ct))
+            {
+                await tx.CommitAsync(ct);
+                throw new BusinessRuleException("A bank rule needs an override. The sources are saved and hold their limits; another user must approve the "
+                    + "override on this finance, then press Pay the supplier again.");
+            }
         }
         await inbox.CompleteAsync(inboxId, new CompleteInboxItemRequest(action, comment), ct);
         var note = string.Join(" ", new[] { changes.Count > 0 ? $"Changed: {string.Join("; ", changes)}." : null, comment }.OfType<string>());

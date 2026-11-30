@@ -565,13 +565,20 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
         return (businessLines.Count == 0 ? "Funds every business line." : $"Funds {Lines(businessLines)}.", null);
     }
 
-    private async Task<List<TrsDisburseRuleDto>> RulesAsync(
+    /// <summary>
+    /// The bank rules as they apply to one funding: a factoring disbursement (disbursementId) or, at the consumer finance Supplier payment
+    /// step (30 Nov 2026), a finance (loanId). What the funding holds itself is left out.
+    /// </summary>
+    internal async Task<List<TrsDisburseRuleDto>> RulesAsync(
         List<TrsBankRule> rules, Dictionary<long, string> banks, List<TrsCreditFacility> facilities, List<TrsFacilitySublimit> sublimits,
-        List<TrsDisbursePartyDto> parties, int? maxTenor, TrsFundingProfile profile, long disbursementId, CancellationToken cancellationToken)
+        List<TrsDisbursePartyDto> parties, int? maxTenor, TrsFundingProfile profile, long? disbursementId, CancellationToken cancellationToken,
+        long? loanId = null)
     {
         if (rules.Count == 0) return [];
         var subFacility = sublimits.ToDictionary(x => x.SublimitId, x => x.FacilityId);
-        var rows = await db.Set<TrsSublimitMovement>().AsNoTracking().Where(x => x.DisbursementId == null || x.DisbursementId != disbursementId)
+        var rows = await db.Set<TrsSublimitMovement>().AsNoTracking()
+            .Where(x => disbursementId == null || x.DisbursementId == null || x.DisbursementId != disbursementId)
+            .Where(x => loanId == null || x.LoanId == null || x.LoanId != loanId)
             .GroupBy(x => new { x.SublimitId, x.DebtorClientId, x.SellerClientId })
             .Select(g => new { g.Key.SublimitId, g.Key.DebtorClientId, g.Key.SellerClientId, Amount = g.Sum(x => x.OutstandingChange + x.ReservedChange) })
             .ToListAsync(cancellationToken);
@@ -584,13 +591,24 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
 
         // business line, product and client segment rules: what the bank holds of each other disbursement, and what each one is
         var productNames = await db.Set<AdmProduct>().AsNoTracking().ToDictionaryAsync(x => x.ProductCode, x => x.ProductNameEn, cancellationToken);
-        var byDisbursement = rules.Any(x => TrsFundingProfiles.IsDimension(x.SubjectTypeCode))
-            ? await db.Set<TrsSublimitMovement>().AsNoTracking().Where(x => x.DisbursementId != null && x.DisbursementId != disbursementId)
+        var dimensions = rules.Any(x => TrsFundingProfiles.IsDimension(x.SubjectTypeCode));
+        var byDisbursement = dimensions
+            ? await db.Set<TrsSublimitMovement>().AsNoTracking().Where(x => x.DisbursementId != null && (disbursementId == null || x.DisbursementId != disbursementId))
                 .GroupBy(x => new { x.SublimitId, x.DisbursementId })
                 .Select(g => new { g.Key.SublimitId, DisbursementId = g.Key.DisbursementId!.Value, Amount = g.Sum(x => x.OutstandingChange + x.ReservedChange) })
                 .ToListAsync(cancellationToken)
             : [];
         var profiles = await TrsFundingProfiles.LoadAsync(db, byDisbursement.Select(x => x.DisbursementId), cancellationToken);
+        // the consumer finances the banks fund (30 Nov 2026): their business line, product and segment come from the finance
+        var byLoan = dimensions
+            ? await db.Set<TrsSublimitMovement>().AsNoTracking().Where(x => x.LoanId != null && (loanId == null || x.LoanId != loanId))
+                .GroupBy(x => new { x.SublimitId, x.LoanId })
+                .Select(g => new { g.Key.SublimitId, LoanId = g.Key.LoanId!.Value, Amount = g.Sum(x => x.OutstandingChange + x.ReservedChange) })
+                .ToListAsync(cancellationToken)
+            : [];
+        var loanProfiles = await TrsFundingProfiles.LoadLoansAsync(db, byLoan.Select(x => x.LoanId), cancellationToken);
+        var heldBy = byDisbursement.Select(x => (x.SublimitId, Profile: profiles.GetValueOrDefault(x.DisbursementId), x.Amount))
+            .Concat(byLoan.Select(x => (x.SublimitId, Profile: loanProfiles.GetValueOrDefault(x.LoanId), x.Amount))).ToList();
 
         var result = new List<TrsDisburseRuleDto>();
         foreach (var r in rules)
@@ -624,8 +642,8 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
             if (dimension)
             {
                 // the whole disbursement is the one business line, product or segment: weight 1 when it is the rule's, else not covered
-                var held = byDisbursement.Where(x => subFacility.TryGetValue(x.SublimitId, out var fid) && inScope.Contains(fid)
-                    && profiles.TryGetValue(x.DisbursementId, out var p) && p.Member(r.SubjectTypeCode) == r.SubjectValue).Sum(x => x.Amount);
+                var held = heldBy.Where(x => subFacility.TryGetValue(x.SublimitId, out var fid) && inScope.Contains(fid)
+                    && x.Profile is { } p && p.Member(r.SubjectTypeCode) == r.SubjectValue).Sum(x => x.Amount);
                 subjects = r.SubjectValue is not null && mine == r.SubjectValue ? [(r.SubjectValue, Who(), 1m, held)] : [];
             }
             var notThis = !dimension ? null

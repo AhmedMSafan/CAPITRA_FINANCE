@@ -1,4 +1,5 @@
 import type { LoanScenarioWorkspaceRequest } from '@/modules/tls/api/loanScenarios.api'
+import type { TrsDisburseParty, TrsDisburseRule, TrsDisburseSource } from '@/modules/trs/api/trsDisburse.api'
 import { http } from '@/shared/api/http'
 
 export type LoanOption = { id: number; code: string; name: string; licenceCode?: string | null }
@@ -44,6 +45,8 @@ export type CfStep = {
   claimAtCredit: boolean
   /** A completed step opened view only (28 Nov 2026), with the GL tran sets it posted. */
   viewOnly: boolean
+  /** Supplier payment: the source of funds (own capital or bank lines) with the bank rules. */
+  funding?: CfFunding | null
   glTranSetIds: string[] | null
 }
 type Opt = { value: string; label: string }
@@ -151,7 +154,25 @@ export type CfRuleUse = {
 }
 export type CfRulePage = { stepCode: string; stepName: string; role: string | null; note: string; rules: CfRuleUse[] }
 export type CfRules = { productCode: string | null; productName: string | null; pages: CfRulePage[] }
-export type CfSupplierPayment = { bankAccountId: number | null; reference: string | null; commissionAmount: number | null; commissionReason: string | null }
+export type CfSupplierPayment = {
+  bankAccountId: number | null; reference: string | null; commissionAmount: number | null; commissionReason: string | null
+  /** Where the money comes from (30 Nov 2026): own capital (sublimitId null) or bank sublimits. */
+  sources?: { sublimitId: number | null; amount: number }[]; overrideReason?: string | null
+}
+
+/** A saved line of a supplier payment's source of funds. */
+export type CfFundingLine = {
+  sourceKey: string; sourceTypeCode: 'OWN_FUNDS' | 'BANK'; bankName: string | null; facilityRef: string | null; trancheName: string | null
+  sublimitName: string | null; amount: number; statusCode: string; isOverrideRequired: boolean; accountRef: string | null; accountNo: string | null
+  accountBankName: string | null; glTranSetId: string | null; problem: string | null
+}
+
+/** The source of funds of a consumer finance's supplier payment (30 Nov 2026): own capital and bank lines, as factoring's Treasury Disburse. */
+export type CfFunding = {
+  currencyCode: string; businessLine: string; parties: TrsDisburseParty[]; sources: TrsDisburseSource[]; rules: TrsDisburseRule[]
+  lines: CfFundingLine[]; status: 'NONE' | 'RESERVED' | 'EXECUTED'; overrideReason: string | null; overrideRequestedBy: string | null
+  overrideApprovedBy: string | null; canApproveOverride: boolean; approveBlockedReason: string | null; suggestOrder: string
+}
 
 /** A finance's document (e.g. the signed delivery note). */
 export type LoanDocument = {
@@ -213,6 +234,8 @@ export const loansApi = {
     return http.get<CfStep | null>(`${API}/${id}/cf-step${qs ? `?${qs}` : ''}`)
   },
   /** decision: at Credit approval, Credit's decision on the charges and the rate margin. */
+  cfFunding: (id: number) => http.get<CfFunding>(`${API}/${id}/cf-funding`),
+  approveCfFundingOverride: (id: number) => http.post<CfFunding>(`${API}/${id}/cf-funding/approve-override`),
   completeCfStep: (id: number, inboxId: number, action: 'ACCEPT' | 'REJECT', comment: string | null, decision?: CfCreditDecision, delivery?: CfDelivery,
     supplierPayment?: CfSupplierPayment) =>
     http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/complete`, { action, comment, ...decision, delivery: delivery ?? null, supplierPayment: supplierPayment ?? null }),

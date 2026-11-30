@@ -360,3 +360,46 @@ public class LndCfClaimPayment : AuditableEntity
 
     public string? GlTranSetId { get; set; }
 }
+
+/// <summary>
+/// LND_CF_FUNDINGS (Ahmed, 30 Nov 2026): where the money paid to the supplier came from, chosen at the Supplier payment step as in
+/// factoring's Treasury Disburse: own capital (no sublimit) or a bank sublimit, one line per source. A line is RESERVED while a bank rule
+/// override waits for a second user, EXECUTED when the supplier is paid (the drawdown and the payment posted), RELEASED when changed.
+/// </summary>
+public class LndCfFunding : AuditableEntity
+{
+    public long FundingId { get; set; }
+
+    public long LoanId { get; set; }
+
+    /// <summary>One of: OWN_FUNDS, BANK.</summary>
+    public string SourceTypeCode { get; set; } = "OWN_FUNDS";
+
+    public long? SublimitId { get; set; }
+
+    public long? FacilityId { get; set; }
+
+    public long? BankId { get; set; }
+
+    public decimal FundedAmount { get; set; }
+
+    /// <summary>One of: RESERVED, EXECUTED, RELEASED.</summary>
+    public string StatusCode { get; set; } = "RESERVED";
+
+    public bool IsOverrideRequired { get; set; }
+
+    public string? OverrideReason { get; set; }
+
+    public string? OverrideApprovedBy { get; set; }
+
+    public DateTime? OverrideApprovedAt { get; set; }
+
+    /// <summary>Our account the supplier was paid from: our account at that bank for a bank line, the main operating account for own capital.</summary>
+    public long? PaidFromAccountId { get; set; }
+
+    public string? ExecutedBy { get; set; }
+
+    public DateTime? ExecutedAt { get; set; }
+
+    public string? GlTranSetId { get; set; }
+}

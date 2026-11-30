@@ -104,6 +104,7 @@ public sealed class TrsSublimitMovementConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(x => x.DisbursementId);
         // no foreign key: resetting the portfolios truncates the fundings with the disbursements, and must not cascade into the opening balances
         builder.HasIndex(x => x.FundingId);
+        builder.HasIndex(x => x.LoanId);
         builder.HasIndex(x => x.DebtorClientId);
         builder.HasIndex(x => x.SellerClientId);
 
