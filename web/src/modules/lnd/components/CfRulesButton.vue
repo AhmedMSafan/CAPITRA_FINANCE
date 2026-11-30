@@ -26,7 +26,7 @@
               <tr v-for="(l, i) in r.lines" :key="i">
                 <td>{{ l.journalNo }}</td><td>{{ l.debitCredit === 'D' ? tr('Dr') : tr('Cr') }}</td><td>{{ l.account }}</td>
                 <td>{{ l.amountCode }}<template v-if="l.chargeCode"> · {{ l.chargeCode }}</template></td>
-                <td class="fx-r">{{ l.amount === null ? '—' : money(l.amount) }}</td>
+                <td class="fx-r">{{ l.amount === null ? '—' : l.amount === 0 && l.note ? tr(l.note) : money(l.amount) }}</td>
               </tr>
             </tbody>
           </table>
@@ -49,7 +49,7 @@ import { loansApi, type CfRules } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number | null; step: string | null; title?: string
   /** Credit's choices still on the screen (not saved until Approve). */
-  choices?: { charges: { code: string; timing: string; amount: number }[]; down: number | null } | null }>()
+  choices?: { charges: { code: string; timing: string; amount: number }[]; down: number | null; bank?: number | null; commission?: number | null } | null }>()
 const shown = ref(false)
 const loading = ref(false)
 const data = ref<CfRules | null>(null)
