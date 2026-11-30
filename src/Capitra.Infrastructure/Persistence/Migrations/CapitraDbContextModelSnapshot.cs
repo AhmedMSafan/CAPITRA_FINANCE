@@ -28235,6 +28235,120 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("LND_CF_CLAIM_PAYMENTS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndCfFunding", b =>
+                {
+                    b.Property<long>("FundingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("FUNDING_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("FundingId"));
+
+                    b.Property<long?>("BankId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("BANK_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("EXECUTED_AT");
+
+                    b.Property<string>("ExecutedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("EXECUTED_BY");
+
+                    b.Property<long?>("FacilityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FACILITY_ID");
+
+                    b.Property<decimal>("FundedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("FUNDED_AMOUNT");
+
+                    b.Property<string>("GlTranSetId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("GL_TRAN_SET_ID");
+
+                    b.Property<bool>("IsOverrideRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_OVERRIDE_REQUIRED");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<DateTime?>("OverrideApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("OVERRIDE_APPROVED_AT");
+
+                    b.Property<string>("OverrideApprovedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("OVERRIDE_APPROVED_BY");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("OVERRIDE_REASON");
+
+                    b.Property<long?>("PaidFromAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PAID_FROM_ACCOUNT_ID");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("SourceTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("SOURCE_TYPE_CODE");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("STATUS_CODE");
+
+                    b.Property<long?>("SublimitId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SUBLIMIT_ID");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("FundingId")
+                        .HasName("PK_LND_CF_FUNDINGS");
+
+                    b.HasIndex("LoanId", "StatusCode")
+                        .HasDatabaseName("IX_LND_CF_FUNDINGS_LOAN_ID_STATUS_CODE");
+
+                    b.HasIndex("SublimitId")
+                        .HasDatabaseName("IX_LND_CF_FUNDINGS_SUBLIMIT_ID");
+
+                    b.ToTable("LND_CF_FUNDINGS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndDisbursement", b =>
                 {
                     b.Property<long>("DisbursementId")
@@ -43502,6 +43616,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("FUNDING_ID");
 
+                    b.Property<long?>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
                     b.Property<DateOnly>("MovementDate")
                         .HasColumnType("date")
                         .HasColumnName("MOVEMENT_DATE");
@@ -43560,6 +43678,9 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FundingId")
                         .HasDatabaseName("IX_TRS_SUBLIMIT_MOVEMENTS_FUNDING_ID");
+
+                    b.HasIndex("LoanId")
+                        .HasDatabaseName("IX_TRS_SUBLIMIT_MOVEMENTS_LOAN_ID");
 
                     b.HasIndex("SellerClientId")
                         .HasDatabaseName("IX_TRS_SUBLIMIT_MOVEMENTS_SELLER_CLIENT_ID");
@@ -49257,6 +49378,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_LND_CF_CLAIM_PAYMENTS_LND_LOANS");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndCfFunding", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Lnd.LndLoan", null)
+                        .WithMany()
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_LND_CF_FUNDINGS_LND_LOANS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndDisbursement", b =>

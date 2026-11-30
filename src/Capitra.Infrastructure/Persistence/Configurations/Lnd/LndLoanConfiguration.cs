@@ -147,3 +147,26 @@ public sealed class LndCfClaimPaymentConfiguration : IEntityTypeConfiguration<Ln
         builder.ConfigureAudit();
     }
 }
+
+public sealed class LndCfFundingConfiguration : IEntityTypeConfiguration<LndCfFunding>
+{
+    public void Configure(EntityTypeBuilder<LndCfFunding> builder)
+    {
+        builder.ToTable("LND_CF_FUNDINGS");
+        builder.HasKey(x => x.FundingId);
+        builder.HasIndex(x => new { x.LoanId, x.StatusCode });
+        builder.HasIndex(x => x.SublimitId);
+
+        builder.Property(x => x.FundingId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.SourceTypeCode).HasMaxLength(20);
+        builder.Property(x => x.FundedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.StatusCode).HasMaxLength(20);
+        builder.Property(x => x.OverrideReason).HasMaxLength(500);
+        builder.Property(x => x.OverrideApprovedBy).HasMaxLength(100);
+        builder.Property(x => x.ExecutedBy).HasMaxLength(100);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(50);
+
+        builder.HasOne<LndLoan>().WithMany().HasForeignKey(x => x.LoanId).OnDelete(DeleteBehavior.Restrict);
+        builder.ConfigureAudit();
+    }
+}

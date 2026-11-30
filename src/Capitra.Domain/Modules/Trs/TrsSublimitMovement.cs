@@ -30,6 +30,9 @@ public class TrsSublimitMovement : AuditableEntity
     /// <summary>The Treasury Disburse line (TRS_DISBURSEMENT_FUNDINGS) that made the movement.</summary>
     public long? FundingId { get; set; }
 
+    /// <summary>The consumer finance or microfinance this money funds (LND_LOANS), drawn at its Supplier payment step (30 Nov 2026).</summary>
+    public long? LoanId { get; set; }
+
     public long? DebtorClientId { get; set; }
 
     public long? SellerClientId { get; set; }
