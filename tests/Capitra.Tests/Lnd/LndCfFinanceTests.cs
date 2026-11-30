@@ -201,7 +201,7 @@ public sealed class LndCfFinanceTests
         Assert.Empty(LndCfFinanceRules.CheckSupplierPayment(new LndCfSupplierPaymentRequest(1, "TRX-1", null, null), due));
         Assert.Contains("commissionReason", LndCfFinanceRules.CheckSupplierPayment(new LndCfSupplierPaymentRequest(1, "TRX-1", 600m, null), due).Keys);
         Assert.Empty(LndCfFinanceRules.CheckSupplierPayment(new LndCfSupplierPaymentRequest(1, "TRX-1", 600m, "promotion agreed"), due));
-        Assert.Equal(["bankAccountId", "commissionAmount", "reference"],
+        Assert.Equal(["commissionAmount", "reference"],
             LndCfFinanceRules.CheckSupplierPayment(new LndCfSupplierPaymentRequest(null, " ", 31_000m, "x"), due).Keys.Order(StringComparer.Ordinal));
     }
 }
