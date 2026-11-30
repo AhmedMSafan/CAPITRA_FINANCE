@@ -32,7 +32,7 @@ public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService 
     [HttpGet("cf-rules")]
     [HasPermission(Permissions.Lnd.LoanView)]
     public Task<LndCfRulesDto> CfRules([FromQuery] long? loanId, [FromQuery] string? step, [FromQuery] string? charges, [FromQuery] decimal? down,
-        CancellationToken cancellationToken)
+        [FromQuery] decimal? bank, [FromQuery] decimal? commission, CancellationToken cancellationToken)
     {
         // Credit's choices still on the screen: CODE:TIMING:AMOUNT, comma separated
         Dictionary<string, string>? timings = null;
@@ -45,7 +45,7 @@ public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService 
             if (p.Length > 2 && decimal.TryParse(p[2], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var a))
                 (amounts ??= [])[p[0]] = a;
         }
-        return cfRules.GetAsync(loanId, step, cancellationToken, timings, amounts, down);
+        return cfRules.GetAsync(loanId, step, cancellationToken, timings, amounts, down, bank, commission);
     }
 
     [HttpGet("goods-categories")]

@@ -15,7 +15,9 @@ namespace Capitra.Application.Modules.Lnd;
 public sealed record LndCfRuleChargeDto(string ChargeCode, string ChargeName, string Calculation, string DefaultTiming, string Income, string? OnThisFinance);
 
 /// <summary>One GL line of a rule: journal, debit or credit, account, amount code and the amount it gives on this finance (null before there is one).</summary>
-public sealed record LndCfRuleLineDto(int JournalNo, string DebitCredit, string Account, string AmountCode, string? ChargeCode, decimal? Amount);
+/// <summary>Note: why a line gives 0 here (e.g. the bank drawdown posts only for the part paid from a bank line).</summary>
+public sealed record LndCfRuleLineDto(int JournalNo, string DebitCredit, string Account, string AmountCode, string? ChargeCode, decimal? Amount,
+    string? Note = null);
 
 /// <summary>A rule a button of the page posts: how it is linked, its journal category, charges and GL lines; Problem when it cannot be read.</summary>
 public sealed record LndCfRuleUseDto(string Button, string RuleCode, string? RuleName, string LinkedBy, string? CategoryCode,
@@ -56,7 +58,7 @@ public sealed class LndCfRulesService(ICapitraDbContext db, AdmProductEventRuleS
     /// payment; the page then shows what Approve would post (a charge added to the schedule posts nothing here, at Delivery instead).
     /// </remarks>
     public async Task<LndCfRulesDto> GetAsync(long? loanId, string? step, CancellationToken ct, IReadOnlyDictionary<string, string>? timings = null,
-        IReadOnlyDictionary<string, decimal>? amounts = null, decimal? down = null)
+        IReadOnlyDictionary<string, decimal>? amounts = null, decimal? down = null, decimal? bank = null, decimal? commission = null)
     {
         var today = LndLoanService.CairoToday(clock);
         LndLoan? loan = null;
@@ -82,7 +84,10 @@ public sealed class LndCfRulesService(ICapitraDbContext db, AdmProductEventRuleS
                     LoanId = loan.LoanId, ChargeCode = c.ChargeCode, ChargeName = c.ChargeName, ChargeAmount = c.Amount, TaxAmount = c.TaxAmount, TimingCode = c.TimingCode,
                 })];
         }
-        var lineAmounts = loan is null ? null : Amounts(loan, saved);
+        // Supplier payment (30 Nov 2026): the part paid from bank lines, as on the screen, else as saved
+        var bankPart = bank ?? (loan is null ? 0 : await db.Set<LndCfFunding>().AsNoTracking()
+            .Where(x => x.LoanId == loan.LoanId && x.SourceTypeCode == "BANK" && (x.StatusCode == "RESERVED" || x.StatusCode == "EXECUTED")).SumAsync(x => x.FundedAmount, ct));
+        var lineAmounts = loan is null ? null : Amounts(loan, saved, bankPart, commission);
         var pages = new List<LndCfRulePageDto>();
         // finances that started before 27 Nov 2026 create the claim at Charges and claim; new ones when Credit approves
         var hasCharges = xml is not null && BpmnModel.StepByCode(xml, LndCfFinanceRules.Charges) is not null;
@@ -142,8 +147,10 @@ public sealed class LndCfRulesService(ICapitraDbContext db, AdmProductEventRuleS
                     + (s.TimingCode == LndCfCharges.Financed ? " · posts at Delivery as part of the finance" : ""));
         }).ToList();
         var lines = plan.Lines.OrderBy(l => l.JournalNo).ThenBy(l => l.LineNo).Select(l => new LndCfRuleLineDto(l.JournalNo, l.DebitCreditCode,
-            l.FromBankAccount ? "Bank account chosen" : l.AccountCode is { } a ? $"{a} {names.GetValueOrDefault(a)}".Trim() : "—",
-            l.AmountCode, l.ChargeCode, amounts?.Invoke(l.AmountCode, l.ChargeCode))).ToList();
+            l.FromBankAccount ? (l.AmountCode is "BANK_DRAWDOWN" or "NET_PAYMENT_AMOUNT" ? "Account of each source of funds" : "Bank account chosen")
+                : l.AccountCode is { } a ? $"{a} {names.GetValueOrDefault(a)}".Trim() : "—",
+            l.AmountCode, l.ChargeCode, amounts?.Invoke(l.AmountCode, l.ChargeCode),
+            l.AmountCode == "BANK_DRAWDOWN" ? "Only for the part paid from a bank line" : null)).ToList();
         // on a finance, a rule whose lines all give 0 posts nothing here: say why (Ahmed, 27 Nov 2026)
         string? notApplied = null;
         if (amounts is not null && lines.Count > 0 && lines.All(l => (l.Amount ?? 0) == 0))
@@ -156,12 +163,12 @@ public sealed class LndCfRulesService(ICapitraDbContext db, AdmProductEventRuleS
     }
 
     /// <summary>The amount each amount code gives on this finance, as the steps post them (a charge line: that charge, when it is upfront).</summary>
-    private static Func<string, string?, decimal?> Amounts(LndLoan l, List<LndLoanCharge> saved)
+    private static Func<string, string?, decimal?> Amounts(LndLoan l, List<LndLoanCharge> saved, decimal bank = 0, decimal? commissionOnScreen = null)
     {
         var (charges, down) = LndCfFinanceRules.ClaimAmounts(saved, l.DownPaymentCollectorCode, l.DownPaymentAmount);
         var booking = LndCfFinanceRules.BookingAmounts(l);
         var due = LndCfFinanceRules.SupplierDue(l);
-        var commission = l.SupplierCommissionAmount ?? due.CommissionAmount;
+        var commission = commissionOnScreen ?? l.SupplierCommissionAmount ?? due.CommissionAmount;
         return (code, chargeCode) =>
         {
             if (chargeCode is not null)
@@ -174,6 +181,7 @@ public sealed class LndCfRulesService(ICapitraDbContext db, AdmProductEventRuleS
                 "PAYABLE_AMOUNT" => due.PayableAmount,
                 "COMMISSION_AMOUNT" => commission,
                 "NET_PAYMENT_AMOUNT" => due.PayableAmount - commission,
+                "BANK_DRAWDOWN" => bank,
                 _ => booking.GetValueOrDefault(code),
             };
         };

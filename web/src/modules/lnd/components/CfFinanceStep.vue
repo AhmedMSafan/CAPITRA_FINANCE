@@ -277,7 +277,8 @@
         </tbody></table>
       </div>
       <div class="cfl-key">
-        <h3>{{ tr('On accept') }}<CfRulesButton :loan-id="loan.loanId" :step="step.stepCode" :title="`${loan.loanNumber} · ${tr(step.stepName)}`" :choices="rulesChoices" /></h3>
+        <h3>{{ tr('On accept') }}<CfRulesButton :loan-id="loan.loanId" :step="step.stepCode" :title="`${loan.loanNumber} · ${tr(step.stepName)}`"
+          :choices="view ? null : { charges: [], down: null, bank: fundSplit.bank, commission: commissionNow }" /></h3>
         <div class="cfl-tiles">
           <div class="cfl-tile"><small>{{ tr('Owed to the supplier') }} ({{ tr('Dr') }})</small><b>{{ money(step.supplierDue.payableAmount) }}</b></div>
           <div class="cfl-tile"><small>{{ tr('Commission income') }} ({{ tr('Cr') }})</small><b>{{ money(commissionNow) }}</b></div>
@@ -289,7 +290,7 @@
     </div>
     <CfFundingSources v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT' && step.funding && step.supplierDue && (step.isMine || view)" ref="fundingRef"
                       :loan-id="loan.loanId" :funding="step.funding" :net="step.supplierDue.payableAmount - commissionNow" :view="view"
-                      :error="fe.sources?.[0] ?? fe.overrideReason?.[0] ?? null" @changed="load" />
+                      :error="fe.sources?.[0] ?? fe.overrideReason?.[0] ?? null" @changed="load" @split="(o, b) => { fundSplit.own = o; fundSplit.bank = b }" />
 
     <div v-if="step.isMine" class="cfs-actions">
       <input v-model="comment" class="fx-search cfs-comment" maxlength="2000" :placeholder="tr('Comment (required to reject)')" :aria-label="tr('Comment')">
@@ -393,6 +394,8 @@ const deciding = computed(() => step.value?.stepCode === 'CF_CREDIT' && (step.va
 /** A completed step opened view only. */
 const view = computed(() => !!step.value?.viewOnly)
 const fundingRef = ref<InstanceType<typeof CfFundingSources> | null>(null)
+// the split chosen on the screen (own capital / bank lines), for the Rules and GL popup
+const fundSplit = reactive({ own: 0, bank: 0 })
 const timing = (c: CfCharge) => timings.value[c.chargeCode] ?? c.timingCode
 /** The amount Credit typed (an empty box counts as the rule's amount); the tax follows it. */
 const amountOf = (c: CfCharge) => {

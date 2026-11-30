@@ -150,7 +150,7 @@ export type CfRuleUse = {
   /** Why the rule posts nothing on this finance (null when it does). */
   notApplied: string | null
   charges: { chargeCode: string; chargeName: string; calculation: string; defaultTiming: string; income: string; onThisFinance: string | null }[]
-  lines: { journalNo: number; debitCredit: string; account: string; amountCode: string; chargeCode: string | null; amount: number | null }[]
+  lines: { journalNo: number; debitCredit: string; account: string; amountCode: string; chargeCode: string | null; amount: number | null; note?: string | null }[]
 }
 export type CfRulePage = { stepCode: string; stepName: string; role: string | null; note: string; rules: CfRuleUse[] }
 export type CfRules = { productCode: string | null; productName: string | null; pages: CfRulePage[] }
@@ -241,13 +241,16 @@ export const loansApi = {
     http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/complete`, { action, comment, ...decision, delivery: delivery ?? null, supplierPayment: supplierPayment ?? null }),
   /** Rules and GL of New Finance (no loanId: all pages) or of a step of a finance. */
   /** choices: Credit's charges still on the screen (code, timing, amount) and down payment, so the popup shows what Approve would post. */
-  cfRules: (loanId: number | null, step: string | null, choices?: { charges: { code: string; timing: string; amount: number }[]; down: number | null } | null) => {
+  cfRules: (loanId: number | null, step: string | null, choices?: { charges: { code: string; timing: string; amount: number }[]; down: number | null; bank?: number | null; commission?: number | null } | null) => {
     const q = new URLSearchParams()
     if (loanId) q.set('loanId', String(loanId))
     if (step) q.set('step', step)
     if (choices) {
       q.set('charges', choices.charges.map((c) => `${c.code}:${c.timing}:${c.amount}`).join(','))
       if (choices.down !== null) q.set('down', String(choices.down))
+      // Supplier payment: the part paid from bank lines and the commission on the screen
+      if (choices.bank !== undefined && choices.bank !== null) q.set('bank', String(choices.bank))
+      if (choices.commission !== undefined && choices.commission !== null) q.set('commission', String(choices.commission))
     }
     const qs = q.toString()
     return http.get<CfRules>(`${API}/cf-rules${qs ? `?${qs}` : ''}`)
