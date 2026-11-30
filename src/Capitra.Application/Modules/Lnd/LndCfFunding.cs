@@ -5,7 +5,7 @@ using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Apex;
-using Capitra.Application.Modules.Gl;
+using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Trs;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
