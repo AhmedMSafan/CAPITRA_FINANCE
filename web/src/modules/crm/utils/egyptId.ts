@@ -112,7 +112,7 @@ export function readEgyptIdBack(text: string): EgyptIdBackReading {
   return { occupation, gender, religion, maritalStatus, expiryDate: dates.length ? dates[dates.length - 1]! : null, text }
 }
 
-type TesseractWorker = { recognize: (image: File | string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> }
+type TesseractWorker = { recognize: (image: Blob | string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> }
 type TesseractLib = { createWorker: (langs: string) => Promise<TesseractWorker> }
 const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
 let loading: Promise<TesseractLib> | null = null
