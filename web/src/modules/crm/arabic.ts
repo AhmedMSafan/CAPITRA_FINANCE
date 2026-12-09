@@ -358,5 +358,15 @@ export const CRM_AR: Record<string, string> = {
   'Matrouh': 'مطروح',
   'North Sinai': 'شمال سيناء',
   'South Sinai': 'جنوب سيناء',
-  'Reading the card took too long. Try a smaller, sharper photo, or enter the details by hand.': 'استغرقت قراءة البطاقة وقتًا طويلًا. جرّب صورة أصغر وأوضح، أو أدخل البيانات يدويًا.'
+  'Reading the card took too long. Try a smaller, sharper photo, or enter the details by hand.': 'استغرقت قراءة البطاقة وقتًا طويلًا. جرّب صورة أصغر وأوضح، أو أدخل البيانات يدويًا.',
+  'Reading... up to a minute': 'جارٍ القراءة... حتى دقيقة',
+  'Green "from card" fields were read clearly. Orange "please check" fields may be wrong: compare them with the card.': 'الحقول الخضراء "من البطاقة" قُرئت بوضوح. الحقول البرتقالية "يرجى المراجعة" قد تكون خاطئة: قارنها بالبطاقة.',
+  'please check': 'يرجى المراجعة',
+  'I checked the values read from the card against the card.': 'راجعت القيم المقروءة مع البطاقة.',
+  'Tick "I checked the values read from the card" after comparing them with the card.': 'ضع علامة على "راجعت القيم المقروءة مع البطاقة" بعد مقارنتها بالبطاقة.',
+  'The photo could not be read. Load a JPG or PNG photo of the card.': 'تعذرت قراءة الصورة. حمّل صورة JPG أو PNG للبطاقة.',
+  'The ID card reader could not read the photo.': 'لم يتمكن قارئ البطاقات من قراءة الصورة.',
+  'The ID card reader is not running. Ask IT to start it (tools/id-ocr), or enter the details by hand.': 'قارئ البطاقات لا يعمل. اطلب من الدعم الفني تشغيله (tools/id-ocr)، أو أدخل البيانات يدويًا.',
+  'Choose the front or the back of the ID.': 'اختر وجه البطاقة أو ظهرها.',
+  'The photo is empty or larger than 10 MB.': 'الصورة فارغة أو أكبر من 10 ميجابايت.'
 }
