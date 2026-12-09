@@ -91,7 +91,8 @@ public sealed record LndLoanStatusChangeDto(string? Reason, int? RowVersion);
 /// change writes LND_LOAN_STATUS_HIST. Disbursement, GL, receipts and end of day come in the next steps.
 /// </summary>
 public sealed class LndLoanService(
-    ICapitraDbContext db, ICurrentUser currentUser, IClock clock, WfeRuntime runtime, IScrUserProfiles profiles, ILndParameters parameters)
+    ICapitraDbContext db, ICurrentUser currentUser, IClock clock, WfeRuntime runtime, IScrUserProfiles profiles, ILndParameters parameters,
+    LndCfEligibilityCheck eligibility)
 {
     public static class Statuses
     {
@@ -235,6 +236,8 @@ public sealed class LndLoanService(
         // its charges are decided at Credit approval and its schedule is built at Schedule and contract: the instalment, interest and
         // maturity saved now are indicative only
         var workflow = t.Supplier is not null;
+        // who may take a consumer finance: active, of age for the whole term, nothing overdue with us (9 Dec 2026)
+        if (workflow) await eligibility.CheckAsync(dto.ClientId!.Value, Today, lines[^1].DueDate, cancellationToken);
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var loan = new LndLoan
         {
