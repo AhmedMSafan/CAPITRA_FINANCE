@@ -111,9 +111,11 @@ public sealed class LndCfControls(ICapitraDbContext db, IClock clock, CrmCustome
     public Task<string?> ReferenceUsedOnAsync(long loanId, string reference, CancellationToken ct)
     {
         var r = reference.Trim().ToUpper();
+#pragma warning disable CA1862 // translated to SQL UPPER() by EF; StringComparison is not
         return db.Set<LndLoan>().AsNoTracking()
             .Where(x => x.LoanId != loanId && x.SupplierPaidAt != null && x.SupplierPaymentReference != null && x.SupplierPaymentReference.ToUpper() == r)
             .Select(x => x.LoanNumber).FirstOrDefaultAsync(ct);
+#pragma warning restore CA1862
     }
 
     /// <summary>Segregation of duties on Credit approval and Supplier payment, when the setting is on.</summary>
