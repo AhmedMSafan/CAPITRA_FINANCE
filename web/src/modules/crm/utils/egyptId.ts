@@ -112,8 +112,9 @@ export function readEgyptIdBack(text: string): EgyptIdBackReading {
   return { occupation, gender, religion, maritalStatus, expiryDate: dates.length ? dates[dates.length - 1]! : null, text }
 }
 
-type TesseractWorker = { recognize: (image: Blob | string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> }
-type TesseractLib = { createWorker: (langs: string) => Promise<TesseractWorker> }
+type OcrImage = Blob | string | HTMLCanvasElement
+type TesseractWorker = { recognize: (image: OcrImage) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> }
+type TesseractLib = { createWorker: (langs: string, oem?: number, options?: { errorHandler?: (e: unknown) => void }) => Promise<TesseractWorker> }
 const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
 let loading: Promise<TesseractLib> | null = null
 
@@ -135,23 +136,88 @@ function tesseract(): Promise<TesseractLib> {
   return loading
 }
 
+// one worker is kept for the page, so the Arabic and English language files load once
+let worker: Promise<TesseractWorker> | null = null
+function getWorker(): Promise<TesseractWorker> {
+  worker ??= tesseract().then((lib) => lib.createWorker('ara+eng', 1, { errorHandler: () => resetWorker() })).catch((e: unknown) => {
+    worker = null
+    throw e
+  })
+  return worker
+}
+function resetWorker() {
+  const w = worker
+  worker = null
+  void w?.then((x) => x.terminate()).catch(() => undefined)
+}
+
+/** Stops waiting after the given seconds: a stuck read ends with a message instead of reading forever. */
+function within<T>(p: Promise<T>, seconds: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => {
+      resetWorker()
+      reject(new Error('Reading the card took too long. Try a smaller, sharper photo, or enter the details by hand.'))
+    }, seconds * 1000)
+    p.then((v) => { clearTimeout(t); resolve(v) }, (e: unknown) => { clearTimeout(t); reject(e) })
+  })
+}
+
+/**
+ * The photo made ready for reading: at most 1600 px on its longest side (phone photos are far bigger and read slowly),
+ * grey with more contrast, and turned by the given angle (a card photographed sideways is read turned).
+ */
+async function prepare(file: Blob, turn: 0 | 90 | 180 | 270): Promise<HTMLCanvasElement> {
+  const img = await createImageBitmap(file)
+  const scale = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const w = Math.round(img.width * scale)
+  const h = Math.round(img.height * scale)
+  const side = turn === 90 || turn === 270
+  const c = document.createElement('canvas')
+  c.width = side ? h : w
+  c.height = side ? w : h
+  const g = c.getContext('2d')!
+  g.filter = 'grayscale(1) contrast(1.4)'
+  g.translate(c.width / 2, c.height / 2)
+  g.rotate((turn * Math.PI) / 180)
+  g.drawImage(img, -w / 2, -h / 2, w, h)
+  img.close()
+  return c
+}
+
+/** The angles to try: a card is wider than tall, so a photo taller than wide is tried turned first. */
+async function turns(file: Blob): Promise<(0 | 90 | 180 | 270)[]> {
+  const img = await createImageBitmap(file)
+  const tall = img.height > img.width
+  img.close()
+  return tall ? [90, 270, 0, 180] : [0, 180, 90, 270]
+}
+
 /** The OCR text of a photo, read in the browser. */
-export async function ocrText(file: Blob): Promise<string> {
-  const lib = await tesseract()
-  const worker = await lib.createWorker('ara+eng')
-  try {
-    return (await worker.recognize(file)).data.text
-  } finally {
-    await worker.terminate()
-  }
+export async function ocrText(file: Blob, turn: 0 | 90 | 180 | 270 = 0): Promise<string> {
+  const w = await within(getWorker(), 90)
+  return (await within(w.recognize(await prepare(file, turn)), 60)).data.text
 }
 
-/** Reads a photo of the card's front in the browser. */
+/** Reads a photo of the card's front in the browser, turning it until the national ID is found. */
 export async function ocrEgyptId(file: Blob): Promise<EgyptIdReading> {
-  return readEgyptId(await ocrText(file))
+  let best: EgyptIdReading | null = null
+  const score = (r: EgyptIdReading) => (r.nationalId ? 4 : 0) + (r.nameAr ? 2 : 0) + (r.address ? 1 : 0)
+  for (const t of await turns(file)) {
+    const r = readEgyptId(await ocrText(file, t))
+    if (!best || score(r) > score(best)) best = r
+    if (r.nationalId) break
+  }
+  return best!
 }
 
-/** Reads a photo of the card's back in the browser. */
+/** Reads a photo of the card's back in the browser, turning it until its words are found. */
 export async function ocrEgyptIdBack(file: Blob): Promise<EgyptIdBackReading> {
-  return readEgyptIdBack(await ocrText(file))
+  let best: EgyptIdBackReading | null = null
+  const score = (r: EgyptIdBackReading) => [r.gender, r.religion, r.maritalStatus, r.expiryDate, r.occupation].filter(Boolean).length
+  for (const t of await turns(file)) {
+    const r = readEgyptIdBack(await ocrText(file, t))
+    if (!best || score(r) > score(best)) best = r
+    if (score(r) >= 3) break
+  }
+  return best!
 }
