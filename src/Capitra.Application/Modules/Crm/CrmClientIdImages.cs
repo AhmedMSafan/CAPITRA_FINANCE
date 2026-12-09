@@ -10,7 +10,7 @@ public sealed record CrmClientIdImageDto(string SideCode, string FileName, strin
 
 /// <summary>
 /// The photos of an individual customer's national ID card (Ahmed, 9 Dec 2026), one front and one back; a new photo of a side replaces
-/// the old one. The page reads the name and the ID number from the front (OCR in the browser) for the user to confirm.
+/// the old one. The page reads both sides with the ID card reader on our server (tools/id-ocr) for the user to confirm.
 /// </summary>
 public sealed class CrmClientIdImageService(ICapitraDbContext db)
 {

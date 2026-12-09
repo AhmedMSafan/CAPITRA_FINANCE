@@ -12,6 +12,14 @@ builder.Services.AddSingleton(new Capitra.Application.Modules.Crm.CrmSettings(bu
 builder.Services.AddCapitraSecurity(builder.Configuration);
 
 builder.Services.AddControllers();
+// the ID card reader (tools/id-ocr), a service on our own server; a card side can take up to a minute on a normal processor
+builder.Services.AddHttpClient("id-ocr", c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration.GetValue("IdOcr:BaseUrl", "http://127.0.0.1:8090/")!);
+    c.Timeout = TimeSpan.FromSeconds(150);
+    var key = builder.Configuration.GetValue("IdOcr:Key", "");
+    if (!string.IsNullOrEmpty(key)) c.DefaultRequestHeaders.Add("X-Ocr-Key", key);
+});
 builder.Services.AddHostedService<Capitra.Api.Startup.WfeSlaWorker>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();

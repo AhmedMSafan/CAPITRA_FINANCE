@@ -4,7 +4,7 @@
        identity and contact. Classification is shared. Roles stay on the Customer 360 Roles tab. Errors open a pop-up and mark their fields. -->
   <Teleport to="body">
     <div v-if="visible" class="fx fc fc-modal-back" role="presentation" @click.self="close">
-      <section class="fc-modal cd" :style="{ '--cd-from': JSON.stringify(tr('from card')) }" role="dialog" aria-modal="true" aria-labelledby="cd-title">
+      <section class="fc-modal cd" :style="{ '--cd-from': JSON.stringify(tr('from card')), '--cd-checkit': JSON.stringify(tr('please check')) }" role="dialog" aria-modal="true" aria-labelledby="cd-title">
         <header class="cd-head">
           <span class="cd-avatar" aria-hidden="true">{{ initials }}</span>
           <div class="cd-title">
@@ -33,7 +33,7 @@
           <div v-if="kind === 'I'" class="cd-two">
             <div class="cd-sec">
               <h3><span class="cd-ic"><span class="fa fa-id-card-o" aria-hidden="true"></span></span>{{ tr('National ID card') }}
-                <span v-if="reading" class="cd-state"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Reading...') }}</span>
+                <span v-if="reading" class="cd-state"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Reading... up to a minute') }}</span>
                 <span v-else-if="readSides.size" class="cd-state cd-state--ok"><span class="fa fa-check-circle" aria-hidden="true"></span>{{ tr('Read') }}</span>
               </h3>
               <div v-for="side in SIDES" :key="side" class="cd-card">
@@ -58,9 +58,13 @@
               </div>
               <p class="cd-readbox">
                 <span class="fa fa-info-circle" aria-hidden="true"></span>
-                <span v-if="fromCard.size">{{ tr('The fields marked "from card" were filled from the photo. Check them against the card before you save.') }}</span>
+                <span v-if="fromCard.size">{{ tr('Green "from card" fields were read clearly. Orange "please check" fields may be wrong: compare them with the card.') }}</span>
                 <span v-else>{{ tr('Load both sides of the card: the fields are filled from them, and you check them before you save.') }}</span>
               </p>
+              <label v-if="fromCard.size" class="cd-confirm" :class="{ 'cd-bad': !!errors.cardChecked }">
+                <input v-model="cardChecked" type="checkbox">
+                <span>{{ tr('I checked the values read from the card against the card.') }}</span>
+              </label>
             </div>
 
             <div class="cd-col">
@@ -278,7 +282,7 @@ import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import { crmApi, type CrmClientForm, type CrmClientOptions } from '../api/crm.api'
-import { GOVERNORATE_NAMES, idFacts, ocrEgyptId, ocrEgyptIdBack } from '../utils/egyptId'
+import { GOVERNORATE_NAMES, idFacts } from '../utils/egyptId'
 
 // clientId null = Add Client
 const props = defineProps<{ clientId: number | null }>()
@@ -339,9 +343,15 @@ const photo = reactive<Record<Side, { url: string | null; blob: Blob | null; fil
 const readingSide = ref<Side | null>(null)
 const reading = computed(() => readingSide.value !== null)
 const readSides = ref(new Set<Side>())
-// the fields filled from the card, marked until the user changes them
-const fromCard = ref(new Set<string>())
-const unmark = (field: string) => { if (fromCard.value.has(field)) { const s = new Set(fromCard.value); s.delete(field); fromCard.value = s } }
+// the fields filled from the card: true when the reader was sure ("from card"), false when the user must check it ("please check");
+// a field loses its mark when the user changes it
+const fromCard = ref(new Map<string, boolean>())
+const unmark = (field: string) => { if (fromCard.value.has(field)) { const m = new Map(fromCard.value); m.delete(field); fromCard.value = m } }
+// the user confirms the values read from the card before saving
+const cardChecked = ref(false)
+// the national ID as read from each side: both sides agreeing makes it sure
+const idRead = ref<Partial<Record<Side, string>>>({})
+const SURE = 0.6
 const facts = computed(() => idFacts(form.nationalId))
 const expired = computed(() => !!form.idExpiryDate && form.idExpiryDate < new Date().toISOString().slice(0, 10))
 
@@ -351,7 +361,9 @@ function clearPhotos() {
     photo[s] = { url: null, blob: null, file: null }
   }
   readSides.value = new Set()
-  fromCard.value = new Set()
+  fromCard.value = new Map()
+  idRead.value = {}
+  cardChecked.value = false
 }
 async function choose(side: Side, e: Event) {
   const input = e.target as HTMLInputElement
@@ -362,40 +374,56 @@ async function choose(side: Side, e: Event) {
   photo[side] = { url: URL.createObjectURL(file), blob: file, file }
   await readSide(side)
 }
-/** Reads one side of the card and puts what was found into the form, marked "from card"; the user checks it, then saves. */
+/**
+ * Reads one side of the card with the ID card reader on our server and puts what was found into the form: a field the reader was
+ * sure of is marked "from card", the others "please check". The user checks them against the card, then saves.
+ */
 async function readSide(side: Side) {
   const blob = photo[side].blob
   if (!blob || reading.value) return
   readingSide.value = side
-  const filled: string[] = []
-  const put = <K extends keyof CrmClientForm>(field: K, value: CrmClientForm[K] | null | undefined) => {
+  const marks = new Map(fromCard.value)
+  let filled = 0
+  const put = <K extends keyof CrmClientForm>(field: K, value: CrmClientForm[K] | null | undefined, sure: boolean) => {
     if (value === null || value === undefined || value === '') return
     // what the user typed is kept: the card fills an empty field, or one it filled before
     const now = form[field]
-    if (now !== null && now !== undefined && now !== '' && !fromCard.value.has(field)) return
+    if (now !== null && now !== undefined && now !== '' && !marks.has(field)) return
     form[field] = value as CrmClientForm[K]
-    filled.push(field)
+    marks.set(field, sure)
+    filled++
   }
   try {
-    if (side === 'FRONT') {
-      const r = await ocrEgyptId(blob)
-      put('nationalId', r.nationalId)
-      put('clientNameAr', r.nameAr)
-      put('addressLine', r.address)
-      put('governorate', r.governorate)
-      if (r.facts && !form.gender) put('gender', r.facts.gender === 'Male' ? 'MALE' : 'FEMALE')
-      if (r.nationalId && !form.nationality) put('nationality', 'Egyptian')
-    } else {
-      const r = await ocrEgyptIdBack(blob)
-      put('occupation', r.occupation)
-      put('gender', r.gender)
-      put('religion', r.religion)
-      put('maritalStatus', r.maritalStatus)
-      put('idExpiryDate', r.expiryDate)
+    const r = await crmApi.readIdCard(side, blob)
+    const f = (k: string) => r.fields[k] ?? { value: null, confidence: 0 }
+    const sure = (k: string) => f(k).confidence >= SURE
+    const nid = f('nationalId')
+    if (nid.value) {
+      idRead.value = { ...idRead.value, [side]: nid.value }
+      const other = idRead.value[side === 'FRONT' ? 'BACK' : 'FRONT']
+      // the two sides agreeing makes the number sure; disagreeing, the surer reading is kept and must be checked
+      if (other === nid.value) put('nationalId', nid.value, true)
+      else if (!other || !marks.has('nationalId') || nid.confidence > 0.75) put('nationalId', nid.value, sure('nationalId') && !other)
+      else marks.set('nationalId', false)
     }
+    if (side === 'FRONT') {
+      put('clientNameAr', f('nameAr').value, sure('nameAr'))
+      put('addressLine', f('address').value, sure('address'))
+      put('governorate', f('governorate').value, sure('governorate'))
+    } else {
+      put('occupation', f('occupation').value, sure('occupation'))
+      put('gender', f('gender').value, sure('gender'))
+      put('religion', f('religion').value, sure('religion'))
+      put('maritalStatus', f('maritalStatus').value, sure('maritalStatus'))
+      put('idExpiryDate', f('expiryDate').value, sure('expiryDate'))
+    }
+    const idf = idFacts(form.nationalId)
+    if (idf && !form.gender) put('gender', idf.gender === 'Male' ? 'MALE' : 'FEMALE', marks.get('nationalId') ?? false)
+    if (idf && !form.nationality) put('nationality', 'Egyptian', true)
     readSides.value = new Set([...readSides.value, side])
-    fromCard.value = new Set([...fromCard.value, ...filled])
-    if (filled.length) showSuccess(tr('Read from the card. Check the marked fields, then save.'))
+    fromCard.value = marks
+    cardChecked.value = false
+    if (filled) showSuccess(tr('Read from the card. Check the marked fields, then save.'))
     else showError(tr('Nothing could be read from this photo. Try a sharper, straight photo of the card.'))
   } catch (err) {
     showError(err instanceof Error ? tr(err.message) : String(err))
@@ -409,7 +437,9 @@ const errors = ref<Record<string, string[]>>({})
 const loading = ref(false)
 const saving = ref(false)
 
-const mark = (field: string) => ({ 'cd-bad': !!errors.value[field], 'cd-read': fromCard.value.has(field) })
+const mark = (field: string) => ({
+  'cd-bad': !!errors.value[field], 'cd-read': fromCard.value.get(field) === true, 'cd-check': fromCard.value.get(field) === false
+})
 // a value saved before (e.g. PROSPECT, HOLDING) stays selectable even when it is not in the list
 const withCurrent = (list: string[], value: string) => (value && !list.includes(value) ? [...list, value] : list)
 const blank = (v: string | null | undefined) => !v || !v.trim()
@@ -456,6 +486,7 @@ function check(): Record<string, string[]> {
   if (blank(form.clientName)) e.clientName = ['Client Name is required.']
   if (blank(form.clientNameAr)) e.clientNameAr = ['Arabic Client Name is required.']
   if (kind.value === 'I') {
+    if (fromCard.value.size && !cardChecked.value) e.cardChecked = ['Tick "I checked the values read from the card" after comparing them with the card.']
     if (blank(form.nationalId)) e.nationalId = ['National ID is required.']
     if (blank(form.mobileNumber)) e.mobileNumber = ['Mobile is required.']
   } else {
@@ -568,6 +599,11 @@ watch(visible, async (open) => {
 .cd-ar { font-family: Cairo, inherit; }
 .cd-read .cd-in { border-color: #9fd3c6; background: #f3fbf8; }
 .cd-read .cd-in::after { content: var(--cd-from); flex: none; font-size: 11px; font-weight: 700; color: var(--cd-teal); background: var(--cd-teal2); padding: 2px 7px; border-radius: 999px; }
+.cd-check .cd-in { border-color: #f0b27a; background: #fff7ef; }
+.cd-check .cd-in::after { content: var(--cd-checkit); flex: none; font-size: 11px; font-weight: 700; color: #8a3a0a; background: #ffe6d2; padding: 2px 7px; border-radius: 999px; }
+.cd-confirm { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--cd-line); font-size: 13.5px; font-weight: 600; color: var(--cd-ink); cursor: pointer; }
+.cd-confirm input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--cd-teal); }
+.cd-confirm.cd-bad { border-color: #b42318; background: #fff6f5; }
 .cd-bad .cd-in { border-color: #b42318; background: #fff6f5; }
 .cd-err { color: #b42318; font-size: 12.5px; font-weight: 600; }
 .cd-chips { display: flex; flex-wrap: wrap; gap: 8px; }

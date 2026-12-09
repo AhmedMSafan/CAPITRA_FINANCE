@@ -69,7 +69,21 @@ export const crmApi = {
     form.append('side', side)
     return http.upload<CrmIdImage>(`${API}/${clientId}/id-images`, form)
   },
-  idImageFile: (clientId: number, side: 'FRONT' | 'BACK') => http.blob(`${API}/${clientId}/id-images/${side}`)
+  idImageFile: (clientId: number, side: 'FRONT' | 'BACK') => http.blob(`${API}/${clientId}/id-images/${side}`),
+  /** Reads a card side with the ID card reader on our server (tools/id-ocr); nothing is saved. */
+  readIdCard: (side: 'FRONT' | 'BACK', photo: Blob) => {
+    const form = new FormData()
+    form.append('file', photo, 'card.jpg')
+    form.append('side', side)
+    return http.upload<CrmIdCardRead>(`${API}/id-read`, form)
+  }
+}
+
+/** What the ID card reader found on one side: each field with a confidence from 0 to 1. */
+export type CrmIdCardRead = {
+  side: 'FRONT' | 'BACK'; turned: number
+  fields: Record<string, { value: string | null; confidence: number } | undefined>
+  lines: { text: string; confidence: number }[]
 }
 
 export type CrmIdImage = { sideCode: 'FRONT' | 'BACK'; fileName: string; mimeType: string; fileSizeBytes: number; by: string; at: string }

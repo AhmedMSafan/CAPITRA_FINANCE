@@ -1,4 +1,5 @@
 using Capitra.Api.Security;
+using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Crm;
 using Capitra.Application.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +9,45 @@ namespace Capitra.Api.Controllers.Crm;
 /// <summary>The CRM clients (FINOVA_FINANCEING api/clients). Reading needs CRM.VIEW; create and update need CRM.EDIT.</summary>
 [ApiController]
 [Route("api/crm/clients")]
-public sealed class CrmClientController(CrmClientService clients, CrmClientIdImageService idImages) : ControllerBase
+public sealed class CrmClientController(CrmClientService clients, CrmClientIdImageService idImages, IHttpClientFactory http) : ControllerBase
 {
+    /// <summary>
+    /// Reads a photo of a national ID card side with the ID card reader on our own server (tools/id-ocr) and returns its fields,
+    /// each with a confidence; the user checks them before saving. Nothing is saved here.
+    /// </summary>
+    [HttpPost("id-read")]
+    [HasPermission(Permissions.Crm.Edit)]
+    [RequestSizeLimit(CrmClientIdImageService.MaxFileBytes + 1024 * 1024)]
+    public async Task<IActionResult> ReadIdCard(IFormFile file, [FromForm] string? side, CancellationToken cancellationToken)
+    {
+        var s = (side ?? "").Trim().ToUpperInvariant();
+        if (s is not ("FRONT" or "BACK")) throw BusinessValidationException.For("side", "Choose the front or the back of the ID.");
+        if (file.Length == 0 || file.Length > CrmClientIdImageService.MaxFileBytes) throw BusinessValidationException.For("file", "The photo is empty or larger than 10 MB.");
+
+        using var form = new MultipartFormDataContent();
+        using var photo = new StreamContent(file.OpenReadStream());
+        photo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "image/jpeg" : file.ContentType);
+        form.Add(photo, "file", "card.jpg");
+        using var sideText = new StringContent(s);
+        form.Add(sideText, "side");
+        try
+        {
+            using var response = await http.CreateClient("id-ocr").PostAsync(new Uri("read", UriKind.Relative), form, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                throw BusinessValidationException.For("file", (int)response.StatusCode == 400 ? "The photo could not be read. Load a JPG or PNG photo of the card." : "The ID card reader could not read the photo.");
+            return Content(body, "application/json");
+        }
+        catch (HttpRequestException)
+        {
+            throw BusinessValidationException.For("file", "The ID card reader is not running. Ask IT to start it (tools/id-ocr), or enter the details by hand.");
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw BusinessValidationException.For("file", "Reading the card took too long. Try a smaller, sharper photo, or enter the details by hand.");
+        }
+    }
+
     /// <summary>The photos of an individual customer's national ID card (front, back).</summary>
     [HttpGet("{clientId:long}/id-images")]
     [HasPermission(Permissions.Crm.View)]
