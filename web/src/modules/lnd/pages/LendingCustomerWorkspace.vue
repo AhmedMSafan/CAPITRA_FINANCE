@@ -12,9 +12,13 @@
         <h1>{{ tr('Lending Customer Workspace') }}</h1>
       </div>
       <div class="fx-actions">
-        <RouterLink v-if="canEdit" :to="{ name: 'lnd-finance-new', query: { clientId: String(clientId) } }" class="fx-btn fx-btn--teal">
+        <!-- an inactive customer cannot take a new finance (Ahmed, 10 Dec 2026): the button is shown disabled, with the reason -->
+        <RouterLink v-if="canEdit && ws?.isActive !== false" :to="{ name: 'lnd-finance-new', query: { clientId: String(clientId) } }" class="fx-btn fx-btn--teal">
           <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New Finance') }}
         </RouterLink>
+        <button v-else-if="canEdit" type="button" class="fx-btn" disabled :title="tr('The customer is inactive, so a new finance cannot be started.')">
+          <span class="fa fa-ban" aria-hidden="true"></span>{{ tr('New Finance') }} · {{ tr('Customer inactive') }}
+        </button>
         <RouterLink :to="{ name: 'lnd-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Lending Workspace') }}</RouterLink>
       </div>
     </div>

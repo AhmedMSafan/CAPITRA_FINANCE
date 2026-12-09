@@ -209,7 +209,8 @@ public sealed class LndLoanService(
     /// <summary>Customers whose name, number or national ID contains the text (the first 20).</summary>
     public async Task<IReadOnlyList<LndOptionDto>> ClientsAsync(string? search, CancellationToken cancellationToken)
     {
-        var q = db.Set<CrmClient>().AsNoTracking();
+        // an inactive customer cannot take a new finance (Ahmed, 10 Dec 2026), so it is not offered
+        var q = db.Set<CrmClient>().AsNoTracking().Where(x => x.IsActive);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().ToUpperInvariant();
