@@ -55,8 +55,19 @@ export const crmApi = {
   update: (clientId: number, form: CrmClientForm) => http.put<CrmClientForm>(`${API}/${clientId}`, form),
   /** The customers the signed-in user opened last in Customer 360, newest first. */
   recent: () => http.get<CrmRecentClient[]>(`${API}/recent`),
-  opened: (clientId: number) => http.post<void>(`${API}/${clientId}/opened`)
+  opened: (clientId: number) => http.post<void>(`${API}/${clientId}/opened`),
+  /** Photos of an individual's national ID card, front and back (9 Dec 2026). */
+  idImages: (clientId: number) => http.get<CrmIdImage[]>(`${API}/${clientId}/id-images`),
+  saveIdImage: (clientId: number, side: 'FRONT' | 'BACK', file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('side', side)
+    return http.upload<CrmIdImage>(`${API}/${clientId}/id-images`, form)
+  },
+  idImageFile: (clientId: number, side: 'FRONT' | 'BACK') => http.blob(`${API}/${clientId}/id-images/${side}`)
 }
+
+export type CrmIdImage = { sideCode: 'FRONT' | 'BACK'; fileName: string; mimeType: string; fileSizeBytes: number; by: string; at: string }
 
 export type CrmRecentClient = { clientId: number; clientNumber: string; clientName: string; openedAt: string }
 

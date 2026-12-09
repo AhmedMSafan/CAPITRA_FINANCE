@@ -121,3 +121,20 @@ public sealed class CrmClientPartyConfiguration : IEntityTypeConfiguration<CrmCl
         builder.ConfigureAudit();
     }
 }
+
+public sealed class CrmClientIdImageConfiguration : IEntityTypeConfiguration<CrmClientIdImage>
+{
+    public void Configure(EntityTypeBuilder<CrmClientIdImage> builder)
+    {
+        builder.ToTable("CRM_CLIENT_ID_IMAGES");
+        builder.HasKey(x => x.IdImageId);
+        builder.HasIndex(x => x.ClientId);
+        builder.Property(x => x.IdImageId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.SideCode).HasMaxLength(10);
+        builder.Property(x => x.FileName).HasMaxLength(260);
+        builder.Property(x => x.MimeType).HasMaxLength(100);
+        builder.Property(x => x.Sha256Hash).HasMaxLength(64);
+        builder.HasOne<CrmClient>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
+        builder.ConfigureAudit();
+    }
+}
