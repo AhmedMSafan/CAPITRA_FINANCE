@@ -47,6 +47,7 @@ DELETE FROM "CRM_CF_SUPPLIER_APPLICATIONS"    WHERE "CLIENT_ID" IN (SELECT "CLIE
 -- roles, parties, bank accounts, compliance history, recent clients, treasury bank rules about the client
 DELETE FROM "CRM_CLIENT_ROLES"                WHERE "CLIENT_ID" IN (SELECT "CLIENT_ID" FROM reset_clients);
 DELETE FROM "CRM_CLIENT_PARTIES"              WHERE "CLIENT_ID" IN (SELECT "CLIENT_ID" FROM reset_clients);
+DELETE FROM "CRM_CLIENT_ID_IMAGES"            WHERE "CLIENT_ID" IN (SELECT "CLIENT_ID" FROM reset_clients);
 DELETE FROM "CRM_CLIENT_BANK_ACCOUNT_HISTORY" WHERE "BANK_ACCOUNT_ID" IN (SELECT "BANK_ACCOUNT_ID" FROM "CRM_CLIENT_BANK_ACCOUNTS" WHERE "CLIENT_ID" IN (SELECT "CLIENT_ID" FROM reset_clients))
                                                  OR "CLIENT_ID" IN (SELECT "CLIENT_ID" FROM reset_clients);
 DELETE FROM "CRM_CLIENT_BANK_ACCOUNTS"        WHERE "CLIENT_ID" IN (SELECT "CLIENT_ID" FROM reset_clients);
