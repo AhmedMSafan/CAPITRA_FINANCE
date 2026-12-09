@@ -32,3 +32,27 @@ public class CrmClientParty : AuditableEntity
 
     public DateTime? ScreenedAt { get; set; }
 }
+
+/// <summary>
+/// CRM_CLIENT_ID_IMAGES (9 Dec 2026): a photo of an individual customer's national ID card, front or back, one of each per customer;
+/// the page reads the name and the ID number from it (OCR in the browser) for the user to confirm.
+/// </summary>
+public class CrmClientIdImage : AuditableEntity
+{
+    public long IdImageId { get; set; }
+
+    public long ClientId { get; set; }
+
+    /// <summary>FRONT or BACK.</summary>
+    public string SideCode { get; set; } = "FRONT";
+
+    public string FileName { get; set; } = string.Empty;
+
+    public string MimeType { get; set; } = string.Empty;
+
+    public long FileSizeBytes { get; set; }
+
+    public string Sha256Hash { get; set; } = string.Empty;
+
+    public byte[] FileBlob { get; set; } = [];
+}
