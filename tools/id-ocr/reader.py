@@ -34,7 +34,8 @@ GOVERNORATES = [
 # national ID digits 8-9: where the person was born
 GOV_CODES = {1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 88}
 
-DETECT = dict(low_text=0.3, text_threshold=0.5, link_threshold=0.2, width_ths=2.0, mag_ratio=1.5)
+# measured on a real card: 1280 px and 1.3x reads as well as larger sizes in about half the time
+DETECT = dict(low_text=0.3, text_threshold=0.5, link_threshold=0.2, width_ths=2.0, mag_ratio=1.3)
 
 
 @dataclass
@@ -183,7 +184,7 @@ class CardReader:
         if img is None:
             raise ValueError("The file is not a photo that can be read.")
         h, w = img.shape[:2]
-        s = min(1.0, 1600 / max(h, w))
+        s = min(1.0, 1280 / max(h, w))
         return cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else img
 
     def oriented(self, img: np.ndarray, side: str) -> tuple[np.ndarray, list[Box], int]:
@@ -202,22 +203,24 @@ class CardReader:
                 break
         return best[1], best[2], best[3]
 
-    def digits(self, img: np.ndarray, line: Line, full_width: bool = False) -> tuple[str, float]:
-        """The digits of a line, read again from an enlarged black-and-white crop (the card's zeros are small dots)."""
+    def digits(self, img: np.ndarray, line: Line, full_width: bool = False, thorough: bool = False) -> tuple[str, float]:
+        """
+        The digits of a line, read again from an enlarged black-and-white crop (the card's zeros are small dots). The quick way reads
+        the crop as one line; the thorough way also finds the words in it first (slower, used only when the quick way found nothing).
+        """
         h, w = img.shape[:2]
         pad = int((line.y1 - line.y0) * 0.35)
         x0 = 0 if full_width else max(0, int(line.x0) - 4 * pad)
         x1 = w if full_width else min(w, int(line.x1) + 4 * pad)
         crop = img[max(0, int(line.y0) - pad):min(h, int(line.y1) + pad), x0:x1]
-        crop = cv2.resize(crop, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+        crop = cv2.resize(crop, None, fx=2.5, fy=2.5, interpolation=cv2.INTER_CUBIC)
         g = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
         _, b = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        res = self.r.readtext(b, allowlist=DIGITS_ALLOW, low_text=0.2, text_threshold=0.4)
-        runs = sorted(((t.translate(TO_LATIN), c) for _, t, c in res), key=lambda x: -len(x[0]))
-        whole = self.r.recognize(b, allowlist=DIGITS_ALLOW, detail=1)
-        if whole:
-            runs.insert(0, (whole[0][1].translate(TO_LATIN), float(whole[0][2])))
-        return (runs[0][0], float(runs[0][1])) if runs else ("", 0.0)
+        runs = [(t.translate(TO_LATIN), float(c)) for _, t, c in self.r.recognize(b, allowlist=DIGITS_ALLOW, detail=1)]
+        if thorough:
+            runs += [(t.translate(TO_LATIN), float(c)) for _, t, c in self.r.readtext(b, allowlist=DIGITS_ALLOW, low_text=0.2, text_threshold=0.4)]
+        runs.sort(key=lambda x: -len(x[0]))
+        return runs[0] if runs else ("", 0.0)
 
     # ---- the two sides ----
     def read(self, data: bytes, side: str) -> dict:
@@ -235,18 +238,19 @@ class CardReader:
 
     def national_id(self, img: np.ndarray, lines: list[Line]) -> Field:
         best = Field(None, 0.0)
-        for l in lines:
-            if len(re.findall(r"[0-9٠-٩]", l.text)) < 6:
-                continue
-            for full in (False, True):
-                run, conf = self.digits(img, l, full)
+        candidates = [l for l in lines if len(re.findall(r"[0-9٠-٩]", l.text)) >= 6]
+        # quick first; the slower ways only when the quick way found no valid ID
+        for full, thorough in ((False, False), (True, False), (True, True)):
+            for l in candidates:
+                run, conf = self.digits(img, l, full, thorough)
                 n = find_national_id(re.sub(r"\D", "", run))
                 if n:
                     # an ID found among other digits is less sure than one read on its own
                     c = conf * (1.0 if len(re.sub(r"\D", "", run)) == 14 else 0.8)
                     if c > best.confidence:
                         best = Field(n, c)
-                    break
+            if best.value:
+                break
         return best
 
     def front(self, img: np.ndarray, lines: list[Line]) -> dict[str, Field]:
@@ -306,8 +310,13 @@ class CardReader:
         expiry = Field(None, 0.0)
         exp_line = next((l for l in lines if "سارية" in l.text or "ساريه" in l.text or "حتى" in l.text), None)
         if exp_line is not None:
-            run, conf = self.digits(img, exp_line, full_width=True)
-            ds = [d for d in find_dates(re.sub(r"[^\d/]", "", run)) if date(2000, 1, 1) <= d <= date(2100, 1, 1)]
+            ds: list[date] = []
+            conf = 0.0
+            for thorough in (False, True):
+                run, conf = self.digits(img, exp_line, full_width=True, thorough=thorough)
+                ds = [d for d in find_dates(re.sub(r"[^\d/]", "", run)) if date(2000, 1, 1) <= d <= date(2100, 1, 1)]
+                if ds:
+                    break
             if ds:
                 d = max(ds)
                 # an ID card is valid for 7 years: a date further out, or already long past, is less sure
