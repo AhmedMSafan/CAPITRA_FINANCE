@@ -5093,6 +5093,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ClientId"));
 
+                    b.Property<string>("AddressLine")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("ADDRESS_LINE");
+
                     b.Property<DateOnly?>("AmlCheckDate")
                         .HasColumnType("date")
                         .HasColumnName("AML_CHECK_DATE");
@@ -5145,6 +5150,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("BLACKLIST_REASON_AR");
+
+                    b.Property<string>("BusinessActivity")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("BUSINESS_ACTIVITY");
 
                     b.Property<decimal?>("CapitalAmount")
                         .HasPrecision(18, 2)
@@ -5253,6 +5263,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("FIRST_FACILITY_DATE");
 
+                    b.Property<string>("Gender")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("GENDER");
+
+                    b.Property<string>("Governorate")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("GOVERNORATE");
+
                     b.Property<string>("GroupCode")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -5267,6 +5287,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("GROUP_NAME_AR");
+
+                    b.Property<DateOnly?>("IdExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ID_EXPIRY_DATE");
 
                     b.Property<long?>("IndustryId")
                         .HasColumnType("bigint")
@@ -5330,6 +5354,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("LOGO_URL");
 
+                    b.Property<string>("MaritalStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("MARITAL_STATUS");
+
                     b.Property<string>("MobileNumber")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -5339,6 +5368,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("NATIONAL_ID");
+
+                    b.Property<string>("Nationality")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("NATIONALITY");
 
                     b.Property<DateOnly?>("NextReviewDate")
                         .HasColumnType("date")
@@ -5355,6 +5389,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<long?>("NumberOfEmployees")
                         .HasColumnType("bigint")
                         .HasColumnName("NUMBER_OF_EMPLOYEES");
+
+                    b.Property<string>("Occupation")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("OCCUPATION");
 
                     b.Property<DateOnly?>("OnboardingDate")
                         .HasColumnType("date")
@@ -5382,6 +5421,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("RELATIONSHIP_MANAGER");
+
+                    b.Property<string>("Religion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("RELIGION");
 
                     b.Property<string>("RiskGrade")
                         .HasMaxLength(20)

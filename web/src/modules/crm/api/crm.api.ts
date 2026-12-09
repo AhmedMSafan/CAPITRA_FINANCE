@@ -40,6 +40,11 @@ export type CrmClientForm = {
   isRelatedParty: boolean
   /** An individual's national ID (14 digits); Consumer finance reads the age from it. */
   nationalId?: string | null
+  /** An individual's details, read from both sides of the ID card (9 Dec 2026). */
+  nationality?: string | null; idExpiryDate?: string | null; gender?: string | null; religion?: string | null; maritalStatus?: string | null
+  occupation?: string | null; addressLine?: string | null; governorate?: string | null
+  /** A company's details. */
+  vatNumber?: string | null; businessActivity?: string | null; establishedDate?: string | null
 }
 
 export type CrmOption = { value: string; label: string }

@@ -40,25 +40,79 @@ export function idFacts(id: string | null | undefined, today = new Date()): Egyp
 // words of the card's header, never part of the name
 const HEADER = ['جمهورية', 'مصر', 'العربية', 'بطاقة', 'تحقيق', 'الشخصية', 'الشخصيه', 'جمهوريه', 'العربيه']
 
-export type EgyptIdReading = { nationalId: string | null; nameAr: string | null; facts: EgyptIdFacts | null; text: string }
+// governorates as written in an address, to the names the form uses
+const GOV_AR: [RegExp, string][] = [
+  [/القاهرة|القاهره/, 'Cairo'], [/الإسكندرية|الاسكندرية|الاسكندريه/, 'Alexandria'], [/الجيزة|الجيزه/, 'Giza'], [/القليوبية|القليوبيه/, 'Qalyubia'],
+  [/بورسعيد|بور سعيد/, 'Port Said'], [/السويس/, 'Suez'], [/دمياط/, 'Damietta'], [/الدقهلية|الدقهليه/, 'Dakahlia'], [/الشرقية|الشرقيه/, 'Sharqia'],
+  [/كفر الشيخ/, 'Kafr El Sheikh'], [/الغربية|الغربيه/, 'Gharbia'], [/المنوفية|المنوفيه/, 'Monufia'], [/البحيرة|البحيره/, 'Beheira'],
+  [/الإسماعيلية|الاسماعيلية|الاسماعيليه/, 'Ismailia'], [/بني سويف/, 'Beni Suef'], [/الفيوم/, 'Fayoum'], [/المنيا/, 'Minya'], [/أسيوط|اسيوط/, 'Asyut'],
+  [/سوهاج/, 'Sohag'], [/قنا/, 'Qena'], [/أسوان|اسوان/, 'Aswan'], [/الأقصر|الاقصر/, 'Luxor'], [/البحر الأحمر|البحر الاحمر/, 'Red Sea'],
+  [/الوادي الجديد/, 'New Valley'], [/مطروح/, 'Matrouh'], [/شمال سيناء/, 'North Sinai'], [/جنوب سيناء/, 'South Sinai']
+]
+export const GOVERNORATE_NAMES = [...new Set(GOV_AR.map(([, n]) => n))]
+
+export type EgyptIdReading = {
+  nationalId: string | null; nameAr: string | null; address: string | null; governorate: string | null; facts: EgyptIdFacts | null; text: string
+}
+
+/** The card's lines without the header, each with Arabic letters, digits and the usual separators only. */
+function cardLines(text: string): string[] {
+  return text.split(/\r?\n/)
+    .map((l) => l.replace(/[^\u0621-\u064A\u0660-\u06690-9\s,،\-/]/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length >= 2)
+    .filter((l) => !l.split(' ').some((w) => HEADER.includes(w)))
+}
 
 /**
  * Reads the OCR text of the card's front: the national ID is the 14 digits starting with 2 or 3 (spaces between the digits allowed);
- * the name is the first two Arabic lines under the header (first name, then the rest of the name).
+ * the name is the first two lines of Arabic words under the header (first name, then the rest of the name); the address is the lines
+ * after the name, up to the ID number, and its governorate is the one it names.
  */
 export function readEgyptId(text: string): EgyptIdReading {
-  const latin = toLatinDigits(text)
-  const compact = latin.replace(/[ \t]/g, '')
+  const compact = toLatinDigits(text).replace(/[ \t]/g, '')
   const id = /(?<!\d)([23]\d{13})(?!\d)/.exec(compact)?.[1] ?? null
-  const nameLines = text.split(/\r?\n/)
-    .map((l) => l.replace(/[^ء-ي\s]/g, ' ').replace(/\s+/g, ' ').trim())
-    .filter((l) => l.length >= 2 && !/[0-9٠-٩]/.test(l))
-    .filter((l) => !l.split(' ').some((w) => HEADER.includes(w)))
-  const name = nameLines.slice(0, 2).join(' ').trim()
-  return { nationalId: id, nameAr: name.length >= 3 ? name : null, facts: idFacts(id), text }
+  const lines = cardLines(text)
+  const isId = (l: string) => /\d{6,}/.test(toLatinDigits(l).replace(/\s/g, ''))
+  const nameIdx: number[] = []
+  lines.forEach((l, i) => { if (nameIdx.length < 2 && !/[0-9٠-٩]/.test(l)) nameIdx.push(i) })
+  const name = nameIdx.map((i) => lines[i]).join(' ').trim()
+  const after = nameIdx.length ? lines.slice(nameIdx[nameIdx.length - 1]! + 1) : []
+  const addressLines: string[] = []
+  for (const l of after) {
+    if (isId(l) || addressLines.length === 2) break
+    addressLines.push(l)
+  }
+  const address = addressLines.join('، ').trim()
+  const governorate = GOV_AR.find(([re]) => re.test(address))?.[1] ?? null
+  return { nationalId: id, nameAr: name.length >= 3 ? name : null, address: address.length >= 3 ? address : null, governorate, facts: idFacts(id), text }
 }
 
-type TesseractWorker = { recognize: (image: File | string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> }
+export type EgyptIdBackReading = {
+  occupation: string | null; gender: 'MALE' | 'FEMALE' | null; religion: 'MUSLIM' | 'CHRISTIAN' | null
+  maritalStatus: 'SINGLE' | 'MARRIED' | 'DIVORCED' | 'WIDOWED' | null; expiryDate: string | null; text: string
+}
+
+const BACK_WORDS = /ذكر|انثى|أنثى|انثي|مسلم|مسيحي|متزوج|اعزب|أعزب|عزباء|مطلق|ارمل|أرمل|البطاقة|سارية|ساريه|حتى|الزوج|زوج/
+
+/**
+ * Reads the OCR text of the card's back: gender (ذكر / أنثى), religion (مسلم / مسيحي), marital status (أعزب, متزوج, مطلق, أرمل),
+ * the card's expiry (the latest date on it, "البطاقة سارية حتى"), and the occupation: the first line of words before those.
+ */
+export function readEgyptIdBack(text: string): EgyptIdBackReading {
+  const t = text.replace(/\s+/g, ' ')
+  const gender = /أنثى|انثى|انثي/.test(t) ? 'FEMALE' : /ذكر/.test(t) ? 'MALE' : null
+  const religion = /مسيحي/.test(t) ? 'CHRISTIAN' : /مسلم/.test(t) ? 'MUSLIM' : null
+  const maritalStatus = /متزوج/.test(t) ? 'MARRIED' : /مطلق/.test(t) ? 'DIVORCED' : /أرمل|ارمل/.test(t) ? 'WIDOWED' : /أعزب|اعزب|عزباء|آنسة|انسة/.test(t) ? 'SINGLE' : null
+  const dates = [...toLatinDigits(text).matchAll(/(\d{4})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{1,2})|(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{4})/g)]
+    .map((m) => (m[1] ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number(m[6]), Number(m[5]), Number(m[4])]))
+    .filter(([y, mo, d]) => y! >= 2000 && y! <= 2100 && mo! >= 1 && mo! <= 12 && d! >= 1 && d! <= 31)
+    .map(([y, mo, d]) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
+    .sort()
+  const occupation = cardLines(text).find((l) => !/[0-9٠-٩]/.test(l) && !BACK_WORDS.test(l) && l.length >= 3) ?? null
+  return { occupation, gender, religion, maritalStatus, expiryDate: dates.length ? dates[dates.length - 1]! : null, text }
+}
+
+type TesseractWorker = { recognize: (image: Blob | string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> }
 type TesseractLib = { createWorker: (langs: string) => Promise<TesseractWorker> }
 const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
 let loading: Promise<TesseractLib> | null = null
@@ -81,14 +135,23 @@ function tesseract(): Promise<TesseractLib> {
   return loading
 }
 
-/** Reads a photo of the card's front in the browser. */
-export async function ocrEgyptId(file: File): Promise<EgyptIdReading> {
+/** The OCR text of a photo, read in the browser. */
+export async function ocrText(file: Blob): Promise<string> {
   const lib = await tesseract()
   const worker = await lib.createWorker('ara+eng')
   try {
-    const { data } = await worker.recognize(file)
-    return readEgyptId(data.text)
+    return (await worker.recognize(file)).data.text
   } finally {
     await worker.terminate()
   }
+}
+
+/** Reads a photo of the card's front in the browser. */
+export async function ocrEgyptId(file: Blob): Promise<EgyptIdReading> {
+  return readEgyptId(await ocrText(file))
+}
+
+/** Reads a photo of the card's back in the browser. */
+export async function ocrEgyptIdBack(file: Blob): Promise<EgyptIdBackReading> {
+  return readEgyptIdBack(await ocrText(file))
 }

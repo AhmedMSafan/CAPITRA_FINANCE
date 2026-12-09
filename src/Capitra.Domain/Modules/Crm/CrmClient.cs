@@ -124,6 +124,30 @@ public class CrmClient : AuditableEntity
 
     public string? GroupNameAr { get; set; }
 
+    // 9 Dec 2026: an individual's details, read from the national ID card (front and back) and checked by the user
+    public string? Nationality { get; set; }
+
+    public DateOnly? IdExpiryDate { get; set; }
+
+    /// <summary>MALE or FEMALE.</summary>
+    public string? Gender { get; set; }
+
+    /// <summary>MUSLIM, CHRISTIAN or OTHER.</summary>
+    public string? Religion { get; set; }
+
+    /// <summary>SINGLE, MARRIED, DIVORCED or WIDOWED.</summary>
+    public string? MaritalStatus { get; set; }
+
+    public string? Occupation { get; set; }
+
+    /// <summary>Home address of an individual, registered address of a company.</summary>
+    public string? AddressLine { get; set; }
+
+    public string? Governorate { get; set; }
+
+    /// <summary>A company's business activity.</summary>
+    public string? BusinessActivity { get; set; }
+
     public string? LogoUrl { get; set; }
 
     public string? Notes { get; set; }
