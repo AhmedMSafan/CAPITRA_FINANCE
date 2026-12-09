@@ -212,11 +212,24 @@ export type ReceiptsPage = {
 export type ReceiptPreview = { receiptAmount: number; allocatedAmount: number; creditKeptAmount: number; overdueAmount: number; lines: { installmentNo: number; partCode: string; amount: number }[] }
 export type PayoutRequest = { paidFromAccountId: number | null; payoutMethodCode: string; payeeName: string; payeeAccount: string | null }
 
+/** The cost of a finance as the customer is told it (9 Dec 2026); indicative before the schedule is built. */
+export type Disclosure = {
+  loanNumber: string; clientName: string; currencyCode: string; itemDescription: string | null; supplierName: string | null
+  priceAmount: number; downPaymentAmount: number; financedAmount: number; upfrontFeesAmount: number; addedFeesAmount: number; loanAmount: number
+  totalInterestAmount: number; totalFeesAmount: number; instalmentsTotalAmount: number; totalPayableAmount: number; costOfCreditAmount: number
+  termMonths: number; instalmentCount: number; instalmentAmount: number; firstDueDate: string; lastDueDate: string; interestMethodCode: string
+  annualRatePct: number; flatRatePct: number; effectiveAnnualRatePct: number; lateFeeText: string; isPrepaymentAllowed: boolean; prepaymentFeePct: number
+  earlySettlementFeePct: number; isIndicative: boolean
+  schedule: { no: number; dueDate: string; principal: number; interest: number; total: number; balance: number }[]
+}
+
 const API = '/api/lnd/loans'
 
 export const loansApi = {
   list: () => http.get<LoanListItem[]>(API),
   get: (id: number) => http.get<Loan>(`${API}/${id}`),
+  /** The cost of the finance as the customer is told it (key facts). */
+  disclosure: (id: number) => http.get<Disclosure>(`${API}/${id}/disclosure`),
   products: () => http.get<LoanOption[]>(`${API}/products`),
   goodsCategories: () => http.get<LoanOption[]>(`${API}/goods-categories`),
   /** Active Consumer Finance suppliers a finance can be bought from today, with their agreed terms. */

@@ -13,6 +13,13 @@
         <h1><template v-if="stepTitle && stepShown"><span class="lp-step">{{ tr(stepTitle) }}</span><span class="lp-sep" aria-hidden="true">·</span></template>{{ loan?.loanNumber ?? tr('Finance') }} <span v-if="loan" class="fx-chip" :class="CHIP[loan.statusCode] ?? 'fx-chip--teal'">{{ tr(STATUS[loan.statusCode] ?? loan.statusCode) }}</span></h1>
       </div>
       <div class="fx-actions">
+        <!-- customer documents (9 Dec 2026) -->
+        <template v-if="loan">
+          <RouterLink :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'key-facts' } }" class="fx-btn"><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Key facts') }}</RouterLink>
+          <RouterLink v-if="loan.installments.length" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'statement' } }" class="fx-btn"><span class="fa fa-list-alt" aria-hidden="true"></span>{{ tr('Statement') }}</RouterLink>
+          <RouterLink v-if="loan.statusCode === 'ACTIVE' && loan.isPrepaymentAllowed" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'payoff' } }" class="fx-btn"><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Early settlement quote') }}</RouterLink>
+          <RouterLink v-if="loan.statusCode === 'CLOSED'" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'clearance' } }" class="fx-btn fx-btn--teal"><span class="fa fa-certificate" aria-hidden="true"></span>{{ tr('Clearance letter') }}</RouterLink>
+        </template>
         <button v-if="loan && canEdit && loan.statusCode === 'APPROVED' && !loan.goods?.supplierApplicationId" type="button" class="fx-btn" @click="cancelling = true"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Cancel finance') }}</button>
         <RouterLink :to="loan ? { name: 'lnd-customer', params: { clientId: loan.clientId } } : { name: 'lnd-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to customer') }}</RouterLink>
       </div>

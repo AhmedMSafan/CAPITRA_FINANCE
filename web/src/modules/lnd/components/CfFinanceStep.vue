@@ -223,6 +223,19 @@
         <p class="cfl-note cfl-pad">{{ tr('Nothing upfront: no claim.') }}</p>
       </div>
     </div>
+    <!-- the cost to the customer, as the key facts tell it (9 Dec 2026) -->
+    <div v-if="step.stepCode === 'CF_SCHEDULE' && facts" class="cfs-cost">
+      <h3>{{ tr('Cost to the customer') }}<small v-if="facts.isIndicative">{{ tr('indicative, from today') }}</small>
+        <RouterLink :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'key-facts' } }" class="fx-btn fx-btn--sm"><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Key facts') }}</RouterLink></h3>
+      <div class="cfl-tiles">
+        <div class="cfl-tile"><small>{{ tr('Monthly instalment') }}</small><b>{{ money(facts.instalmentAmount) }}</b></div>
+        <div class="cfl-tile"><small>{{ tr('Total interest') }}</small><b>{{ money(facts.totalInterestAmount) }}</b></div>
+        <div class="cfl-tile"><small>{{ tr('Total fees') }}</small><b>{{ money(facts.totalFeesAmount) }}</b></div>
+        <div class="cfl-tile"><small>{{ tr('Total you pay') }}</small><b>{{ money(facts.totalPayableAmount) }}</b></div>
+        <div class="cfl-tile"><small>{{ tr('Flat rate') }}</small><b>{{ facts.flatRatePct }}%</b></div>
+        <div class="cfl-tile hl"><small>{{ tr('Effective annual rate') }}</small><b>{{ facts.effectiveAnnualRatePct }}%</b></div>
+      </div>
+    </div>
     <CfClaimDialog v-model:visible="claimShown" :loan-id="loan.loanId" :show-finance="false" />
 
     <!-- Delivery and customer receipt: the delivery on the left, what Accept books on the right -->
@@ -327,7 +340,7 @@ import { ApiError } from '@/shared/api/http'
 import CfClaimDialog from './CfClaimDialog.vue'
 import CfFundingSources from './CfFundingSources.vue'
 import CfRulesButton from './CfRulesButton.vue'
-import { CLAIM_LABELS, loansApi, type CfCharge, type CfCreditDecision, type CfStep, type CfTerms, type Loan } from '../api/loans.api'
+import { CLAIM_LABELS, loansApi, type CfCharge, type CfCreditDecision, type CfStep, type CfTerms, type Disclosure, type Loan } from '../api/loans.api'
 
 const props = defineProps<{ loan: Loan; version: number; viewStep?: string | null }>()
 const emit = defineEmits<{ changed: []; step: [name: string | null] }>()
@@ -350,6 +363,8 @@ const ROLE: Record<string, string> = {
 }
 
 const step = ref<CfStep | null>(null)
+/** Schedule and contract: the cost to the customer (key facts). */
+const facts = ref<Disclosure | null>(null)
 // the page title shows the step's name (29 Nov 2026)
 watch(() => step.value?.stepName ?? null, (n) => emit('step', n), { immediate: true })
 /** Rules and GL sits in the box it explains (Ahmed, 27 Nov 2026); someone viewing a step that is not theirs sees it in the title line. */
@@ -477,6 +492,7 @@ async function load() {
     amounts.value = Object.fromEntries((step.value?.charges?.charges ?? []).map((c) => [c.chargeCode, c.amount]))
     t.value = step.value?.terms ? { ...step.value.terms, paymentOrder: [...step.value.terms.paymentOrder] } : null
     moreOpen.value = !!step.value?.viewOnly
+    facts.value = step.value?.stepCode === 'CF_SCHEDULE' ? await loansApi.disclosure(props.loan.loanId).catch(() => null) : null
   } catch (err) {
     showError(message(err))
   }
@@ -574,6 +590,10 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .cfs .cfs-amt { flex: none; width: 120px; max-width: 120px; height: 32px; text-align: end; }
 .cfs-ch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
 .cfs-seg button { white-space: nowrap; }
+.cfs-cost { margin-top: 14px; }
+.cfs-cost h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 14.5px; }
+.cfs-cost h3 small { font-weight: 400; color: #34495a; font-size: 13px; }
+.cfs-cost h3 .fx-btn { margin-inline-start: auto; }
 .cfs-check { margin-top: 14px; padding: 12px 16px; border: 1px solid #f0c9c4; border-radius: 10px; background: #fff7f6; }
 .cfs-check.ok { border-color: #b9e2cf; background: #f3fbf7; }
 .cfs-check h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14.5px; color: var(--fin-ink); }
