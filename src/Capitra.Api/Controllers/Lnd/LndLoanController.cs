@@ -9,8 +9,13 @@ namespace Capitra.Api.Controllers.Lnd;
 [ApiController]
 [Route("api/lnd/loans")]
 public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService workflow, LndLoanDocumentService documents, LndCfRulesService cfRules,
-    LndCfClaimService claims, LndCfStepsService cfSteps, LndCfFundingService cfFunding) : ControllerBase
+    LndCfClaimService claims, LndCfStepsService cfSteps, LndCfFundingService cfFunding, LndDisclosureService disclosure) : ControllerBase
 {
+    /// <summary>The cost of the finance as the customer is told it (key facts): from its schedule, or indicative before it is built.</summary>
+    [HttpGet("{loanId:long}/disclosure")]
+    [HasPermission(Permissions.Lnd.LoanView)]
+    public Task<LndDisclosureDto> Disclosure(long loanId, CancellationToken cancellationToken) => disclosure.GetAsync(loanId, cancellationToken);
+
     [HttpGet]
     [HasPermission(Permissions.Lnd.LoanView)]
     public Task<IReadOnlyList<LndLoanListDto>> List(CancellationToken cancellationToken) => loans.ListAsync(cancellationToken);
