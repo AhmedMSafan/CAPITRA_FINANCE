@@ -50,6 +50,9 @@ public static class ModuleSettingCatalog
 
         public const string LndCfSegregation = "LND.CF_SEGREGATION";
         public const string LndCfDownPaymentProof = "LND.CF_DOWN_PAYMENT_PROOF";
+        public const string LndCfMinAge = "LND.CF_MIN_AGE";
+        public const string LndCfMaxAgeAtEnd = "LND.CF_MAX_AGE_AT_END";
+        public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
     }
 
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
@@ -57,7 +60,7 @@ public static class ModuleSettingCatalog
         new("CRM", "CRM", "Customer compliance, bank accounts and reviews.", "fa-users"),
         new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
-        new("LND", "Consumer finance", "Who may approve and pay a finance, and the down payment proof.", "fa-shopping-cart"),
+        new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
@@ -112,6 +115,15 @@ public static class ModuleSettingCatalog
             ModuleSettingType.YesNo, "false"),
         new("LND", Codes.LndCfDownPaymentProof, "Down payment", "Down payment taken by the supplier needs its receipt",
             "Yes: when the supplier takes the down payment, Delivery needs the receipt uploaded and confirmed before the finance is booked, and the supplier is paid only after that. No: no receipt is asked for.",
+            ModuleSettingType.YesNo, "true"),
+        new("LND", Codes.LndCfMinAge, "Eligibility", "Minimum age",
+            "A customer younger than this today cannot take a consumer finance. The age comes from the national ID.",
+            ModuleSettingType.WholeNumber, "21", 18, 99, "years"),
+        new("LND", Codes.LndCfMaxAgeAtEnd, "Eligibility", "Maximum age at the last instalment",
+            "A customer older than this on the finance's last instalment cannot take it.",
+            ModuleSettingType.WholeNumber, "65", 18, 99, "years"),
+        new("LND", Codes.LndCfBlockOverdue, "Eligibility", "No new finance while one is overdue",
+            "Yes: a customer with an active finance that is overdue with us cannot take a new one. No: allowed.",
             ModuleSettingType.YesNo, "true"),
     ];
 
