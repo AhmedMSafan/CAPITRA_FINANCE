@@ -53,7 +53,7 @@ public static class LndDisclosure
         for (var i = 0; i < 200; i++)
         {
             var mid = (lo + hi) / 2;
-            if (Npv(mid) < 0) hi = mid; else lo = mid;
+            if (Npv(mid) < 0) lo = mid; else hi = mid; // the customer still pays more than they got: the rate is higher
         }
         return (decimal)Math.Round((lo + hi) / 2, 6);
     }
