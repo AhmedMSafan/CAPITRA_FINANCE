@@ -43,7 +43,7 @@ import { loansApi, type LoanDocument } from '../api/loans.api'
 const props = defineProps<{ loanId: number; version: number }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const TYPES: [string, string][] = [['DELIVERY_NOTE', 'Signed delivery note'], ['CONTRACT', 'Contract'], ['OTHER', 'Other']]
+const TYPES: [string, string][] = [['DELIVERY_NOTE', 'Signed delivery note'], ['CONTRACT', 'Contract'], ['DOWN_PAYMENT_RECEIPT', 'Down payment receipt'], ['OTHER', 'Other']]
 const typeName = (code: string) => TYPES.find((t) => t[0] === code)?.[1] ?? code
 const docs = ref<LoanDocument[]>([])
 const busy = ref(false)

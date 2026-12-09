@@ -242,6 +242,8 @@
           <tr><td class="cfl-l">{{ tr('Serial / IMEI') }}</td><td class="cfl-v"><input v-model="delivery.serialNo" class="fx-search" maxlength="100"><small v-if="fe.serialNo" class="cfl-err">{{ tr(fe.serialNo[0] ?? '') }}</small></td><td class="cfl-h"></td></tr>
           <tr><td class="cfl-l">{{ tr('Delivery note (file)') }}</td><td class="cfl-v" colspan="2"><span class="c3-muted">{{ tr('Add the signed delivery note under Documents below.') }}</span></td></tr>
           <tr><td colspan="3"><label class="cfs-confirm"><input v-model="delivery.customerConfirmed" type="checkbox">{{ tr('The customer received the goods and confirms they match the contract') }}</label><small v-if="fe.customerConfirmed" class="cfl-err">{{ tr(fe.customerConfirmed[0] ?? '') }}</small></td></tr>
+          <tr v-if="step.downPaymentProof"><td colspan="3"><label class="cfs-confirm"><input v-model="delivery.downPaymentReceived" type="checkbox">{{ tr('The supplier received the down payment from the customer') }} ({{ money(loan.goods?.downPaymentAmount ?? 0) }})</label>
+            <span class="cfs-doc">{{ tr('Upload the receipt under Documents below, type Down payment receipt.') }}</span><small v-if="fe.downPaymentReceived" class="cfl-err">{{ tr(fe.downPaymentReceived[0] ?? '') }}</small></td></tr>
         </tbody></table>
       </div>
       <div class="cfl-key">
@@ -288,6 +290,17 @@
         <p class="cfl-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('A bank line is drawn into our account at that bank, then the supplier is paid from it. The workflow ends; the finance stays active and is collected by its schedule.') }}</p>
       </div>
     </div>
+    <!-- before money leaves: every line must be green (9 Dec 2026) -->
+    <div v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT' && step.checklist?.length && !view" class="cfs-check" :class="{ ok: checklistOk }">
+      <h3><span class="fa" :class="checklistOk ? 'fa-check-circle' : 'fa-exclamation-circle'" aria-hidden="true"></span>{{ tr('Before the supplier is paid') }}
+        <small>{{ step.checklist.filter((c) => c.ok).length }} / {{ step.checklist.length }}</small></h3>
+      <ul>
+        <li v-for="c in step.checklist" :key="c.code" :class="{ no: !c.ok }">
+          <span class="fa" :class="c.ok ? 'fa-check' : 'fa-times'" aria-hidden="true"></span>
+          <span>{{ tr(c.label) }}</span><small v-if="!c.ok && c.note">{{ tr(c.note) }}</small>
+        </li>
+      </ul>
+    </div>
     <CfFundingSources v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT' && step.funding && step.supplierDue && (step.isMine || view)" ref="fundingRef"
                       :loan-id="loan.loanId" :funding="step.funding" :net="step.supplierDue.payableAmount - commissionNow" :view="view"
                       :error="fe.sources?.[0] ?? fe.overrideReason?.[0] ?? null" @changed="load" @split="(o, b) => { fundSplit.own = o; fundSplit.bank = b }" />
@@ -295,7 +308,8 @@
     <div v-if="step.isMine" class="cfs-actions">
       <input v-model="comment" class="fx-search cfs-comment" maxlength="2000" :placeholder="tr('Comment (required to reject)')" :aria-label="tr('Comment')">
         <button type="button" class="fx-btn fc-btn-reject" :disabled="busy" @click="complete('REJECT')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="complete('ACCEPT')">
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || (step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk)"
+                :title="step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk ? tr('Every line of the checklist must be met first.') : undefined" @click="complete('ACCEPT')">
           <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr(ACCEPT[step.stepCode] ?? 'Accept') }}
         </button>
     </div>
@@ -371,7 +385,7 @@ const t = ref<CfTerms | null>(null)
 const o = computed(() => step.value?.terms ?? null)
 const touched = new Set<string>()
 const todayIso = localToday()
-const delivery = reactive({ deliveryDate: todayIso as string | null, deliveryNoteNo: '', serialNo: '', customerConfirmed: false })
+const delivery = reactive({ deliveryDate: todayIso as string | null, deliveryNoteNo: '', serialNo: '', customerConfirmed: false, downPaymentReceived: false })
 const financedNow = computed(() => (props.loan.goods ? props.loan.goods.priceAmount - props.loan.goods.downPaymentAmount : props.loan.principalAmount))
 const heldDown = computed(() => (props.loan.claim?.statusCode === 'PAID' ? props.loan.claim.downPaymentAmount : 0))
 const supplierDue = computed(() => {
@@ -393,6 +407,8 @@ const charges = computed(() => step.value?.charges ?? null)
 const deciding = computed(() => step.value?.stepCode === 'CF_CREDIT' && (step.value.isMine || step.value.viewOnly))
 /** A completed step opened view only. */
 const view = computed(() => !!step.value?.viewOnly)
+/** Supplier payment: every line of the checklist is met (no checklist: nothing to wait for). */
+const checklistOk = computed(() => (step.value?.checklist ?? []).every((c) => c.ok))
 const fundingRef = ref<InstanceType<typeof CfFundingSources> | null>(null)
 // the split chosen on the screen (own capital / bank lines), for the Rules and GL popup
 const fundSplit = reactive({ own: 0, bank: 0 })
@@ -451,7 +467,7 @@ const claimDown = computed(() => (props.loan.goods?.downPaymentCollectorCode ===
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 // a missing or wrong field shows in red under the field (29 Nov 2026); only an error with no field on the screen pops up
 const fe = ref<Record<string, string[]>>({})
-const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources', 'overrideReason']
+const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'downPaymentReceived', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources', 'overrideReason']
 
 async function load() {
   try {
@@ -497,7 +513,8 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
       terms: t.value ? Object.fromEntries(TERM_KEYS.filter((k) => ch(k)).map((k) => [k, t.value![k]])) as CfCreditDecision['terms'] : null
     } : undefined
     const deliveryBody = step.value.stepCode === 'CF_DELIVERY' && action === 'ACCEPT'
-      ? { deliveryDate: delivery.deliveryDate, deliveryNoteNo: delivery.deliveryNoteNo.trim() || null, serialNo: delivery.serialNo.trim() || null, customerConfirmed: delivery.customerConfirmed }
+      ? { deliveryDate: delivery.deliveryDate, deliveryNoteNo: delivery.deliveryNoteNo.trim() || null, serialNo: delivery.serialNo.trim() || null, customerConfirmed: delivery.customerConfirmed,
+          downPaymentReceived: delivery.downPaymentReceived }
       : undefined
     const paymentBody = step.value.stepCode === 'CF_SUPPLIER_PAYMENT' && action === 'ACCEPT'
       ? { bankAccountId: null, reference: sp.reference.trim() || null, commissionAmount: commissionNow.value, commissionReason: sp.commissionReason.trim() || null,
@@ -557,6 +574,18 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .cfs .cfs-amt { flex: none; width: 120px; max-width: 120px; height: 32px; text-align: end; }
 .cfs-ch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
 .cfs-seg button { white-space: nowrap; }
+.cfs-check { margin-top: 14px; padding: 12px 16px; border: 1px solid #f0c9c4; border-radius: 10px; background: #fff7f6; }
+.cfs-check.ok { border-color: #b9e2cf; background: #f3fbf7; }
+.cfs-check h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14.5px; color: var(--fin-ink); }
+.cfs-check h3 .fa { color: #c0392b; }
+.cfs-check.ok h3 .fa { color: #1e8e5a; }
+.cfs-check h3 small { margin-inline-start: auto; font-size: 13px; color: #34495a; }
+.cfs-check ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
+.cfs-check li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; color: #1f2d3a; }
+.cfs-check li .fa-check { color: #1e8e5a; }
+.cfs-check li .fa-times { color: #c0392b; }
+.cfs-check li small { flex-basis: 100%; padding-inline-start: 22px; font-size: 13px; color: #7a2a20; }
+@media (max-width: 900px) { .cfs-check ul { grid-template-columns: minmax(0, 1fr); } }
 .cfs-rule { margin-inline-start: 6px; white-space: nowrap; }
 /* every row on one centred line; amount and timing centred in their columns */
 .cfs :deep(.fx-table) th, .cfs :deep(.fx-table) td { vertical-align: middle; }

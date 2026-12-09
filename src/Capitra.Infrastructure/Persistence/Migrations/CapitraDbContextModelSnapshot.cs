@@ -28977,6 +28977,15 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("DOWN_PAYMENT_COLLECTOR_CODE");
 
+                    b.Property<DateTime?>("DownPaymentConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("DOWN_PAYMENT_CONFIRMED_AT");
+
+                    b.Property<string>("DownPaymentConfirmedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("DOWN_PAYMENT_CONFIRMED_BY");
+
                     b.Property<decimal>("EarlySettlementFeePct")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
