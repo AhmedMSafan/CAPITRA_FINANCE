@@ -29,6 +29,7 @@ Work happens on a branch from `develop` and is merged by pull request once CI pa
 - .NET SDK 10
 - PostgreSQL 16 or later
 - Node.js 22 or later
+- Python 3.11 or later, for the ID card reader (or Docker)
 
 ## Run the API
 
@@ -64,6 +65,26 @@ npm ci
 cp .env.example .env.local   # VITE_API_BASE_URL, default https://localhost:7159
 npm run dev                  # http://localhost:5173
 ```
+
+## Run the ID card reader
+
+The customer form reads the front and back of Egyptian national ID cards with a small reader service on our own server
+(`tools/id-ocr`, EasyOCR). Users never open it; it only has to run next to the API. Without it, the form still works and the
+details are typed by hand.
+
+```bash
+cd tools/id-ocr
+python -m venv .venv
+.venv\Scripts\activate          # Linux / macOS: . .venv/bin/activate
+pip install -r requirements.txt  # once per machine; .venv is not in Git
+uvicorn app:app --host 127.0.0.1 --port 8090
+```
+
+The API finds it through `IdOcr:BaseUrl` (default `http://127.0.0.1:8090/`) and `IdOcr:Key`.
+On a server, run it with Docker instead (`tools/id-ocr/Dockerfile`, see `tools/id-ocr/README.md`): it starts with the machine.
+
+> **When CAPITRA is packaged with Docker Compose:** include the reader as its own service built from `tools/id-ocr/Dockerfile`,
+> and set `IdOcr__BaseUrl` on the API to that service (for example `http://id-ocr:8090/`).
 
 ## Security model
 
