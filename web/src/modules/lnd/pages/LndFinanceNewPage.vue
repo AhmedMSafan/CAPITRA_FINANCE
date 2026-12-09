@@ -21,7 +21,12 @@
     </div>
 
     <!-- the same boxed layout as the steps (Ahmed, 27 Nov 2026): the data in groups on the left, the money on the right -->
-    <section class="fx-card nf-card">
+    <!-- an inactive customer cannot take a new finance (Ahmed, 10 Dec 2026): the form is not shown -->
+    <section v-if="inactive" class="fx-card">
+      <div class="fx-empty"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('The customer is inactive, so a new finance cannot be started.') }}
+        <RouterLink :to="back" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</RouterLink></div>
+    </section>
+    <section v-else class="fx-card nf-card">
       <div class="cfl-cols nf-cols">
         <div class="cfl-stack">
           <div class="cfl-box">
@@ -125,6 +130,7 @@ const router = useRouter()
 // from a customer (?clientId=): the customer is filled in and cannot be changed
 const fixedClientId = Number(route.query.clientId) || null
 const clientLabel = ref('')
+const inactive = ref(false)
 const back = computed(() => (fixedClientId ? { name: 'lnd-customer', params: { clientId: fixedClientId } } : { name: 'lnd-workspace' }))
 
 const busy = ref(false)
@@ -227,6 +233,7 @@ onMounted(async () => {
     if (fixedClientId) {
       const ws = await lendingWsApi.customer(fixedClientId)
       clientLabel.value = `${ws.clientName} · ${ws.clientNumber}`
+      inactive.value = ws.isActive === false
     }
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))

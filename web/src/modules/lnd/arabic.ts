@@ -934,5 +934,7 @@ export const LND_AR: Record<string, string> = {
   'indicative, from today': 'استرشادي، من اليوم',
   'Total fees': 'إجمالي الرسوم',
   'Not due yet': 'لم يستحق بعد',
-  'Partly paid': 'مسدد جزئياً'
+  'Partly paid': 'مسدد جزئياً',
+  'The customer is inactive, so a new finance cannot be started.': 'العميل غير نشط، لذا لا يمكن بدء تمويل جديد.',
+  'Customer inactive': 'العميل غير نشط'
 }

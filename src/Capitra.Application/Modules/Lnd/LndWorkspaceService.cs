@@ -38,7 +38,7 @@ public sealed record LndWsSummaryDto(int ActiveLoans, decimal OutstandingPrincip
 public sealed record LndWorkspaceDto(
     long ClientId, string ClientNumber, string ClientName, string ClientNameAr, string ClientType, string? NationalId, string? PhoneNumber,
     string? MobileNumber, string? Email, string? RelationshipManager, DateOnly Today, LndWsSummaryDto Summary,
-    IReadOnlyList<LndWsLoanDto> Loans, IReadOnlyList<LndWsPaymentDto> Payments, IReadOnlyList<LndWsClaimDto> Claims);
+    IReadOnlyList<LndWsLoanDto> Loans, IReadOnlyList<LndWsPaymentDto> Payments, IReadOnlyList<LndWsClaimDto> Claims, bool IsActive = true);
 
 /// <summary>
 /// The Lending Workspace (Ahmed, 15 Nov 2026: "start lending the same way" as the Factoring Workspace): the customers, and for one
@@ -157,6 +157,6 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, IClock clock, LndR
         var summary = new LndWsSummaryDto(active.Count, active.Sum(x => x.PrincipalOutstanding), active.Sum(x => x.OverdueAmount),
             active.Count == 0 ? 0 : active.Max(x => x.DaysLate), await receipts.CreditAsync(clientId, cancellationToken));
         return new LndWorkspaceDto(c.ClientId, c.ClientNumber, c.ClientName, c.ClientNameAr, c.ClientType, c.NationalId, c.PhoneNumber, c.MobileNumber,
-            c.Email, c.RelationshipManager, today, summary, rows, payments, claims);
+            c.Email, c.RelationshipManager, today, summary, rows, payments, claims, c.IsActive);
     }
 }

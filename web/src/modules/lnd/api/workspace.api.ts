@@ -29,6 +29,8 @@ export type LwPayment = {
 
 export type LwCustomerWorkspace = {
   clientId: number; clientNumber: string; clientName: string; clientNameAr: string; clientType: string; nationalId: string | null; phoneNumber: string | null
+  /** An inactive customer cannot take a new finance. */
+  isActive: boolean
   mobileNumber: string | null; email: string | null; relationshipManager: string | null; today: string
   summary: { activeLoans: number; outstandingPrincipal: number; overdueAmount: number; maxDaysLate: number; creditBalance: number }
   loans: LwLoan[]; payments: LwPayment[]; claims: LwClaim[]
