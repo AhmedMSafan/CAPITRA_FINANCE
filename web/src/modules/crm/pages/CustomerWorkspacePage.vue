@@ -104,7 +104,7 @@ import { useRoute } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
-import { crm360Api, crmApi, type CrmBadge, type CrmCustomer360, type CrmOption } from '../api/crm.api'
+import { crm360Api, crmApi, type CrmBadge, type CrmClientForm, type CrmCustomer360, type CrmOption } from '../api/crm.api'
 import Crm360BankAccounts from '../components/Crm360BankAccounts.vue'
 import Crm360Compliance from '../components/Crm360Compliance.vue'
 import Crm360Overview from '../components/Crm360Overview.vue'
@@ -161,15 +161,31 @@ watch([individual, tab], () => {
   if (individual.value && !['overview', 'profile', 'compliance'].includes(tab.value)) tab.value = 'overview'
 })
 
+const clientForm = ref<CrmClientForm | null>(null)
+const CODE: Record<string, string> = { MALE: 'Male', FEMALE: 'Female', MUSLIM: 'Muslim', CHRISTIAN: 'Christian', OTHER: 'Other', SINGLE: 'Single',
+  MARRIED: 'Married', DIVORCED: 'Divorced', WIDOWED: 'Widowed' }
+const code = (v: string | null | undefined) => (v ? tr(CODE[v] ?? v) : null)
 const profileFacts = computed(() => {
   const x = data.value?.profile
   if (!x) return []
+  const f = clientForm.value
+  // an individual shows a person's details, a company its own (9 Dec 2026)
+  if (individual.value) return [
+    { k: 'Client Number', v: x.clientNumber }, { k: 'Full name (English)', v: x.clientName }, { k: 'Full name (Arabic)', v: x.clientNameAr, rtl: true },
+    { k: 'National ID', v: x.nationalId }, { k: 'ID expiry date', v: f?.idExpiryDate ?? null }, { k: 'Nationality', v: f?.nationality ?? null },
+    { k: 'Gender', v: code(f?.gender) }, { k: 'Religion', v: code(f?.religion) }, { k: 'Marital status', v: code(f?.maritalStatus) },
+    { k: 'Occupation', v: f?.occupation ?? null, rtl: true }, { k: 'Home address', v: f?.addressLine ?? null, rtl: true }, { k: 'Governorate', v: f?.governorate ?? null },
+    { k: 'Mobile', v: x.mobileNumber }, { k: 'Phone', v: x.phoneNumber }, { k: 'Email', v: x.email },
+    { k: 'Country', v: x.countryName }, { k: 'Base Currency', v: x.currencyCode }, { k: 'Status', v: x.statusName }
+  ]
   return [
     { k: 'Client Number', v: x.clientNumber }, { k: 'Client Name', v: x.clientName }, { k: 'Arabic Client Name', v: x.clientNameAr, rtl: true },
     { k: 'Short Name', v: x.shortName }, { k: 'Client Type', v: x.clientType }, { k: 'Legal Structure', v: x.legalStructure },
     { k: 'Tax Number', v: x.taxNumber }, { k: 'Commercial Registration', v: x.registrationNumber }, { k: 'VAT Number', v: x.vatNumber },
     { k: 'National ID', v: x.nationalId }, { k: 'Country', v: x.countryName }, { k: 'Base Currency', v: x.currencyCode },
     { k: 'Status', v: x.statusName }, { k: 'Group', v: x.groupName }, { k: 'Related Party', v: tr(x.isRelatedParty ? 'Yes' : 'No') },
+    { k: 'Business activity', v: f?.businessActivity ?? null }, { k: 'Established', v: f?.establishedDate ?? null },
+    { k: 'Registered address', v: f?.addressLine ?? null }, { k: 'Governorate', v: f?.governorate ?? null },
     { k: 'Email', v: x.email }, { k: 'Phone', v: x.phoneNumber }, { k: 'Mobile', v: x.mobileNumber }, { k: 'Website', v: x.website }
   ]
 })
@@ -186,6 +202,7 @@ async function load() {
     version.value++
     if (opts) currencies.value = opts.currencies
     baseCurrencyId.value = client.baseCurrencyId
+    clientForm.value = client
   } catch (e) {
     showError(e instanceof Error ? e.message : String(e))
   } finally {

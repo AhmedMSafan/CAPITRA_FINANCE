@@ -1,176 +1,270 @@
 <template>
-  <!-- Add Client / Edit Client: Basic Information, Contact Information and Classification. Roles (Client, Supplier, Debtor, Payee)
-       are kept on the Customer 360 Roles tab, so this dialog no longer has a role or a supplier field. Errors open a pop-up and mark their fields. -->
+  <!-- Add / Edit customer (redesigned 9 Dec 2026): choose who the customer is, then only that type's fields show.
+       An individual has the ID card (both sides read in the browser), identity and contact; a company or a government body has its
+       identity and contact. Classification is shared. Roles stay on the Customer 360 Roles tab. Errors open a pop-up and mark their fields. -->
   <Teleport to="body">
     <div v-if="visible" class="fx fc fc-modal-back" role="presentation" @click.self="close">
-      <section class="fc-modal crm-dlg" role="dialog" aria-modal="true" aria-labelledby="crm-dlg-title">
-        <header class="fc-docs-head">
-          <span class="fc-sec-ic" aria-hidden="true"><span class="fa" :class="clientId ? 'fa-pencil' : 'fa-user-plus'"></span></span>
-          <div>
-            <h2 id="crm-dlg-title">{{ tr(clientId ? 'Edit Client' : 'Add Client') }}</h2>
-            <small v-if="clientId">{{ form.clientNumber }} · {{ form.clientName }}</small>
+      <section class="fc-modal cd" :style="{ '--cd-from': JSON.stringify(tr('from card')) }" role="dialog" aria-modal="true" aria-labelledby="cd-title">
+        <header class="cd-head">
+          <span class="cd-avatar" aria-hidden="true">{{ initials }}</span>
+          <div class="cd-title">
+            <h2 id="cd-title">{{ title }}</h2>
+            <small>
+              <b v-if="form.clientNumber">{{ form.clientNumber }}</b>
+              <span class="cd-pill" :class="form.isActive ? 'cd-pill--on' : ''">{{ tr(form.isActive ? 'Active' : 'Inactive') }}</span>
+              <span>{{ tr(kind === 'I' ? 'Retail customer' : kind === 'G' ? 'Government customer' : 'Corporate customer') }}</span>
+            </small>
           </div>
-          <button type="button" class="fx-btn fx-btn--sm" :disabled="saving" :aria-label="tr('Close')" @click="close"><span class="fa fa-times" aria-hidden="true"></span></button>
+          <button type="button" class="cd-x" :disabled="saving" :aria-label="tr('Close')" @click="close"><span class="fa fa-times" aria-hidden="true"></span></button>
         </header>
 
         <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading client...') }}</div>
-        <template v-else>
-          <div class="crm-sec">
-            <h3><span class="fa fa-id-card-o" aria-hidden="true"></span>{{ tr('Basic Information') }}</h3>
-            <div class="crm-grid">
-              <label class="fc-field" :class="bad('clientNumber')">
-                <span>{{ tr('Client Number') }}<b v-if="!clientId"> *</b></span>
-                <input v-model="form.clientNumber" class="fx-search" type="text" maxlength="20" :disabled="!!clientId" :placeholder="tr('Enter client number')">
-              </label>
-              <label class="fc-field" :class="bad('clientName')">
-                <span>{{ tr('Client Name') }}<b> *</b></span>
-                <input v-model="form.clientName" class="fx-search" type="text" maxlength="500" :placeholder="tr('Enter client name')">
-              </label>
-              <label class="fc-field" :class="bad('clientNameAr')">
-                <span>{{ tr('Arabic Client Name') }}<b> *</b></span>
-                <input v-model="form.clientNameAr" class="fx-search" type="text" maxlength="500" dir="rtl" :placeholder="tr('Enter Arabic client name')">
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Short Name') }}</span>
-                <input v-model="form.shortName" class="fx-search" type="text" maxlength="100" :placeholder="tr('Enter short name')">
-              </label>
-              <label class="fc-field" :class="bad('clientType')">
-                <span>{{ tr('Client Type') }}<b> *</b></span>
-                <select v-model="form.clientType" class="fx-select">
-                  <option value="" disabled></option>
-                  <option v-for="t in withCurrent(CLIENT_TYPES, form.clientType)" :key="t" :value="t">{{ t }}</option>
-                </select>
-              </label>
-              <label class="fc-field" :class="bad('legalStructure')">
-                <span>{{ tr('Legal Structure') }}<b> *</b></span>
-                <select v-model="form.legalStructure" class="fx-select">
-                  <option value="" disabled></option>
-                  <option v-for="t in withCurrent(LEGAL_STRUCTURES, form.legalStructure)" :key="t" :value="t">{{ t }}</option>
-                </select>
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Registration Number') }}</span>
-                <input v-model="form.registrationNumber" class="fx-search" type="text" maxlength="50" :placeholder="tr('Enter registration number')">
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Tax Number') }}</span>
-                <input v-model="form.taxNumber" class="fx-search" type="text" maxlength="50" :placeholder="tr('Enter tax number')">
-              </label>
-              <label v-if="form.clientType === 'INDIVIDUAL'" class="fc-field" :class="bad('nationalId')">
-                <span>{{ tr('National ID') }}</span>
-                <input v-model="form.nationalId" class="fx-search" type="text" inputmode="numeric" maxlength="14" dir="ltr" :placeholder="tr('14 digits')">
-                <small v-if="errors.nationalId" class="crm-err">{{ tr(errors.nationalId[0] ?? '') }}</small>
-              </label>
-            </div>
+        <div v-else class="cd-body">
+          <!-- who the customer is -->
+          <div class="cd-types" role="radiogroup" :aria-label="tr('Customer type')">
+            <button v-for="t in TYPES" :key="t.kind" type="button" class="cd-type" :class="{ 'cd-type--on': kind === t.kind }" role="radio"
+              :aria-checked="kind === t.kind" @click="setKind(t.kind)">
+              <span class="cd-type-ic"><span class="fa" :class="t.icon" aria-hidden="true"></span></span>
+              <span><b>{{ tr(t.label) }}</b><small>{{ tr(t.hint) }}</small></span>
+            </button>
           </div>
 
-          <!-- national ID card photos (9 Dec 2026): the front is read in the browser and the user confirms what was read -->
-          <div v-if="form.clientType === 'INDIVIDUAL'" class="crm-sec">
-            <h3><span class="fa fa-id-card-o" aria-hidden="true"></span>{{ tr('National ID card') }}</h3>
-            <div class="crm-idcards">
-              <div v-for="side in SIDES" :key="side" class="crm-idcard">
-                <span class="crm-idlabel">{{ tr(side === 'FRONT' ? 'Front' : 'Back') }}</span>
-                <img v-if="photo[side].url" :src="photo[side].url" :alt="tr(side === 'FRONT' ? 'Front' : 'Back')">
-                <span v-else class="crm-idempty"><span class="fa fa-camera" aria-hidden="true"></span>{{ tr('No photo yet') }}</span>
-                <label class="fx-btn fx-btn--sm"><span class="fa fa-upload" aria-hidden="true"></span>{{ tr(photo[side].url ? 'Replace photo' : 'Load photo') }}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" hidden @change="choose(side, $event)"></label>
+          <!-- INDIVIDUAL -->
+          <div v-if="kind === 'I'" class="cd-two">
+            <div class="cd-sec">
+              <h3><span class="cd-ic"><span class="fa fa-id-card-o" aria-hidden="true"></span></span>{{ tr('National ID card') }}
+                <span v-if="reading" class="cd-state"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Reading...') }}</span>
+                <span v-else-if="readSides.size" class="cd-state cd-state--ok"><span class="fa fa-check-circle" aria-hidden="true"></span>{{ tr('Read') }}</span>
+              </h3>
+              <div v-for="side in SIDES" :key="side" class="cd-card">
+                <img v-if="photo[side].url" :src="photo[side].url!" :alt="tr(side === 'FRONT' ? 'Front' : 'Back')">
+                <span v-else class="cd-card-empty">
+                  <span class="fa" :class="side === 'FRONT' ? 'fa-id-card-o' : 'fa-id-card'" aria-hidden="true"></span>
+                  <b>{{ tr(side === 'FRONT' ? 'Front of the card' : 'Back of the card') }}</b>
+                  <small>{{ tr(side === 'FRONT' ? 'National ID, name and address' : 'Job, gender, religion, marital status and expiry') }}</small>
+                </span>
+                <span v-if="readingSide === side" class="cd-card-scan" aria-hidden="true"></span>
+                <div class="cd-card-bar">
+                  <span class="cd-card-name">
+                    <span class="fa" :class="readSides.has(side) ? 'fa-check-circle cd-ok' : 'fa-camera'" aria-hidden="true"></span>{{ tr(side === 'FRONT' ? 'Front' : 'Back') }}
+                  </span>
+                  <button v-if="photo[side].blob" type="button" class="cd-btn cd-btn--sm" :disabled="reading" @click="readSide(side)">
+                    <span class="fa fa-refresh" aria-hidden="true"></span>{{ tr('Read again') }}</button>
+                  <label class="cd-btn cd-btn--sm" :class="{ 'cd-btn--teal': !photo[side].url }">
+                    <span class="fa fa-upload" aria-hidden="true"></span>{{ tr(photo[side].url ? 'Replace photo' : 'Load photo') }}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="reading" @change="choose(side, $event)">
+                  </label>
+                </div>
               </div>
-              <div class="crm-idread">
-                <p v-if="reading" class="crm-idbusy"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Reading the ID card...') }}</p>
-                <template v-else-if="read">
-                  <b>{{ tr('Read from the card') }}</b>
-                  <table><tbody>
-                    <tr><td>{{ tr('National ID') }}</td><td dir="ltr">{{ read.nationalId ?? tr('not found') }}</td></tr>
-                    <tr><td>{{ tr('Name') }}</td><td>{{ read.nameAr ?? tr('not found') }}</td></tr>
-                    <template v-if="read.facts">
-                      <tr><td>{{ tr('Birth date') }}</td><td dir="ltr">{{ read.facts.birthDate }} ({{ read.facts.age }} {{ tr('years') }})</td></tr>
-                      <tr><td>{{ tr('Gender') }}</td><td>{{ tr(read.facts.gender) }}</td></tr>
-                      <tr v-if="read.facts.governorate"><td>{{ tr('Born in') }}</td><td>{{ tr(read.facts.governorate) }}</td></tr>
+              <p class="cd-readbox">
+                <span class="fa fa-info-circle" aria-hidden="true"></span>
+                <span v-if="fromCard.size">{{ tr('The fields marked "from card" were filled from the photo. Check them against the card before you save.') }}</span>
+                <span v-else>{{ tr('Load both sides of the card: the fields are filled from them, and you check them before you save.') }}</span>
+              </p>
+            </div>
+
+            <div class="cd-col">
+              <div class="cd-sec">
+                <h3><span class="cd-ic"><span class="fa fa-user-circle-o" aria-hidden="true"></span></span>{{ tr('Identity') }}<SecState :missing="missing.identity" /></h3>
+                <div class="cd-grid">
+                  <label class="cd-f cd-span3" :class="mark('nationalId')">
+                    <span>{{ tr('National ID') }}<em> *</em></span>
+                    <span class="cd-in"><span class="fa fa-hashtag" aria-hidden="true"></span>
+                      <input v-model="form.nationalId" type="text" inputmode="numeric" maxlength="14" dir="ltr" :placeholder="tr('14 digits')" @input="unmark('nationalId')"></span>
+                    <small v-if="errors.nationalId" class="cd-err">{{ tr(errors.nationalId[0] ?? '') }}</small>
+                  </label>
+                  <div v-if="facts || expired" class="cd-chips cd-span3">
+                    <template v-if="facts">
+                      <span class="cd-chip"><span class="fa fa-birthday-cake" aria-hidden="true"></span>{{ tr('Born') }} <bdi dir="ltr">{{ facts.birthDate }}</bdi> · {{ facts.age }} {{ tr('years') }}</span>
+                      <span class="cd-chip"><span class="fa" :class="facts.gender === 'Male' ? 'fa-mars' : 'fa-venus'" aria-hidden="true"></span>{{ tr(facts.gender) }}</span>
+                      <span v-if="facts.governorate" class="cd-chip"><span class="fa fa-map-marker" aria-hidden="true"></span>{{ tr('Born in') }} {{ tr(facts.governorate) }}</span>
                     </template>
-                  </tbody></table>
-                  <small>{{ tr('Check each value against the card before you use it.') }}</small>
-                  <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="!read.nationalId && !read.nameAr" @click="useRead">
-                    <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Use these values') }}</button>
-                </template>
-                <template v-else-if="facts">
-                  <b>{{ tr('From the national ID') }}</b>
-                  <table><tbody>
-                    <tr><td>{{ tr('Birth date') }}</td><td dir="ltr">{{ facts.birthDate }} ({{ facts.age }} {{ tr('years') }})</td></tr>
-                    <tr><td>{{ tr('Gender') }}</td><td>{{ tr(facts.gender) }}</td></tr>
-                    <tr v-if="facts.governorate"><td>{{ tr('Born in') }}</td><td>{{ tr(facts.governorate) }}</td></tr>
-                  </tbody></table>
-                </template>
-                <p v-else class="crm-idhint">{{ tr('Load a photo of the front: the national ID number and the name are read from it.') }}</p>
+                    <span v-if="expired" class="cd-chip cd-chip--warn"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>{{ tr('The ID card has expired') }}</span>
+                  </div>
+                  <label class="cd-f cd-span2" :class="mark('clientNameAr')">
+                    <span>{{ tr('Full name (Arabic)') }}<em> *</em></span>
+                    <span class="cd-in"><input v-model="form.clientNameAr" type="text" maxlength="500" dir="rtl" class="cd-ar" @input="unmark('clientNameAr')"></span>
+                  </label>
+                  <label class="cd-f" :class="mark('nationality')">
+                    <span>{{ tr('Nationality') }}</span>
+                    <span class="cd-in"><span class="fa fa-flag-o" aria-hidden="true"></span><input v-model="form.nationality" type="text" maxlength="100" @input="unmark('nationality')"></span>
+                  </label>
+                  <label class="cd-f cd-span2" :class="mark('clientName')">
+                    <span>{{ tr('Full name (English)') }}<em> *</em></span>
+                    <span class="cd-in"><input v-model="form.clientName" type="text" maxlength="500"></span>
+                  </label>
+                  <label class="cd-f" :class="mark('idExpiryDate')">
+                    <span>{{ tr('ID expiry date') }}</span>
+                    <span class="cd-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="form.idExpiryDate" type="date" @input="unmark('idExpiryDate')"></span>
+                  </label>
+                  <label class="cd-f" :class="mark('gender')">
+                    <span>{{ tr('Gender') }}</span>
+                    <span class="cd-in"><span class="fa fa-venus-mars" aria-hidden="true"></span>
+                      <select v-model="form.gender" @change="unmark('gender')"><option :value="null"></option><option v-for="g in GENDERS" :key="g" :value="g">{{ tr(LABEL[g]) }}</option></select></span>
+                  </label>
+                  <label class="cd-f" :class="mark('religion')">
+                    <span>{{ tr('Religion') }}</span>
+                    <span class="cd-in"><span class="fa fa-book" aria-hidden="true"></span>
+                      <select v-model="form.religion" @change="unmark('religion')"><option :value="null"></option><option v-for="r in RELIGIONS" :key="r" :value="r">{{ tr(LABEL[r]) }}</option></select></span>
+                  </label>
+                  <label class="cd-f" :class="mark('maritalStatus')">
+                    <span>{{ tr('Marital status') }}</span>
+                    <span class="cd-in"><span class="fa fa-heart-o" aria-hidden="true"></span>
+                      <select v-model="form.maritalStatus" @change="unmark('maritalStatus')"><option :value="null"></option><option v-for="m in MARITAL" :key="m" :value="m">{{ tr(LABEL[m]) }}</option></select></span>
+                  </label>
+                  <label class="cd-f cd-span3" :class="mark('occupation')">
+                    <span>{{ tr('Job') }}</span>
+                    <span class="cd-in"><span class="fa fa-briefcase" aria-hidden="true"></span><input v-model="form.occupation" type="text" maxlength="150" dir="auto" @input="unmark('occupation')"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="cd-sec">
+                <h3><span class="cd-ic"><span class="fa fa-phone" aria-hidden="true"></span></span>{{ tr('Contact') }}<SecState :missing="missing.contact" /></h3>
+                <div class="cd-grid">
+                  <label class="cd-f" :class="mark('mobileNumber')">
+                    <span>{{ tr('Mobile') }}<em> *</em></span>
+                    <span class="cd-in"><span class="fa fa-mobile" aria-hidden="true"></span><input v-model="form.mobileNumber" type="tel" maxlength="30" dir="ltr"></span>
+                  </label>
+                  <label class="cd-f">
+                    <span>{{ tr('Second phone') }}</span>
+                    <span class="cd-in"><span class="fa fa-phone" aria-hidden="true"></span><input v-model="form.phoneNumber" type="tel" maxlength="30" dir="ltr"></span>
+                  </label>
+                  <label class="cd-f">
+                    <span>{{ tr('Email') }}</span>
+                    <span class="cd-in"><span class="fa fa-envelope-o" aria-hidden="true"></span><input v-model="form.email" type="email" maxlength="200" placeholder="name@example.com"></span>
+                  </label>
+                  <label class="cd-f cd-span2" :class="mark('addressLine')">
+                    <span>{{ tr('Home address') }}</span>
+                    <span class="cd-in"><span class="fa fa-home" aria-hidden="true"></span><input v-model="form.addressLine" type="text" maxlength="300" dir="auto" @input="unmark('addressLine')"></span>
+                  </label>
+                  <label class="cd-f" :class="mark('governorate')">
+                    <span>{{ tr('Governorate') }}</span>
+                    <span class="cd-in"><span class="fa fa-map-o" aria-hidden="true"></span>
+                      <select v-model="form.governorate" @change="unmark('governorate')"><option :value="null"></option><option v-for="g in withCurrent(GOVERNORATE_NAMES, form.governorate ?? '')" :key="g" :value="g">{{ tr(g) }}</option></select></span>
+                  </label>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="crm-sec">
-            <h3><span class="fa fa-phone" aria-hidden="true"></span>{{ tr('Contact Information') }}</h3>
-            <div class="crm-grid">
-              <label class="fc-field">
-                <span>{{ tr('Email') }}</span>
-                <input v-model="form.email" class="fx-search" type="email" maxlength="200" placeholder="client@example.com">
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Phone Number') }}</span>
-                <input v-model="form.phoneNumber" class="fx-search" type="text" maxlength="30" :placeholder="tr('Enter phone number')">
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Mobile Number') }}</span>
-                <input v-model="form.mobileNumber" class="fx-search" type="text" maxlength="30" :placeholder="tr('Enter mobile number')">
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Website') }}</span>
-                <input v-model="form.website" class="fx-search" type="text" maxlength="500" placeholder="https://...">
-              </label>
+          <!-- COMPANY or GOVERNMENT -->
+          <template v-else>
+            <div class="cd-sec">
+              <h3><span class="cd-ic"><span class="fa" :class="kind === 'G' ? 'fa-university' : 'fa-building-o'" aria-hidden="true"></span></span>{{ tr(kind === 'G' ? 'Government body' : 'Company identity') }}<SecState :missing="missing.identity" /></h3>
+              <div class="cd-grid">
+                <label class="cd-f cd-span2" :class="mark('clientName')">
+                  <span>{{ tr('Legal name (English)') }}<em> *</em></span>
+                  <span class="cd-in"><input v-model="form.clientName" type="text" maxlength="500"></span>
+                </label>
+                <label class="cd-f">
+                  <span>{{ tr('Short name') }}</span>
+                  <span class="cd-in"><input v-model="form.shortName" type="text" maxlength="100"></span>
+                </label>
+                <label class="cd-f cd-span2" :class="mark('clientNameAr')">
+                  <span>{{ tr('Legal name (Arabic)') }}<em> *</em></span>
+                  <span class="cd-in"><input v-model="form.clientNameAr" type="text" maxlength="500" dir="rtl" class="cd-ar"></span>
+                </label>
+                <label class="cd-f" :class="mark('legalStructure')">
+                  <span>{{ tr('Legal structure') }}<em> *</em></span>
+                  <span class="cd-in"><span class="fa fa-sitemap" aria-hidden="true"></span>
+                    <select v-model="form.legalStructure"><option value="" disabled></option><option v-for="t in withCurrent(LEGAL_STRUCTURES, form.legalStructure)" :key="t" :value="t">{{ tr(t) }}</option></select></span>
+                </label>
+                <label class="cd-f" :class="mark('registrationNumber')">
+                  <span>{{ tr('Commercial register no.') }}<em v-if="kind === 'C'"> *</em></span>
+                  <span class="cd-in"><span class="fa fa-file-text-o" aria-hidden="true"></span><input v-model="form.registrationNumber" type="text" maxlength="50" dir="ltr"></span>
+                </label>
+                <label class="cd-f" :class="mark('taxNumber')">
+                  <span>{{ tr('Tax card no.') }}<em v-if="kind === 'C'"> *</em></span>
+                  <span class="cd-in"><span class="fa fa-file-o" aria-hidden="true"></span><input v-model="form.taxNumber" type="text" maxlength="50" dir="ltr"></span>
+                </label>
+                <label class="cd-f">
+                  <span>{{ tr('VAT no.') }}</span>
+                  <span class="cd-in"><span class="fa fa-percent" aria-hidden="true"></span><input v-model="form.vatNumber" type="text" maxlength="50" dir="ltr"></span>
+                </label>
+                <label v-if="kind === 'C'" class="cd-f">
+                  <span>{{ tr('Segment') }}</span>
+                  <span class="cd-in"><span class="fa fa-tag" aria-hidden="true"></span>
+                    <select v-model="form.clientType"><option v-for="t in withCurrent(SEGMENTS, form.clientType)" :key="t" :value="t">{{ tr(t) }}</option></select></span>
+                </label>
+                <label class="cd-f">
+                  <span>{{ tr('Activity') }}</span>
+                  <span class="cd-in"><span class="fa fa-industry" aria-hidden="true"></span><input v-model="form.businessActivity" type="text" maxlength="200" dir="auto"></span>
+                </label>
+                <label class="cd-f">
+                  <span>{{ tr('Established') }}</span>
+                  <span class="cd-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="form.establishedDate" type="date"></span>
+                </label>
+              </div>
             </div>
-          </div>
+            <div class="cd-sec">
+              <h3><span class="cd-ic"><span class="fa fa-phone" aria-hidden="true"></span></span>{{ tr('Contact') }}<SecState :missing="missing.contact" /></h3>
+              <div class="cd-grid">
+                <label class="cd-f">
+                  <span>{{ tr('Phone') }}</span>
+                  <span class="cd-in"><span class="fa fa-phone" aria-hidden="true"></span><input v-model="form.phoneNumber" type="tel" maxlength="30" dir="ltr"></span>
+                </label>
+                <label class="cd-f">
+                  <span>{{ tr('Email') }}</span>
+                  <span class="cd-in"><span class="fa fa-envelope-o" aria-hidden="true"></span><input v-model="form.email" type="email" maxlength="200" placeholder="finance@example.com"></span>
+                </label>
+                <label class="cd-f">
+                  <span>{{ tr('Website') }}</span>
+                  <span class="cd-in"><span class="fa fa-globe" aria-hidden="true"></span><input v-model="form.website" type="text" maxlength="500" placeholder="https://..."></span>
+                </label>
+                <label class="cd-f cd-span2">
+                  <span>{{ tr('Registered address') }}</span>
+                  <span class="cd-in"><span class="fa fa-map-marker" aria-hidden="true"></span><input v-model="form.addressLine" type="text" maxlength="300" dir="auto"></span>
+                </label>
+                <label class="cd-f">
+                  <span>{{ tr('Governorate') }}</span>
+                  <span class="cd-in"><span class="fa fa-map-o" aria-hidden="true"></span>
+                    <select v-model="form.governorate"><option :value="null"></option><option v-for="g in withCurrent(GOVERNORATE_NAMES, form.governorate ?? '')" :key="g" :value="g">{{ tr(g) }}</option></select></span>
+                </label>
+              </div>
+              <p class="cd-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Owners, signatories and bank accounts stay in Customer 360 > Parties and Bank Accounts.') }}</p>
+            </div>
+          </template>
 
-          <div class="crm-sec">
-            <h3><span class="fa fa-tags" aria-hidden="true"></span>{{ tr('Classification') }}</h3>
-            <div class="crm-grid">
-              <label class="fc-field" :class="bad('countryId')">
-                <span>{{ tr('Country ID') }}</span>
-                <select v-model.number="form.countryId" class="fx-select">
-                  <option :value="0" disabled>{{ tr('Select country') }}</option>
-                  <option v-for="c in options.countries" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
-                </select>
+          <!-- shared -->
+          <div class="cd-sec">
+            <h3><span class="cd-ic"><span class="fa fa-tags" aria-hidden="true"></span></span>{{ tr('Classification') }}<SecState :missing="missing.classification" /></h3>
+            <div class="cd-grid cd-grid--4">
+              <label class="cd-f" :class="mark('clientNumber')">
+                <span>{{ tr('Customer number') }}<em v-if="!clientId"> *</em></span>
+                <span class="cd-in"><span class="fa fa-barcode" aria-hidden="true"></span><input v-model="form.clientNumber" type="text" maxlength="20" :disabled="!!clientId" dir="ltr"></span>
               </label>
-              <label class="fc-field" :class="bad('baseCurrencyId')">
-                <span>{{ tr('Base Currency ID') }}</span>
-                <select v-model.number="form.baseCurrencyId" class="fx-select">
-                  <option :value="0" disabled>{{ tr('Select currency') }}</option>
-                  <option v-for="c in options.currencies" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
-                </select>
+              <label class="cd-f" :class="mark('countryId')">
+                <span>{{ tr('Country') }}<em> *</em></span>
+                <span class="cd-in"><span class="fa fa-globe" aria-hidden="true"></span>
+                  <select v-model.number="form.countryId"><option :value="0" disabled>{{ tr('Select country') }}</option><option v-for="c in options.countries" :key="c.value" :value="Number(c.value)">{{ c.label }}</option></select></span>
               </label>
-              <label class="fc-field" :class="bad('statusId')">
+              <label class="cd-f" :class="mark('baseCurrencyId')">
+                <span>{{ tr('Base currency') }}<em> *</em></span>
+                <span class="cd-in"><span class="fa fa-money" aria-hidden="true"></span>
+                  <select v-model.number="form.baseCurrencyId"><option :value="0" disabled>{{ tr('Select currency') }}</option><option v-for="c in options.currencies" :key="c.value" :value="Number(c.value)">{{ c.label }}</option></select></span>
+              </label>
+              <label class="cd-f" :class="mark('statusId')">
                 <span>{{ tr('Status ID') }}</span>
-                <input v-model.number="form.statusId" class="fx-search" type="number" min="0">
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Status') }}</span>
-                <select v-model="form.isActive" class="fx-select">
-                  <option :value="true">{{ tr('Active') }}</option>
-                  <option :value="false">{{ tr('Inactive') }}</option>
-                </select>
-              </label>
-              <label class="fc-field">
-                <span>{{ tr('Related Party') }}</span>
-                <select v-model="form.isRelatedParty" class="fx-select">
-                  <option :value="true">{{ tr('Yes') }}</option>
-                  <option :value="false">{{ tr('No') }}</option>
-                </select>
+                <span class="cd-in"><span class="fa fa-circle-o" aria-hidden="true"></span><input v-model.number="form.statusId" type="number" min="0"></span>
               </label>
             </div>
+            <div class="cd-toggles">
+              <label class="cd-tg"><input v-model="form.isActive" type="checkbox"><b aria-hidden="true"></b>{{ tr('Active') }}</label>
+              <label class="cd-tg"><input v-model="form.isRelatedParty" type="checkbox"><b aria-hidden="true"></b>{{ tr('Related party') }}</label>
+            </div>
           </div>
-        </template>
+        </div>
 
-        <footer class="crm-foot">
-          <small v-if="!clientId" class="crm-foot-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('A new customer starts as a Client. Add its other roles in Customer 360.') }}</small>
-          <button type="button" class="fx-btn" :disabled="saving" @click="close"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-          <button type="button" class="fx-btn fx-btn--teal" :disabled="saving || loading" @click="save">
-            <span class="fa" :class="saving ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr(clientId ? 'Update' : 'Save') }}
+        <footer class="cd-foot">
+          <span class="cd-prog">
+            <span v-for="(s, i) in sections" :key="i" class="cd-bar" :class="{ 'cd-bar--off': s.length }"></span>
+            {{ doneCount }} {{ tr('of') }} {{ sections.length }} {{ tr('sections complete') }}
+          </span>
+          <small v-if="!clientId" class="cd-foot-note">{{ tr('A new customer starts as a Client. Add its other roles in Customer 360.') }}</small>
+          <button type="button" class="cd-btn" :disabled="saving" @click="close">{{ tr('Cancel') }}</button>
+          <button type="button" class="cd-btn cd-btn--teal" :disabled="saving || loading || reading" @click="save">
+            <span class="fa" :class="saving ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save customer') }}
           </button>
         </footer>
       </section>
@@ -179,43 +273,85 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import { crmApi, type CrmClientForm, type CrmClientOptions } from '../api/crm.api'
-import { idFacts, ocrEgyptId, type EgyptIdReading } from '../utils/egyptId'
+import { GOVERNORATE_NAMES, idFacts, ocrEgyptId, ocrEgyptIdBack } from '../utils/egyptId'
 
 // clientId null = Add Client
 const props = defineProps<{ clientId: number | null }>()
 const visible = defineModel<boolean>('visible', { required: true })
 const emit = defineEmits<{ saved: [client: CrmClientForm] }>()
 
-// FINOVA's fixed lists
-const CLIENT_TYPES = ['CORPORATE', 'SME', 'INDIVIDUAL', 'GOVERNMENT']
+// who the customer is: I = individual (INDIVIDUAL), C = company (CORPORATE or SME), G = government (GOVERNMENT)
+type Kind = 'I' | 'C' | 'G'
+const TYPES: { kind: Kind; icon: string; label: string; hint: string }[] = [
+  { kind: 'I', icon: 'fa-user', label: 'Individual', hint: 'A person: national ID, consumer finance' },
+  { kind: 'C', icon: 'fa-building', label: 'Company', hint: 'Corporate or SME: register and tax card' },
+  { kind: 'G', icon: 'fa-university', label: 'Government', hint: 'A public body' }
+]
+const SEGMENTS = ['CORPORATE', 'SME']
 const LEGAL_STRUCTURES = ['LLC', 'JSC', 'PARTNERSHIP', 'SOLE']
+const GENDERS = ['MALE', 'FEMALE']
+const RELIGIONS = ['MUSLIM', 'CHRISTIAN', 'OTHER']
+const MARITAL = ['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED']
+const LABEL: Record<string, string> = {
+  MALE: 'Male', FEMALE: 'Female', MUSLIM: 'Muslim', CHRISTIAN: 'Christian', OTHER: 'Other',
+  SINGLE: 'Single', MARRIED: 'Married', DIVORCED: 'Divorced', WIDOWED: 'Widowed'
+}
 
 const empty = (): CrmClientForm => ({
-  clientId: null, clientNumber: '', clientName: '', clientNameAr: '', shortName: null, clientType: '', clientRoleCode: null,
-  legalStructure: '', registrationNumber: null, taxNumber: null, email: null, phoneNumber: null, mobileNumber: null, website: null,
-  countryId: 0, baseCurrencyId: 0, statusId: 0, isActive: true, isSupplier: false, isRelatedParty: false, nationalId: null
+  clientId: null, clientNumber: '', clientName: '', clientNameAr: '', shortName: null, clientType: 'INDIVIDUAL', clientRoleCode: null,
+  legalStructure: 'INDIVIDUAL', registrationNumber: null, taxNumber: null, email: null, phoneNumber: null, mobileNumber: null, website: null,
+  countryId: 0, baseCurrencyId: 0, statusId: 0, isActive: true, isSupplier: false, isRelatedParty: false, nationalId: null,
+  nationality: null, idExpiryDate: null, gender: null, religion: null, maritalStatus: null, occupation: null, addressLine: null, governorate: null,
+  vatNumber: null, businessActivity: null, establishedDate: null
 })
 
 const form = reactive<CrmClientForm>(empty())
+const kind = computed<Kind>(() => {
+  const t = form.clientType.toUpperCase()
+  return t === 'INDIVIDUAL' ? 'I' : t === 'GOVERNMENT' ? 'G' : 'C'
+})
+/** An individual's legal structure is always INDIVIDUAL; a company or government body chooses its own. */
+function setKind(k: Kind) {
+  if (k === kind.value) return
+  form.clientType = k === 'I' ? 'INDIVIDUAL' : k === 'G' ? 'GOVERNMENT' : 'CORPORATE'
+  form.legalStructure = k === 'I' ? 'INDIVIDUAL' : form.legalStructure === 'INDIVIDUAL' ? '' : form.legalStructure
+  errors.value = {}
+}
 
-// the ID card photos: what is shown, and a newly chosen file saved with the customer
+const title = computed(() => form.clientName.trim() || form.clientNameAr.trim() || tr(props.clientId ? 'Edit customer' : 'New customer'))
+const initials = computed(() => {
+  const words = (form.clientName.trim() || form.clientNameAr.trim()).split(/\s+/).filter(Boolean)
+  if (!words.length) return kind.value === 'I' ? '?' : '#'
+  return ((words[0]![0] ?? '') + (words.length > 1 ? words[words.length - 1]![0] ?? '' : '')).toUpperCase()
+})
+
+// the ID card photos: what is shown, the picture to read, and a newly chosen file saved with the customer
 type Side = 'FRONT' | 'BACK'
 const SIDES: Side[] = ['FRONT', 'BACK']
-const photo = reactive<Record<Side, { url: string | null; file: File | null }>>({ FRONT: { url: null, file: null }, BACK: { url: null, file: null } })
-const reading = ref(false)
-const read = ref<EgyptIdReading | null>(null)
+const photo = reactive<Record<Side, { url: string | null; blob: Blob | null; file: File | null }>>({
+  FRONT: { url: null, blob: null, file: null }, BACK: { url: null, blob: null, file: null }
+})
+const readingSide = ref<Side | null>(null)
+const reading = computed(() => readingSide.value !== null)
+const readSides = ref(new Set<Side>())
+// the fields filled from the card, marked until the user changes them
+const fromCard = ref(new Set<string>())
+const unmark = (field: string) => { if (fromCard.value.has(field)) { const s = new Set(fromCard.value); s.delete(field); fromCard.value = s } }
 const facts = computed(() => idFacts(form.nationalId))
+const expired = computed(() => !!form.idExpiryDate && form.idExpiryDate < new Date().toISOString().slice(0, 10))
+
 function clearPhotos() {
   for (const s of SIDES) {
     if (photo[s].url) URL.revokeObjectURL(photo[s].url!)
-    photo[s] = { url: null, file: null }
+    photo[s] = { url: null, blob: null, file: null }
   }
-  read.value = null
+  readSides.value = new Set()
+  fromCard.value = new Set()
 }
 async function choose(side: Side, e: Event) {
   const input = e.target as HTMLInputElement
@@ -223,43 +359,107 @@ async function choose(side: Side, e: Event) {
   input.value = ''
   if (!file) return
   if (photo[side].url) URL.revokeObjectURL(photo[side].url!)
-  photo[side] = { url: URL.createObjectURL(file), file }
-  if (side !== 'FRONT') return
-  reading.value = true
-  read.value = null
+  photo[side] = { url: URL.createObjectURL(file), blob: file, file }
+  await readSide(side)
+}
+/** Reads one side of the card and puts what was found into the form, marked "from card"; the user checks it, then saves. */
+async function readSide(side: Side) {
+  const blob = photo[side].blob
+  if (!blob || reading.value) return
+  readingSide.value = side
+  const filled: string[] = []
+  const put = <K extends keyof CrmClientForm>(field: K, value: CrmClientForm[K] | null | undefined) => {
+    if (value === null || value === undefined || value === '') return
+    form[field] = value as CrmClientForm[K]
+    filled.push(field)
+  }
   try {
-    read.value = await ocrEgyptId(file)
+    if (side === 'FRONT') {
+      const r = await ocrEgyptId(blob)
+      put('nationalId', r.nationalId)
+      put('clientNameAr', r.nameAr)
+      put('addressLine', r.address)
+      put('governorate', r.governorate)
+      if (r.facts && !form.gender) put('gender', r.facts.gender === 'Male' ? 'MALE' : 'FEMALE')
+      if (r.nationalId && !form.nationality) put('nationality', 'Egyptian')
+    } else {
+      const r = await ocrEgyptIdBack(blob)
+      put('occupation', r.occupation)
+      put('gender', r.gender)
+      put('religion', r.religion)
+      put('maritalStatus', r.maritalStatus)
+      put('idExpiryDate', r.expiryDate)
+    }
+    readSides.value = new Set([...readSides.value, side])
+    fromCard.value = new Set([...fromCard.value, ...filled])
+    if (filled.length) showSuccess(tr('Read from the card. Check the marked fields, then save.'))
+    else showError(tr('Nothing could be read from this photo. Try a sharper, straight photo of the card.'))
   } catch (err) {
     showError(err instanceof Error ? tr(err.message) : String(err))
   } finally {
-    reading.value = false
+    readingSide.value = null
   }
 }
-/** What was read goes into the form; the user still saves. */
-function useRead() {
-  const r = read.value
-  if (!r) return
-  if (r.nationalId) form.nationalId = r.nationalId
-  if (r.nameAr) form.clientNameAr = r.nameAr
-  showSuccess(tr('The values read from the card are in the form. Check them, then save.'))
-}
+
 const options = ref<CrmClientOptions>({ countries: [], currencies: [], clientRoles: [] })
 const errors = ref<Record<string, string[]>>({})
 const loading = ref(false)
 const saving = ref(false)
 
-const bad = (field: string) => ({ 'crm-bad': !!errors.value[field] })
-// a value saved before (e.g. PROSPECT, HOLDING) stays selectable even when it is not in FINOVA's list
+const mark = (field: string) => ({ 'cd-bad': !!errors.value[field], 'cd-read': fromCard.value.has(field) })
+// a value saved before (e.g. PROSPECT, HOLDING) stays selectable even when it is not in the list
 const withCurrent = (list: string[], value: string) => (value && !list.includes(value) ? [...list, value] : list)
+const blank = (v: string | null | undefined) => !v || !v.trim()
 
-// FINOVA's checks before calling the API
+// what each section still needs, for its header and the footer
+const missing = computed(() => {
+  const identity: string[] = []
+  const contact: string[] = []
+  const classification: string[] = []
+  if (kind.value === 'I') {
+    if (blank(form.nationalId)) identity.push('National ID')
+    if (blank(form.clientNameAr)) identity.push('Arabic name')
+    if (blank(form.clientName)) identity.push('English name')
+    if (blank(form.mobileNumber)) contact.push('Mobile')
+  } else {
+    if (blank(form.clientName)) identity.push('English name')
+    if (blank(form.clientNameAr)) identity.push('Arabic name')
+    if (blank(form.legalStructure)) identity.push('Legal structure')
+    if (kind.value === 'C' && blank(form.registrationNumber)) identity.push('Commercial register')
+    if (kind.value === 'C' && blank(form.taxNumber)) identity.push('Tax card')
+  }
+  if (!props.clientId && blank(form.clientNumber)) classification.push('Customer number')
+  if (!form.countryId) classification.push('Country')
+  if (!form.baseCurrencyId) classification.push('Base currency')
+  return { identity, contact, classification }
+})
+const sections = computed(() => [missing.value.identity, missing.value.contact, missing.value.classification])
+const doneCount = computed(() => sections.value.filter((s) => !s.length).length)
+
+// a section's header: Complete, or what it still needs
+const SecState = defineComponent({
+  props: { missing: { type: Array as () => string[], required: true } },
+  setup(p) {
+    return () => p.missing.length
+      ? h('span', { class: 'cd-state cd-state--todo' }, [h('span', { class: 'fa fa-exclamation-circle', 'aria-hidden': 'true' }), p.missing.map((m) => tr(m)).join(', ') + ' ' + tr('missing')])
+      : h('span', { class: 'cd-state cd-state--ok' }, [h('span', { class: 'fa fa-check-circle', 'aria-hidden': 'true' }), tr('Complete')])
+  }
+})
+
+// the checks before calling the API; the server checks the same
 function check(): Record<string, string[]> {
   const e: Record<string, string[]> = {}
-  if (!props.clientId && !form.clientNumber.trim()) e.clientNumber = ['Client Number is required.']
-  if (!form.clientName.trim()) e.clientName = ['Client Name is required.']
-  if (!form.clientNameAr.trim()) e.clientNameAr = ['Arabic Client Name is required.']
-  if (!form.clientType.trim()) e.clientType = ['Client Type is required.']
-  if (!form.legalStructure.trim()) e.legalStructure = ['Legal Structure is required.']
+  if (!props.clientId && blank(form.clientNumber)) e.clientNumber = ['Client Number is required.']
+  if (blank(form.clientName)) e.clientName = ['Client Name is required.']
+  if (blank(form.clientNameAr)) e.clientNameAr = ['Arabic Client Name is required.']
+  if (kind.value === 'I') {
+    if (blank(form.nationalId)) e.nationalId = ['National ID is required.']
+    if (blank(form.mobileNumber)) e.mobileNumber = ['Mobile is required.']
+  } else {
+    if (blank(form.legalStructure)) e.legalStructure = ['Legal Structure is required.']
+    if (kind.value === 'C' && blank(form.registrationNumber)) e.registrationNumber = ['Commercial register no. is required.']
+    if (kind.value === 'C' && blank(form.taxNumber)) e.taxNumber = ['Tax card no. is required.']
+  }
   return e
 }
 
@@ -274,10 +474,11 @@ async function save() {
   errors.value = {}
   saving.value = true
   try {
-    const saved = props.clientId ? await crmApi.update(props.clientId, { ...form }) : await crmApi.create({ ...form })
-    // the ID card photos chosen go with the customer
+    const body: CrmClientForm = { ...form, idExpiryDate: form.idExpiryDate || null, establishedDate: form.establishedDate || null }
+    const saved = props.clientId ? await crmApi.update(props.clientId, body) : await crmApi.create(body)
+    // the ID card photos chosen go with an individual
     const id = props.clientId ?? saved.clientId
-    if (id) for (const s of SIDES) if (photo[s].file) await crmApi.saveIdImage(id, s, photo[s].file!)
+    if (id && kind.value === 'I') for (const s of SIDES) if (photo[s].file) await crmApi.saveIdImage(id, s, photo[s].file!)
     visible.value = false
     showSuccess(tr(props.clientId ? 'Client updated.' : 'Client created.'))
     emit('saved', saved)
@@ -307,7 +508,7 @@ watch(visible, async (open) => {
       const saved = await crmApi.idImages(props.clientId).catch(() => [])
       for (const img of saved) {
         const b = await crmApi.idImageFile(props.clientId, img.sideCode).catch(() => null)
-        if (b) photo[img.sideCode] = { url: URL.createObjectURL(b), file: null }
+        if (b) photo[img.sideCode] = { url: URL.createObjectURL(b), blob: b, file: null }
       }
     }
   } catch (err) {
@@ -319,27 +520,94 @@ watch(visible, async (open) => {
 </script>
 
 <style scoped>
-.crm-dlg { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 16px; }
-.crm-sec { border: 1px solid var(--fin-line); border-radius: var(--fin-radius); padding: 14px 16px 16px; }
-.crm-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--fs-md, 14px); color: var(--fin-teal-700); }
-.crm-sec h3 .fa { color: var(--fin-orange); }
-.crm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
-.crm-grid .fc-field { flex: none; }
-.crm-bad .fx-search, .crm-bad .fx-select { border-color: var(--fin-bad); }
-.crm-err { color: var(--fin-bad); font-size: 12.5px; }
-.crm-idcards { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)) minmax(0, 1fr); gap: 14px; align-items: start; }
-.crm-idcard { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.crm-idlabel { font-size: 13px; font-weight: 700; color: #34495a; }
-.crm-idcard img, .crm-idempty { width: 200px; height: 126px; border: 1px solid var(--fin-line); border-radius: 8px; object-fit: cover; background: #f2f5f7; }
-.crm-idempty { display: flex; align-items: center; justify-content: center; gap: 6px; color: #34495a; font-size: 13px; }
-.crm-idread { padding: 10px 12px; border-radius: 8px; background: #f3f8f7; font-size: 13.5px; color: #1f2d3a; display: flex; flex-direction: column; gap: 6px; }
-.crm-idread table td { padding: 2px 10px 2px 0; }
-.crm-idread table td:first-child { color: #34495a; }
-.crm-idread small { color: #5a4300; }
-.crm-idread .fx-btn { align-self: flex-start; }
-.crm-idhint, .crm-idbusy { margin: 0; color: #34495a; }
-@media (max-width: 760px) { .crm-idcards { grid-template-columns: minmax(0, 1fr); } }
-.crm-foot { display: flex; justify-content: flex-end; gap: 8px; margin: 0; }
-.crm-foot-note { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; font-size: 12px; color: var(--fin-muted); }
-@media (max-width: 760px) { .crm-grid { grid-template-columns: 1fr; } }
+.cd { --cd-ink: #10223a; --cd-ink2: #2b3d4f; --cd-line: #d7dfe6; --cd-teal: #0f6e6e; --cd-teal2: #e3f3f1; --cd-orange: #c25a14; --cd-ok: #1e7a4f; --cd-soft: #f4f7f9;
+  width: min(1120px, calc(100vw - 32px)); max-height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 0; overflow: hidden; color: var(--cd-ink); }
+.cd * { box-sizing: border-box; min-width: 0; }
+.cd-head { display: flex; align-items: center; gap: 14px; padding: 16px 22px; border-bottom: 1px solid var(--cd-line); }
+.cd-avatar { flex: none; width: 48px; height: 48px; border-radius: 12px; background: var(--cd-teal); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+.cd-title { flex: 1; }
+.cd-title h2 { margin: 0; font-size: 19px; color: var(--cd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-title small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--cd-ink2); font-size: 13.5px; }
+.cd-pill { padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #eef1f4; color: var(--cd-ink2); }
+.cd-pill--on { background: #dff3e8; color: #146b43; }
+.cd-x { flex: none; width: 36px; height: 36px; border: 1px solid var(--cd-line); border-radius: 10px; background: #fff; color: var(--cd-ink); cursor: pointer; }
+.cd-body { flex: 1; overflow: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px; }
+
+.cd-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cd-type { display: flex; gap: 12px; align-items: center; text-align: start; padding: 12px 14px; border: 2px solid var(--cd-line); border-radius: 12px; background: #fff; cursor: pointer; color: var(--cd-ink); font: inherit; }
+.cd-type b { display: block; font-size: 15px; }
+.cd-type small { font-size: 13px; color: var(--cd-ink2); }
+.cd-type-ic { flex: none; width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; background: var(--cd-soft); color: var(--cd-ink2); font-size: 19px; }
+.cd-type--on { border-color: var(--cd-teal); background: var(--cd-teal2); }
+.cd-type--on .cd-type-ic { background: var(--cd-teal); color: #fff; }
+.cd-type:focus-visible { outline: 3px solid #9fd3c6; outline-offset: 2px; }
+
+.cd-two { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; }
+.cd-col { display: flex; flex-direction: column; gap: 16px; }
+.cd-sec { border: 1px solid var(--cd-line); border-radius: 12px; padding: 14px 16px 16px; background: #fff; }
+.cd-sec h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 15.5px; color: var(--cd-ink); }
+.cd-ic { flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--cd-teal2); color: var(--cd-teal); display: grid; place-items: center; font-size: 14px; }
+.cd-state { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--cd-ink2); text-align: end; }
+.cd-state--ok { color: var(--cd-ok); }
+.cd-state--todo { color: var(--cd-orange); }
+
+.cd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
+.cd-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cd-span2 { grid-column: span 2; }
+.cd-span3 { grid-column: 1 / -1; }
+.cd-f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--cd-ink2); }
+.cd-f em { color: #b42318; font-style: normal; }
+.cd-in { position: relative; height: 42px; border: 1px solid var(--cd-line); border-radius: 9px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #fff; }
+.cd-in:focus-within { border-color: var(--cd-teal); box-shadow: 0 0 0 3px rgba(15, 110, 110, .12); }
+.cd-in > .fa { color: #5d6e7c; flex: none; }
+.cd-in input, .cd-in select { flex: 1; height: 100%; border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 15px; font-weight: 500; color: var(--cd-ink); width: 100%; }
+.cd-in input:disabled { color: var(--cd-ink2); }
+.cd-ar { font-family: Cairo, inherit; }
+.cd-read .cd-in { border-color: #9fd3c6; background: #f3fbf8; }
+.cd-read .cd-in::after { content: var(--cd-from); flex: none; font-size: 11px; font-weight: 700; color: var(--cd-teal); background: var(--cd-teal2); padding: 2px 7px; border-radius: 999px; }
+.cd-bad .cd-in { border-color: #b42318; background: #fff6f5; }
+.cd-err { color: #b42318; font-size: 12.5px; font-weight: 600; }
+.cd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cd-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--cd-soft); font-size: 13px; font-weight: 600; color: var(--cd-ink); }
+.cd-chip .fa { color: var(--cd-teal); }
+.cd-chip--warn { background: #fff1e6; color: #8a3a0a; }
+.cd-chip--warn .fa { color: var(--cd-orange); }
+
+/* the ID card slots */
+.cd-card { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid #b9cfd9; background: linear-gradient(135deg, #dfece9, #c9e0f0); margin-bottom: 10px; }
+.cd-card img, .cd-card-empty { display: block; width: 100%; aspect-ratio: 1.586; object-fit: cover; }
+.cd-card-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; text-align: center; color: var(--cd-ink2); }
+.cd-card-empty > .fa { font-size: 30px; color: #4f7f8f; }
+.cd-card-empty b { color: var(--cd-ink); font-size: 14px; }
+.cd-card-empty small { font-size: 12.5px; }
+.cd-card-scan { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--cd-teal); box-shadow: 0 0 12px var(--cd-teal); animation: cd-scan 1.4s ease-in-out infinite alternate; }
+@keyframes cd-scan { from { top: 0; } to { top: calc(100% - 52px); } }
+.cd-card-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: rgba(255, 255, 255, .94); border-top: 1px solid #c9dbe3; }
+.cd-card-name { flex: 1; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--cd-ink); }
+.cd-ok { color: var(--cd-ok); }
+.cd-readbox { margin: 2px 0 0; display: flex; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fff8ef; border: 1px solid #f3d3b4; font-size: 13px; color: #5a3a12; }
+
+.cd-btn { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--cd-line); background: #fff; font-family: inherit; font-size: 14px; font-weight: 700; color: var(--cd-ink); cursor: pointer; white-space: nowrap; }
+.cd-btn:disabled { opacity: .55; cursor: default; }
+.cd-btn--teal { background: var(--cd-teal); border-color: var(--cd-teal); color: #fff; }
+.cd-btn--sm { height: 32px; font-size: 12.5px; padding: 0 10px; }
+.cd-note { margin: 12px 0 0; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--cd-ink2); }
+
+.cd-toggles { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 14px; }
+.cd-tg { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--cd-ink); cursor: pointer; }
+.cd-tg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cd-tg b { position: relative; width: 38px; height: 22px; border-radius: 999px; background: #b9c4cd; transition: background .15s; }
+.cd-tg b::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s; }
+.cd-tg input:checked + b { background: var(--cd-teal); }
+.cd-tg input:checked + b::after { inset-inline-start: 19px; }
+.cd-tg input:focus-visible + b { outline: 3px solid #9fd3c6; outline-offset: 2px; }
+
+.cd-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--cd-line); background: #fafbfc; }
+.cd-prog { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--cd-ink2); margin-inline-end: auto; }
+.cd-bar { width: 26px; height: 6px; border-radius: 9px; background: var(--cd-teal); }
+.cd-bar--off { background: #d5dde3; }
+.cd-foot-note { font-size: 12.5px; color: var(--cd-ink2); }
+
+@media (max-width: 960px) { .cd-two { grid-template-columns: minmax(0, 1fr); } .cd-grid, .cd-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cd-types { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .cd-grid, .cd-grid--4 { grid-template-columns: minmax(0, 1fr); } .cd-span2 { grid-column: auto; } }
 </style>

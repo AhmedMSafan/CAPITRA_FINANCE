@@ -24,7 +24,10 @@ public sealed record CrmClientListDto(
 public sealed record CrmClientFormDto(
     long? ClientId, string ClientNumber, string ClientName, string ClientNameAr, string? ShortName, string ClientType, string? ClientRoleCode,
     string LegalStructure, string? RegistrationNumber, string? TaxNumber, string? Email, string? PhoneNumber, string? MobileNumber,
-    string? Website, long CountryId, long BaseCurrencyId, long StatusId, bool IsActive, bool IsSupplier, bool IsRelatedParty, string? NationalId = null);
+    string? Website, long CountryId, long BaseCurrencyId, long StatusId, bool IsActive, bool IsSupplier, bool IsRelatedParty, string? NationalId = null,
+    string? Nationality = null, DateOnly? IdExpiryDate = null, string? Gender = null, string? Religion = null, string? MaritalStatus = null,
+    string? Occupation = null, string? AddressLine = null, string? Governorate = null, string? VatNumber = null, string? BusinessActivity = null,
+    DateOnly? EstablishedDate = null);
 
 public sealed record CrmOptionDto(string Value, string Label);
 
@@ -115,7 +118,9 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
             .Where(x => x.ClientId == clientId)
             .Select(x => new CrmClientFormDto(x.ClientId, x.ClientNumber, x.ClientName, x.ClientNameAr, x.ShortName, x.ClientType, x.ClientRoleCode,
                 x.LegalStructure, x.RegistrationNumber, x.TaxNumber, x.Email, x.PhoneNumber, x.MobileNumber, x.Website,
-                x.CountryId, x.BaseCurrencyId, x.StatusId, x.IsActive, x.IsSupplier, x.IsRelatedParty, x.NationalId))
+                x.CountryId, x.BaseCurrencyId, x.StatusId, x.IsActive, x.IsSupplier, x.IsRelatedParty, x.NationalId,
+                x.Nationality, x.IdExpiryDate, x.Gender, x.Religion, x.MaritalStatus, x.Occupation, x.AddressLine, x.Governorate, x.VatNumber,
+                x.BusinessActivity, x.DateOfIncorporationDate))
             .SingleOrDefaultAsync(cancellationToken)
         ?? throw new NotFoundException($"Client with ID {clientId} was not found.");
 
@@ -167,14 +172,46 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         client.ClientType = dto.ClientType.Trim();
         // FINOVA stores the role code in upper case
         client.ClientRoleCode = Blank(dto.ClientRoleCode)?.ToUpperInvariant();
-        client.LegalStructure = dto.LegalStructure.Trim();
-        client.RegistrationNumber = Blank(dto.RegistrationNumber);
-        client.TaxNumber = Blank(dto.TaxNumber);
-        client.NationalId = Blank(dto.NationalId);
+        client.AddressLine = Cut(Blank(dto.AddressLine), 300);
+        client.Governorate = Cut(Blank(dto.Governorate), 100);
+        if (IsIndividual(dto))
+        {
+            // an individual (9 Dec 2026): no company fields; the legal structure is INDIVIDUAL
+            client.LegalStructure = Individual;
+            client.RegistrationNumber = null;
+            client.TaxNumber = null;
+            client.VatNumber = null;
+            client.BusinessActivity = null;
+            client.DateOfIncorporationDate = null;
+            client.Website = null;
+            client.NationalId = Blank(dto.NationalId);
+            client.Nationality = Cut(Blank(dto.Nationality), 100);
+            client.IdExpiryDate = dto.IdExpiryDate;
+            client.Gender = Blank(dto.Gender)?.ToUpperInvariant();
+            client.Religion = Blank(dto.Religion)?.ToUpperInvariant();
+            client.MaritalStatus = Blank(dto.MaritalStatus)?.ToUpperInvariant();
+            client.Occupation = Cut(Blank(dto.Occupation), 150);
+        }
+        else
+        {
+            client.LegalStructure = dto.LegalStructure.Trim();
+            client.RegistrationNumber = Blank(dto.RegistrationNumber);
+            client.TaxNumber = Blank(dto.TaxNumber);
+            client.VatNumber = Cut(Blank(dto.VatNumber), 50);
+            client.BusinessActivity = Cut(Blank(dto.BusinessActivity), 200);
+            client.DateOfIncorporationDate = dto.EstablishedDate;
+            client.NationalId = null;
+            client.Nationality = null;
+            client.IdExpiryDate = null;
+            client.Gender = null;
+            client.Religion = null;
+            client.MaritalStatus = null;
+            client.Occupation = null;
+        }
         client.Email = Blank(dto.Email);
         client.PhoneNumber = Blank(dto.PhoneNumber);
         client.MobileNumber = Blank(dto.MobileNumber);
-        client.Website = Blank(dto.Website);
+        if (!IsIndividual(dto)) client.Website = Blank(dto.Website);
         client.CountryId = dto.CountryId;
         client.BaseCurrencyId = dto.BaseCurrencyId;
         client.StatusId = dto.StatusId;
@@ -191,7 +228,22 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         if (string.IsNullOrWhiteSpace(dto.ClientName)) errors["clientName"] = ["Client Name is required."];
         if (string.IsNullOrWhiteSpace(dto.ClientNameAr)) errors["clientNameAr"] = ["Arabic Client Name is required."];
         if (string.IsNullOrWhiteSpace(dto.ClientType)) errors["clientType"] = ["Client Type is required."];
-        if (string.IsNullOrWhiteSpace(dto.LegalStructure)) errors["legalStructure"] = ["Legal Structure is required."];
+        if (IsIndividual(dto))
+        {
+            // an individual (9 Dec 2026): national ID and mobile; gender, religion and marital status from their lists
+            if (string.IsNullOrWhiteSpace(dto.NationalId)) errors["nationalId"] = ["National ID is required."];
+            if (string.IsNullOrWhiteSpace(dto.MobileNumber)) errors["mobileNumber"] = ["Mobile is required."];
+            if (Blank(dto.Gender) is { } g && !Genders.Contains(g.ToUpperInvariant())) errors["gender"] = ["Choose the gender."];
+            if (Blank(dto.Religion) is { } r && !Religions.Contains(r.ToUpperInvariant())) errors["religion"] = ["Choose the religion."];
+            if (Blank(dto.MaritalStatus) is { } m && !MaritalStatuses.Contains(m.ToUpperInvariant())) errors["maritalStatus"] = ["Choose the marital status."];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(dto.LegalStructure)) errors["legalStructure"] = ["Legal Structure is required."];
+            // a company needs its commercial register and tax card; a government body may have neither
+            if (!IsGovernment(dto) && string.IsNullOrWhiteSpace(dto.RegistrationNumber)) errors["registrationNumber"] = ["Commercial register no. is required."];
+            if (!IsGovernment(dto) && string.IsNullOrWhiteSpace(dto.TaxNumber)) errors["taxNumber"] = ["Tax card no. is required."];
+        }
         if (!await db.Set<CrmLkpCountry>().AnyAsync(x => x.CountryId == dto.CountryId, cancellationToken)) errors["countryId"] = ["Country is required."];
         if (!await db.Set<CrmLkpCurrency>().AnyAsync(x => x.CurrencyId == dto.BaseCurrencyId, cancellationToken)) errors["baseCurrencyId"] = ["Base Currency is required."];
         if (!await db.Set<CrmLkpStatusCode>().AnyAsync(x => x.StatusId == dto.StatusId, cancellationToken)) errors["statusId"] = [$"Status ID {dto.StatusId} does not exist."];
@@ -214,4 +266,15 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? Cut(string? value, int max) => value is { Length: var n } && n > max ? value[..max] : value;
+
+    public const string Individual = "INDIVIDUAL";
+    public static readonly string[] Genders = ["MALE", "FEMALE"];
+    public static readonly string[] Religions = ["MUSLIM", "CHRISTIAN", "OTHER"];
+    public static readonly string[] MaritalStatuses = ["SINGLE", "MARRIED", "DIVORCED", "WIDOWED"];
+
+    private static bool IsGovernment(CrmClientFormDto dto) => string.Equals(dto.ClientType?.Trim(), "GOVERNMENT", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsIndividual(CrmClientFormDto dto) => string.Equals(dto.ClientType?.Trim(), Individual, StringComparison.OrdinalIgnoreCase);
 }
