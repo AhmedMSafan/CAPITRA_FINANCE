@@ -55,6 +55,13 @@ export type EgyptIdReading = {
   nationalId: string | null; nameAr: string | null; address: string | null; governorate: string | null; facts: EgyptIdFacts | null; text: string
 }
 
+/** True when the text is at least the given number of Arabic words of 2 letters or more, and mostly letters. */
+function wordy(text: string, words: number): boolean {
+  const w = text.split(/[\s,،\-/]+/).filter((x) => /^[\u0621-\u064A]{2,}$/.test(x))
+  const letters = (text.match(/[\u0621-\u064A]/g) ?? []).length
+  return w.length >= words && letters >= Math.max(4, text.replace(/\s/g, '').length * 0.7)
+}
+
 /** The card's lines without the header, each with Arabic letters, digits and the usual separators only. */
 function cardLines(text: string): string[] {
   return text.split(/\r?\n/)
@@ -84,7 +91,12 @@ export function readEgyptId(text: string): EgyptIdReading {
   }
   const address = addressLines.join('، ').trim()
   const governorate = GOV_AR.find(([re]) => re.test(address))?.[1] ?? null
-  return { nationalId: id, nameAr: name.length >= 3 ? name : null, address: address.length >= 3 ? address : null, governorate, facts: idFacts(id), text }
+  // a name or address is trusted only when the national ID was read from the same photo, and it looks like words, not noise
+  const trusted = !!idFacts(id)
+  return {
+    nationalId: trusted ? id : null, nameAr: trusted && wordy(name, 3) ? name : null, address: trusted && wordy(address, 2) ? address : null,
+    governorate: trusted ? governorate : null, facts: idFacts(id), text
+  }
 }
 
 export type EgyptIdBackReading = {
@@ -108,8 +120,11 @@ export function readEgyptIdBack(text: string): EgyptIdBackReading {
     .filter(([y, mo, d]) => y! >= 2000 && y! <= 2100 && mo! >= 1 && mo! <= 12 && d! >= 1 && d! <= 31)
     .map(([y, mo, d]) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
     .sort()
-  const occupation = cardLines(text).find((l) => !/[0-9٠-٩]/.test(l) && !BACK_WORDS.test(l) && l.length >= 3) ?? null
-  return { occupation, gender, religion, maritalStatus, expiryDate: dates.length ? dates[dates.length - 1]! : null, text }
+  const expiryDate = dates.length ? dates[dates.length - 1]! : null
+  // the job is trusted only when the card's other words were found too (the photo was read, not noise)
+  const found = [gender, religion, maritalStatus, expiryDate].filter(Boolean).length
+  const occupation = found >= 2 ? cardLines(text).find((l) => !/[0-9٠-٩]/.test(l) && !BACK_WORDS.test(l) && wordy(l, 1)) ?? null : null
+  return { occupation, gender, religion, maritalStatus, expiryDate, text }
 }
 
 type OcrImage = Blob | string | HTMLCanvasElement

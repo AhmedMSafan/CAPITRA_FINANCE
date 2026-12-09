@@ -370,6 +370,9 @@ async function readSide(side: Side) {
   const filled: string[] = []
   const put = <K extends keyof CrmClientForm>(field: K, value: CrmClientForm[K] | null | undefined) => {
     if (value === null || value === undefined || value === '') return
+    // what the user typed is kept: the card fills an empty field, or one it filled before
+    const now = form[field]
+    if (now !== null && now !== undefined && now !== '' && !fromCard.value.has(field)) return
     form[field] = value as CrmClientForm[K]
     filled.push(field)
   }
