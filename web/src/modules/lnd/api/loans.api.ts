@@ -48,7 +48,12 @@ export type CfStep = {
   /** Supplier payment: the source of funds (own capital or bank lines) with the bank rules. */
   funding?: CfFunding | null
   glTranSetIds: string[] | null
+  /** Supplier payment: every line must be met before Pay the supplier (9 Dec 2026). */
+  checklist?: CfCheck[] | null
+  /** Delivery: the supplier took the down payment, so its receipt is uploaded and confirmed here. */
+  downPaymentProof?: boolean
 }
+export type CfCheck = { code: string; label: string; ok: boolean; note: string | null }
 type Opt = { value: string; label: string }
 /** A finance's own financial values, which Credit approval can change (the price is the supplier's). */
 export type CfTerms = {
@@ -180,7 +185,7 @@ export type LoanDocument = {
   stepName: string; createdBy: string; createdAt: string; canRemove: boolean
 }
 /** Delivery and customer receipt (step 5). */
-export type CfDelivery = { deliveryDate: string | null; deliveryNoteNo: string | null; serialNo: string | null; customerConfirmed: boolean }
+export type CfDelivery = { deliveryDate: string | null; deliveryNoteNo: string | null; serialNo: string | null; customerConfirmed: boolean; downPaymentReceived?: boolean }
 
 export type PayingAccount = { accountId: number; bankName: string; accountRef: string; accountNo: string; accountTypeCode: string; glAccountCode: string | null }
 export type Charge = { chargeCode: string; chargeName: string; amount: number; incomeRecognitionCode: string }

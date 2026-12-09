@@ -264,7 +264,7 @@ public static class LndCfFinanceRules
 public sealed record LndCfStepDto(string StepCode, string StepName, long? InboxId, bool IsMine, LndCfChargesDto? Charges = null,
     IReadOnlyList<LndPayingAccountDto>? Accounts = null, decimal? ProductRatePct = null, decimal RateMarginPct = 0, LndCfTermsDto? Terms = null,
     LndCfSupplierDueDto? SupplierDue = null, bool ClaimAtCredit = false, bool ViewOnly = false, IReadOnlyList<string>? GlTranSetIds = null,
-    LndCfFundingDto? Funding = null);
+    LndCfFundingDto? Funding = null, IReadOnlyList<LndCfCheckDto>? Checklist = null, bool DownPaymentProof = false);
 
 /// <summary>
 /// The financial values of a finance, its own copy (Ahmed, 27 Nov 2026): Credit approval can change every one of them for this finance.
@@ -304,7 +304,8 @@ public sealed record LndCfSupplierPaymentRequest(long? BankAccountId, string? Re
 public sealed record LndCfSupplierDueDto(decimal PayableAmount, decimal CommissionPct, decimal CommissionAmount, decimal NetAmount, DateOnly? DueDate);
 
 /// <summary>Delivery and customer receipt: the day, the delivery note, the serial or IMEI, and the customer's confirmation.</summary>
-public sealed record LndCfDeliveryRequest(DateOnly? DeliveryDate, string? DeliveryNoteNo, string? SerialNo, bool? CustomerConfirmed);
+public sealed record LndCfDeliveryRequest(DateOnly? DeliveryDate, string? DeliveryNoteNo, string? SerialNo, bool? CustomerConfirmed,
+    bool? DownPaymentReceived = null);
 
 /// <summary>
 /// The charges of a consumer finance from the rule its Charges and claim step names (finova:ruleCode, CF_CHARGES by default): worked out
@@ -396,7 +397,7 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
 /// </summary>
 public sealed class LndCfFinanceWorkflowHandler(
     ICapitraDbContext db, IClock clock, CrmCustomer360Service customers, LndCfChargesPlanner planner,
-    ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding)
+    ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls)
     : IWfeTaskCompletionHandler
 {
     public bool CanHandle(WfeTaskContext context) =>
@@ -424,6 +425,8 @@ public sealed class LndCfFinanceWorkflowHandler(
             throw new BusinessRuleException("This finance started on the first version of the workflow. Reject it and enter it again.");
         if (!LndCfFinanceRules.Ready.Contains(step))
             throw new BusinessRuleException($"{name} is not available yet; it comes with the next update.");
+        // segregation of duties on Credit approval and Supplier payment, when the setting is on (9 Dec 2026)
+        await controls.CheckSegregationAsync(loan, step, context.User, cancellationToken);
 
         switch (step)
         {
@@ -517,6 +520,8 @@ public sealed class LndCfFinanceWorkflowHandler(
                 // the net paid from the sources Treasury chose (30 Nov 2026): own capital, or bank lines drawn into our account at that bank
                 if (loan.SupplierCommissionAmount is not { } commission)
                     throw new BusinessRuleException("Enter the payment on the finance page first: the sources of funds, the reference and the commission.");
+                // every line of the checklist must be met before money leaves (9 Dec 2026)
+                LndCfControlRules.CheckPaymentChecklist(await controls.PaymentChecklistAsync(loan, cancellationToken));
                 var (_, businessLine, module, plan, ruleCode) = await planner.PlanAsync(loan, cancellationToken, LndCfFinanceRules.SupplierPayment);
                 if (plan is null) throw new BusinessRuleException($"The finance's product has no active rule {ruleCode} today. Add it in Admin Setup.");
                 var due = LndCfFinanceRules.SupplierDue(loan);
@@ -576,7 +581,7 @@ public sealed class LndCfFinanceWorkflowHandler(
 /// </summary>
 public sealed class LndCfFinanceService(
     ICapitraDbContext db, WfeInbox inbox, LndCfChargesPlanner planner, IClock clock, ICurrentUser currentUser,
-    LndCfClaimService claims, LndCfFundingService funding)
+    LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls)
 {
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -631,7 +636,9 @@ public sealed class LndCfFinanceService(
             step == LndCfFinanceRules.Credit && mine ? LndCfFinanceRules.Terms(loan) : null,
             step == LndCfFinanceRules.SupplierPayment ? LndCfFinanceRules.SupplierDue(loan) : null,
             step == LndCfFinanceRules.Credit && await planner.ClaimStepAsync(loan, ct) == LndCfFinanceRules.Credit,
-            Funding: step == LndCfFinanceRules.SupplierPayment ? await funding.GetAsync(loan, ct) : null);
+            Funding: step == LndCfFinanceRules.SupplierPayment ? await funding.GetAsync(loan, ct) : null,
+            Checklist: step == LndCfFinanceRules.SupplierPayment ? await controls.PaymentChecklistAsync(loan, ct) : null,
+            DownPaymentProof: step == LndCfFinanceRules.Delivery && await controls.NeedsProofAsync(loan, ct));
     }
 
     /// <summary>
@@ -648,6 +655,7 @@ public sealed class LndCfFinanceService(
 
         await using var tx = await db.BeginTransactionAsync(ct);
         var (loan, item) = await TaskAsync(loanId, inboxId, null, ct);
+        if (action == "ACCEPT") await controls.CheckSegregationAsync(loan, (item.StepCode ?? "").ToUpperInvariant(), User, ct);
         var changes = new List<string>();
         if (action == "ACCEPT" && string.Equals(item.StepCode, LndCfFinanceRules.Credit, StringComparison.OrdinalIgnoreCase))
         {
@@ -665,6 +673,16 @@ public sealed class LndCfFinanceService(
             loan.DeliveryDate = d.DeliveryDate;
             loan.DeliveryNoteNo = d.DeliveryNoteNo!.Trim();
             loan.DeliverySerialNo = string.IsNullOrWhiteSpace(d.SerialNo) ? null : d.SerialNo.Trim();
+            // the supplier took the down payment: its receipt is uploaded and confirmed here (9 Dec 2026)
+            if (await controls.NeedsProofAsync(loan, ct))
+            {
+                if (d.DownPaymentReceived != true)
+                    throw BusinessValidationException.For("downPaymentReceived", $"Confirm the supplier received the down payment of {loan.DownPaymentAmount:#,0.00} from the customer.");
+                if (!await controls.HasReceiptAsync(loan.LoanId, ct))
+                    throw BusinessValidationException.For("downPaymentReceived", "Upload the down payment receipt under Documents below (type Down payment receipt).");
+                loan.DownPaymentConfirmedAt = clock.UtcNow;
+                loan.DownPaymentConfirmedBy = User;
+            }
             await db.SaveChangesAsync(ct);
         }
         if (action == "ACCEPT" && string.Equals(item.StepCode, LndCfFinanceRules.SupplierPayment, StringComparison.OrdinalIgnoreCase))
@@ -672,7 +690,12 @@ public sealed class LndCfFinanceService(
             var p = r.SupplierPayment ?? new LndCfSupplierPaymentRequest(null, null, null, null);
             var due = LndCfFinanceRules.SupplierDue(loan);
             var e = LndCfFinanceRules.CheckSupplierPayment(p, due);
+            // one transfer reference pays one finance (9 Dec 2026)
+            if (!e.ContainsKey("reference") && await controls.ReferenceUsedOnAsync(loan.LoanId, p.Reference!, ct) is { } usedOn)
+                e["reference"] = [$"This transfer reference already paid the supplier of finance {usedOn}."];
             if (e.Count > 0) throw new BusinessValidationException(e);
+            // every line of the checklist must be met before the sources are reserved
+            LndCfControlRules.CheckPaymentChecklist(await controls.PaymentChecklistAsync(loan, ct));
             var commission = Money.Round(p.CommissionAmount ?? due.CommissionAmount, 2);
             loan.SupplierCommissionAmount = commission;
             loan.SupplierCommissionReason = commission == due.CommissionAmount ? null : p.CommissionReason!.Trim();

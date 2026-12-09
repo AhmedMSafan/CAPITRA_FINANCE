@@ -47,6 +47,9 @@ public static class ModuleSettingCatalog
 
         public const string FctMinAdvancePct = "FCT.MIN_ADVANCE_PCT";
         public const string FctMultipleOpenOffers = "FCT.MULTIPLE_OPEN_OFFERS";
+
+        public const string LndCfSegregation = "LND.CF_SEGREGATION";
+        public const string LndCfDownPaymentProof = "LND.CF_DOWN_PAYMENT_PROOF";
     }
 
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
@@ -54,6 +57,7 @@ public static class ModuleSettingCatalog
         new("CRM", "CRM", "Customer compliance, bank accounts and reviews.", "fa-users"),
         new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
+        new("LND", "Consumer finance", "Who may approve and pay a finance, and the down payment proof.", "fa-shopping-cart"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
@@ -102,6 +106,13 @@ public static class ModuleSettingCatalog
         new("FCT", Codes.FctMultipleOpenOffers, "Offers", "A client can have several open offers",
             "Yes: Use In Offer always creates a new offer. No: a client has one open offer at a time (draft, submitted or accepted); Use In Offer loads the open draft.",
             ModuleSettingType.YesNo, "false"),
+
+        new("LND", Codes.LndCfSegregation, "Segregation of duties", "The person who entered a finance cannot approve or pay it",
+            "Yes: the person who entered a finance cannot do its Credit approval or its Supplier payment, and the person who approved its credit cannot pay the supplier. No: anyone holding a step's role does it.",
+            ModuleSettingType.YesNo, "false"),
+        new("LND", Codes.LndCfDownPaymentProof, "Down payment", "Down payment taken by the supplier needs its receipt",
+            "Yes: when the supplier takes the down payment, Delivery needs the receipt uploaded and confirmed before the finance is booked, and the supplier is paid only after that. No: no receipt is asked for.",
+            ModuleSettingType.YesNo, "true"),
     ];
 
     public static ModuleSettingDefinition? Find(string code) => All.FirstOrDefault(x => x.Code == code);

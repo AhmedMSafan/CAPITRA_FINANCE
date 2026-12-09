@@ -180,6 +180,14 @@ public class LndLoan : AuditableEntity
     /// <summary>The GL of the booking at delivery (rule CF_DELIVERY).</summary>
     public string? DeliveryGlTranSetId { get; set; }
 
+    /// <summary>
+    /// 9 Dec 2026: when the supplier took the down payment, Delivery confirmed its receipt (uploaded as DOWN_PAYMENT_RECEIPT); the supplier
+    /// is paid only after that (setting LND.CF_DOWN_PAYMENT_PROOF).
+    /// </summary>
+    public DateTime? DownPaymentConfirmedAt { get; set; }
+
+    public string? DownPaymentConfirmedBy { get; set; }
+
     /// <summary>The day the supplier is paid by: the delivery day plus the supplier's payment days.</summary>
     public DateOnly? SupplierPaymentDueDate { get; set; }
 

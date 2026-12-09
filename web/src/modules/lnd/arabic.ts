@@ -862,5 +862,27 @@ export const LND_AR: Record<string, string> = {
   'This finance may take up to': 'يمكن لهذا التمويل أن يأخذ حتى',
   'Paid from our operating account. No bank rules and no drawdown: only journal 1 posts.': 'يُسدد من حسابنا التشغيلي. بلا قواعد بنوك ولا سحب: يُرحّل القيد 1 فقط.',
   'Account of each source of funds': 'حساب كل مصدر للأموال',
-  'Only for the part paid from a bank line': 'فقط للجزء المسدد من خط بنكي'
+  'Only for the part paid from a bank line': 'فقط للجزء المسدد من خط بنكي',
+  // money-out controls (9 Dec 2026)
+  'Before the supplier is paid': 'قبل السداد للمورد',
+  'Customer compliance is clear': 'امتثال العميل سليم',
+  'Credit approved': 'تمت الموافقة الائتمانية',
+  'Upfront claim paid': 'تم سداد المطالبة المقدمة',
+  'Goods delivered and the finance booked': 'تم تسليم السلعة وقيد التمويل',
+  'Down payment confirmed': 'تم تأكيد الدفعة المقدمة',
+  'Supplier active with a valid agreement': 'المورد نشط واتفاقيته سارية',
+  'Supplier bank account verified': 'الحساب البنكي للمورد مُتحقق منه',
+  'Supplier not paid before for this finance': 'لم يُسدد للمورد من قبل عن هذا التمويل',
+  'Every line of the checklist must be met first.': 'يجب استيفاء كل بنود القائمة أولاً.',
+  'The supplier received the down payment from the customer': 'استلم المورد الدفعة المقدمة من العميل',
+  'Upload the receipt under Documents below, type Down payment receipt.': 'ارفع الإيصال في المستندات أدناه، بنوع إيصال الدفعة المقدمة.',
+  'Down payment receipt': 'إيصال الدفعة المقدمة',
+  'Credit approval is not completed.': 'لم تكتمل الموافقة الائتمانية.',
+  'The customer has not paid the upfront claim.': 'لم يسدد العميل المطالبة المقدمة.',
+  'Delivery and customer receipt is not completed.': 'لم تكتمل خطوة التسليم واستلام العميل.',
+  'Confirm the supplier received the down payment at Delivery, with its receipt.': 'أكّد استلام المورد للدفعة المقدمة في خطوة التسليم، مع إيصالها.',
+  'The supplier is not active, or its agreement is not valid today.': 'المورد غير نشط، أو اتفاقيته غير سارية اليوم.',
+  'The supplier has no bank account on its agreement.': 'لا يوجد حساب بنكي على اتفاقية المورد.',
+  "Verify the supplier's bank account (Customer 360 > Bank Accounts).": 'تحقق من الحساب البنكي للمورد (عميل 360 > الحسابات البنكية).',
+  "This finance's supplier is already paid.": 'تم السداد لمورد هذا التمويل بالفعل.'
 }

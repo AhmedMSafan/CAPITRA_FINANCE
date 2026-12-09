@@ -42,6 +42,7 @@ public sealed class LndLoanConfiguration : IEntityTypeConfiguration<LndLoan>
         builder.Property(x => x.ClaimPaymentGlTranSetId).HasMaxLength(50);
         builder.Property(x => x.ClaimPaidAmount).HasPrecision(18, 2);
         builder.Property(x => x.DeliveryNoteNo).HasMaxLength(50);
+        builder.Property(x => x.DownPaymentConfirmedBy).HasMaxLength(100);
         builder.Property(x => x.DeliverySerialNo).HasMaxLength(100);
         builder.Property(x => x.DeliveryGlTranSetId).HasMaxLength(50);
         builder.Property(x => x.SupplierCommissionReason).HasMaxLength(500);
