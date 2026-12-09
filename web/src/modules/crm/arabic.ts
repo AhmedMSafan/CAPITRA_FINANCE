@@ -357,5 +357,6 @@ export const CRM_AR: Record<string, string> = {
   'New Valley': 'الوادي الجديد',
   'Matrouh': 'مطروح',
   'North Sinai': 'شمال سيناء',
-  'South Sinai': 'جنوب سيناء'
+  'South Sinai': 'جنوب سيناء',
+  'Reading the card took too long. Try a smaller, sharper photo, or enter the details by hand.': 'استغرقت قراءة البطاقة وقتًا طويلًا. جرّب صورة أصغر وأوضح، أو أدخل البيانات يدويًا.'
 }
