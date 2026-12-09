@@ -38,6 +38,8 @@ export type CrmClientForm = {
   isActive: boolean
   isSupplier: boolean
   isRelatedParty: boolean
+  /** An individual's national ID (14 digits); Consumer finance reads the age from it. */
+  nationalId?: string | null
 }
 
 export type CrmOption = { value: string; label: string }

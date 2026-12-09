@@ -24,7 +24,7 @@ public sealed record CrmClientListDto(
 public sealed record CrmClientFormDto(
     long? ClientId, string ClientNumber, string ClientName, string ClientNameAr, string? ShortName, string ClientType, string? ClientRoleCode,
     string LegalStructure, string? RegistrationNumber, string? TaxNumber, string? Email, string? PhoneNumber, string? MobileNumber,
-    string? Website, long CountryId, long BaseCurrencyId, long StatusId, bool IsActive, bool IsSupplier, bool IsRelatedParty);
+    string? Website, long CountryId, long BaseCurrencyId, long StatusId, bool IsActive, bool IsSupplier, bool IsRelatedParty, string? NationalId = null);
 
 public sealed record CrmOptionDto(string Value, string Label);
 
@@ -115,7 +115,7 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
             .Where(x => x.ClientId == clientId)
             .Select(x => new CrmClientFormDto(x.ClientId, x.ClientNumber, x.ClientName, x.ClientNameAr, x.ShortName, x.ClientType, x.ClientRoleCode,
                 x.LegalStructure, x.RegistrationNumber, x.TaxNumber, x.Email, x.PhoneNumber, x.MobileNumber, x.Website,
-                x.CountryId, x.BaseCurrencyId, x.StatusId, x.IsActive, x.IsSupplier, x.IsRelatedParty))
+                x.CountryId, x.BaseCurrencyId, x.StatusId, x.IsActive, x.IsSupplier, x.IsRelatedParty, x.NationalId))
             .SingleOrDefaultAsync(cancellationToken)
         ?? throw new NotFoundException($"Client with ID {clientId} was not found.");
 
@@ -170,6 +170,7 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         client.LegalStructure = dto.LegalStructure.Trim();
         client.RegistrationNumber = Blank(dto.RegistrationNumber);
         client.TaxNumber = Blank(dto.TaxNumber);
+        client.NationalId = Blank(dto.NationalId);
         client.Email = Blank(dto.Email);
         client.PhoneNumber = Blank(dto.PhoneNumber);
         client.MobileNumber = Blank(dto.MobileNumber);
@@ -199,6 +200,14 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         if (tax is not null && await db.Set<CrmClient>().AnyAsync(x => x.TaxNumber == tax && x.CountryId == dto.CountryId
                 && x.ClientId != (dto.ClientId ?? 0), cancellationToken))
             errors["taxNumber"] = [$"Another customer in this country already has tax number {tax}."];
+        // an individual's national ID (9 Dec 2026): 14 digits, unique; Consumer finance reads the age from it
+        var nid = Blank(dto.NationalId);
+        if (nid is not null)
+        {
+            if (nid.Length != 14 || !nid.All(char.IsAsciiDigit)) errors["nationalId"] = ["The national ID is 14 digits."];
+            else if (await db.Set<CrmClient>().AnyAsync(x => x.NationalId == nid && x.ClientId != (dto.ClientId ?? 0), cancellationToken))
+                errors["nationalId"] = [$"Another customer already has national ID {nid}."];
+        }
         var role = Blank(dto.ClientRoleCode)?.ToUpperInvariant();
         if (role is not null && ClientRoles.All(x => x.Value != role)) errors["clientRoleCode"] = [$"Client Role {role} does not exist."];
         if (errors.Count > 0) throw new BusinessValidationException(errors);

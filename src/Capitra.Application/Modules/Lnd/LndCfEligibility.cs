@@ -41,7 +41,7 @@ public static class LndCfEligibility
         var p = new List<string>();
         if (!clientActive) p.Add("The customer is not active.");
         if (BirthDate(nationalId) is not { } birth)
-            p.Add("The customer's national ID is missing or not valid, so the age cannot be checked (Customer 360 > Profile).");
+            p.Add("The customer has no valid national ID, so the age cannot be checked. Edit the customer and enter the 14-digit National ID.");
         else
         {
             if (Age(birth, today) < minAge) p.Add($"The customer is {Age(birth, today)}; the minimum age is {minAge}.");

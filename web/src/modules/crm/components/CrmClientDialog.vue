@@ -56,6 +56,11 @@
                 <span>{{ tr('Tax Number') }}</span>
                 <input v-model="form.taxNumber" class="fx-search" type="text" maxlength="50" :placeholder="tr('Enter tax number')">
               </label>
+              <label v-if="form.clientType === 'INDIVIDUAL'" class="fc-field" :class="bad('nationalId')">
+                <span>{{ tr('National ID') }}</span>
+                <input v-model="form.nationalId" class="fx-search" type="text" inputmode="numeric" maxlength="14" dir="ltr" :placeholder="tr('14 digits')">
+                <small v-if="errors.nationalId" class="crm-err">{{ tr(errors.nationalId[0] ?? '') }}</small>
+              </label>
             </div>
           </div>
 
@@ -151,7 +156,7 @@ const LEGAL_STRUCTURES = ['LLC', 'JSC', 'PARTNERSHIP', 'SOLE']
 const empty = (): CrmClientForm => ({
   clientId: null, clientNumber: '', clientName: '', clientNameAr: '', shortName: null, clientType: '', clientRoleCode: null,
   legalStructure: '', registrationNumber: null, taxNumber: null, email: null, phoneNumber: null, mobileNumber: null, website: null,
-  countryId: 0, baseCurrencyId: 0, statusId: 0, isActive: true, isSupplier: false, isRelatedParty: false
+  countryId: 0, baseCurrencyId: 0, statusId: 0, isActive: true, isSupplier: false, isRelatedParty: false, nationalId: null
 })
 
 const form = reactive<CrmClientForm>(empty())
@@ -227,6 +232,7 @@ watch(visible, async (open) => {
 .crm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
 .crm-grid .fc-field { flex: none; }
 .crm-bad .fx-search, .crm-bad .fx-select { border-color: var(--fin-bad); }
+.crm-err { color: var(--fin-bad); font-size: 12.5px; }
 .crm-foot { display: flex; justify-content: flex-end; gap: 8px; margin: 0; }
 .crm-foot-note { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; font-size: 12px; color: var(--fin-muted); }
 @media (max-width: 760px) { .crm-grid { grid-template-columns: 1fr; } }
