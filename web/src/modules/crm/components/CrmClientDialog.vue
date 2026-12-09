@@ -37,7 +37,10 @@
                 <span v-else-if="readSides.size" class="cd-state cd-state--ok"><span class="fa fa-check-circle" aria-hidden="true"></span>{{ tr('Read') }}</span>
               </h3>
               <div v-for="side in SIDES" :key="side" class="cd-card">
-                <img v-if="photo[side].url" :src="photo[side].url!" :alt="tr(side === 'FRONT' ? 'Front' : 'Back')">
+                <button v-if="photo[side].url" type="button" class="cd-card-open" :aria-label="tr('View the photo in full')" @click="view(side)">
+                  <img :src="photo[side].url!" :alt="tr(side === 'FRONT' ? 'Front' : 'Back')">
+                  <span class="cd-card-zoom" aria-hidden="true"><span class="fa fa-search-plus"></span></span>
+                </button>
                 <span v-else class="cd-card-empty">
                   <span class="fa" :class="side === 'FRONT' ? 'fa-id-card-o' : 'fa-id-card'" aria-hidden="true"></span>
                   <b>{{ tr(side === 'FRONT' ? 'Front of the card' : 'Back of the card') }}</b>
@@ -48,6 +51,8 @@
                   <span class="cd-card-name">
                     <span class="fa" :class="readSides.has(side) ? 'fa-check-circle cd-ok' : 'fa-camera'" aria-hidden="true"></span>{{ tr(side === 'FRONT' ? 'Front' : 'Back') }}
                   </span>
+                  <button v-if="photo[side].url" type="button" class="cd-btn cd-btn--sm" :title="tr('View the photo in full')" @click="view(side)">
+                    <span class="fa fa-expand" aria-hidden="true"></span>{{ tr('View') }}</button>
                   <button v-if="photo[side].blob" type="button" class="cd-btn cd-btn--sm" :disabled="reading" @click="readSide(side)">
                     <span class="fa fa-refresh" aria-hidden="true"></span>{{ tr('Read again') }}</button>
                   <label class="cd-btn cd-btn--sm" :class="{ 'cd-btn--teal': !photo[side].url }">
@@ -272,12 +277,30 @@
           </button>
         </footer>
       </section>
+
+      <!-- the original photo in full, to compare with the values read; it can be turned and zoomed -->
+      <div v-if="viewing && photo[viewing].url" class="cd-viewer" role="dialog" aria-modal="true" :aria-label="tr('Photo')" @click.self="viewing = null" @keydown.esc.stop="viewing = null">
+        <div class="cd-viewer-bar">
+          <b>{{ tr(viewing === 'FRONT' ? 'Front of the card' : 'Back of the card') }}</b>
+          <button v-if="photo[otherSide].url" type="button" class="cd-btn cd-btn--sm" @click="view(otherSide)">
+            <span class="fa fa-exchange" aria-hidden="true"></span>{{ tr(otherSide === 'FRONT' ? 'Front' : 'Back') }}</button>
+          <button type="button" class="cd-btn cd-btn--sm" :title="tr('Turn left')" @click="turn = (turn + 270) % 360"><span class="fa fa-rotate-left" aria-hidden="true"></span></button>
+          <button type="button" class="cd-btn cd-btn--sm" :title="tr('Turn right')" @click="turn = (turn + 90) % 360"><span class="fa fa-rotate-right" aria-hidden="true"></span></button>
+          <button type="button" class="cd-btn cd-btn--sm" @click="zoomed = !zoomed">
+            <span class="fa" :class="zoomed ? 'fa-compress' : 'fa-search-plus'" aria-hidden="true"></span>{{ tr(zoomed ? 'Fit' : 'Actual size') }}</button>
+          <button ref="viewerClose" type="button" class="cd-btn cd-btn--sm" :aria-label="tr('Close')" @click="viewing = null"><span class="fa fa-times" aria-hidden="true"></span></button>
+        </div>
+        <div class="cd-viewer-body" :class="{ 'cd-viewer-body--zoom': zoomed }" @click.self="viewing = null">
+          <img :src="photo[viewing].url!" :alt="tr(viewing === 'FRONT' ? 'Front of the card' : 'Back of the card')"
+            :class="{ 'cd-turned': turn % 180 !== 0 }" :style="{ transform: `rotate(${turn}deg)` }">
+        </div>
+      </div>
     </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
@@ -342,6 +365,18 @@ const photo = reactive<Record<Side, { url: string | null; blob: Blob | null; fil
 })
 const readingSide = ref<Side | null>(null)
 const reading = computed(() => readingSide.value !== null)
+// the full-size viewer: which side, turned how far, fitted or at its actual size
+const viewing = ref<Side | null>(null)
+const turn = ref(0)
+const zoomed = ref(false)
+const viewerClose = ref<HTMLButtonElement | null>(null)
+const otherSide = computed<Side>(() => (viewing.value === 'FRONT' ? 'BACK' : 'FRONT'))
+function view(side: Side) {
+  viewing.value = side
+  turn.value = 0
+  zoomed.value = false
+  void nextTick(() => viewerClose.value?.focus())
+}
 const readSides = ref(new Set<Side>())
 // the fields filled from the card: true when the reader was sure ("from card"), false when the user must check it ("please check");
 // a field loses its mark when the user changes it
@@ -529,6 +564,7 @@ function close() {
 }
 
 watch(visible, async (open) => {
+  viewing.value = null
   if (!open) return
   Object.assign(form, empty())
   errors.value = {}
@@ -620,8 +656,20 @@ watch(visible, async (open) => {
 .cd-card-empty b { color: var(--cd-ink); font-size: 14px; }
 .cd-card-empty small { font-size: 12.5px; }
 .cd-card-scan { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--cd-teal); box-shadow: 0 0 12px var(--cd-teal); animation: cd-scan 1.4s ease-in-out infinite alternate; }
+.cd-card-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; position: relative; }
+.cd-card-open:focus-visible { outline: 3px solid #9fd3c6; outline-offset: -3px; }
+.cd-card-zoom { position: absolute; top: 8px; inset-inline-end: 8px; width: 30px; height: 30px; border-radius: 8px; background: rgba(16, 34, 58, .72); color: #fff; display: grid; place-items: center; opacity: .85; }
+.cd-card-open:hover .cd-card-zoom { opacity: 1; }
+.cd-viewer { position: fixed; inset: 0; z-index: 3000; background: rgba(10, 18, 30, .88); display: flex; flex-direction: column; }
+.cd-viewer-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; background: #fff; color: #10223a; }
+.cd-viewer-bar b { margin-inline-end: auto; font-size: 15px; }
+.cd-viewer-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: hidden; }
+.cd-viewer-body img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .2s; background: #fff; border-radius: 6px; }
+.cd-viewer-body img.cd-turned { max-width: calc(100vh - 110px); max-height: calc(100vw - 32px); }
+.cd-viewer-body--zoom { overflow: auto; align-items: flex-start; justify-content: flex-start; }
+.cd-viewer-body--zoom img, .cd-viewer-body--zoom img.cd-turned { max-width: none; max-height: none; margin: auto; }
 @keyframes cd-scan { from { top: 0; } to { top: calc(100% - 52px); } }
-.cd-card-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: rgba(255, 255, 255, .94); border-top: 1px solid #c9dbe3; }
+.cd-card-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: rgba(255, 255, 255, .94); border-top: 1px solid #c9dbe3; }
 .cd-card-name { flex: 1; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--cd-ink); }
 .cd-ok { color: var(--cd-ok); }
 .cd-readbox { margin: 2px 0 0; display: flex; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fff8ef; border: 1px solid #f3d3b4; font-size: 13px; color: #5a3a12; }

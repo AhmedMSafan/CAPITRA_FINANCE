@@ -368,5 +368,11 @@ export const CRM_AR: Record<string, string> = {
   'The ID card reader could not read the photo.': 'لم يتمكن قارئ البطاقات من قراءة الصورة.',
   'The ID card reader is not running. Ask IT to start it (tools/id-ocr), or enter the details by hand.': 'قارئ البطاقات لا يعمل. اطلب من الدعم الفني تشغيله (tools/id-ocr)، أو أدخل البيانات يدويًا.',
   'Choose the front or the back of the ID.': 'اختر وجه البطاقة أو ظهرها.',
-  'The photo is empty or larger than 10 MB.': 'الصورة فارغة أو أكبر من 10 ميجابايت.'
+  'The photo is empty or larger than 10 MB.': 'الصورة فارغة أو أكبر من 10 ميجابايت.',
+  'View the photo in full': 'عرض الصورة كاملة',
+  'Photo': 'الصورة',
+  'Turn left': 'تدوير لليسار',
+  'Turn right': 'تدوير لليمين',
+  'Fit': 'ملاءمة',
+  'Actual size': 'الحجم الفعلي'
 }
