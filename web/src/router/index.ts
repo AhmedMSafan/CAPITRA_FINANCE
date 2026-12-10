@@ -172,19 +172,16 @@ const router = createRouter({
           meta: { moduleName: 'GENERAL LEDGER', functionName: 'Account Details' }
         },
         {
-          path: 'gl/event-sources',
-          name: 'gl-p600',
-          component: () => import('@/modules/gl/apex/wizard/GlWizardPage.vue'),
-          props: { page: 600 },
-          meta: { moduleName: 'GENERAL LEDGER', functionName: 'Accounting Event Catalogue' }
+          // GL > Journal sources (11 Dec 2026): the sources of GL entries in the CAPITRA style
+          path: 'gl/journal-sources',
+          name: 'gl-journal-sources',
+          component: () => import('@/modules/gl/pages/GlJournalSourcesPage.vue'),
+          meta: { moduleName: 'GENERAL LEDGER', functionName: 'Journal sources' }
         },
-        {
-          path: 'gl/event-source',
-          name: 'gl-p601',
-          component: () => import('@/modules/gl/apex/wizard/GlWizardPage.vue'),
-          props: { page: 601 },
-          meta: { moduleName: 'GENERAL LEDGER', functionName: 'Accounting Event Details' }
-        },
+        // replaced by GL > Journal sources (11 Dec 2026)
+        { path: 'gl/event-sources', name: 'gl-p600', redirect: { name: 'gl-journal-sources' } },
+        // replaced by GL > Journal sources (11 Dec 2026)
+        { path: 'gl/event-source', name: 'gl-p601', redirect: { name: 'gl-journal-sources' } },
         {
           path: 'gl/accounting-events',
           name: 'gl-p605',

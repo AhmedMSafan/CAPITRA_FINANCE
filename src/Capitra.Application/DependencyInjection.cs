@@ -94,6 +94,7 @@ public static class DependencyInjection
         services.AddScoped<GlPostingEngine>();
         services.AddScoped<GlPostingApi>();
         services.AddScoped<GlTranSetIds>();
+        services.AddScoped<Modules.Gl.Sources.GlJournalSourcesService>();
 
         services.AddScoped<WfeRuntime>();
         services.AddScoped<WfeDefinitions>();
