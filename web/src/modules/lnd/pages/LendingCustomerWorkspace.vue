@@ -67,29 +67,27 @@
           </thead>
           <tbody>
             <tr v-for="l in ws.loans" :key="l.loanId">
-              <td><RouterLink :to="{ name: 'lnd-loan', params: { loanId: l.loanId } }"><b>{{ l.loanNumber }}</b></RouterLink></td>
+              <td class="lw-num"><RouterLink :to="{ name: 'lnd-loan', params: { loanId: l.loanId } }"><b>{{ l.loanNumber }}</b></RouterLink></td>
               <td>{{ l.productName }}<br><small class="fc-muted">{{ l.productCode }} · {{ l.licenceCode }}</small></td>
+              <!-- the current status only; the steps done so far open in a pop-up (Ahmed, 10 Dec 2026) -->
               <td>
-                <span class="fx-chip" :class="CHIP[l.statusCode] ?? 'fx-chip--plain'">{{ tr(STATUS[l.statusCode] ?? l.statusCode) }}</span>
-                <small v-if="l.stepName" class="fc-muted"> · {{ tr(l.stepName) }}</small>
-                <!-- each completed step opens view only, with its GL (28 Nov 2026, as in the factoring workspace) -->
-                <div v-if="l.completedSteps?.length" class="fc-done-steps">
-                  <RouterLink v-for="s in l.completedSteps" :key="s.stepCode" class="fc-done-step"
-                              :to="{ name: 'lnd-loan', params: { loanId: l.loanId }, query: { step: s.stepCode, view: '1' } }"
-                              :title="`${tr('Open the completed step, view only')}${s.doneBy ? ' · ' + s.doneBy : ''}`">
-                    <span class="fa fa-check" aria-hidden="true"></span>{{ tr(s.stepName) }}
-                    <small v-if="s.glTranSetIds.length" class="fc-done-gl">GL {{ s.glTranSetIds.join(', ') }}</small></RouterLink>
+                <div class="lw-status">
+                  <span class="fx-chip" :class="CHIP[l.statusCode] ?? 'fx-chip--plain'">{{ tr(STATUS[l.statusCode] ?? l.statusCode) }}</span>
+                  <button v-if="l.completedSteps?.length" type="button" class="fx-btn fx-btn--sm lw-flow" :title="tr('The steps done so far')" @click="flowOf = l">
+                    <span class="fa fa-history" aria-hidden="true"></span>{{ tr('Flow') }} <small>{{ l.completedSteps.length }}</small></button>
                 </div>
+                <small v-if="l.stepName" class="lw-now"><span class="fa fa-hourglass-half" aria-hidden="true"></span>{{ tr('Now at') }}: {{ tr(l.stepName) }}</small>
                 <span v-if="l.isNonAccrual" class="fx-chip fx-chip--bad">{{ tr('Non-accrual') }}</span>
               </td>
               <td class="fx-r">{{ money(l.principalAmount) }}</td>
               <td class="fx-r">{{ money(l.principalOutstanding) }}</td>
               <td class="fx-r" :class="{ 'lw-bad': l.overdueAmount > 0 }">{{ money(l.overdueAmount) }}</td>
               <td class="fx-r" :class="{ 'lw-bad': l.daysLate > 0 }">{{ l.daysLate }}</td>
-              <td>{{ l.nextDueDate ? `${formatDate(l.nextDueDate)} · ${money(l.nextDueAmount)}` : '—' }}</td>
+              <!-- the date on one line, the amount under it -->
+              <td class="lw-date"><template v-if="l.nextDueDate">{{ formatDate(l.nextDueDate) }}<small>{{ money(l.nextDueAmount) }}</small></template><template v-else>—</template></td>
               <!-- not paid out yet before the finance is booked -->
-              <td>{{ booked(l.statusCode) ? formatDate(l.disbursementDate) : '—' }}</td>
-              <td>{{ booked(l.statusCode) ? formatDate(l.maturityDate) : '—' }}</td>
+              <td class="lw-date">{{ booked(l.statusCode) ? formatDate(l.disbursementDate) : '—' }}</td>
+              <td class="lw-date">{{ booked(l.statusCode) ? formatDate(l.maturityDate) : '—' }}</td>
               <td class="fx-r">
                 <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="{ name: 'lnd-loan', params: { loanId: l.loanId } }">
                   <span class="fa fa-play-circle-o" aria-hidden="true"></span>{{ tr('Open') }}
@@ -157,6 +155,25 @@
         <div v-else class="fx-empty"><span class="fa fa-money" aria-hidden="true"></span>{{ tr('No payments yet.') }}</div>
       </div>
     </section>
+    <!-- the flow of a finance: each step done, who did it and when, its GL; each opens view only -->
+    <Crm360Dialog v-if="flowOf" :visible="!!flowOf" :title="`${flowOf.loanNumber} · ${tr('Flow')}`" :subtitle="tr(STATUS[flowOf.statusCode] ?? flowOf.statusCode)"
+                  icon="fa-history" :width="640" @update:visible="(v: boolean) => { if (!v) flowOf = null }">
+      <ol class="lw-flowlist">
+        <li v-for="(s, i) in flowOf.completedSteps ?? []" :key="s.stepCode">
+          <span class="lw-dot lw-dot--done" aria-hidden="true"><span class="fa fa-check"></span></span>
+          <div><b>{{ i + 1 }}. {{ tr(s.stepName) }}</b>
+            <small>{{ [s.doneBy, s.doneAt ? formatDateTime(s.doneAt) : null].filter(Boolean).join(' · ') || tr('Done') }}</small>
+            <small v-if="s.glTranSetIds.length" class="lw-gl">GL {{ s.glTranSetIds.join(', ') }}</small></div>
+          <RouterLink class="fx-btn fx-btn--sm" :to="{ name: 'lnd-loan', params: { loanId: flowOf.loanId }, query: { step: s.stepCode, view: '1' } }">
+            <span class="fa fa-eye" aria-hidden="true"></span>{{ tr('View') }}</RouterLink>
+        </li>
+        <li v-if="flowOf.stepName">
+          <span class="lw-dot lw-dot--now" aria-hidden="true"><span class="fa fa-hourglass-half"></span></span>
+          <div><b>{{ (flowOf.completedSteps?.length ?? 0) + 1 }}. {{ tr(flowOf.stepName) }}</b><small>{{ tr('Waiting now') }}</small></div>
+        </li>
+      </ol>
+      <template #footer><button type="button" class="fx-btn" @click="flowOf = null">{{ tr('Close') }}</button></template>
+    </Crm360Dialog>
     <CfClaimDialog v-model:visible="claimShown" :loan-id="claimLoanId" />
   </div>
 </template>
@@ -168,11 +185,12 @@ import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, ref } from 'vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
-import { formatDate } from '@/shared/format/datetime'
+import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import CfClaimDialog from '../components/CfClaimDialog.vue'
+import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { CLAIM_LABELS, claimTone } from '../api/loans.api'
-import { lendingWsApi, type LwCustomerWorkspace } from '../api/workspace.api'
+import { lendingWsApi, type LwCustomerWorkspace, type LwLoan } from '../api/workspace.api'
 
 const props = defineProps<{ clientId: number }>()
 
@@ -194,6 +212,8 @@ function openClaim(loanId: number) {
 }
 const booked = (status: string) => ['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(status)
 const tab = ref<'loans' | 'claims' | 'payments'>('loans')
+// the finance whose flow (steps done so far) is shown
+const flowOf = ref<LwLoan | null>(null)
 const tabs = computed(() => [
   { key: 'loans' as const, label: 'Finances', count: ws.value?.loans.length ?? 0, icon: 'fa-list' },
   { key: 'claims' as const, label: 'Claims', count: ws.value?.claims.length ?? 0, icon: 'fa-flag-o' },
@@ -229,6 +249,22 @@ onMounted(reload)
 .lw-kpi small { color: var(--fin-muted); font-size: 12px; }
 .lw-kpi b { font-size: 17px; }
 .lw-kpi--bad b, .lw-bad { color: var(--fin-danger, #b42318); }
+.lw-num { white-space: nowrap; min-width: 150px; }
+.lw-date { white-space: nowrap; }
+.lw-date small { display: block; color: var(--fin-muted); font-size: 12px; }
+.lw-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lw-flow small { margin-inline-start: 2px; padding: 0 6px; border-radius: 999px; background: #eef1f4; color: var(--fin-ink); font-weight: 700; }
+.lw-now { display: flex; align-items: center; gap: 5px; margin-top: 5px; color: #34495a; font-size: 12.5px; }
+.lw-flowlist { list-style: none; margin: 0; padding: 4px 0; display: flex; flex-direction: column; gap: 0; }
+.lw-flowlist li { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--fin-line); }
+.lw-flowlist li:last-child { border-bottom: 0; }
+.lw-flowlist li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lw-flowlist b { color: var(--fin-ink); font-size: 14px; }
+.lw-flowlist small { color: #34495a; font-size: 12.5px; }
+.lw-gl { font-family: var(--fin-mono, monospace); color: var(--fin-teal-700) !important; }
+.lw-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; }
+.lw-dot--done { background: #dff3e8; color: #146b43; }
+.lw-dot--now { background: #fff1e6; color: #8a3a0a; }
 @media (max-width: 900px) {
   .lw-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lw-kpi { border-inline-end: 0; border-bottom: 1px solid var(--fin-line); }
