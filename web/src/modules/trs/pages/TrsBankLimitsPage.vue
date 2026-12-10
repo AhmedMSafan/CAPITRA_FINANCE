@@ -79,7 +79,7 @@
         <div v-if="movesLoading" class="trs-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
         <table v-else-if="moveRows.length" class="fx-table trs-mtable">
           <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Transaction') }}</th><th>{{ tr('Finance') }}</th>
-            <th class="fx-r">{{ tr('Balance before') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Balance after') }}</th></tr></thead>
+            <th class="fx-r">{{ tr('Available before') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Available after') }}</th></tr></thead>
           <tbody>
             <tr v-for="m in moveRows" :key="m.movementId">
               <td class="trs-nw">{{ formatDate(m.movementDate) }}</td>
@@ -381,14 +381,15 @@ async function deactivate() {
   })
   busy.value = false
 }
-// the transactions that change what is used on the line, with the balance before and after (oldest first to add up, shown newest first)
+// the transactions that change what is drawn on the line, as the available balance before and after (limit minus drawn): a drawdown
+// takes from it, a repayment gives back (Ahmed, 10 Dec 2026). Worked out oldest first, shown newest first.
 const MOVE_WORDS: Record<string, string> = { OPENING: 'Opening balance', DRAWDOWN: 'Drawdown', REPAYMENT: 'Repayment' }
 const moveRows = computed(() => {
-  let bal = 0
+  let bal = sel.value?.approved ?? 0
   const rows = [...moves.value].reverse().filter((m) => m.outstandingChange !== 0).map((m) => {
     const before = bal
-    bal += m.outstandingChange
-    return { ...m, what: MOVE_WORDS[m.movementTypeCode] ?? label(m.movementTypeCode), before, amount: m.outstandingChange, after: bal }
+    bal -= m.outstandingChange
+    return { ...m, what: MOVE_WORDS[m.movementTypeCode] ?? label(m.movementTypeCode), before, amount: -m.outstandingChange, after: bal }
   })
   return rows.reverse()
 })

@@ -407,5 +407,6 @@ export const CRM_AR: Record<string, string> = {
   'Used: paid out from the line. Held: kept aside for a payment approved but not paid yet; it becomes used when paid, or is released.': 'المستخدم: ما صُرف من الحد. المحجوز: مبلغ مُجنب لدفعة معتمدة لم تُدفع بعد؛ يصبح مستخدمًا عند الصرف أو يُفك حجزه.',
   'Transactions': 'المعاملات',
   'Balance before': 'الرصيد قبل',
-  'No transactions yet.': 'لا توجد معاملات بعد.'
+  'No transactions yet.': 'لا توجد معاملات بعد.',
+  'Available before': 'المتاح قبل'
 }
