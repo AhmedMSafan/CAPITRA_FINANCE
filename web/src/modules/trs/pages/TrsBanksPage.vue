@@ -118,18 +118,18 @@
           </div>
         </template>
 
-        <!-- facilities and tranches (agreed with Ahmed, 10 Dec 2026, tranches-preview-colors): a box per facility with its 4 figures, a bar
-             and its tranches; a tranche is the loan -->
+        <!-- facilities and tranches (agreed with Ahmed, 10 Dec 2026, tranches-preview-v4): a box per facility with its 4 figures; its tranches
+             below, indented. A tranche is the loan: Requested (Edit, Activate) or Received (locked, with its GL transaction set). -->
         <div v-else class="tb-sec">
           <div class="tb-ftop"><h3>{{ tr('Facilities and tranches') }}</h3>
             <button v-if="canEdit" type="button" class="fx-btn fx-btn--teal tb-push" @click="openFacility(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New facility') }}</button></div>
           <div v-for="f in bank.facilities" :key="f.facilityId" class="tb-fac">
             <div class="tb-fh">
-              <div><b>{{ f.facilityRef }}</b><br><small>{{ facilityLine(f) }}</small></div>
+              <span class="tb-ficon" aria-hidden="true"><span class="fa fa-university"></span></span>
+              <div><span class="tb-kind">{{ tr('Facility') }}</span><br><b>{{ f.facilityRef }}</b><br><small>{{ facilityLine(f) }}</small></div>
               <span class="tb-pill" :class="f.facilityStatus === 'ACTIVE' ? 'ok' : 'plain'">{{ tr(label(f.facilityStatus)) }}</span>
               <div class="tb-push tb-btns">
-                <button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm" @click="openFacility(f.facilityId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
-                <button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm fx-btn--teal" @click="openTranche(f.facilityId, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Tranche') }}</button>
+                <button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm" @click="openFacility(f.facilityId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit facility') }}</button>
               </div>
             </div>
             <div class="tb-nums">
@@ -138,28 +138,25 @@
               <div class="n3"><small>{{ tr('Still free to request') }}</small><b>{{ formatAmount(f.free) }}</b></div>
               <div class="n4"><small>{{ tr('Outstanding') }}</small><b>{{ formatAmount(f.outstanding) }}</b></div>
             </div>
-            <template v-if="f.tranches.length">
-              <div class="tb-bar"><i class="rcv" :style="{ width: pct(f.received, f.approvedLimit) + '%' }"></i><i class="req" :style="{ width: pct(f.requested, f.approvedLimit) + '%' }"></i></div>
-              <div class="fx-table-wrap">
-                <table class="fx-table">
-                  <thead><tr><th>{{ tr('Tranche (the loan)') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Received') }}</th><th>{{ tr('Matures') }}</th>
-                    <th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Repaid') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th><th></th></tr></thead>
-                  <tbody>
-                    <tr v-for="t in f.tranches" :key="t.trancheId">
-                      <td><b>{{ t.trancheName }}</b></td>
-                      <td><span class="tb-pill" :class="t.statusCode === 'ACTIVE' ? 'ok' : t.statusCode === 'DRAFT' ? 'wait' : 'plain'">{{ trancheStatus(t.statusCode) }}</span></td>
-                      <td class="tb-nw">{{ t.releasedDate ? formatDate(t.releasedDate) : '—' }}</td>
-                      <td class="tb-nw">{{ t.maturityDate ? formatDate(t.maturityDate) : '—' }}</td>
-                      <td class="fx-r">{{ formatAmount(t.amount) }}</td>
-                      <td class="fx-r">{{ t.statusCode === 'DRAFT' ? '—' : formatAmount(t.repaid) }}</td>
-                      <td class="fx-r"><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding) }}</b><template v-else>—</template></td>
-                      <td class="fx-r"><button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm" @click="openTranche(f.facilityId, t.trancheId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button></td>
-                    </tr>
-                  </tbody>
-                </table>
+            <div class="tb-trs">
+              <div class="tb-trs-h"><span class="fa fa-level-down" aria-hidden="true"></span>{{ tr('Tranches of this facility') }} ({{ f.tranches.length }})
+                <button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm fx-btn--teal tb-push" @click="openTranche(f.facilityId, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New tranche') }}</button></div>
+              <div v-for="t in f.tranches" :key="t.trancheId" class="tb-tr" :class="{ req: t.statusCode === 'DRAFT', closed: t.statusCode === 'CLOSED' }">
+                <div><b>{{ t.trancheName }}</b><small>{{ t.accountName ? tr('Into') + ' ' + t.accountName : tr('No current account chosen') }}</small></div>
+                <div><span class="tb-pill" :class="t.statusCode === 'ACTIVE' ? 'ok' : t.statusCode === 'DRAFT' ? 'wait' : 'plain'">{{ trancheStatus(t.statusCode) }}</span></div>
+                <div><small>{{ tr('Received · matures') }}</small>{{ t.releasedDate ? formatDate(t.releasedDate) : '—' }} · {{ t.maturityDate ? formatDate(t.maturityDate) : '—' }}</div>
+                <div class="fx-r"><small>{{ tr('Amount') }}</small>{{ formatAmount(t.amount) }}</div>
+                <div class="fx-r"><small>{{ tr('Outstanding') }}</small><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding) }}</b><template v-else>—</template></div>
+                <div class="tb-btns">
+                  <template v-if="t.statusCode === 'DRAFT' && canEdit && nodeOf(f.facilityId)">
+                    <button type="button" class="fx-btn fx-btn--sm" @click="openTranche(f.facilityId, t.trancheId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
+                    <button type="button" class="fx-btn fx-btn--sm tb-go" @click="openActivate(f, t)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Activate') }}</button>
+                  </template>
+                  <span v-else-if="t.glTranSetId" class="tb-lock"><span class="fa fa-lock" aria-hidden="true"></span> {{ t.glTranSetId }}</span>
+                  <span v-else-if="t.statusCode === 'ACTIVE'" class="tb-lock"><span class="fa fa-lock" aria-hidden="true"></span></span>
+                </div>
               </div>
-            </template>
-            <div v-else class="tb-noneyet">{{ tr('No tranches yet.') }} <template v-if="canEdit">{{ tr('Click') }} <b>+ {{ tr('Tranche') }}</b> {{ tr('to add one.') }}</template></div>
+            </div>
           </div>
           <div v-if="!bank.facilities.length" class="tb-noneyet">{{ tr('This bank has no facilities yet.') }}</div>
         </div>
@@ -174,6 +171,34 @@
     <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="bankChoices" :types="limitOptions?.facilityTypes ?? []"
                        :bank-rates="bank ? { [bank.bankId]: bank.rateText } : {}" @saved="afterFacilitySaved" />
     <TrsTrancheDialog v-model:visible="dlg.tranche" :facility="ctxFacility" :tranche="editTranche" @saved="afterFacilitySaved" />
+
+    <!-- Activate tranche (agreed with Ahmed, 10 Dec 2026): the day it was received and the current account; shows the GL entry it posts -->
+    <Crm360Dialog v-model:visible="dlg.activate" :title="tr('Activate') + ' ' + (act.tranche?.trancheName ?? '')"
+                  :subtitle="(act.facility?.facilityRef ?? '') + ' · ' + tr('once activated the tranche cannot be edited')" icon="fa-check" :busy="busy" :width="680">
+      <div class="c3-grid tb-2">
+        <label class="fc-field"><span>{{ tr('Amount') }}</span><input :value="formatAmount(act.tranche?.amount ?? 0)" class="fx-search" readonly></label>
+        <label class="fc-field"><span>{{ tr('Received on') }}<b> *</b></span><input v-model="act.receivedDate" type="date" class="fx-search"></label>
+        <label class="fc-field c3-wide"><span>{{ tr('Paid into current account') }}<b> *</b></span>
+          <select v-model.number="act.accountId" class="fx-select"><option :value="null">—</option>
+            <option v-for="a in activeAccounts" :key="a.accountId" :value="a.accountId">{{ a.glName ?? a.accountNo }}{{ a.glCode ? ' · ' + a.glCode : '' }}</option></select></label>
+      </div>
+      <div class="tb-je fx-table-wrap">
+        <table class="fx-table">
+          <thead><tr><th>{{ tr('GL entry posted') }}</th><th>{{ tr('Account') }}</th><th class="fx-r">{{ tr('Debit') }}</th><th class="fx-r">{{ tr('Credit') }}</th></tr></thead>
+          <tbody>
+            <tr><td>{{ tr('Our account increases') }}</td><td>{{ actAccount ? (actAccount.glCode ?? '—') + ' ' + (actAccount.glName ?? '') : '—' }}</td>
+              <td class="fx-r">{{ formatAmount(act.tranche?.amount ?? 0) }}</td><td></td></tr>
+            <tr><td>{{ tr('We owe') }} {{ bank?.bankCode }}</td><td>{{ bank?.principal.code ?? '—' }} {{ bank?.principal.name ?? '' }}</td>
+              <td></td><td class="fx-r">{{ formatAmount(act.tranche?.amount ?? 0) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="dlg.activate = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn tb-go" :disabled="busy || !act.accountId || !act.receivedDate" @click="activate">
+          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Activate and post') }}</button>
+      </template>
+    </Crm360Dialog>
 
     <!-- a current account's history (Ahmed, 10 Dec 2026): opening balance first, then each posted GL line with the balance before and after -->
     <Crm360Dialog v-model:visible="dlg.history" :title="tr('Transaction history')" :subtitle="historyTitle" icon="fa-history" :width="980">
@@ -219,12 +244,12 @@ import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
-import { formatDate } from '@/shared/format/datetime'
+import { formatDate, todayIso } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import {
-  trsBanksApi, type TrsAccountHistory, type TrsBankCurrentAccount, type TrsBankDetail, type TrsBankFacilityRow, type TrsBankListItem, type TrsBanksOptions,
+  trsBanksApi, type TrsAccountHistory, type TrsBankCurrentAccount, type TrsBankDetail, type TrsBankFacilityRow, type TrsBankListItem, type TrsBankTrancheRow, type TrsBanksOptions,
   type TrsGlBalance
 } from '../api/trsBanks.api'
 import { trsLimitsApi, type TrsFacilityNode, type TrsLimitsOptions, type TrsTrancheNode } from '../api/trsLimits.api'
@@ -232,7 +257,7 @@ import TrsBankAccountDialog from '../components/TrsBankAccountDialog.vue'
 import TrsBankDialog from '../components/TrsBankDialog.vue'
 import TrsFacilityDialog from '../components/TrsFacilityDialog.vue'
 import TrsTrancheDialog from '../components/TrsTrancheDialog.vue'
-import { label, money, pct, save } from '../components/trs'
+import { label, money, save } from '../components/trs'
 
 const canEdit = hasPermission('TRS.EDIT')
 const banks = ref<TrsBankListItem[]>([])
@@ -242,7 +267,7 @@ const bankId = ref<number | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const tab = ref<'setup' | 'facilities'>('setup')
-const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false })
+const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false })
 const editBank = ref<TrsBankDetail | null>(null)
 const editAccount = ref<TrsBankCurrentAccount | null>(null)
 const glName = ref('')
@@ -295,6 +320,27 @@ async function afterFacilitySaved() {
 const facilityTypeName = (code: string) => limitOptions.value?.facilityTypes.find((o) => o.value === code)?.label ?? label(code)
 const facilityLine = (f: TrsBankFacilityRow) =>
   `${tr(facilityTypeName(f.facilityTypeCode))} · ${f.rateText} · ${formatDate(f.startDate)} ${tr('to')} ${formatDate(f.maturityDate)}`
+// ------------------------------------------------------------------ activate a tranche: posts Dr current account / Cr the bank's principal
+
+const act = reactive<{ facility: TrsBankFacilityRow | null; tranche: TrsBankTrancheRow | null; receivedDate: string; accountId: number | null }>(
+  { facility: null, tranche: null, receivedDate: '', accountId: null })
+const activeAccounts = computed(() => (bank.value?.accounts ?? []).filter((a) => a.isActive))
+const actAccount = computed(() => activeAccounts.value.find((a) => a.accountId === act.accountId) ?? null)
+function openActivate(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
+  act.facility = f
+  act.tranche = t
+  act.receivedDate = todayIso()
+  act.accountId = t.accountId ?? (activeAccounts.value.length === 1 ? activeAccounts.value[0]!.accountId : null)
+  dlg.activate = true
+}
+async function activate() {
+  if (!act.tranche || !act.accountId) return
+  busy.value = true
+  const ok = await save(() => trsBanksApi.activateTranche(act.tranche!.trancheId, { receivedDate: act.receivedDate, accountId: act.accountId! }),
+    'Tranche activated and posted.', () => { dlg.activate = false })
+  busy.value = false
+  if (ok) await afterFacilitySaved()
+}
 const trancheStatus = (c: string) => (c === 'ACTIVE' ? tr('Received') : c === 'DRAFT' ? tr('Requested') : tr(label(c)))
 
 // ------------------------------------------------------------------ a current account's history
@@ -428,19 +474,32 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-ftop h3 { margin: 0; }
 .tb-push { margin-inline-start: auto; }
 .tb-btns { display: flex; gap: 6px; }
-.tb-fac { border: 1px solid var(--fin-line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; background: #fff; }
-.tb-fh { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #f6f9fa; border-bottom: 1px solid var(--fin-line); border-inline-start: 5px solid #0f6e6e; }
-.tb-fh b { font-size: 15.5px; color: var(--tb-ink); }
+.tb-fac { border: 1px solid var(--fin-line); border-radius: 14px; overflow: hidden; margin-bottom: 22px; background: #fff; box-shadow: 0 2px 8px rgba(16, 34, 58, .06); }
+.tb-fh { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--fin-line); }
+.tb-ficon { width: 40px; height: 40px; border-radius: 10px; background: #e3f3f1; color: #0f6e6e; display: grid; place-items: center; font-size: 18px; flex: none; }
+.tb-kind { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #0f6e6e; text-transform: uppercase; }
+.tb-trs { background: #f6f8fa; border-top: 1px solid var(--fin-line); padding: 12px 18px 16px; }
+.tb-trs-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 800; color: var(--tb-ink2); font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; }
+.tb-trs-h .fx-btn { text-transform: none; letter-spacing: 0; }
+.tb-tr { display: grid; grid-template-columns: 1.4fr .8fr 1.7fr 1fr 1fr auto; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--fin-line);
+  border-inline-start: 4px solid #0f6e6e; border-radius: 10px; padding: 10px 14px; margin: 0 0 8px 22px; position: relative; color: var(--tb-ink); }
+.tb-tr::before { content: ""; position: absolute; inset-inline-start: -18px; top: 50%; width: 14px; border-top: 2px solid #c3d2da; }
+.tb-tr.req { border-inline-start-color: #e8a15c; }
+.tb-tr.closed { border-inline-start-color: #9aa8b2; }
+.tb-tr small { display: block; color: var(--tb-ink2); font-size: 11.5px; }
+.tb-lock { color: var(--tb-ink2); font-size: 12px; white-space: nowrap; }
+.tb-go { background: #146b43 !important; border-color: #146b43 !important; color: #fff !important; }
+.tb-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.tb-2 .c3-wide { grid-column: 1 / -1; }
+.tb-je { margin-top: 14px; border: 1px solid var(--fin-line); border-radius: 10px; }
+@media (max-width: 900px) { .tb-tr { grid-template-columns: 1fr 1fr; margin-inline-start: 0; } .tb-tr::before { display: none; } }
+.tb-fh b { font-size: 17px; color: var(--tb-ink); }
 .tb-fh small { color: var(--tb-ink2); }
 .tb-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--fin-line); }
 .tb-nums div { padding: 10px 16px; border-inline-end: 1px solid var(--fin-line); min-width: 0; }
 .tb-nums div:last-child { border-inline-end: 0; }
 .tb-nums small { color: var(--tb-ink2); font-size: 12px; }
 .tb-nums b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
-.tb-bar { height: 8px; border-radius: 99px; background: #e6edf1; margin: 12px 16px; overflow: hidden; display: flex; }
-.tb-bar i { display: block; }
-.tb-bar .rcv { background: #0f6e6e; }
-.tb-bar .req { background: #e8a15c; }
 .tb-pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .tb-pill.ok { background: #dff3e8; color: #146b43; }
 .tb-pill.wait { background: #fff1e6; color: #8a3a0a; }

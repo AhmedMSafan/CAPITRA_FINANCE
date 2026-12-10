@@ -17,7 +17,8 @@ public sealed record TrsSublimitNodeDto(
 
 public sealed record TrsTrancheNodeDto(
     long TrancheId, long FacilityId, string TrancheName, decimal TrancheAmount, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
-    string? Notes, decimal Outstanding, decimal Reserved, decimal Available, IReadOnlyList<TrsSublimitNodeDto> Sublimits);
+    string? Notes, decimal Outstanding, decimal Reserved, decimal Available, IReadOnlyList<TrsSublimitNodeDto> Sublimits, long? AccountId = null,
+    string? GlTranSetId = null);
 
 public sealed record TrsFacilityNodeDto(
     long FacilityId, long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
@@ -55,8 +56,9 @@ public sealed record TrsFacilityFormDto(
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, bool IsRevolving, string FacilityStatus,
     bool IsBankRateUsed = true, long? RateIndexId = null, decimal? MarginPct = null);
 
+/// <summary>A tranche is saved as Requested (DRAFT); it becomes Active only through Activate on the Banks page (Ahmed, 10 Dec 2026).</summary>
 public sealed record TrsTrancheFormDto(string TrancheName, decimal TrancheAmount, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
-    string? Notes);
+    string? Notes, long? AccountId = null);
 
 public sealed record TrsSublimitFormDto(string SublimitName, decimal LimitAmount, string PoolTypeCode, string StatusCode, IReadOnlyList<string>? BusinessLines,
     string? Notes);
@@ -116,7 +118,6 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     public static readonly IReadOnlyList<TrsOptionDto> BreachActions =
         [new("BLOCK", "Block"), new("OVERRIDE", "Needs override"), new("WARN", "Warn")];
 
-    private static readonly string[] TrancheStatuses = ["DRAFT", "ACTIVE", "CLOSED"];
     private static readonly string[] SublimitStatuses = ["ACTIVE", "SUSPENDED", "CLOSED"];
     private static readonly string[] PoolTypes = ["DEDICATED", "SHARED"];
     private static readonly string[] FacilityStatuses = ["TERM_SHEET", "ACTIVE", "SUSPENDED", "UNDER_RENEWAL", "EXPIRED", "CLOSED"];
@@ -218,7 +219,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
                     [.. scopes[s.SublimitId].Order()], sOut, sRes, sAvail);
             }).ToList();
             return new TrsTrancheNodeDto(t.TrancheId, t.FacilityId, t.TrancheName, t.TrancheAmount, t.StatusCode, t.ReleasedDate, t.MaturityDate, t.Notes,
-                tOut, tRes, tAvail, sNodes);
+                tOut, tRes, tAvail, sNodes, t.AccountId, t.GlTranSetId);
         }).ToList();
 
         // only what is released in an ACTIVE tranche can be drawn; the rest of the facility is waiting for the bank
@@ -415,16 +416,17 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         var name = dto.TrancheName?.Trim() ?? "";
         if (name.Length == 0) Err("trancheName", "Enter the tranche name.");
         if (dto.TrancheAmount <= 0) Err("trancheAmount", "Enter the tranche amount.");
-        if (!TrancheStatuses.Contains(dto.StatusCode)) Err("statusCode", "Choose the status.");
-        if (dto.StatusCode == "ACTIVE" && dto.ReleasedDate is null) Err("releasedDate", "Enter the date the bank released the tranche.");
-        if (dto.MaturityDate is DateOnly m && dto.ReleasedDate is DateOnly r && m <= r) Err("maturityDate", "The maturity date must be after the release date.");
+        // a tranche is created and edited while Requested; Activate posts it and locks it (Ahmed, 10 Dec 2026)
+        if (dto.AccountId is long acc && !await db.Set<TrsBankAccount>().AnyAsync(x => x.AccountId == acc && x.BankId == f.BankId && x.IsActive
+                && x.CurrencyCode == f.CurrencyCode, cancellationToken))
+            Err("accountId", "Choose an active current account of this bank in the facility's currency.");
         if (name.Length > 0 && await db.Set<TrsFacilityTranche>().AnyAsync(x => x.FacilityId == facilityId && x.TrancheName == name && x.TrancheId != trancheId,
                 cancellationToken))
             Err("trancheName", "This facility already has a tranche with this name.");
 
         var others = await db.Set<TrsFacilityTranche>().Where(x => x.FacilityId == facilityId && x.TrancheId != trancheId && x.StatusCode != "CLOSED")
             .SumAsync(x => (decimal?)x.TrancheAmount, cancellationToken) ?? 0;
-        if (dto.StatusCode != "CLOSED" && others + dto.TrancheAmount > f.ApprovedLimit)
+        if (others + dto.TrancheAmount > f.ApprovedLimit)
             Err("trancheAmount", $"The tranches would add up to {others + dto.TrancheAmount:N0}, above the facility limit of {f.ApprovedLimit:N0}.");
 
         TrsFacilityTranche? t = null;
@@ -432,13 +434,13 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         {
             t = await db.Set<TrsFacilityTranche>().SingleOrDefaultAsync(x => x.TrancheId == id && x.FacilityId == facilityId, cancellationToken)
                 ?? throw new NotFoundException($"Tranche {id} was not found.");
+            if (t.StatusCode != "DRAFT") throw new BusinessRuleException("An active tranche cannot be changed.");
             var subs = await db.Set<TrsFacilitySublimit>().Where(x => x.TrancheId == id && x.StatusCode != "CLOSED")
                 .Select(x => new { x.SublimitId, x.LimitAmount, x.PoolTypeCode }).ToListAsync(cancellationToken);
             var dedicated = subs.Where(x => x.PoolTypeCode == "DEDICATED").Sum(x => x.LimitAmount);
             if (dto.TrancheAmount < dedicated) Err("trancheAmount", $"Its dedicated sublimits add up to {dedicated:N0}; the tranche cannot be smaller.");
             var used = await UsedAsync(subs.Select(x => x.SublimitId), cancellationToken);
             if (dto.TrancheAmount < used) Err("trancheAmount", $"{used:N0} is already used or reserved in this tranche.");
-            if (dto.StatusCode != "ACTIVE" && used > 0) Err("statusCode", "The tranche has money drawn or reserved; it must stay Active.");
         }
         if (errors.Count > 0) throw new BusinessValidationException(errors);
 
@@ -449,9 +451,10 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         }
         t.TrancheName = name;
         t.TrancheAmount = dto.TrancheAmount;
-        t.StatusCode = dto.StatusCode;
-        t.ReleasedDate = dto.ReleasedDate;
+        t.StatusCode = "DRAFT";
+        t.ReleasedDate = null;
         t.MaturityDate = dto.MaturityDate;
+        t.AccountId = dto.AccountId;
         t.Notes = Blank(dto.Notes);
         await db.SaveChangesAsync(cancellationToken);
         return t.TrancheId;

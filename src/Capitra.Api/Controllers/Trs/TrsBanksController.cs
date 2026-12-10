@@ -40,6 +40,11 @@ public sealed class TrsBanksController(TrsBanksService service) : ControllerBase
     public Task<TrsAccountHistoryDto> AccountHistory(long bankId, long accountId, CancellationToken cancellationToken) =>
         service.AccountHistoryAsync(bankId, accountId, cancellationToken);
 
+    [HttpPost("tranches/{trancheId:long}/activate")]
+    [HasPermission(Permissions.Trs.Edit)]
+    public Task<string> ActivateTranche(long trancheId, TrsActivateTrancheDto dto, CancellationToken cancellationToken) =>
+        service.ActivateTrancheAsync(trancheId, dto, cancellationToken);
+
     [HttpPost("{bankId:long}/accounts")]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<long> AddAccount(long bankId, TrsBankAccountFormDto dto, CancellationToken cancellationToken) =>

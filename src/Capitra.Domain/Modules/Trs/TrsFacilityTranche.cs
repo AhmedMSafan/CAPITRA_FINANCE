@@ -24,4 +24,10 @@ public class TrsFacilityTranche : AuditableEntity
     public DateOnly? MaturityDate { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>TRS_BANK_ACCOUNTS: our current account the tranche is paid into (agreed with Ahmed, 10 Dec 2026).</summary>
+    public long? AccountId { get; set; }
+
+    /// <summary>The GL transaction set posted when the tranche was activated (CAP-TRS-...): Dr the current account / Cr the bank's principal.</summary>
+    public string? GlTranSetId { get; set; }
 }

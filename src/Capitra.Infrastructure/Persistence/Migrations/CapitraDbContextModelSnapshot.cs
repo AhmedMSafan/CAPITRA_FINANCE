@@ -43714,6 +43714,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TrancheId"));
 
+                    b.Property<long?>("AccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ACCOUNT_ID");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("CREATED_AT");
@@ -43727,6 +43731,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<long>("FacilityId")
                         .HasColumnType("bigint")
                         .HasColumnName("FACILITY_ID");
+
+                    b.Property<string>("GlTranSetId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("GL_TRAN_SET_ID");
 
                     b.Property<DateOnly?>("MaturityDate")
                         .HasColumnType("date")
@@ -43774,6 +43783,9 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TrancheId")
                         .HasName("PK_TRS_FACILITY_TRANCHES");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("IX_TRS_FACILITY_TRANCHES_ACCOUNT_ID");
 
                     b.HasIndex("FacilityId", "TrancheName")
                         .IsUnique()
@@ -51481,6 +51493,12 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_TRS_FACILITY_TRANCHES_TRS_CREDIT_FACILITIES");
+
+                    b.HasOne("Capitra.Domain.Modules.Trs.TrsBankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_TRS_FACILITY_TRANCHES_TRS_BANK_ACCOUNTS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsSublimitMovement", b =>

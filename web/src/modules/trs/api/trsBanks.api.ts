@@ -17,7 +17,7 @@ export type TrsBankCurrentAccount = {
 
 export type TrsBankTrancheRow = {
   trancheId: number; trancheName: string; statusCode: string; releasedDate: string | null; maturityDate: string | null
-  amount: number; repaid: number; outstanding: number
+  amount: number; repaid: number; outstanding: number; accountId: number | null; accountName: string | null; glTranSetId: string | null
 }
 
 export type TrsBankFacilityRow = {
@@ -59,6 +59,7 @@ export const trsBanksApi = {
   options: () => http.get<TrsBanksOptions>(`${base}/options`),
   get: (bankId: number) => http.get<TrsBankDetail>(`${base}/${bankId}`),
   save: (id: number | null, body: TrsBankForm) => (id ? http.put<number>(`${base}/${id}`, body) : http.post<number>(base, body)),
+  activateTranche: (trancheId: number, body: { receivedDate: string; accountId: number }) => http.post<string>(`${base}/tranches/${trancheId}/activate`, body),
   history: (bankId: number, accountId: number) => http.get<TrsAccountHistory>(`${base}/${bankId}/accounts/${accountId}/history`),
   createGl: (bankId: number, nameInGl: string) => http.post<string[]>(`${base}/${bankId}/gl-accounts`, { nameInGl }),
   saveAccount: (bankId: number, id: number | null, body: TrsBankAccountForm) =>
