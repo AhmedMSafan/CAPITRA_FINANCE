@@ -146,8 +146,10 @@
                 <div><span class="tb-pill" :class="t.statusCode === 'ACTIVE' ? 'ok' : t.statusCode === 'DRAFT' ? 'wait' : 'plain'">{{ trancheStatus(t.statusCode) }}</span></div>
                 <div><small>{{ tr('Received · matures') }}</small>{{ t.releasedDate ? formatDate(t.releasedDate) : '—' }} · {{ t.maturityDate ? formatDate(t.maturityDate) : '—' }}</div>
                 <div class="fx-r"><small>{{ tr('Amount') }}</small>{{ formatAmount(t.amount) }}</div>
-                <div class="fx-r"><small>{{ tr('Outstanding') }}</small><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding) }}</b><template v-else>—</template></div>
+                <div class="fx-r"><small>{{ tr('Outstanding') }}</small><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding) }}</b><template v-else>—</template>
+                  <small v-if="t.statusCode !== 'DRAFT'" class="tb-int">{{ tr('Interest accrued') }} {{ formatAmount(t.interestAccrued) }}</small></div>
                 <div class="tb-btns">
+                  <button v-if="t.statusCode !== 'DRAFT'" type="button" class="fx-btn fx-btn--sm" @click="openInterest(f, t)"><span class="fa fa-line-chart" aria-hidden="true"></span>{{ tr('Interest') }}</button>
                   <template v-if="t.statusCode === 'DRAFT' && canEdit && nodeOf(f.facilityId)">
                     <button type="button" class="fx-btn fx-btn--sm" @click="openTranche(f.facilityId, t.trancheId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
                     <button type="button" class="fx-btn fx-btn--sm tb-go" @click="openActivate(f, t)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Activate') }}</button>
@@ -201,6 +203,26 @@
         <button type="button" class="fx-btn tb-go" :disabled="busy || !act.accountId || !act.receivedDate" @click="activate">
           <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Activate and post') }}</button>
       </template>
+    </Crm360Dialog>
+
+    <!-- a tranche's interest, day by day (11 Dec 2026): accrued by the night batch -->
+    <Crm360Dialog v-model:visible="dlg.interest" :title="tr('Interest') + ' · ' + (act.tranche?.trancheName ?? '')" :subtitle="act.facility?.facilityRef ?? ''"
+                  icon="fa-line-chart" :width="980">
+      <div v-if="interestLoading" class="tb-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+      <div v-else class="fx-table-wrap tb-hist">
+        <table class="fx-table">
+          <thead><tr><th>{{ tr('Date') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th><th class="fx-r">{{ tr('Rate') }}</th><th class="fx-r">{{ tr('Interest') }}</th>
+            <th class="fx-r">{{ tr('Total so far') }}</th><th>{{ tr('Transaction set') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="(a, i) in interestRows" :key="i">
+              <td class="tb-nw">{{ formatDate(a.date) }}</td><td class="fx-r tb-nw">{{ formatAmount(a.outstanding) }}</td>
+              <td class="fx-r tb-nw">{{ a.ratePct.toFixed(2) }}%</td><td class="fx-r tb-nw">{{ formatAmount(a.interest) }}</td>
+              <td class="fx-r tb-nw"><b>{{ formatAmount(a.total) }}</b></td><td class="tb-nw">{{ a.glTranSetId ?? '—' }}</td>
+            </tr>
+            <tr v-if="!interestRows.length"><td colspan="6" class="tb-muted">{{ tr('No interest accrued yet. The night batch accrues it every day.') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
     </Crm360Dialog>
 
     <!-- Reverse an activation (agreed with Ahmed, 10 Dec 2026): only while the tranche's money is not used; posts the opposite entry -->
@@ -273,7 +295,7 @@ import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import {
-  trsBanksApi, type TrsAccountHistory, type TrsBankCurrentAccount, type TrsBankDetail, type TrsBankFacilityRow, type TrsBankListItem, type TrsBankTrancheRow, type TrsBanksOptions,
+  trsBanksApi, type TrsAccountHistory, type TrsBankCurrentAccount, type TrsBankDetail, type TrsBankFacilityRow, type TrsBankListItem, type TrsBankTrancheRow, type TrsTrancheAccrual, type TrsBanksOptions,
   type TrsGlBalance
 } from '../api/trsBanks.api'
 import { trsLimitsApi, type TrsFacilityNode, type TrsLimitsOptions, type TrsTrancheNode } from '../api/trsLimits.api'
@@ -291,7 +313,7 @@ const bankId = ref<number | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const tab = ref<'setup' | 'facilities'>('setup')
-const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false })
+const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false, interest: false })
 const editBank = ref<TrsBankDetail | null>(null)
 const editAccount = ref<TrsBankCurrentAccount | null>(null)
 const glName = ref('')
@@ -378,6 +400,31 @@ async function reverse() {
   busy.value = false
   if (ok) await afterFacilitySaved()
 }
+// ------------------------------------------------------------------ a tranche's interest, day by day
+
+const accruals = ref<TrsTrancheAccrual[]>([])
+const interestLoading = ref(false)
+async function openInterest(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
+  act.facility = f
+  act.tranche = t
+  accruals.value = []
+  dlg.interest = true
+  interestLoading.value = true
+  try {
+    accruals.value = await trsBanksApi.accruals(t.trancheId)
+  } catch (err) {
+    showError(err instanceof Error ? err.message : String(err))
+  } finally {
+    interestLoading.value = false
+  }
+}
+const interestRows = computed(() => {
+  let total = 0
+  return accruals.value.map((a) => {
+    total += a.interest
+    return { ...a, total }
+  })
+})
 const trancheStatus = (c: string) => (c === 'ACTIVE' ? tr('Active') : c === 'DRAFT' ? tr('Requested') : tr(label(c)))
 
 // ------------------------------------------------------------------ a current account's history
@@ -524,6 +571,7 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-tr.req { border-inline-start-color: #e8a15c; }
 .tb-tr.closed { border-inline-start-color: #9aa8b2; }
 .tb-tr small { display: block; color: var(--tb-ink2); font-size: 11.5px; }
+.tb-int { display: block; margin-top: 2px; }
 .tb-lock { color: var(--tb-ink2); font-size: 12px; white-space: nowrap; }
 .tb-rev { background: #b4231a !important; border-color: #b4231a !important; color: #fff !important; }
 .tb-go { background: #146b43 !important; border-color: #146b43 !important; color: #fff !important; }

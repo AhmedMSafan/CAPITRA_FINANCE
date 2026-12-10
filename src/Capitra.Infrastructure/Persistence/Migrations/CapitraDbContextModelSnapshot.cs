@@ -44105,6 +44105,83 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("TRS_SUPPLIER_TRANSFERS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsTrancheAccrual", b =>
+                {
+                    b.Property<long>("AccrualId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("ACCRUAL_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("AccrualId"));
+
+                    b.Property<DateOnly>("AccrualDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ACCRUAL_DATE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("DayBasisCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("DAY_BASIS_CODE");
+
+                    b.Property<string>("GlTranSetId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("GL_TRAN_SET_ID");
+
+                    b.Property<decimal>("InterestAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("INTEREST_AMOUNT");
+
+                    b.Property<decimal>("OutstandingAmount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("OUTSTANDING_AMOUNT");
+
+                    b.Property<decimal>("RatePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("RATE_PCT");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<long>("TrancheId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("TRANCHE_ID");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("AccrualId")
+                        .HasName("PK_TRS_TRANCHE_ACCRUALS");
+
+                    b.HasIndex("TrancheId", "AccrualDate")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_TRS_TRANCHE_ACCRUALS_TRANCHE_ID_ACCRUAL_DATE");
+
+                    b.ToTable("TRS_TRANCHE_ACCRUALS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeAlert", b =>
                 {
                     b.Property<long>("AlertId")
@@ -51567,6 +51644,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SupplierClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_TRS_SUPPLIER_TRANSFERS_CRM_CLIENTS");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsTrancheAccrual", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Trs.TrsFacilityTranche", null)
+                        .WithMany()
+                        .HasForeignKey("TrancheId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_TRS_TRANCHE_ACCRUALS_TRS_FACILITY_TRANCHES");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeDataSourceItem", b =>

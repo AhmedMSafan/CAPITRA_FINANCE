@@ -181,3 +181,23 @@ public sealed class TrsSupplierTransferConfiguration : IEntityTypeConfiguration<
         builder.ConfigureAudit();
     }
 }
+
+public sealed class TrsTrancheAccrualConfiguration : IEntityTypeConfiguration<TrsTrancheAccrual>
+{
+    public void Configure(EntityTypeBuilder<TrsTrancheAccrual> builder)
+    {
+        builder.ToTable("TRS_TRANCHE_ACCRUALS");
+        builder.HasKey(x => x.AccrualId);
+        builder.HasIndex(x => new { x.TrancheId, x.AccrualDate }).IsUnique();
+
+        builder.Property(x => x.AccrualId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.OutstandingAmount).HasPrecision(18, 3);
+        builder.Property(x => x.RatePct).HasPrecision(9, 6);
+        builder.Property(x => x.DayBasisCode).HasMaxLength(30);
+        builder.Property(x => x.InterestAmount).HasPrecision(18, 2);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+
+        builder.HasOne<TrsFacilityTranche>().WithMany().HasForeignKey(x => x.TrancheId).OnDelete(DeleteBehavior.Restrict);
+        builder.ConfigureAudit();
+    }
+}

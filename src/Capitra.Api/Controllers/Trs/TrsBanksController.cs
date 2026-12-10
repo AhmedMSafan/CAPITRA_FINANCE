@@ -8,7 +8,7 @@ namespace Capitra.Api.Controllers.Trs;
 /// <summary>Treasury Banks: each bank's default rate, GL accounts, our current accounts at it, and its facilities and tranches.</summary>
 [ApiController]
 [Route("api/trs/banks")]
-public sealed class TrsBanksController(TrsBanksService service) : ControllerBase
+public sealed class TrsBanksController(TrsBanksService service, TrsInterestService interest) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.Trs.View)]
@@ -44,6 +44,11 @@ public sealed class TrsBanksController(TrsBanksService service) : ControllerBase
     [HasPermission(Permissions.Trs.Edit)]
     public Task<string> ActivateTranche(long trancheId, TrsActivateTrancheDto dto, CancellationToken cancellationToken) =>
         service.ActivateTrancheAsync(trancheId, dto, cancellationToken);
+
+    [HttpGet("tranches/{trancheId:long}/accruals")]
+    [HasPermission(Permissions.Trs.View)]
+    public Task<IReadOnlyList<TrsTrancheAccrualDto>> TrancheAccruals(long trancheId, CancellationToken cancellationToken) =>
+        interest.TrancheAccrualsAsync(trancheId, cancellationToken);
 
     [HttpPost("tranches/{trancheId:long}/reverse")]
     [HasPermission(Permissions.Trs.Edit)]
