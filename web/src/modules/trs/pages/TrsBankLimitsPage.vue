@@ -74,17 +74,25 @@
           {{ tr(t.label) }}<small v-if="t.count !== null" class="trs-count">{{ t.count }}</small></button>
       </div>
 
-      <div v-if="tab === 'moves'">
+      <!-- movements in plain words with the balances after each (Ahmed, 10 Dec 2026), newest first -->
+      <div v-if="tab === 'moves'" class="fx-table-wrap">
         <div v-if="movesLoading" class="trs-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
-        <div v-for="m in moves" :key="m.movementId" class="trs-move">
-          <div><b>{{ tr(label(m.movementTypeCode)) }}</b>
-            <small class="trs-muted">{{ formatDate(m.movementDate) }}<template v-if="m.reference"> · <RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference }}</template></template></small></div>
-          <div class="trs-move-amt">
-            <span v-if="m.outstandingChange">{{ m.outstandingChange > 0 ? '+' : '' }}{{ formatAmount(m.outstandingChange) }} <small>{{ tr('used') }}</small></span>
-            <span v-if="m.reservedChange" class="trs-muted">{{ m.reservedChange > 0 ? '+' : '' }}{{ formatAmount(m.reservedChange) }} <small>{{ tr('reserved') }}</small></span>
-          </div>
-        </div>
-        <div v-if="!movesLoading && !moves.length" class="trs-muted">{{ tr('No movements yet.') }}</div>
+        <table v-else-if="moveRows.length" class="fx-table trs-mtable">
+          <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('What happened') }}</th><th>{{ tr('For') }}</th><th class="fx-r">{{ tr('Amount') }}</th>
+            <th class="fx-r">{{ tr('Used after') }}</th><th class="fx-r">{{ tr('Held after') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="m in moveRows" :key="m.movementId">
+              <td class="trs-nw">{{ formatDate(m.movementDate) }}</td>
+              <td><b>{{ tr(m.what) }}</b><small class="trs-mnote">{{ tr(m.note) }}</small></td>
+              <td><RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference ?? '—' }}</template></td>
+              <td class="fx-r trs-nw"><b>{{ formatAmount(m.amount) }}</b></td>
+              <td class="fx-r trs-nw">{{ formatAmount(m.usedAfter) }}</td>
+              <td class="fx-r trs-nw">{{ formatAmount(m.heldAfter) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="trs-muted">{{ tr('No movements yet.') }}</div>
+        <p class="trs-mhelp">{{ tr('Used: paid out from the line. Held: kept aside for a payment approved but not paid yet; it becomes used when paid, or is released.') }}</p>
       </div>
 
       <div v-else-if="tab === 'details'">
@@ -374,6 +382,25 @@ async function deactivate() {
   })
   busy.value = false
 }
+// each movement in plain words, with the used and held balances after it (worked out oldest first, shown newest first)
+const MOVE_WORDS: Record<string, [string, string]> = {
+  OPENING: ['Opening balance', 'already used when the line was set up in CAPITRA'],
+  RESERVE: ['Held for a payment', 'approved, not paid yet'],
+  DRAWDOWN: ['Paid out', 'the hold becomes used'],
+  RELEASE: ['Hold released', 'the payment was cancelled or changed'],
+  REPAYMENT: ['Repaid', 'paid back to the bank']
+}
+const moveRows = computed(() => {
+  let used = 0
+  let held = 0
+  const rows = [...moves.value].reverse().map((m) => {
+    used += m.outstandingChange
+    held += m.reservedChange
+    const [what, note] = MOVE_WORDS[m.movementTypeCode] ?? [label(m.movementTypeCode), '']
+    return { ...m, what, note, amount: Math.abs(m.outstandingChange || m.reservedChange), usedAfter: used, heldAfter: held }
+  })
+  return rows.reverse()
+})
 const moveIds = computed(() => {
   const x = sel.value
   if (!x) return []
@@ -443,6 +470,10 @@ const drawerTabs = computed(() => [
 .trs-facts dt { font-size: var(--fs-xs); font-weight: 700; color: var(--fin-muted); }
 .trs-facts dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
 .trs-moves { margin-top: 14px; }
+.trs-mtable td { vertical-align: top; }
+.trs-mnote { display: block; color: #34495a; font-size: 12.5px; }
+.trs-nw { white-space: nowrap; }
+.trs-mhelp { margin: 10px 0 0; color: #34495a; font-size: 13px; }
 .trs-move { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--fin-line); font-size: 13px; }
 .trs-move > div:first-child { display: flex; flex-direction: column; gap: 2px; }
 .trs-move-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; font-weight: 600; }
