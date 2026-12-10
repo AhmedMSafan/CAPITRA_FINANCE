@@ -1,6 +1,7 @@
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Apex;
+using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Gl.Setup;
 using System.Globalization;
@@ -30,7 +31,7 @@ public sealed record TrsBankCurrentAccountDto(long AccountId, string AccountNo, 
     string? GlCode, string? GlName, decimal Balance, string? PurposeEn, DateOnly? OpeningDate, bool IsActive);
 
 public sealed record TrsBankTrancheRowDto(long TrancheId, string TrancheName, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
-    decimal Amount, decimal Repaid, decimal Outstanding, long? AccountId, string? AccountName, string? GlTranSetId);
+    decimal Amount, decimal Repaid, decimal Outstanding, long? AccountId, string? AccountName, string? GlTranSetId, bool IsUsed);
 
 /// <summary>Activate a tranche: the day the bank paid it and our current account it was paid into.</summary>
 public sealed record TrsActivateTrancheDto(DateOnly ReceivedDate, long AccountId);
@@ -129,6 +130,11 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         var tranches = await db.Set<TrsFacilityTranche>().AsNoTracking().Where(x => facilityIds.Contains(x.FacilityId))
             .OrderBy(x => x.ReleasedDate).ThenBy(x => x.TrancheName).ToListAsync(cancellationToken);
 
+        var trancheIds = tranches.Select(x => x.TrancheId).ToList();
+        var used = (await (from m in db.Set<TrsSublimitMovement>().AsNoTracking()
+                           join sl in db.Set<TrsFacilitySublimit>() on m.SublimitId equals sl.SublimitId
+                           where trancheIds.Contains(sl.TrancheId) && (m.OutstandingChange != 0 || m.ReservedChange != 0)
+                           select sl.TrancheId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var codes = new[] { b.PrincipalGlCode, b.InterestPayableGlCode, b.InterestExpenseGlCode }.Concat(accounts.Select(x => x.ErpAccountCode))
             .OfType<string>().ToHashSet();
         var names = (await db.Set<GlAccount>().AsNoTracking().Where(x => codes.Contains(x.AccountCode)).OrderBy(x => x.AccountId)
@@ -158,7 +164,8 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                     var into = t.AccountId is long aid ? accounts.FirstOrDefault(a => a.AccountId == aid) : null;
                     return new TrsBankTrancheRowDto(t.TrancheId, t.TrancheName, t.StatusCode, t.ReleasedDate, t.MaturityDate, t.TrancheAmount, 0,
                         received ? t.TrancheAmount : 0, t.AccountId,
-                        into is null ? null : into.ErpAccountCode is { } ec && names.TryGetValue(ec, out var n) ? n : into.AccountNo, t.GlTranSetId);
+                        into is null ? null : into.ErpAccountCode is { } ec && names.TryGetValue(ec, out var n) ? n : into.AccountNo, t.GlTranSetId,
+                        used.Contains(t.TrancheId));
                 }).ToList();
                 var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);
                 var receivedTotal = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "ACTIVE").Sum(t => t.TrancheAmount);
@@ -212,38 +219,8 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         if (string.IsNullOrWhiteSpace(account.ErpAccountCode)) throw new BusinessRuleException("The current account has no GL account. Set it first.");
         if (string.IsNullOrWhiteSpace(bank.PrincipalGlCode)) throw new BusinessRuleException("The bank has no principal GL account. Set it on the bank first.");
 
-        var docNo = $"{f.FacilityRef} / {t.TrancheName}";
-        var description = $"Tranche {t.TrancheName} received - {f.FacilityRef} - {bank.BankNameEn}";
-        string ts;
-        try
-        {
-            ts = await tranSetIds.NextAsync("TRS", dto.ReceivedDate, cancellationToken);
-            var line = (string code, decimal dr, decimal cr) => new JsonObject
-            {
-                ["company"] = "01", ["branch"] = "HQ", ["cost_center"] = "3100", ["account"] = code, ["business_line"] = "TREASURY",
-                ["future1"] = "000", ["future2"] = "000", ["dr"] = dr, ["cr"] = cr, ["description"] = description, ["reference_no"] = ts,
-            };
-            var date = dto.ReceivedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var payload = new JsonObject
-            {
-                ["tran_set_id"] = ts, ["source"] = "FACTORING", ["category"] = "TRS_TRANCHE", ["accounting_date"] = date, ["currency"] = f.CurrencyCode,
-                ["batch_name"] = "New tranche - " + docNo, ["description"] = description,
-                ["journals"] = new JsonArray(new JsonObject
-                {
-                    ["name"] = docNo + " - New tranche", ["description"] = description, ["reference_no"] = ts,
-                    ["source_document_type"] = "TRS_TRANCHE", ["source_document_id"] = t.TrancheId.ToString(CultureInfo.InvariantCulture),
-                    ["source_document_no"] = docNo, ["source_transaction_date"] = date,
-                    ["lines"] = new JsonArray(line(account.ErpAccountCode.Trim(), t.TrancheAmount, 0), line(bank.PrincipalGlCode.Trim(), 0, t.TrancheAmount)),
-                }),
-            };
-            var res = JsonElement.Parse(await gl.PostTranSetAsync(payload.ToJsonString(), cancellationToken));
-            if (Str(res, "status") != "OK")
-                throw new BusinessRuleException("GL refused the entry, nothing was activated: " + GlPostingApi.CleanMessage(Str(res, "message") + " " + FirstError(res)));
-        }
-        catch (ApexProcessException ex)
-        {
-            throw new BusinessRuleException("GL posting failed, nothing was activated: " + GlPostingApi.CleanMessage(ex.Message));
-        }
+        var ts = await PostTrancheAsync(t, f, account.ErpAccountCode.Trim(), bank.PrincipalGlCode.Trim(), dto.ReceivedDate, "New tranche",
+            $"Tranche {t.TrancheName} received - {f.FacilityRef} - {bank.BankNameEn}", "activated", cancellationToken);
 
         t.StatusCode = "ACTIVE";
         t.ReleasedDate = dto.ReceivedDate;
@@ -252,6 +229,78 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ts;
+    }
+
+    /// <summary>
+    /// Reverse an activation (agreed with Ahmed, 10 Dec 2026), only while none of the tranche's money is used (no drawdown, hold or opening
+    /// usage on its sublimits): posts the opposite entry, Dr the bank's principal / Cr the current account, under a new CAP-TRS set dated
+    /// today, and the tranche is Requested again.
+    /// </summary>
+    public async Task<string> ReverseTrancheAsync(long trancheId, CancellationToken cancellationToken)
+    {
+        await using var tx = await db.BeginTransactionAsync(cancellationToken);
+        var t = await db.Set<TrsFacilityTranche>().SingleOrDefaultAsync(x => x.TrancheId == trancheId, cancellationToken)
+            ?? throw new NotFoundException($"Tranche {trancheId} was not found.");
+        if (t.StatusCode != "ACTIVE" || t.GlTranSetId is null) throw new BusinessRuleException("Only an active tranche with a GL entry can be reversed.");
+        if (await IsUsedAsync(t.TrancheId, cancellationToken)) throw new BusinessRuleException("This tranche's money is already used; it cannot be reversed.");
+        var f = await db.Set<TrsCreditFacility>().AsNoTracking().SingleAsync(x => x.FacilityId == t.FacilityId, cancellationToken);
+        var bank = await db.Set<TrsBank>().AsNoTracking().SingleAsync(x => x.BankId == f.BankId, cancellationToken);
+        var account = await db.Set<TrsBankAccount>().AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == t.AccountId, cancellationToken);
+        if (account is null || string.IsNullOrWhiteSpace(account.ErpAccountCode)) throw new BusinessRuleException("The tranche's current account has no GL account.");
+        if (string.IsNullOrWhiteSpace(bank.PrincipalGlCode)) throw new BusinessRuleException("The bank has no principal GL account.");
+
+        var ts = await PostTrancheAsync(t, f, bank.PrincipalGlCode.Trim(), account.ErpAccountCode.Trim(), GlTime.Today(clock), "Tranche reversed",
+            $"Tranche {t.TrancheName} reversed ({t.GlTranSetId}) - {f.FacilityRef} - {bank.BankNameEn}", "reversed", cancellationToken);
+        t.StatusCode = "DRAFT";
+        t.ReleasedDate = null;
+        t.GlTranSetId = null;
+        await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return ts;
+    }
+
+    /// <summary>A tranche is used once any of its sublimits has an amount drawn, held or carried from before CAPITRA.</summary>
+    private Task<bool> IsUsedAsync(long trancheId, CancellationToken cancellationToken) =>
+        (from m in db.Set<TrsSublimitMovement>()
+         join sl in db.Set<TrsFacilitySublimit>() on m.SublimitId equals sl.SublimitId
+         where sl.TrancheId == trancheId && (m.OutstandingChange != 0 || m.ReservedChange != 0)
+         select m.MovementId).AnyAsync(cancellationToken);
+
+    /// <summary>Posts one tranche entry (Dr one GL / Cr the other, the tranche's amount) under the next CAP-TRS set, source TREASURY.</summary>
+    private async Task<string> PostTrancheAsync(TrsFacilityTranche t, TrsCreditFacility f, string drGl, string crGl, DateOnly date, string title,
+        string description, string verb, CancellationToken cancellationToken)
+    {
+        var docNo = $"{f.FacilityRef} / {t.TrancheName}";
+        try
+        {
+            var ts = await tranSetIds.NextAsync("TRS", date, cancellationToken);
+            var line = (string code, decimal dr, decimal cr) => new JsonObject
+            {
+                ["company"] = "01", ["branch"] = "HQ", ["cost_center"] = "3100", ["account"] = code, ["business_line"] = "TREASURY",
+                ["future1"] = "000", ["future2"] = "000", ["dr"] = dr, ["cr"] = cr, ["description"] = description, ["reference_no"] = ts,
+            };
+            var day = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var payload = new JsonObject
+            {
+                ["tran_set_id"] = ts, ["source"] = "TREASURY", ["category"] = "TRS_TRANCHE", ["accounting_date"] = day, ["currency"] = f.CurrencyCode,
+                ["batch_name"] = title + " - " + docNo, ["description"] = description,
+                ["journals"] = new JsonArray(new JsonObject
+                {
+                    ["name"] = docNo + " - " + title, ["description"] = description, ["reference_no"] = ts,
+                    ["source_document_type"] = "TRS_TRANCHE", ["source_document_id"] = t.TrancheId.ToString(CultureInfo.InvariantCulture),
+                    ["source_document_no"] = docNo, ["source_transaction_date"] = day,
+                    ["lines"] = new JsonArray(line(drGl, t.TrancheAmount, 0), line(crGl, 0, t.TrancheAmount)),
+                }),
+            };
+            var res = JsonElement.Parse(await gl.PostTranSetAsync(payload.ToJsonString(), cancellationToken));
+            if (Str(res, "status") != "OK")
+                throw new BusinessRuleException($"GL refused the entry, nothing was {verb}: " + GlPostingApi.CleanMessage(Str(res, "message") + " " + FirstError(res)));
+            return ts;
+        }
+        catch (ApexProcessException ex)
+        {
+            throw new BusinessRuleException($"GL posting failed, nothing was {verb}: " + GlPostingApi.CleanMessage(ex.Message));
+        }
     }
 
     private static string? Str(JsonElement r, string name) =>
