@@ -486,6 +486,8 @@ const facts = computed<[string, string][]>(() => {
     ['Customer', l.clientName],
     ['Product', `${l.productName} · ${tr('Version')} ${l.versionNo}`],
     ['Licence', tr(l.licenceCode === 'MF' ? 'Microfinance' : 'Consumer Finance')],
+    // when the finance was requested (entered), and before the schedule the maturity it would have from today (Ahmed, 10 Dec 2026)
+    ['Requested on', formatDate(l.createdAt)],
     ['Amount', `${tr('EGP')} ${money(l.principalAmount)}`],
     ['Term', `${l.termMonths} ${tr('months')}${scheduled ? ` · ${l.installmentCount} × ${money(l.installmentAmount)}` : ''}`],
     ['Repayment', tr(FREQ[l.repaymentFrequencyCode] ?? l.repaymentFrequencyCode)],
@@ -495,7 +497,9 @@ const facts = computed<[string, string][]>(() => {
       ['Disbursement', formatDate(l.disbursementDate)],
       ['First instalment', formatDate(l.firstDueDate)],
       ['Maturity', formatDate(l.maturityDate)]
-    ] as [string, string][] : []),
+    ] as [string, string][] : [
+      ['Expected maturity', `${formatDate(l.maturityDate)} · ${tr('final when the schedule is built on the delivery day')}`]
+    ] as [string, string][]),
     ['Late fee', fee],
     ...(l.lastEodDate ? [
       ['Days late', `${l.daysLate}${l.isNonAccrual ? ' · ' + tr('In non-accrual') : ''}${l.isWriteOffProposed ? ' · ' + tr('Proposed for write-off') : ''}`],
