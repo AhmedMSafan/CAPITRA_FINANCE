@@ -939,5 +939,7 @@ export const LND_AR: Record<string, string> = {
   'Customer inactive': 'العميل غير نشط',
   'Requested on': 'تاريخ الطلب',
   'Expected maturity': 'تاريخ الاستحقاق المتوقع',
-  'final when the schedule is built on the delivery day': 'يتحدد نهائيًا عند بناء الجدول في يوم التسليم'
+  'final when the schedule is built on the delivery day': 'يتحدد نهائيًا عند بناء الجدول في يوم التسليم',
+  'Flow': 'سير العمل',
+  'The steps done so far': 'الخطوات المنجزة حتى الآن'
 }
