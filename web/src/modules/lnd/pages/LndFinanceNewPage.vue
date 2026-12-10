@@ -221,8 +221,9 @@ async function create() {
   const loan = await call(() => loansApi.create(body()))
   if (!loan) return
   showSuccess(loan.statusCode === 'IN_APPROVAL' ? `${tr('Finance submitted for credit approval:')} ${loan.loanNumber}` : `${tr('Finance created:')} ${loan.loanNumber}`)
-  // back to the customer's workspace (Ahmed, 28 Nov 2026), where the new finance shows on the Finances tab
-  router.push({ name: 'lnd-customer', params: { clientId: loan.clientId } })
+  // a finance in a workflow: New Finance is its first step, so back to the user's Inbox as after every step (Ahmed, 10 Dec 2026);
+  // one without a workflow: to the customer's workspace, where it shows on the Finances tab
+  router.push(loan.statusCode === 'IN_APPROVAL' ? { name: 'workflow-inbox' } : { name: 'lnd-customer', params: { clientId: loan.clientId } })
 }
 
 onMounted(async () => {
