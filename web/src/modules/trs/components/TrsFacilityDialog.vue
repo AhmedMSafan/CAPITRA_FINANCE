@@ -13,9 +13,9 @@
       <label class="fc-field"><span>{{ tr('Status') }}<b> *</b></span>
         <select v-model="form.facilityStatus" class="fx-select"><option v-for="s in statuses" :key="s" :value="s">{{ tr(label(s)) }}</option></select></label>
       <!-- the rate (agreed with Ahmed, 10 Dec 2026): the bank's default, or the facility's own base rate + margin % (or fixed rate) -->
-      <label class="trs-check c3-wide"><input v-model="form.usesBankRate" type="checkbox">{{ tr("Use the bank's default rate") }}
-        <small v-if="form.usesBankRate && bankRate" class="trs-muted">· {{ bankRate }}</small></label>
-      <template v-if="!form.usesBankRate">
+      <label class="trs-check c3-wide"><input v-model="form.isBankRateUsed" type="checkbox">{{ tr("Use the bank's default rate") }}
+        <small v-if="form.isBankRateUsed && bankRate" class="trs-muted">· {{ bankRate }}</small></label>
+      <template v-if="!form.isBankRateUsed">
         <label class="fc-field"><span>{{ tr('Rate Type') }}<b> *</b></span>
           <select v-model="form.interestRateType" class="fx-select"><option value="FLOATING">{{ tr('Floating') }}</option><option value="FIXED">{{ tr('Fixed') }}</option></select></label>
         <template v-if="form.interestRateType === 'FLOATING'">
@@ -59,7 +59,7 @@ function blank(): TrsFacilityForm {
   const today = localToday()
   return { bankId: props.bankId ?? props.banks[0]?.bankId ?? 0, facilityRef: '', facilityTypeCode: 'RCF', currencyCode: 'EGP', approvedLimit: 0,
     interestRateType: 'FLOATING', baseRateCode: null, marginBps: null, allInRatePct: null, startDate: today, maturityDate: today, isRevolving: true,
-    facilityStatus: 'ACTIVE', usesBankRate: true, rateIndexId: null, marginPct: null }
+    facilityStatus: 'ACTIVE', isBankRateUsed: true, rateIndexId: null, marginPct: null }
 }
 
 watch(visible, (v) => {
@@ -68,7 +68,7 @@ watch(visible, (v) => {
   form.value = f
     ? { bankId: f.bankId, facilityRef: f.facilityRef, facilityTypeCode: f.facilityTypeCode, currencyCode: f.currencyCode, approvedLimit: f.approvedLimit,
         interestRateType: f.interestRateType, baseRateCode: f.baseRateCode, marginBps: f.marginBps, allInRatePct: f.allInRatePct, startDate: f.startDate,
-        maturityDate: f.maturityDate, isRevolving: f.isRevolving, facilityStatus: f.facilityStatus, usesBankRate: f.usesBankRate,
+        maturityDate: f.maturityDate, isRevolving: f.isRevolving, facilityStatus: f.facilityStatus, isBankRateUsed: f.isBankRateUsed,
         rateIndexId: f.rateIndexId, marginPct: f.marginPct }
     : blank()
   if (!rateIndexes.value.length) trsBanksApi.options().then((o) => { rateIndexes.value = o.rateIndexes }).catch(() => {})

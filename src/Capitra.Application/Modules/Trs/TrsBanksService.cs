@@ -29,7 +29,7 @@ public sealed record TrsBankTrancheRowDto(long TrancheId, string TrancheName, st
     decimal Amount, decimal Repaid, decimal Outstanding);
 
 public sealed record TrsBankFacilityRowDto(long FacilityId, string FacilityRef, string FacilityStatus, decimal ApprovedLimit, decimal Free,
-    DateOnly MaturityDate, bool UsesBankRate, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches);
+    DateOnly MaturityDate, bool IsBankRateUsed, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches);
 
 public sealed record TrsBankDetailDto(
     long BankId, string BankCode, string BankNameEn, string BankNameAr, string? CbeCode, string? SwiftBic, string? FraRegistrationNo,
@@ -145,11 +145,11 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                         received ? t.TrancheAmount : 0);
                 }).ToList();
                 var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);
-                var rate = f.UsesBankRate
+                var rate = f.IsBankRateUsed
                     ? $"Bank default: {bankRate.Text}"
                     : RateText(f.InterestRateType, f.RateIndexId, f.MarginPct, f.AllInRatePct, indexes, f.BaseRateCode).Text;
                 return new TrsBankFacilityRowDto(f.FacilityId, f.FacilityRef, f.FacilityStatus, f.ApprovedLimit, Math.Max(0, f.ApprovedLimit - requested),
-                    f.MaturityDate, f.UsesBankRate, rate, rows.Sum(x => x.Outstanding), rows);
+                    f.MaturityDate, f.IsBankRateUsed, rate, rows.Sum(x => x.Outstanding), rows);
             })]);
     }
 

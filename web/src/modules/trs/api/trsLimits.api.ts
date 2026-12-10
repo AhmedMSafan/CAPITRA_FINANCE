@@ -52,7 +52,7 @@ export type TrsFacilityNode = {
   available: number
   notReleased: number
   tranches: TrsTrancheNode[]
-  usesBankRate: boolean
+  isBankRateUsed: boolean
   rateIndexId: number | null
   marginPct: number | null
   rateText: string | null
@@ -125,7 +125,7 @@ export type TrsFacilityForm = {
   maturityDate: string
   isRevolving: boolean
   facilityStatus: string
-  usesBankRate: boolean
+  isBankRateUsed: boolean
   rateIndexId: number | null
   marginPct: number | null
 }

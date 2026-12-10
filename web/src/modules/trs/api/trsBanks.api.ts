@@ -22,7 +22,7 @@ export type TrsBankTrancheRow = {
 
 export type TrsBankFacilityRow = {
   facilityId: number; facilityRef: string; facilityStatus: string; approvedLimit: number; free: number; maturityDate: string
-  usesBankRate: boolean; rateText: string; outstanding: number; tranches: TrsBankTrancheRow[]
+  isBankRateUsed: boolean; rateText: string; outstanding: number; tranches: TrsBankTrancheRow[]
 }
 
 export type TrsBankDetail = {

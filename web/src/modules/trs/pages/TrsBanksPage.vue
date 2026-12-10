@@ -127,7 +127,7 @@
                   <tr class="tb-frow">
                     <td><b>{{ f.facilityRef }}</b><span v-if="f.facilityStatus !== 'ACTIVE'" class="fx-chip fx-chip--plain tb-ml">{{ tr(label(f.facilityStatus)) }}</span>
                       <br><small class="tb-muted">{{ tr('Limit') }} {{ formatAmount(f.approvedLimit) }} · {{ tr('free') }} {{ formatAmount(f.free) }}</small></td>
-                    <td>{{ f.rateText }}<small v-if="!f.usesBankRate" class="tb-over"> ({{ tr('overridden') }})</small></td>
+                    <td>{{ f.rateText }}<small v-if="!f.isBankRateUsed" class="tb-over"> ({{ tr('overridden') }})</small></td>
                     <td></td><td class="tb-nw">{{ formatDate(f.maturityDate) }}</td><td></td><td></td>
                     <td class="fx-r"><b>{{ formatAmount(f.outstanding) }}</b></td>
                   </tr>

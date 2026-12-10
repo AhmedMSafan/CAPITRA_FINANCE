@@ -78,7 +78,7 @@ public class TrsCreditFacility : AuditableEntity
     public decimal ReservedBalance { get; set; }
 
     /// <summary>Yes: the facility uses its bank's default rate. No: its own rate below (agreed with Ahmed, 10 Dec 2026).</summary>
-    public bool UsesBankRate { get; set; } = true;
+    public bool IsBankRateUsed { get; set; } = true;
 
     /// <summary>ADM_RATE_INDEXES: the facility's own base rate when it overrides the bank's and the rate is floating.</summary>
     public long? RateIndexId { get; set; }

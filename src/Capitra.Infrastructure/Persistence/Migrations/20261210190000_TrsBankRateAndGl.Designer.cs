@@ -42447,8 +42447,8 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("CREATED_BY");
 
                     b.Property<decimal?>("FixedRatePct")
-                        .HasPrecision(9, 4)
-                        .HasColumnType("numeric(9,4)")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
                         .HasColumnName("FIXED_RATE_PCT");
 
                     b.Property<string>("FraRegistrationNo")
@@ -42496,8 +42496,8 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("KYC_STATUS");
 
                     b.Property<decimal?>("MarginPct")
-                        .HasPrecision(9, 4)
-                        .HasColumnType("numeric(9,4)")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
                         .HasColumnName("MARGIN_PCT");
 
                     b.Property<string>("PrincipalGlCode")
@@ -43051,8 +43051,8 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("MARGIN_BPS");
 
                     b.Property<decimal?>("MarginPct")
-                        .HasPrecision(9, 4)
-                        .HasColumnType("numeric(9,4)")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
                         .HasColumnName("MARGIN_PCT");
 
                     b.Property<DateOnly>("MaturityDate")
@@ -43119,9 +43119,9 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("UPDATED_BY");
 
-                    b.Property<bool>("UsesBankRate")
+                    b.Property<bool>("IsBankRateUsed")
                         .HasColumnType("boolean")
-                        .HasColumnName("USES_BANK_RATE");
+                        .HasColumnName("IS_BANK_RATE_USED");
 
                     b.HasKey("FacilityId")
                         .HasName("PK_TRS_CREDIT_FACILITIES");

@@ -27,8 +27,8 @@ public sealed class TrsBankConfiguration : IEntityTypeConfiguration<TrsBank>
         builder.Property(x => x.RelationshipManagerPhone).HasMaxLength(50);
         builder.Property(x => x.KycStatus).HasMaxLength(20);
         builder.Property(x => x.RateTypeCode).HasMaxLength(20);
-        builder.Property(x => x.MarginPct).HasPrecision(9, 4);
-        builder.Property(x => x.FixedRatePct).HasPrecision(9, 4);
+        builder.Property(x => x.MarginPct).HasPrecision(9, 6);
+        builder.Property(x => x.FixedRatePct).HasPrecision(9, 6);
         builder.Property(x => x.InterestDayBasisCode).HasMaxLength(30);
         builder.Property(x => x.InterestPaymentCode).HasMaxLength(30);
         builder.Property(x => x.PrincipalGlCode).HasMaxLength(80);

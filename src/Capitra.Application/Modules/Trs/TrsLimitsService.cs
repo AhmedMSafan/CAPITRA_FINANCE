@@ -23,7 +23,7 @@ public sealed record TrsFacilityNodeDto(
     long FacilityId, long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, string FacilityStatus, bool IsRevolving,
     decimal Outstanding, decimal Reserved, decimal Available, decimal NotReleased, IReadOnlyList<TrsTrancheNodeDto> Tranches,
-    bool UsesBankRate, long? RateIndexId, decimal? MarginPct, string? RateText = null);
+    bool IsBankRateUsed, long? RateIndexId, decimal? MarginPct, string? RateText = null);
 
 /// <summary>The highest exposure under a concentration rule right now; Level is OK, WARN or BREACH.</summary>
 public sealed record TrsRuleUsageDto(string SubjectName, decimal Exposure, decimal? Pct, string Level);
@@ -53,7 +53,7 @@ public sealed record TrsLimitsOptionsDto(
 public sealed record TrsFacilityFormDto(
     long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, bool IsRevolving, string FacilityStatus,
-    bool UsesBankRate = true, long? RateIndexId = null, decimal? MarginPct = null);
+    bool IsBankRateUsed = true, long? RateIndexId = null, decimal? MarginPct = null);
 
 public sealed record TrsTrancheFormDto(string TrancheName, decimal TrancheAmount, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
     string? Notes);
@@ -178,7 +178,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         var bankRates = banks.ToDictionary(b => b.BankId, b => TrsBanksService.RateText(b.RateTypeCode, b.RateIndexId, b.MarginPct, b.FixedRatePct, indexes).Text);
         var facilityNodes = facilities.Select(f => FacilityNode(f, tranches, sublimits, scopes, usage) with
         {
-            RateText = f.UsesBankRate
+            RateText = f.IsBankRateUsed
                 ? $"Bank default: {bankRates.GetValueOrDefault(f.BankId)}"
                 : TrsBanksService.RateText(f.InterestRateType, f.RateIndexId, f.MarginPct, f.AllInRatePct, indexes, f.BaseRateCode).Text,
         }).ToList();
@@ -227,7 +227,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         var notReleased = Math.Max(0, f.ApprovedLimit - released);
         return new TrsFacilityNodeDto(f.FacilityId, f.BankId, f.FacilityRef, f.FacilityTypeCode, f.CurrencyCode, f.ApprovedLimit, f.InterestRateType,
             f.BaseRateCode, f.MarginBps, f.AllInRatePct, f.StartDate, f.MaturityDate, f.FacilityStatus, f.IsRevolving, fOut, fRes, drawable, notReleased, tNodes,
-            f.UsesBankRate, f.RateIndexId, f.MarginPct);
+            f.IsBankRateUsed, f.RateIndexId, f.MarginPct);
     }
 
     private async Task<List<TrsBankRuleDto>> RulesAsync(List<TrsBankRule> rules, List<TrsCreditFacility> facilities, List<TrsFacilitySublimit> sublimits,
@@ -341,7 +341,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         if (FacilityTypes.All(x => x.Value != dto.FacilityTypeCode)) Err("facilityTypeCode", "Choose the facility type.");
         if (string.IsNullOrWhiteSpace(dto.CurrencyCode) || dto.CurrencyCode.Trim().Length != 3) Err("currencyCode", "Enter the 3-letter currency code.");
         if (dto.ApprovedLimit <= 0) Err("approvedLimit", "Enter the approved limit.");
-        if (!dto.UsesBankRate)
+        if (!dto.IsBankRateUsed)
         {
             // the facility's own rate overrides the bank's: a base rate from Admin + margin %, or a fixed rate
             if (!RateTypes.Contains(dto.InterestRateType)) Err("interestRateType", "Choose fixed or floating.");
@@ -377,8 +377,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         f.FacilityTypeCode = dto.FacilityTypeCode;
         f.CurrencyCode = dto.CurrencyCode.Trim().ToUpperInvariant();
         f.ApprovedLimit = dto.ApprovedLimit;
-        f.UsesBankRate = dto.UsesBankRate;
-        if (dto.UsesBankRate)
+        f.IsBankRateUsed = dto.IsBankRateUsed;
+        if (dto.IsBankRateUsed)
         {
             // the bank's rate type is kept on the facility too (the column is required)
             f.InterestRateType = await db.Set<TrsBank>().Where(x => x.BankId == dto.BankId).Select(x => x.RateTypeCode).SingleAsync(cancellationToken);
