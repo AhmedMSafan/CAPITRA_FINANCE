@@ -539,11 +539,8 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
     await loansApi.completeCfStep(props.loan.loanId, step.value.inboxId, action, comment.value.trim() || null, decision, deliveryBody, paymentBody)
     showSuccess(tr(action === 'ACCEPT' ? 'Step accepted.' : 'Finance rejected.'))
     comment.value = ''
-    // the task is done: drop it from the address so the page shows the next step as someone else's
-    const query = { ...route.query }
-    delete query.inboxId
-    await router.replace({ query })
-    emit('changed')
+    // the task is done: back to the user's Inbox, as after every workflow step (Ahmed, 10 Dec 2026)
+    await router.push({ name: 'workflow-inbox' })
   } catch (err) {
     const errors = err instanceof ApiError ? err.problem?.errors : undefined
     if (errors) {
