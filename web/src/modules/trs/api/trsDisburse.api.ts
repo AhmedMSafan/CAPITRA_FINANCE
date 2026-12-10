@@ -78,6 +78,9 @@ export type TrsDisburseSource = {
   sublimitId: number | null
   sublimitName: string | null
   available: number | null
+  /** The bank line's limit and what is drawn or reserved on it (bank lines only). */
+  limitAmount?: number | null
+  usedAmount?: number | null
   amount: number
   isOverrideRequired: boolean
   ruleIds: number[]

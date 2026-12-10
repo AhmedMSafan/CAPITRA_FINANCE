@@ -941,5 +941,6 @@ export const LND_AR: Record<string, string> = {
   'Expected maturity': 'تاريخ الاستحقاق المتوقع',
   'final when the schedule is built on the delivery day': 'يتحدد نهائيًا عند بناء الجدول في يوم التسليم',
   'Flow': 'سير العمل',
-  'The steps done so far': 'الخطوات المنجزة حتى الآن'
+  'The steps done so far': 'الخطوات المنجزة حتى الآن',
+  'Available after': 'المتاح بعد ذلك'
 }

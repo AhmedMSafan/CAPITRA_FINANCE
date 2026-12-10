@@ -51,7 +51,7 @@ public sealed record TrsDisbursePartyDetailDto(
 public sealed record TrsDisburseSourceDto(
     string SourceKey, string SourceTypeCode, long? BankId, string? BankName, long? FacilityId, string? FacilityRef, string? TrancheName,
     long? SublimitId, string? SublimitName, decimal? Available, decimal Amount, bool IsOverrideRequired, IReadOnlyList<long> RuleIds,
-    string? Fit = null, string? Unavailable = null);
+    string? Fit = null, string? Unavailable = null, decimal? LimitAmount = null, decimal? UsedAmount = null);
 
 /// <summary>
 /// A bank rule as it applies to this disbursement: the most that may come from the lines it covers (the bank's sublimits, or one
@@ -533,7 +533,8 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
                 var mine = chosen.GetValueOrDefault(s.SublimitId) ?? [];
                 var (fit, unavailable) = Availability(f.FacilityStatus, t.StatusCode, s.StatusCode, s.BusinessLines, businessLine, s.Available);
                 sources.Add(new($"S{s.SublimitId}", "BANK", f.BankId, banks.GetValueOrDefault(f.BankId), f.FacilityId, f.FacilityRef, t.TrancheName,
-                    s.SublimitId, s.SublimitName, s.Available, mine.Sum(x => x.FundedAmount), mine.Any(x => x.IsOverrideRequired), ruleIds, fit, unavailable));
+                    s.SublimitId, s.SublimitName, s.Available, mine.Sum(x => x.FundedAmount), mine.Any(x => x.IsOverrideRequired), ruleIds, fit, unavailable,
+                    s.LimitAmount, s.Outstanding + s.Reserved));
             }
         }
 

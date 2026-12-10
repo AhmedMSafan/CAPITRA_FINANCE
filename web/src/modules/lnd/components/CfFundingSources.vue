@@ -40,9 +40,10 @@
         </select>
         <div v-if="line" class="cff-card">
           <div><small>{{ tr('Bank') }} › {{ tr('facility') }}</small><b>{{ line.bankName }} › {{ line.facilityRef }}</b><span>{{ line.trancheName }} · {{ line.sublimitName }}</span></div>
+          <div><small>{{ tr('Limit') }}</small><b>{{ money(line.limitAmount ?? 0) }}</b><span>{{ tr('Used') }} {{ money(line.usedAmount ?? 0) }}</span></div>
           <div><small>{{ tr('Available') }}</small><b>{{ money(line.available ?? 0) }}</b><span :class="(line.available ?? 0) + 0.005 < net ? 'cff-no' : 'cff-yes'">
             {{ (line.available ?? 0) + 0.005 < net ? tr('Not enough for this payment: use Split') : tr(line.fit ?? '') }}</span></div>
-          <div><small>{{ tr('Drawn now') }}</small><b>{{ money(net) }}</b><span>{{ tr('into our account at') }} {{ line.bankName }}</span></div>
+          <div><small>{{ tr('Drawn now') }}</small><b>{{ money(net) }}</b><span>{{ tr('Available after') }} {{ money((line.available ?? 0) - net) }}</span></div>
         </div>
       </div>
 
@@ -256,7 +257,7 @@ defineExpose({
 .cff-lbl { display: block; margin-bottom: 6px; font-size: 14.5px; font-weight: 700; }
 .cff-lbl small { font-size: 14px; font-weight: 500; color: #34495a; }
 .cff-select { width: 100%; height: 42px; font-size: 15px; }
-.cff-card { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; margin-top: 12px; padding: 14px 16px; border: 2px solid var(--fin-teal-600, #0f7c86); border-radius: 12px; }
+.cff-card { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 14px; margin-top: 12px; padding: 14px 16px; border: 2px solid var(--fin-teal-600, #0f7c86); border-radius: 12px; }
 .cff-card small { display: block; font-size: 14px; font-weight: 600; color: #34495a; }
 .cff-card b { display: block; font-size: 17px; margin-top: 2px; }
 .cff-card span { display: block; margin-top: 2px; font-size: 14px; color: #34495a; }
