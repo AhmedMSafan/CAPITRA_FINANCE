@@ -30,6 +30,8 @@ export type TrsTrancheNode = {
   reserved: number
   available: number
   sublimits: TrsSublimitNode[]
+  accountId: number | null
+  glTranSetId: string | null
 }
 
 export type TrsFacilityNode = {
@@ -137,6 +139,7 @@ export type TrsTrancheForm = {
   releasedDate: string | null
   maturityDate: string | null
   notes: string | null
+  accountId: number | null
 }
 
 export type TrsSublimitForm = {

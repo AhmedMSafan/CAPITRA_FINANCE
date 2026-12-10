@@ -100,7 +100,7 @@
         </dl>
         <div v-if="canEdit" class="trs-side-btns">
           <button v-if="!sel.tranche" type="button" class="fx-btn" @click="openFacility(sel.facility)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit facility') }}</button>
-          <button v-if="sel.tranche" type="button" class="fx-btn" @click="openTranche(sel.facility!, sel.tranche)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit tranche') }}</button>
+          <button v-if="sel.tranche && sel.tranche.statusCode === 'DRAFT'" type="button" class="fx-btn" @click="openTranche(sel.facility!, sel.tranche)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit tranche') }}</button>
           <button v-if="sel.sublimit && sel.tranche" type="button" class="fx-btn" @click="openSublimit(sel.tranche, sel.sublimit)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit sublimit') }}</button>
           <button v-if="!sel.tranche && sel.facility" type="button" class="fx-btn" @click="openTranche(sel.facility, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Tranche') }}</button>
           <button v-if="sel.tranche" type="button" class="fx-btn" @click="openSublimit(sel.tranche, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Sublimit') }}</button>
