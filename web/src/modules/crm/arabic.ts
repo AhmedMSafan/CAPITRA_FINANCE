@@ -382,5 +382,13 @@ export const CRM_AR: Record<string, string> = {
   'Drawdown': 'سحب',
   'Reserve': 'حجز',
   'Release': 'إفراج',
-  'Opening': 'رصيد افتتاحي'
+  'Opening': 'رصيد افتتاحي',
+  'Total limits': 'إجمالي الحدود',
+  'drawn or reserved': 'مسحوب أو محجوز',
+  'Click a row to see its movements, details and bank rules.': 'اضغط على صف لعرض حركاته وتفاصيله وقواعد البنك.',
+  'Edit facility': 'تعديل التسهيل',
+  'Edit tranche': 'تعديل الشريحة',
+  'Edit sublimit': 'تعديل الحد الفرعي',
+  'Details': 'التفاصيل',
+  'Facility': 'التسهيل'
 }

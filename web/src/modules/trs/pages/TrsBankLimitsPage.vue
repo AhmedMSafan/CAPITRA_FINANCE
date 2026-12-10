@@ -1,7 +1,7 @@
 <template>
-  <!-- Treasury > Bank Limits (agreed with Ahmed, 5 Nov 2026): each bank's facilities as a tree of facility, released tranches and the
-       sublimits that fund our business lines, with bars for outstanding (teal), reserved (orange) and available. What can be drawn at a
-       node is the smallest of what is free there and above it. The side panel shows the selected node and the bank's rules. -->
+  <!-- Treasury > Bank Limits (agreed with Ahmed, 5 Nov 2026; simplified 10 Dec 2026): the banks as buttons, one row per facility (its
+       tranche › sublimit rows when opened), exact amounts, bars for used (teal) and reserved (orange). What can be drawn at a node is the
+       smallest of what is free there and above it. The row clicked opens below the table: movements, details, bank rules. -->
   <div class="fx fc trs">
     <div class="fx-head">
       <div>
@@ -21,6 +21,7 @@
       </div>
     </div>
 
+    <!-- simplified (Ahmed, 10 Dec 2026): three totals, the banks as buttons, one row per facility with exact amounts, details under the table -->
     <div class="trs-kpis">
       <div v-for="k in kpis" :key="k.label" class="fx-card trs-kpi">
         <span class="trs-k">{{ tr(k.label) }}</span>
@@ -29,108 +30,100 @@
       </div>
     </div>
 
-    <div class="trs-body">
-      <aside class="trs-banks" :aria-label="tr('Banks')">
-        <span class="trs-k">{{ tr('Banks') }}</span>
-        <button v-for="b in banks" :key="b.bankId" type="button" class="trs-bank" :class="{ on: b.bankId === bankId }" @click="pickBank(b)">
-          <b>{{ b.bankName }}</b>
-          <span class="trs-bar"><span class="o" :style="{ width: pct(b.outstanding, b.approvedLimit) + '%' }"></span><span class="r" :style="{ width: pct(b.reserved, b.approvedLimit) + '%' }"></span></span>
-          <small>{{ money(b.available) }} {{ tr('available of') }} {{ money(b.approvedLimit) }}</small>
+    <div class="trs-banks" role="tablist" :aria-label="tr('Banks')">
+      <button v-for="b in banks" :key="b.bankId" type="button" role="tab" class="trs-bank" :class="{ on: b.bankId === bankId }" :aria-selected="b.bankId === bankId" @click="pickBank(b)">
+        {{ b.bankName }}<span>{{ money(b.available) }} {{ tr('free') }}</span>
+      </button>
+      <div v-if="!banks.length && !loading" class="fx-empty">{{ tr('No bank facilities yet.') }}</div>
+    </div>
+
+    <section class="fx-card trs-table">
+      <div class="trs-row trs-row--head" aria-hidden="true">
+        <span></span><span>{{ tr('Facility') }}</span><span class="trs-hide">{{ tr('Used') }}</span><span class="num trs-hide">{{ tr('Limit') }}</span><span class="num">{{ tr('Available') }}</span>
+      </div>
+      <div v-for="r in rows" :key="r.key" class="trs-row" :class="{ on: r.key === selKey, kid: r.level > 0 }">
+        <button v-if="r.hasKids" type="button" class="trs-caret" :aria-expanded="r.open" :aria-label="(r.open ? tr('Collapse') : tr('Expand')) + ' ' + r.name" @click="toggle(r.key)">
+          <span class="fa" :class="r.open ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span></button>
+        <span v-else></span>
+        <button type="button" class="trs-pick" :aria-pressed="r.key === selKey" @click="selKey = selKey === r.key ? '' : r.key">
+          <span class="trs-name">
+            <b>{{ r.name }}<span v-if="r.status !== 'ACTIVE'" class="fx-chip" :class="statusChip(r.status)">{{ tr(label(r.status)) }}</span>
+              <span v-if="r.rules" class="trs-rulecount">{{ r.rules }} {{ tr('bank rules') }}</span></b>
+            <small>{{ r.sub }}</small>
+          </span>
+          <span class="trs-use trs-hide">
+            <span class="trs-bar"><span class="o" :style="{ width: pct(r.out, r.approved) + '%' }"></span><span class="r" :style="{ width: pct(r.res, r.approved) + '%' }"></span></span>
+            <small>{{ formatAmount(r.out) }} {{ tr('used') }}<template v-if="r.res"> · {{ formatAmount(r.res) }} {{ tr('reserved') }}</template></small>
+          </span>
+          <span class="num trs-hide">{{ formatAmount(r.approved) }}</span>
+          <span class="num trs-avail" :class="r.availCls">{{ r.status === 'DRAFT' ? tr('Not released') : formatAmount(r.avail) }}</span>
         </button>
-        <div v-if="!banks.length && !loading" class="fx-empty">{{ tr('No bank facilities yet.') }}</div>
-      </aside>
+      </div>
+      <div v-if="bank && !bank.facilities.length" class="fx-empty">{{ tr('This bank has no open facility.') }}</div>
+      <small v-if="rows.length && !sel" class="trs-hint"><span class="fa fa-hand-pointer-o" aria-hidden="true"></span> {{ tr('Click a row to see its movements, details and bank rules.') }}</small>
+    </section>
 
-      <section class="fx-card trs-tree">
-        <header class="trs-tree-head">
-          <b>{{ bank?.bankName ?? '—' }}</b>
-          <span class="trs-legend"><span class="sw o"></span>{{ tr('Outstanding') }}<span class="sw r"></span>{{ tr('Reserved') }}<span class="sw a"></span>{{ tr('Available') }}</span>
-        </header>
-        <div class="trs-row trs-row--head" aria-hidden="true">
-          <span></span>
-          <span class="trs-cols"><span class="trs-k">{{ tr('Limit') }}</span><span class="trs-k trs-hide">{{ tr('Use') }}</span>
-            <span class="trs-k num trs-hide">{{ tr('Approved') }}</span><span class="trs-k num">{{ tr('Available') }}</span></span>
-        </div>
-        <div v-for="r in rows" :key="r.key" class="trs-row" :class="{ on: r.key === selKey }">
-          <button v-if="r.hasKids" type="button" class="trs-caret" :aria-label="(r.open ? tr('Collapse') : tr('Expand')) + ' ' + r.name" @click="toggle(r.key)">
-            <span class="fa" :class="r.open ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span></button>
-          <span v-else></span>
-          <button type="button" class="trs-cols trs-pick" @click="selKey = r.key">
-            <span class="trs-name" :style="{ paddingInlineStart: r.level * 26 + 'px' }">
-              <span class="trs-title"><span class="fa" :class="r.icon" aria-hidden="true"></span><b>{{ r.name }}</b>
-                <span class="fx-chip" :class="statusChip(r.status)">{{ tr(label(r.status)) }}</span>
-                <span v-if="r.rules" class="fx-chip fx-chip--teal fx-chip--plain">{{ r.rules }} {{ tr('bank rules') }}</span></span>
-              <small>{{ r.sub }}</small>
-            </span>
-            <span class="trs-use trs-hide">
-              <span class="trs-bar"><span class="o" :style="{ width: pct(r.out, r.approved) + '%' }"></span><span class="r" :style="{ width: pct(r.res, r.approved) + '%' }"></span></span>
-              <small>{{ money(r.out) }} {{ tr('used') }} · {{ money(r.res) }} {{ tr('reserved') }}</small>
-            </span>
-            <span class="num trs-hide">{{ money(r.approved) }}</span>
-            <span class="num trs-avail" :class="r.availCls">{{ r.status === 'DRAFT' ? tr('Not released') : money(r.avail) }}</span>
-          </button>
-        </div>
-        <div v-if="bank && !bank.facilities.length" class="fx-empty">{{ tr('This bank has no open facility.') }}</div>
-      </section>
+    <!-- the row clicked: movements, details, bank rules -->
+    <section v-if="sel" class="fx-card trs-drawer">
+      <header class="trs-drawer-head">
+        <div><span class="trs-k">{{ tr(sel.kind) }}</span><h2>{{ sel.name }}</h2><small class="trs-muted">{{ sel.sub }}</small></div>
+        <button type="button" class="fx-btn fx-btn--sm" :aria-label="tr('Close')" @click="selKey = ''"><span class="fa fa-times" aria-hidden="true"></span></button>
+      </header>
+      <div class="fc-tabs" role="tablist">
+        <button v-for="t in drawerTabs" :key="t.key" type="button" role="tab" class="fc-tab" :aria-selected="tab === t.key" @click="tab = t.key">
+          {{ tr(t.label) }}<small v-if="t.count !== null" class="trs-count">{{ t.count }}</small></button>
+      </div>
 
-      <aside v-if="sel" class="fx-card trs-side">
-        <div>
-          <span class="trs-k">{{ tr(sel.kind) }}</span>
-          <h2>{{ sel.name }}</h2>
-          <small class="trs-muted">{{ sel.sub }}</small>
+      <div v-if="tab === 'moves'">
+        <div v-if="movesLoading" class="trs-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+        <div v-for="m in moves" :key="m.movementId" class="trs-move">
+          <div><b>{{ tr(label(m.movementTypeCode)) }}</b>
+            <small class="trs-muted">{{ formatDate(m.movementDate) }}<template v-if="m.reference"> · <RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference }}</template></template></small></div>
+          <div class="trs-move-amt">
+            <span v-if="m.outstandingChange">{{ m.outstandingChange > 0 ? '+' : '' }}{{ formatAmount(m.outstandingChange) }} <small>{{ tr('used') }}</small></span>
+            <span v-if="m.reservedChange" class="trs-muted">{{ m.reservedChange > 0 ? '+' : '' }}{{ formatAmount(m.reservedChange) }} <small>{{ tr('reserved') }}</small></span>
+          </div>
         </div>
-        <span class="trs-bar trs-bar--lg"><span class="o" :style="{ width: pct(sel.out, sel.approved) + '%' }"></span><span class="r" :style="{ width: pct(sel.res, sel.approved) + '%' }"></span></span>
+        <div v-if="!movesLoading && !moves.length" class="trs-muted">{{ tr('No movements yet.') }}</div>
+      </div>
+
+      <div v-else-if="tab === 'details'">
         <dl class="trs-facts">
           <div v-for="f in sel.facts" :key="f.k"><dt>{{ tr(f.k) }}</dt><dd>{{ f.v }}</dd></div>
         </dl>
-
-        <!-- what moved this sublimit: drawdowns, reservations, releases, repayments (Ahmed, 10 Dec 2026) -->
-        <div v-if="sel.sublimit" class="trs-moves">
-          <div class="trs-rules-head"><b>{{ tr('Movements') }}</b><small class="trs-muted">{{ moves.length }}</small></div>
-          <div v-if="movesLoading" class="trs-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
-          <div v-for="m in moves" :key="m.movementId" class="trs-move">
-            <div><b>{{ tr(label(m.movementTypeCode)) }}</b>
-              <small class="trs-muted">{{ formatDate(m.movementDate) }}<template v-if="m.reference"> · <RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference }}</template></template></small></div>
-            <div class="trs-move-amt">
-              <span v-if="m.outstandingChange">{{ m.outstandingChange > 0 ? '+' : '' }}{{ formatAmount(m.outstandingChange) }} <small>{{ tr('used') }}</small></span>
-              <span v-if="m.reservedChange" class="trs-muted">{{ m.reservedChange > 0 ? '+' : '' }}{{ formatAmount(m.reservedChange) }} <small>{{ tr('reserved') }}</small></span>
-            </div>
-          </div>
-          <div v-if="!movesLoading && !moves.length" class="trs-muted">{{ tr('No movements yet.') }}</div>
-        </div>
-
-        <div v-if="sel.facility && !sel.tranche" class="trs-rules">
-          <div class="trs-rules-head"><b>{{ tr('Bank rules') }}</b><small class="trs-muted">{{ tr('checked at every drawdown') }}</small></div>
-          <div v-for="u in sel.rules" :key="u.ruleId" class="trs-rule">
-            <div class="trs-rule-top">
-              <span class="trs-rule-subject">{{ u.subjectLabel }}</span>
-              <span class="fx-chip fx-chip--plain" :class="ruleChip(u.ruleTypeCode)">{{ tr(ruleName(u.ruleTypeCode)) }}</span>
-            </div>
-            <small class="trs-muted">{{ ruleLimit(u) }} · {{ tr('on breach:') }} {{ tr(actionName(u.breachActionCode)) }}</small>
-            <small v-if="u.highest" :class="'trs-lvl-' + u.highest.level">
-              {{ tr('Highest now:') }} {{ u.highest.subjectName }} {{ u.highest.pct !== null ? u.highest.pct + '%' : money(u.highest.exposure) }}</small>
-            <small v-else-if="u.ruleTypeCode === 'CONCENTRATION'" class="trs-muted">{{ tr(['BUSINESS_LINE', 'PRODUCT', 'CLIENT_SEGMENT'].includes(u.subjectTypeCode) ? 'Nothing funded for it yet.' : 'No debtor or seller exposure recorded yet.') }}</small>
-            <div class="trs-rule-foot">
-              <span v-if="u.statusCode === 'PENDING'" class="fx-chip fx-chip--warn">{{ tr('Waiting for verification') }}</span>
-              <span v-else class="trs-muted">{{ tr('Verified by') }} {{ u.verifiedBy }}</span>
-              <span class="trs-rule-btns">
-                <button v-if="u.statusCode === 'PENDING' && canVerify" type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy || !u.canVerify"
-                        :title="u.verifyBlockedReason ? tr(u.verifyBlockedReason) : ''" @click="verify(u)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Verify') }}</button>
-                <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openRule(u)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
-                <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openDeactivate(u)"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Stop') }}</button>
-              </span>
-            </div>
-          </div>
-          <div v-if="!sel.rules.length" class="trs-muted">{{ tr('No rules for this facility yet.') }}</div>
-        </div>
-
         <div v-if="canEdit" class="trs-side-btns">
-          <button type="button" class="fx-btn" @click="editSelected"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
-          <button v-if="sel.facility && !sel.tranche" type="button" class="fx-btn" @click="openTranche(sel.facility, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Tranche') }}</button>
-          <button v-if="sel.tranche && !sel.sublimit" type="button" class="fx-btn" @click="openSublimit(sel.tranche, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Sublimit') }}</button>
-          <button v-if="sel.facility && !sel.tranche" type="button" class="fx-btn" @click="openRule(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Rule') }}</button>
+          <button v-if="!sel.tranche" type="button" class="fx-btn" @click="openFacility(sel.facility)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit facility') }}</button>
+          <button v-if="sel.tranche" type="button" class="fx-btn" @click="openTranche(sel.facility!, sel.tranche)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit tranche') }}</button>
+          <button v-if="sel.sublimit && sel.tranche" type="button" class="fx-btn" @click="openSublimit(sel.tranche, sel.sublimit)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit sublimit') }}</button>
+          <button v-if="!sel.tranche && sel.facility" type="button" class="fx-btn" @click="openTranche(sel.facility, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Tranche') }}</button>
+          <button v-if="sel.tranche" type="button" class="fx-btn" @click="openSublimit(sel.tranche, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Sublimit') }}</button>
         </div>
-      </aside>
-    </div>
+      </div>
+
+      <div v-else class="trs-rules">
+        <div v-for="u in sel.rules" :key="u.ruleId" class="trs-rule">
+          <div class="trs-rule-top">
+            <span class="trs-rule-subject">{{ u.subjectLabel }}</span>
+            <span class="fx-chip fx-chip--plain" :class="ruleChip(u.ruleTypeCode)">{{ tr(ruleName(u.ruleTypeCode)) }}</span>
+          </div>
+          <small class="trs-muted">{{ ruleLimit(u) }} · {{ tr('on breach:') }} {{ tr(actionName(u.breachActionCode)) }}</small>
+          <small v-if="u.highest" :class="'trs-lvl-' + u.highest.level">
+            {{ tr('Highest now:') }} {{ u.highest.subjectName }} {{ u.highest.pct !== null ? u.highest.pct + '%' : money(u.highest.exposure) }}</small>
+          <div class="trs-rule-foot">
+            <span v-if="u.statusCode === 'PENDING'" class="fx-chip fx-chip--warn">{{ tr('Waiting for verification') }}</span>
+            <span v-else class="trs-muted">{{ tr('Verified by') }} {{ u.verifiedBy }}</span>
+            <span class="trs-rule-btns">
+              <button v-if="u.statusCode === 'PENDING' && canVerify" type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy || !u.canVerify"
+                      :title="u.verifyBlockedReason ? tr(u.verifyBlockedReason) : ''" @click="verify(u)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Verify') }}</button>
+              <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openRule(u)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
+              <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openDeactivate(u)"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Stop') }}</button>
+            </span>
+          </div>
+        </div>
+        <div v-if="!sel.rules.length" class="trs-muted">{{ tr('No rules for this facility yet.') }}</div>
+        <div v-if="canEdit" class="trs-side-btns"><button type="button" class="fx-btn" @click="openRule(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Rule') }}</button></div>
+      </div>
+    </section>
 
     <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="banks" :types="options?.facilityTypes ?? []" @saved="load" />
     <TrsTrancheDialog v-model:visible="dlg.tranche" :facility="ctxFacility" :tranche="editTranche" @saved="load" />
@@ -177,7 +170,8 @@ const loading = ref(false)
 const busy = ref(false)
 const bankId = ref<number | null>(null)
 const selKey = ref('')
-const closed = ref<Record<string, boolean>>({})
+const open = ref<Record<string, boolean>>({})
+const tab = ref<'moves' | 'details' | 'rules'>('moves')
 
 async function load() {
   loading.value = true
@@ -186,7 +180,7 @@ async function load() {
     banks.value = limits.banks
     options.value = opts
     if (!banks.value.some((b) => b.bankId === bankId.value)) bankId.value = banks.value[0]?.bankId ?? null
-    if (!rows.value.some((r) => r.key === selKey.value)) selKey.value = rows.value[0]?.key ?? ''
+    if (!rows.value.some((r) => r.key === selKey.value)) selKey.value = ''
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
   } finally {
@@ -199,7 +193,7 @@ const bank = computed(() => banks.value.find((b) => b.bankId === bankId.value) ?
 
 function pickBank(b: TrsBankNode) {
   bankId.value = b.bankId
-  selKey.value = b.facilities[0] ? `f${b.facilities[0].facilityId}` : ''
+  selKey.value = ''
 }
 
 // ------------------------------------------------------------------ KPIs
@@ -210,11 +204,11 @@ const kpis = computed(() => {
   const approved = sum((x) => x.approvedLimit)
   const out = sum((x) => x.outstanding)
   const notReleased = sum((x) => x.notReleased)
+  const used = out + sum((x) => x.reserved)
   return [
-    { label: 'Approved Limits', value: money(approved), note: `${banks.value.length} ${tr('banks')} · ${fs.length} ${tr('facilities')}` },
-    { label: 'Outstanding', value: money(out), note: `${Math.round(pct(out, approved) * 10) / 10}% ${tr('of approved')}` },
-    { label: 'Reserved', value: money(sum((x) => x.reserved)), note: tr('held for approved disbursements') },
-    { label: 'Available To Draw', value: money(sum((x) => x.available)),
+    { label: 'Total limits', value: money(approved), note: `${banks.value.length} ${tr('banks')} · ${fs.length} ${tr('facilities')}` },
+    { label: 'Used', value: money(used), note: `${Math.round(pct(used, approved) * 10) / 10}% ${tr('drawn or reserved')}` },
+    { label: 'Available', value: money(sum((x) => x.available)),
       note: notReleased > 0 ? `${tr('excludes')} ${money(notReleased)} ${tr('not yet released')}` : tr('all limits released') }
   ]
 })
@@ -241,34 +235,35 @@ const trancheSub = (t: TrsTrancheNode) =>
 const sublimitSub = (s: TrsSublimitNode) => `${tr('Scope')}: ${lineNames(s)} · ${s.poolTypeCode === 'DEDICATED' ? tr('dedicated pool') : tr('shared cap')}`
 const availCls = (avail: number, own: number) => (avail < own ? 'is-capped' : 'is-free')
 
+// one row per facility; open it for its tranche › sublimit rows. A facility with one tranche and one sublimit has no rows under it.
+const single = (f: TrsFacilityNode) => f.tranches.length === 1 && f.tranches[0]!.sublimits.length <= 1
 const rows = computed<Row[]>(() => {
   const list: Row[] = []
   for (const f of bank.value?.facilities ?? []) {
     const fk = `f${f.facilityId}`
-    const fOpen = !closed.value[fk]
-    list.push({ key: fk, level: 0, name: f.facilityRef, sub: facilitySub(f), status: f.facilityStatus, icon: 'fa-university', approved: f.approvedLimit,
-      out: f.outstanding, res: f.reserved, avail: f.available, availCls: availCls(f.available, f.approvedLimit - f.outstanding - f.reserved),
-      hasKids: f.tranches.length > 0, open: fOpen, rules: rulesFor(f).length })
+    const kids = !single(f) && f.tranches.length > 0
+    const fOpen = kids && !!open.value[fk]
+    const one = single(f) ? f.tranches[0] : undefined
+    list.push({ key: fk, level: 0, name: f.facilityRef, sub: facilitySub(f) + (one ? ` · ${one.trancheName}${one.sublimits[0] ? ' › ' + one.sublimits[0].sublimitName : ''}` : ''),
+      status: f.facilityStatus, icon: 'fa-university', approved: f.approvedLimit, out: f.outstanding, res: f.reserved, avail: f.available,
+      availCls: availCls(f.available, f.approvedLimit - f.outstanding - f.reserved), hasKids: kids, open: fOpen, rules: rulesFor(f).length })
     if (!fOpen) continue
     for (const t of f.tranches) {
-      const tk = `t${t.trancheId}`
-      const tOpen = !closed.value[tk]
-      list.push({ key: tk, level: 1, name: t.trancheName, sub: trancheSub(t), status: t.statusCode, icon: 'fa-th-large', approved: t.trancheAmount,
-        out: t.outstanding, res: t.reserved, avail: t.available, availCls: availCls(t.available, t.trancheAmount - t.outstanding - t.reserved),
-        hasKids: t.sublimits.length > 0, open: tOpen, rules: 0 })
-      if (!tOpen) continue
-      for (const s of t.sublimits) {
-        list.push({ key: `s${s.sublimitId}`, level: 2, name: s.sublimitName, sub: sublimitSub(s), status: s.statusCode, icon: 'fa-sitemap',
-          approved: s.limitAmount, out: s.outstanding, res: s.reserved, avail: s.available,
-          availCls: availCls(s.available, s.limitAmount - s.outstanding - s.reserved), hasKids: false, open: false, rules: 0 })
-      }
+      if (!t.sublimits.length)
+        list.push({ key: `t${t.trancheId}`, level: 1, name: t.trancheName, sub: trancheSub(t), status: t.statusCode, icon: 'fa-th-large', approved: t.trancheAmount,
+          out: t.outstanding, res: t.reserved, avail: t.available, availCls: availCls(t.available, t.trancheAmount - t.outstanding - t.reserved),
+          hasKids: false, open: false, rules: 0 })
+      for (const sl of t.sublimits)
+        list.push({ key: `s${sl.sublimitId}`, level: 1, name: `${t.trancheName} › ${sl.sublimitName}`, sub: sublimitSub(sl),
+          status: sl.statusCode !== 'ACTIVE' ? sl.statusCode : t.statusCode, icon: 'fa-sitemap', approved: sl.limitAmount, out: sl.outstanding, res: sl.reserved,
+          avail: sl.available, availCls: availCls(sl.available, sl.limitAmount - sl.outstanding - sl.reserved), hasKids: false, open: false, rules: 0 })
     }
   }
   return list
 })
 
 function toggle(key: string) {
-  closed.value = { ...closed.value, [key]: !closed.value[key] }
+  open.value = { ...open.value, [key]: !open.value[key] }
 }
 
 // ------------------------------------------------------------------ selected node
@@ -278,14 +273,17 @@ type Sel = {
   facility: TrsFacilityNode | null; tranche: TrsTrancheNode | null; sublimit: TrsSublimitNode | null; rules: TrsBankRule[]
 }
 
-// the selected sublimit's movements
+// the movements of the row clicked: a sublimit's, or all of a facility's sublimits
 const moves = ref<TrsSublimitMovement[]>([])
 const movesLoading = ref(false)
-async function loadMoves(id: number | null) {
+async function loadMoves(ids: number[]) {
   moves.value = []
-  if (!id) return
+  if (!ids.length) return
   movesLoading.value = true
-  try { moves.value = await trsLimitsApi.movements(id) } catch { moves.value = [] } finally { movesLoading.value = false }
+  try {
+    moves.value = (await Promise.all(ids.map((id) => trsLimitsApi.movements(id)))).flat()
+      .sort((a, b) => (a.movementDate < b.movementDate ? 1 : a.movementDate > b.movementDate ? -1 : b.movementId - a.movementId))
+  } catch { moves.value = [] } finally { movesLoading.value = false }
 }
 
 const sel = computed<Sel | null>(() => {
@@ -303,12 +301,12 @@ const sel = computed<Sel | null>(() => {
     for (const t of f.tranches) {
       if (key === `t${t.trancheId}`)
         return { kind: 'Tranche', name: t.trancheName, sub: `${f.facilityRef} · ${trancheSub(t)}`, approved: t.trancheAmount, out: t.outstanding, res: t.reserved,
-          facts: base(t.trancheAmount, t.outstanding, t.reserved, t.available, t.statusCode), facility: f, tranche: t, sublimit: null, rules: [] }
+          facts: base(t.trancheAmount, t.outstanding, t.reserved, t.available, t.statusCode), facility: f, tranche: t, sublimit: null, rules: rulesFor(f) }
       for (const s of t.sublimits)
         if (key === `s${s.sublimitId}`)
           return { kind: 'Sublimit', name: s.sublimitName, sub: `${f.facilityRef} › ${t.trancheName} · ${sublimitSub(s)}`, approved: s.limitAmount,
             out: s.outstanding, res: s.reserved, facts: base(s.limitAmount, s.outstanding, s.reserved, s.available, s.statusCode),
-            facility: f, tranche: t, sublimit: s, rules: [] }
+            facility: f, tranche: t, sublimit: s, rules: rulesFor(f) }
     }
   }
   return null
@@ -361,13 +359,6 @@ function openDeactivate(r: TrsBankRule) {
   stopReason.value = ''
   dlg.stop = true
 }
-function editSelected() {
-  const s = sel.value
-  if (!s?.facility) return
-  if (s.sublimit && s.tranche) openSublimit(s.tranche, s.sublimit)
-  else if (s.tranche) openTranche(s.facility, s.tranche)
-  else openFacility(s.facility)
-}
 
 async function verify(r: TrsBankRule) {
   busy.value = true
@@ -383,7 +374,19 @@ async function deactivate() {
   })
   busy.value = false
 }
-watch(() => sel.value?.sublimit?.sublimitId ?? null, (id) => { void loadMoves(id) }, { immediate: true })
+const moveIds = computed(() => {
+  const x = sel.value
+  if (!x) return []
+  if (x.sublimit) return [x.sublimit.sublimitId]
+  if (x.tranche) return x.tranche.sublimits.map((s) => s.sublimitId)
+  return x.facility?.tranches.flatMap((t) => t.sublimits.map((s) => s.sublimitId)) ?? []
+})
+watch(() => moveIds.value.join(','), () => { void loadMoves(moveIds.value) }, { immediate: true })
+const drawerTabs = computed(() => [
+  { key: 'moves' as const, label: 'Movements', count: moves.value.length },
+  { key: 'details' as const, label: 'Details', count: null },
+  { key: 'rules' as const, label: 'Bank rules', count: sel.value?.rules.length ?? 0 }
+])
 </script>
 
 <style scoped>
@@ -393,53 +396,50 @@ watch(() => sel.value?.sublimit?.sublimitId ?? null, (id) => { void loadMoves(id
 .trs-muted { color: var(--fin-muted); font-size: var(--fs-xs); }
 .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.trs-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.trs-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .trs-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
 .trs-kpi b { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--fin-ink); }
 .trs-kpi small { color: var(--fin-muted); font-size: var(--fs-xs); }
 
-.trs-body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-.trs-banks { flex: 1 1 220px; max-width: 270px; display: flex; flex-direction: column; gap: 8px; }
-.trs-bank { appearance: none; display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: start; font: inherit; padding: 12px 14px; cursor: pointer;
-  border: 1px solid var(--fin-line); border-radius: var(--fin-radius); background: var(--fin-surface); color: var(--fin-ink); }
+.trs-banks { display: flex; flex-wrap: wrap; gap: 8px; }
+.trs-bank { appearance: none; font: inherit; font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--fin-line); background: var(--fin-surface); color: var(--fin-ink); }
+.trs-bank span { margin-inline-start: 8px; font-weight: 500; color: #34495a; }
 .trs-bank:hover { border-color: var(--fin-teal-600); }
-.trs-bank.on { border-color: var(--fin-teal-600); box-shadow: inset 4px 0 0 var(--fin-teal-600); background: var(--fin-teal-50); }
-.trs-bank small { color: var(--fin-muted); font-size: var(--fs-xs); }
+.trs-bank.on { background: var(--fin-teal-600); border-color: var(--fin-teal-600); color: #fff; }
+.trs-bank.on span { color: #dff3ef; }
 
-.trs-bar { display: flex; height: 10px; width: 100%; border-radius: 999px; overflow: hidden; background: var(--fin-teal-50); }
-.trs-bar--lg { height: 12px; }
+.trs-bar { display: flex; height: 8px; width: 100%; border-radius: 999px; overflow: hidden; background: #e7edf1; }
 .trs-bar .o { background: var(--fin-teal-600); }
 .trs-bar .r { background: var(--fin-orange); }
 
-.trs-tree { flex: 999 1 520px; min-width: 0; padding: 0; overflow: hidden; }
-.trs-tree-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-block-end: 1px solid var(--fin-line); }
-.trs-legend { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--fin-muted); }
-.trs-legend .sw { width: 10px; height: 10px; border-radius: 3px; margin-inline-start: 8px; }
-.trs-legend .sw.o { background: var(--fin-teal-600); }
-.trs-legend .sw.r { background: var(--fin-orange); }
-.trs-legend .sw.a { background: var(--fin-teal-50); border: 1px solid var(--fin-line); }
+.trs-table { padding: 0; overflow: hidden; }
 .trs-row { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; border-block-end: 1px solid var(--fin-line-soft); }
+.trs-row--head { grid-template-columns: 36px minmax(0, 2.2fr) minmax(0, 1.6fr) 150px 150px; gap: 14px; padding: 10px 16px 10px 0; background: #FAFCFC;
+  border-block-end: 1px solid var(--fin-line); font-size: var(--fs-xs); font-weight: 700; color: #34495a; text-transform: uppercase; letter-spacing: .03em; }
 .trs-row.on { background: var(--fin-teal-50); }
-.trs-row--head { background: #FAFCFC; border-block-end: 1px solid var(--fin-line); }
-.trs-row--head .trs-cols { min-height: 32px; cursor: default; }
-.trs-caret { width: 32px; height: 32px; border: 0; background: none; cursor: pointer; color: var(--fin-muted); border-radius: 6px; }
+.trs-row.kid { background: #fbfcfd; }
+.trs-row.kid .trs-name { padding-inline-start: 22px; }
+.trs-caret { width: 32px; height: 32px; border: 0; background: none; cursor: pointer; color: #34495a; border-radius: 6px; }
 .trs-caret:hover { background: var(--fin-teal-50); color: var(--fin-teal-600); }
-.trs-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.1fr) 90px 90px; gap: 14px; align-items: center; width: 100%;
-  min-height: 56px; padding: 8px 16px 8px 0; }
-.trs-pick { appearance: none; border: 0; background: none; text-align: start; font: inherit; color: var(--fin-ink); cursor: pointer; }
+.trs-pick { appearance: none; border: 0; background: none; text-align: start; font: inherit; color: var(--fin-ink); cursor: pointer; display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) 150px 150px; gap: 14px; align-items: center; width: 100%; min-height: 54px; padding: 8px 16px 8px 0; }
 .trs-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.trs-name small { color: var(--fin-muted); font-size: var(--fs-xs); }
-.trs-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.trs-title .fa { color: var(--fin-orange); width: 14px; text-align: center; }
+.trs-name b { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 15px; }
+.trs-name small { color: #34495a; font-size: 12.5px; }
+.trs-rulecount { font-size: 11.5px; font-weight: 600; color: var(--fin-teal-700); }
 .trs-use { display: flex; flex-direction: column; gap: 5px; }
-.trs-use small { color: var(--fin-muted); font-size: var(--fs-xs); }
+.trs-use small { color: #34495a; font-size: 12.5px; }
 .trs-avail { font-weight: 700; }
 .trs-avail.is-free { color: var(--fin-ok); }
 .trs-avail.is-capped { color: var(--fin-warn); }
+.trs-hint { display: block; padding: 10px 16px; color: #34495a; font-size: 13px; }
 
-.trs-side { flex: 1 1 340px; max-width: 400px; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; }
-.trs-side h2 { margin: 4px 0 2px; font-size: var(--fs-lg); color: var(--fin-ink); }
-.trs-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.trs-drawer { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 2px solid var(--fin-teal-600); }
+.trs-drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.trs-drawer h2 { margin: 2px 0; font-size: var(--fs-lg); color: var(--fin-ink); }
+.trs-count { margin-inline-start: 6px; padding: 0 7px; border-radius: 999px; background: #eef1f4; color: var(--fin-ink); font-weight: 700; }
+.trs-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
 .trs-facts dt { font-size: var(--fs-xs); font-weight: 700; color: var(--fin-muted); }
 .trs-facts dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
 .trs-moves { margin-top: 14px; }
@@ -457,6 +457,11 @@ watch(() => sel.value?.sublimit?.sublimitId ?? null, (id) => { void loadMoves(id
 .trs-rule-btns { display: flex; gap: 6px; }
 .trs-side-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 
-@media (max-width: 1100px) { .trs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .trs-banks, .trs-side { max-width: none; } }
+@media (max-width: 900px) {
+  .trs-kpis { grid-template-columns: minmax(0, 1fr); }
+  .trs-pick, .trs-row--head { grid-template-columns: minmax(0, 1fr) 120px; }
+  .trs-hide { display: none; }
+  .trs-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 760px) { .trs-cols { grid-template-columns: minmax(0, 1fr) 100px; } .trs-hide { display: none; } .trs-kpis { grid-template-columns: 1fr; } }
 </style>
