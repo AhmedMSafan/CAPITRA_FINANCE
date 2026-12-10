@@ -936,5 +936,8 @@ export const LND_AR: Record<string, string> = {
   'Not due yet': 'لم يستحق بعد',
   'Partly paid': 'مسدد جزئياً',
   'The customer is inactive, so a new finance cannot be started.': 'العميل غير نشط، لذا لا يمكن بدء تمويل جديد.',
-  'Customer inactive': 'العميل غير نشط'
+  'Customer inactive': 'العميل غير نشط',
+  'Requested on': 'تاريخ الطلب',
+  'Expected maturity': 'تاريخ الاستحقاق المتوقع',
+  'final when the schedule is built on the delivery day': 'يتحدد نهائيًا عند بناء الجدول في يوم التسليم'
 }
