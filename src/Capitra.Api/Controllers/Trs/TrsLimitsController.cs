@@ -14,6 +14,11 @@ public sealed class TrsLimitsController(TrsLimitsService service) : ControllerBa
     [HasPermission(Permissions.Trs.View)]
     public Task<TrsLimitsDto> Get(CancellationToken cancellationToken) => service.GetAsync(cancellationToken);
 
+    [HttpGet("sublimits/{sublimitId:long}/movements")]
+    [HasPermission(Permissions.Trs.View)]
+    public Task<IReadOnlyList<TrsSublimitMovementDto>> Movements(long sublimitId, CancellationToken cancellationToken) =>
+        service.MovementsAsync(sublimitId, cancellationToken);
+
     [HttpGet("options")]
     [HasPermission(Permissions.Trs.View)]
     public Task<TrsLimitsOptionsDto> Options(CancellationToken cancellationToken) => service.OptionsAsync(cancellationToken);

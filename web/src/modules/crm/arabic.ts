@@ -374,5 +374,13 @@ export const CRM_AR: Record<string, string> = {
   'Turn left': 'تدوير لليسار',
   'Turn right': 'تدوير لليمين',
   'Fit': 'ملاءمة',
-  'Actual size': 'الحجم الفعلي'
+  'Actual size': 'الحجم الفعلي',
+  // treasury bank limits: sublimit movements
+  'Movements': 'الحركات',
+  'reserved': 'محجوز',
+  'No movements yet.': 'لا توجد حركات بعد.',
+  'Drawdown': 'سحب',
+  'Reserve': 'حجز',
+  'Release': 'إفراج',
+  'Opening': 'رصيد افتتاحي'
 }

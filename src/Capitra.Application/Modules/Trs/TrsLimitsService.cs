@@ -71,6 +71,10 @@ public sealed record TrsNotesDto(string? Notes);
 /// exclusions, tenor). What can be drawn at any node is the smallest of what is free at that node and at every node above it. A bank
 /// rule is checked only once a second user has verified it.
 /// </summary>
+/// <summary>One movement on a sublimit: what changed its outstanding or reserved amount, and for which finance or disbursement.</summary>
+public sealed record TrsSublimitMovementDto(long MovementId, DateOnly MovementDate, string MovementTypeCode, decimal OutstandingChange, decimal ReservedChange,
+    string? Reference, long? LoanId, string? Notes, string? CreatedBy);
+
 public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IModuleSettings moduleSettings)
 {
     /// <summary>Module setting TRS.BANK_RULE_MAKER_CHECKER: No lets the user who saved a rule verify it.</summary>
@@ -136,6 +140,21 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
             .Select(x => new TrsOptionDto(x, TrsFundingProfiles.Segment(x)))).ToList();
         return new TrsLimitsOptionsDto(BusinessLines, FacilityTypes, RuleTypes, SubjectTypes, Bases, BreachActions,
             new TrsSubjectOptionsDto(clients, groups, products, segmentOptions));
+    }
+
+    /// <summary>A sublimit's movements, newest first (Ahmed, 10 Dec 2026): drawdowns, reservations, releases and repayments.</summary>
+    public async Task<IReadOnlyList<TrsSublimitMovementDto>> MovementsAsync(long sublimitId, CancellationToken cancellationToken)
+    {
+        var rows = await db.Set<TrsSublimitMovement>().AsNoTracking().Where(x => x.SublimitId == sublimitId)
+            .OrderByDescending(x => x.MovementDate).ThenByDescending(x => x.MovementId).Take(200).ToListAsync(cancellationToken);
+        var loanIds = rows.Where(x => x.LoanId != null).Select(x => x.LoanId!.Value).Distinct().ToList();
+        var disbIds = rows.Where(x => x.DisbursementId != null).Select(x => x.DisbursementId!.Value).Distinct().ToList();
+        var loans = await db.Set<Domain.Modules.Lnd.LndLoan>().AsNoTracking().Where(x => loanIds.Contains(x.LoanId))
+            .ToDictionaryAsync(x => x.LoanId, x => x.LoanNumber, cancellationToken);
+        var disbs = await db.Set<Domain.Modules.Fct.FctDisbursement>().AsNoTracking().Where(x => disbIds.Contains(x.DisbursementId))
+            .ToDictionaryAsync(x => x.DisbursementId, x => x.DisbursementNumber, cancellationToken);
+        return rows.Select(x => new TrsSublimitMovementDto(x.MovementId, x.MovementDate, x.MovementTypeCode, x.OutstandingChange, x.ReservedChange,
+            x.LoanId is { } l ? loans.GetValueOrDefault(l) : x.DisbursementId is { } d ? disbs.GetValueOrDefault(d) : null, x.LoanId, x.Notes, x.CreatedBy)).ToList();
     }
 
     public async Task<TrsLimitsDto> GetAsync(CancellationToken cancellationToken)
