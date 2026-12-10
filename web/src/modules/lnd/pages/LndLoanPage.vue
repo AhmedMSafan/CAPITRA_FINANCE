@@ -39,6 +39,8 @@
         <small v-else-if="pendingFunding.approveBlockedReason">{{ tr(pendingFunding.approveBlockedReason) }}</small>
       </div>
       <CfFinanceStep v-if="route.query.inboxId || viewStep" :loan="loan" :version="stepVersion" :view-step="viewStep" @changed="stepChanged" @step="stepTitle = $event" />
+      <!-- in a workflow step the documents come right under it, so the step's papers are loaded there (Ahmed, 10 Dec 2026) -->
+      <LndLoanDocuments v-if="loan.goods?.supplierApplicationId && route.query.inboxId" :loan-id="loan.loanId" :version="stepVersion" @changed="stepChanged" />
       <!-- the finance (Ahmed, 27 Nov 2026): the same boxed layout as the steps; a box shows only once its part exists -->
       <section class="fx-card ln-card">
         <h3 class="ln-h"><button type="button" class="ln-tg" :aria-expanded="isOpen('finance')" @click="toggle('finance')"><span class="fa" :class="isOpen('finance') ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Finance') }}</button></h3>
@@ -109,7 +111,7 @@
         </div>
       </section>
       <!-- the finance's documents (e.g. the delivery note the customer signed) -->
-      <LndLoanDocuments v-if="loan.goods?.supplierApplicationId" :loan-id="loan.loanId" :version="stepVersion" @changed="stepChanged" />
+      <LndLoanDocuments v-if="loan.goods?.supplierApplicationId && !route.query.inboxId" :loan-id="loan.loanId" :version="stepVersion" @changed="stepChanged" />
       <CfClaimDialog v-model:visible="claimShown" :loan-id="loan.loanId" :show-finance="false" />
 
       <section v-if="payouts && !loan.goods?.supplierApplicationId" class="fx-card">
