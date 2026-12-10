@@ -164,7 +164,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                     var into = t.AccountId is long aid ? accounts.FirstOrDefault(a => a.AccountId == aid) : null;
                     return new TrsBankTrancheRowDto(t.TrancheId, t.TrancheName, t.StatusCode, t.ReleasedDate, t.MaturityDate, t.TrancheAmount, 0,
                         received ? t.TrancheAmount : 0, t.AccountId,
-                        into is null ? null : into.ErpAccountCode is { } ec && names.TryGetValue(ec, out var n) ? n : into.AccountNo, t.GlTranSetId,
+                        // the account it is paid into: its GL name and its number, since several accounts can share one GL (Ahmed, 11 Dec 2026)
+                        into is null ? null : (into.ErpAccountCode is { } ec && names.TryGetValue(ec, out var n) ? n + " · No. " : "No. ") + into.AccountNo,
+                        t.GlTranSetId,
                         used.Contains(t.TrancheId));
                 }).ToList();
                 var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);

@@ -183,7 +183,7 @@
         <label class="fc-field"><span>{{ tr('Received on') }}<b> *</b></span><input v-model="act.receivedDate" type="date" class="fx-search"></label>
         <label class="fc-field c3-wide"><span>{{ tr('Paid into current account') }}<b> *</b></span>
           <select v-model.number="act.accountId" class="fx-select"><option :value="null">—</option>
-            <option v-for="a in activeAccounts" :key="a.accountId" :value="a.accountId">{{ a.glName ?? a.accountNo }}{{ a.glCode ? ' · ' + a.glCode : '' }}</option></select></label>
+            <option v-for="a in activeAccounts" :key="a.accountId" :value="a.accountId">{{ a.glName ?? '' }} · {{ tr('No.') }} {{ a.accountNo }}{{ a.glCode ? ' · GL ' + a.glCode : '' }}</option></select></label>
       </div>
       <div class="tb-je fx-table-wrap">
         <table class="fx-table">

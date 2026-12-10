@@ -2,7 +2,7 @@
   <!-- A small dialog shell for Customer 360 (compliance, bank account, verify, role): header with icon and title, body slot,
        footer slot. Closing is refused while the parent is busy. -->
   <Teleport to="body">
-    <div v-if="visible" class="fx fc fc-modal-back" role="presentation" @click.self="close">
+    <div v-if="visible" class="fx fc fc-modal-back" role="presentation" @mousedown="pressed" @click.self="backClick">
       <section class="fc-modal c3-dlg" :style="{ width: `min(${width}px, calc(100vw - 32px))` }" role="dialog" aria-modal="true" :aria-labelledby="id">
         <header class="fc-docs-head">
           <span class="fc-sec-ic" aria-hidden="true"><span class="fa" :class="icon"></span></span>
@@ -29,6 +29,17 @@ const id = `c3-dlg-${Math.random().toString(36).slice(2, 8)}`
 
 function close() {
   if (!props.busy) visible.value = false
+}
+
+// close on a click on the dark background only when the press also started there: selecting text in a field and letting go
+// outside the window must not close it (Ahmed, 11 Dec 2026: the New tranche window closed while typing)
+let downOnBack = false
+function pressed(e: MouseEvent) {
+  downOnBack = e.target === e.currentTarget
+}
+function backClick() {
+  if (downOnBack) close()
+  downOnBack = false
 }
 </script>
 

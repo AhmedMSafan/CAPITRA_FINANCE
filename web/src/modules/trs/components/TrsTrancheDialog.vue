@@ -10,7 +10,7 @@
       <label class="fc-field"><span>{{ tr('Amount') }}<b> *</b></span><input v-model.number="form.trancheAmount" type="number" min="0" step="1000" class="fx-search"></label>
       <label class="fc-field c3-wide"><span>{{ tr('Paid into current account') }}</span>
         <select v-model.number="form.accountId" class="fx-select"><option :value="null">—</option>
-          <option v-for="a in accounts" :key="a.accountId" :value="a.accountId">{{ a.glName ?? a.accountNo }}{{ a.glCode ? ' · ' + a.glCode : '' }}</option></select></label>
+          <option v-for="a in accounts" :key="a.accountId" :value="a.accountId">{{ a.glName ?? '' }} · {{ tr('No.') }} {{ a.accountNo }}{{ a.glCode ? ' · GL ' + a.glCode : '' }}</option></select></label>
       <label class="fc-field"><span>{{ tr('Matures On') }}</span><input v-model="form.maturityDate" type="date" class="fx-search"></label>
       <label class="fc-field"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="1000"></label>
     </div>
