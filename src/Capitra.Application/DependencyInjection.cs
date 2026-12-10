@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Crm.CrmCustomer360Service>();
         services.AddScoped<Modules.Crm.CrmCustomerOverviewService>();
         services.AddScoped<Modules.Trs.TrsLimitsService>();
+        services.AddScoped<Modules.Trs.TrsBanksService>();
         services.AddScoped<Modules.Trs.TrsDisburseService>();
         services.AddScoped<Modules.Wfe.IWfeTaskCompletionHandler, Modules.Trs.TrsDisburseCompletionHandler>();
         services.AddScoped<Modules.Crm.CrmDisbursementRequestService>();

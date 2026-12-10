@@ -231,8 +231,7 @@ const rulesFor = (f: TrsFacilityNode) => (bank.value?.rules ?? []).filter((r) =>
 const lineNames = (s: TrsSublimitNode) =>
   s.businessLines.length ? s.businessLines.map((v) => tr(options.value?.businessLines.find((o) => o.value === v)?.label ?? label(v))).join(', ') : tr('all business lines')
 const facilitySub = (f: TrsFacilityNode) => {
-  const rate = f.interestRateType === 'FIXED' ? `${tr('fixed')} ${f.allInRatePct ?? '—'}%`
-    : `${f.baseRateCode ?? tr('base')} + ${((f.marginBps ?? 0) / 100).toFixed(2)}%${f.allInRatePct ? ` (${f.allInRatePct}%)` : ''}`
+  const rate = f.rateText ?? ''
   const type = options.value?.facilityTypes.find((o) => o.value === f.facilityTypeCode)?.label ?? label(f.facilityTypeCode)
   return `${tr(type)} · ${f.currencyCode} · ${rate} · ${formatDate(f.startDate)} ${tr('to')} ${formatDate(f.maturityDate)}`
 }

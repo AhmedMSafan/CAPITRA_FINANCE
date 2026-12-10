@@ -76,4 +76,13 @@ public class TrsCreditFacility : AuditableEntity
     public string AdjustmentPostingModeCode { get; set; } = "POST_IMMEDIATELY";
 
     public decimal ReservedBalance { get; set; }
+
+    /// <summary>Yes: the facility uses its bank's default rate. No: its own rate below (agreed with Ahmed, 10 Dec 2026).</summary>
+    public bool IsBankRateUsed { get; set; } = true;
+
+    /// <summary>ADM_RATE_INDEXES: the facility's own base rate when it overrides the bank's and the rate is floating.</summary>
+    public long? RateIndexId { get; set; }
+
+    /// <summary>The facility's own margin in percent, added to the base rate; can be negative. A fixed rate is kept in AllInRatePct.</summary>
+    public decimal? MarginPct { get; set; }
 }
