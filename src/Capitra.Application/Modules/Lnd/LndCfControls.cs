@@ -41,7 +41,7 @@ public static class LndCfControlRules
             f.ClaimStatusCode is LndCfFinanceRules.Claim.Paid or LndCfFinanceRules.Claim.None ? null : "The customer has not paid the upfront claim."),
         new("DELIVERY", "Goods delivered and the finance booked", f.Delivered, f.Delivered ? null : "Delivery and customer receipt is not completed."),
         new("DOWN_PAYMENT", "Down payment confirmed", !f.DownPaymentNeedsProof || f.DownPaymentConfirmed,
-            !f.DownPaymentNeedsProof || f.DownPaymentConfirmed ? null : "Confirm the supplier received the down payment at Delivery, with its receipt."),
+            !f.DownPaymentNeedsProof || f.DownPaymentConfirmed ? null : "Upload the down payment receipt under Documents (type Down payment receipt)."),
         new("SUPPLIER", "Supplier active with a valid agreement", f.SupplierActive, f.SupplierActive ? null : "The supplier is not active, or its agreement is not valid today."),
         new("BANK_ACCOUNT", "Supplier bank account verified", f.SupplierBankStatus == CrmClientBankAccount.Verified,
             f.SupplierBankStatus is null ? "The supplier has no bank account on its agreement."
@@ -100,12 +100,13 @@ public sealed class LndCfControls(ICapitraDbContext db, IClock clock, CrmCustome
             .AnyAsync(s => s.WorkflowInstanceId == run && s.StepCode == LndCfFinanceRules.Credit && s.StepStatus == WfeRuntime.Completed, ct);
         return LndCfControlRules.PaymentChecklist(new LndCfPaymentFacts(
             compliance.Code, compliance.Label, creditDone, loan.ClaimStatusCode, loan.DeliveryDate is not null && loan.DeliveryGlTranSetId is not null,
-            await NeedsProofAsync(loan, ct), loan.DownPaymentConfirmedAt is not null, supplierActive, bankStatus, loan.SupplierPaidAt is not null));
+            await NeedsProofAsync(loan, ct), loan.DownPaymentConfirmedAt is not null || await HasReceiptAsync(loan.LoanId, ct), supplierActive, bankStatus,
+            loan.SupplierPaidAt is not null));
     }
 
-    /// <summary>A down payment receipt is on the finance's documents.</summary>
+    /// <summary>A down payment receipt is on the finance's documents; uploaded at any step, it confirms the down payment (Ahmed, 10 Dec 2026).</summary>
     public Task<bool> HasReceiptAsync(long loanId, CancellationToken ct) =>
-        db.Set<LndLoanDocument>().AsNoTracking().AnyAsync(x => x.LoanId == loanId && x.DocumentTypeCode == LndCfControlRules.DownPaymentReceipt, ct);
+        db.Set<LndLoanDocument>().AsNoTracking().AnyAsync(x => x.LoanId == loanId && x.IsActive && x.DocumentTypeCode == LndCfControlRules.DownPaymentReceipt, ct);
 
     /// <summary>The finance already paid with this transfer reference, if any (one reference pays one finance).</summary>
     public Task<string?> ReferenceUsedOnAsync(long loanId, string reference, CancellationToken ct)
