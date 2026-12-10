@@ -74,25 +74,24 @@
           {{ tr(t.label) }}<small v-if="t.count !== null" class="trs-count">{{ t.count }}</small></button>
       </div>
 
-      <!-- movements in plain words with the balances after each (Ahmed, 10 Dec 2026), newest first -->
+      <!-- the line's transactions, simply (Ahmed, 10 Dec 2026): balance before, amount, balance after; holds for unpaid payments are not listed -->
       <div v-if="tab === 'moves'" class="fx-table-wrap">
         <div v-if="movesLoading" class="trs-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
         <table v-else-if="moveRows.length" class="fx-table trs-mtable">
-          <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('What happened') }}</th><th>{{ tr('For') }}</th><th class="fx-r">{{ tr('Amount') }}</th>
-            <th class="fx-r">{{ tr('Used after') }}</th><th class="fx-r">{{ tr('Held after') }}</th></tr></thead>
+          <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Transaction') }}</th><th>{{ tr('Finance') }}</th>
+            <th class="fx-r">{{ tr('Balance before') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Balance after') }}</th></tr></thead>
           <tbody>
             <tr v-for="m in moveRows" :key="m.movementId">
               <td class="trs-nw">{{ formatDate(m.movementDate) }}</td>
-              <td><b>{{ tr(m.what) }}</b><small class="trs-mnote">{{ tr(m.note) }}</small></td>
+              <td><b>{{ tr(m.what) }}</b></td>
               <td><RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference ?? '—' }}</template></td>
-              <td class="fx-r trs-nw"><b>{{ formatAmount(m.amount) }}</b></td>
-              <td class="fx-r trs-nw">{{ formatAmount(m.usedAfter) }}</td>
-              <td class="fx-r trs-nw">{{ formatAmount(m.heldAfter) }}</td>
+              <td class="fx-r trs-nw">{{ formatAmount(m.before) }}</td>
+              <td class="fx-r trs-nw"><b>{{ m.amount > 0 ? '+' : '' }}{{ formatAmount(m.amount) }}</b></td>
+              <td class="fx-r trs-nw"><b>{{ formatAmount(m.after) }}</b></td>
             </tr>
           </tbody>
         </table>
-        <div v-else class="trs-muted">{{ tr('No movements yet.') }}</div>
-        <p class="trs-mhelp">{{ tr('Used: paid out from the line. Held: kept aside for a payment approved but not paid yet; it becomes used when paid, or is released.') }}</p>
+        <div v-else class="trs-muted">{{ tr('No transactions yet.') }}</div>
       </div>
 
       <div v-else-if="tab === 'details'">
@@ -382,22 +381,14 @@ async function deactivate() {
   })
   busy.value = false
 }
-// each movement in plain words, with the used and held balances after it (worked out oldest first, shown newest first)
-const MOVE_WORDS: Record<string, [string, string]> = {
-  OPENING: ['Opening balance', 'already used when the line was set up in CAPITRA'],
-  RESERVE: ['Held for a payment', 'approved, not paid yet'],
-  DRAWDOWN: ['Paid out', 'the hold becomes used'],
-  RELEASE: ['Hold released', 'the payment was cancelled or changed'],
-  REPAYMENT: ['Repaid', 'paid back to the bank']
-}
+// the transactions that change what is used on the line, with the balance before and after (oldest first to add up, shown newest first)
+const MOVE_WORDS: Record<string, string> = { OPENING: 'Opening balance', DRAWDOWN: 'Drawdown', REPAYMENT: 'Repayment' }
 const moveRows = computed(() => {
-  let used = 0
-  let held = 0
-  const rows = [...moves.value].reverse().map((m) => {
-    used += m.outstandingChange
-    held += m.reservedChange
-    const [what, note] = MOVE_WORDS[m.movementTypeCode] ?? [label(m.movementTypeCode), '']
-    return { ...m, what, note, amount: Math.abs(m.outstandingChange || m.reservedChange), usedAfter: used, heldAfter: held }
+  let bal = 0
+  const rows = [...moves.value].reverse().filter((m) => m.outstandingChange !== 0).map((m) => {
+    const before = bal
+    bal += m.outstandingChange
+    return { ...m, what: MOVE_WORDS[m.movementTypeCode] ?? label(m.movementTypeCode), before, amount: m.outstandingChange, after: bal }
   })
   return rows.reverse()
 })
@@ -410,7 +401,7 @@ const moveIds = computed(() => {
 })
 watch(() => moveIds.value.join(','), () => { void loadMoves(moveIds.value) }, { immediate: true })
 const drawerTabs = computed(() => [
-  { key: 'moves' as const, label: 'Movements', count: moves.value.length },
+  { key: 'moves' as const, label: 'Transactions', count: moveRows.value.length },
   { key: 'details' as const, label: 'Details', count: null },
   { key: 'rules' as const, label: 'Bank rules', count: sel.value?.rules.length ?? 0 }
 ])
