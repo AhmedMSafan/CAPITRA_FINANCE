@@ -61,4 +61,5 @@ export const EOD_AR: Record<string, string> = {
   'Already sent': 'أُرسلت من قبل',
   'Waiting for the code': 'بانتظار الرمز',
   'to': 'إلى',
+  'Switch on what runs each night. Hover a job for what it does, an order or setting for its meaning.': 'فعّل ما يعمل كل ليلة. مرّر المؤشر على المهمة لمعرفة ما تفعله، وعلى الترتيب أو الإعداد لمعرفة معناه.'
 }
