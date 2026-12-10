@@ -409,5 +409,10 @@ export const CRM_AR: Record<string, string> = {
   'Balance before': 'الرصيد قبل',
   'No transactions yet.': 'لا توجد معاملات بعد.',
   'Available before': 'المتاح قبل',
-  'Already used when set up in CAPITRA': 'مستخدم بالفعل عند الإدخال في كابيترا'
+  'Already used when set up in CAPITRA': 'مستخدم بالفعل عند الإدخال في كابيترا',
+  'Tranche': 'الشريحة',
+  'Sublimit': 'الحد الفرعي',
+  'Released': 'تاريخ الإفراج',
+  'Matures': 'تاريخ الاستحقاق',
+  'No tranche yet: add one with + Tranche.': 'لا توجد شريحة بعد: أضف واحدة من + شريحة.'
 }
