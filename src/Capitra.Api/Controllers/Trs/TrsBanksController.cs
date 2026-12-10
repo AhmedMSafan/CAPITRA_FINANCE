@@ -45,6 +45,10 @@ public sealed class TrsBanksController(TrsBanksService service) : ControllerBase
     public Task<string> ActivateTranche(long trancheId, TrsActivateTrancheDto dto, CancellationToken cancellationToken) =>
         service.ActivateTrancheAsync(trancheId, dto, cancellationToken);
 
+    [HttpPost("tranches/{trancheId:long}/reverse")]
+    [HasPermission(Permissions.Trs.Edit)]
+    public Task<string> ReverseTranche(long trancheId, CancellationToken cancellationToken) => service.ReverseTrancheAsync(trancheId, cancellationToken);
+
     [HttpPost("{bankId:long}/accounts")]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<long> AddAccount(long bankId, TrsBankAccountFormDto dto, CancellationToken cancellationToken) =>

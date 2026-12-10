@@ -152,7 +152,10 @@
                     <button type="button" class="fx-btn fx-btn--sm" @click="openTranche(f.facilityId, t.trancheId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
                     <button type="button" class="fx-btn fx-btn--sm tb-go" @click="openActivate(f, t)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Activate') }}</button>
                   </template>
-                  <span v-else-if="t.glTranSetId" class="tb-lock"><span class="fa fa-lock" aria-hidden="true"></span> {{ t.glTranSetId }}</span>
+                  <template v-else-if="t.glTranSetId">
+                    <span class="tb-lock"><span class="fa fa-lock" aria-hidden="true"></span> {{ t.glTranSetId }}</span>
+                    <button v-if="canEdit && !t.isUsed" type="button" class="fx-btn fx-btn--sm" @click="openReverse(f, t)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button>
+                  </template>
                   <span v-else-if="t.statusCode === 'ACTIVE'" class="tb-lock"><span class="fa fa-lock" aria-hidden="true"></span></span>
                 </div>
               </div>
@@ -197,6 +200,27 @@
         <button type="button" class="fx-btn" :disabled="busy" @click="dlg.activate = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
         <button type="button" class="fx-btn tb-go" :disabled="busy || !act.accountId || !act.receivedDate" @click="activate">
           <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Activate and post') }}</button>
+      </template>
+    </Crm360Dialog>
+
+    <!-- Reverse an activation (agreed with Ahmed, 10 Dec 2026): only while the tranche's money is not used; posts the opposite entry -->
+    <Crm360Dialog v-model:visible="dlg.reverse" :title="tr('Reverse') + ' ' + (act.tranche?.trancheName ?? '')"
+                  :subtitle="(act.facility?.facilityRef ?? '') + ' · ' + tr('the tranche goes back to Requested')" icon="fa-undo" :busy="busy" :width="680">
+      <div class="tb-je fx-table-wrap">
+        <table class="fx-table">
+          <thead><tr><th>{{ tr('GL entry posted') }}</th><th>{{ tr('Account') }}</th><th class="fx-r">{{ tr('Debit') }}</th><th class="fx-r">{{ tr('Credit') }}</th></tr></thead>
+          <tbody>
+            <tr><td>{{ tr('We owe') }} {{ bank?.bankCode }} {{ tr('less') }}</td><td>{{ bank?.principal.code ?? '—' }} {{ bank?.principal.name ?? '' }}</td>
+              <td class="fx-r">{{ formatAmount(act.tranche?.amount ?? 0) }}</td><td></td></tr>
+            <tr><td>{{ tr('Our account decreases') }}</td><td>{{ reverseAccount ? (reverseAccount.glCode ?? '—') + ' ' + (reverseAccount.glName ?? '') : '—' }}</td>
+              <td></td><td class="fx-r">{{ formatAmount(act.tranche?.amount ?? 0) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="dlg.reverse = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn tb-rev" :disabled="busy" @click="reverse">
+          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-undo'" aria-hidden="true"></span>{{ tr('Reverse and post') }}</button>
       </template>
     </Crm360Dialog>
 
@@ -267,7 +291,7 @@ const bankId = ref<number | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const tab = ref<'setup' | 'facilities'>('setup')
-const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false })
+const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false })
 const editBank = ref<TrsBankDetail | null>(null)
 const editAccount = ref<TrsBankCurrentAccount | null>(null)
 const glName = ref('')
@@ -338,6 +362,19 @@ async function activate() {
   busy.value = true
   const ok = await save(() => trsBanksApi.activateTranche(act.tranche!.trancheId, { receivedDate: act.receivedDate, accountId: act.accountId! }),
     'Tranche activated and posted.', () => { dlg.activate = false })
+  busy.value = false
+  if (ok) await afterFacilitySaved()
+}
+const reverseAccount = computed(() => (bank.value?.accounts ?? []).find((a) => a.accountId === act.tranche?.accountId) ?? null)
+function openReverse(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
+  act.facility = f
+  act.tranche = t
+  dlg.reverse = true
+}
+async function reverse() {
+  if (!act.tranche) return
+  busy.value = true
+  const ok = await save(() => trsBanksApi.reverseTranche(act.tranche!.trancheId), 'Tranche reversed and posted.', () => { dlg.reverse = false })
   busy.value = false
   if (ok) await afterFacilitySaved()
 }
@@ -488,6 +525,7 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-tr.closed { border-inline-start-color: #9aa8b2; }
 .tb-tr small { display: block; color: var(--tb-ink2); font-size: 11.5px; }
 .tb-lock { color: var(--tb-ink2); font-size: 12px; white-space: nowrap; }
+.tb-rev { background: #b4231a !important; border-color: #b4231a !important; color: #fff !important; }
 .tb-go { background: #146b43 !important; border-color: #146b43 !important; color: #fff !important; }
 .tb-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
 .tb-2 .c3-wide { grid-column: 1 / -1; }

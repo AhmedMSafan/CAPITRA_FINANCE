@@ -131,5 +131,12 @@ export const TRS_AR: Record<string, string> = {
   'An active tranche cannot be changed.': 'لا يمكن تعديل شريحة مفعلة.',
   'This tranche is already active.': 'هذه الشريحة مفعلة بالفعل.',
   'This bank has no current account. Add one first: a tranche is paid into it.': 'لا يوجد حساب جاري لهذا البنك. أضف حساباً أولاً: تُصرف الشريحة فيه.',
+  'Reverse': 'عكس',
+  'Reverse and post': 'عكس وترحيل',
+  'the tranche goes back to Requested': 'تعود الشريحة إلى حالة مطلوبة',
+  'less': 'أقل',
+  'Our account decreases': 'يقل رصيد حسابنا',
+  'Tranche reversed and posted.': 'تم عكس الشريحة وترحيل القيد.',
+  "This tranche's money is already used; it cannot be reversed.": 'تم استخدام أموال هذه الشريحة؛ لا يمكن عكسها.',
   'Maintain rate indexes and the rate of each period.': 'إدارة مؤشرات الأسعار وسعر كل فترة.'
 }
