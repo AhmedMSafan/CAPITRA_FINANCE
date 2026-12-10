@@ -382,7 +382,7 @@ async function deactivate() {
   busy.value = false
 }
 // the transactions that change what is drawn on the line, as the available balance before and after (limit minus drawn): a drawdown
-// takes from it, a repayment gives back (Ahmed, 10 Dec 2026). Worked out oldest first, shown newest first.
+// takes from it, a repayment gives back (Ahmed, 10 Dec 2026). Shown oldest first, like a statement.
 const MOVE_WORDS: Record<string, string> = { OPENING: 'Already used when set up in CAPITRA', DRAWDOWN: 'Drawdown', REPAYMENT: 'Repayment' }
 const moveRows = computed(() => {
   const limit = sel.value?.approved ?? 0
@@ -396,7 +396,8 @@ const moveRows = computed(() => {
     bal -= m.outstandingChange
     rows.push({ ...m, what: MOVE_WORDS[m.movementTypeCode] ?? label(m.movementTypeCode), before, amount: -m.outstandingChange, after: bal })
   }
-  return rows.reverse()
+  // oldest first, like a statement: the opening balance is the first line
+  return rows
 })
 const moveIds = computed(() => {
   const x = sel.value
