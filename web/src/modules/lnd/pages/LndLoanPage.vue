@@ -109,7 +109,7 @@
         </div>
       </section>
       <!-- the finance's documents (e.g. the delivery note the customer signed) -->
-      <LndLoanDocuments v-if="loan.goods?.supplierApplicationId" :loan-id="loan.loanId" :version="stepVersion" />
+      <LndLoanDocuments v-if="loan.goods?.supplierApplicationId" :loan-id="loan.loanId" :version="stepVersion" @changed="stepChanged" />
       <CfClaimDialog v-model:visible="claimShown" :loan-id="loan.loanId" :show-finance="false" />
 
       <section v-if="payouts && !loan.goods?.supplierApplicationId" class="fx-card">
