@@ -1,5 +1,6 @@
 using System.Globalization;
 using Capitra.Application.Abstractions;
+using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl.Setup;
 using Capitra.Application.Security;
@@ -74,7 +75,7 @@ public abstract class P30Process : IApexProcess
 }
 
 /// <summary>PER_LOAD: the calendars, the chosen calendar's ledgers, fiscal years and periods (with each ledger's status), and pick lists.</summary>
-public sealed class P30Load(ICapitraDbContext db, IClock clock) : P30Process
+public sealed class P30Load(ICapitraDbContext db, IClock clock, IModuleSettings settings) : P30Process
 {
     public override string Name => "PER_LOAD";
 
@@ -105,6 +106,8 @@ public sealed class P30Load(ICapitraDbContext db, IClock clock) : P30Process
             ok = true,
             calId = cal,
             today = Ymd(CairoToday(clock)),
+            // the current month opens by itself with its first journal (GL.AUTO_OPEN_PERIOD)
+            autoOpen = await settings.BoolAsync(ModuleSettingCatalog.Codes.GlAutoOpenPeriod, ct),
             calendars = await calendars.OrderBy(c => c.CalendarCode).Select(c => new
             {
                 id = c.CalendarId,

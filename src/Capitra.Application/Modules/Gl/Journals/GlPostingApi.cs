@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
+using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl.Setup;
 using Capitra.Domain.Modules.Gl;
@@ -16,7 +17,8 @@ namespace Capitra.Application.Modules.Gl.Journals;
 /// leaves the journal exactly as it was, like the PL/SQL "rollback to savepoint".
 /// </summary>
 public sealed partial class GlPostingApi(
-    ICapitraDbContext db, GlJournalProcessing processing, GlPostingEngine engine, GlCoaCombination combinations, ICurrentUser currentUser, IClock clock)
+    ICapitraDbContext db, GlJournalProcessing processing, GlPostingEngine engine, GlCoaCombination combinations, ICurrentUser currentUser, IClock clock,
+    GlPeriodControl periodControl, IModuleSettings settings)
 {
     /// <summary>c_require_different_approver: the user who submitted a journal cannot approve it.</summary>
     public const bool RequireDifferentApprover = true;
@@ -138,6 +140,7 @@ public sealed partial class GlPostingApi(
     /// <summary>check_period: the period must be open (or future entry) and take manual or sub-ledger journals.</summary>
     private async Task CheckPeriodAsync(long ledgerPeriodId, bool manual, CancellationToken ct)
     {
+        await AutoOpenAsync(ledgerPeriodId, ct);
         var r = await (from lp in db.Set<GlLedgerPeriod>()
                        join p in db.Set<GlAccountingPeriod>() on lp.PeriodId equals p.PeriodId
                        where lp.LedgerPeriodId == ledgerPeriodId
@@ -151,6 +154,24 @@ public sealed partial class GlPostingApi(
             throw new ApexProcessException($"Manual journals are not allowed in period {r.PeriodCode}.");
         if (!manual && !r.IsSubledgerAllowed)
             throw new ApexProcessException($"Sub-ledger journals are not allowed in period {r.PeriodCode}.");
+    }
+
+    /// <summary>
+    /// The current month opens by itself (Ahmed, 10 Dec 2026; setting GL.AUTO_OPEN_PERIOD): a regular period not opened yet
+    /// (Never opened or Future entry) whose dates contain today is opened with its first journal. Closed periods are never touched.
+    /// </summary>
+    private async Task AutoOpenAsync(long ledgerPeriodId, CancellationToken ct)
+    {
+        var p = await (from lp in db.Set<GlLedgerPeriod>()
+                       join ap in db.Set<GlAccountingPeriod>() on lp.PeriodId equals ap.PeriodId
+                       where lp.LedgerPeriodId == ledgerPeriodId
+                       select new { lp.PeriodStatus, ap.StartDate, ap.EndDate, ap.IsAdjustmentPeriod }).FirstOrDefaultAsync(ct);
+        if (p is null || p.IsAdjustmentPeriod || p.PeriodStatus is not ("NEVER_OPENED" or "FUTURE_ENTRY")) return;
+        var today = GlTime.Today(clock);
+        if (today < p.StartDate || today > p.EndDate) return;
+        if (!await settings.BoolAsync(ModuleSettingCatalog.Codes.GlAutoOpenPeriod, ct)) return;
+        await periodControl.OpenPeriodAsync(ledgerPeriodId, "Opened automatically: the current month, with its first journal.",
+            new GlPeriodControl.ActionSource(null, null, "AUTO_OPEN"), ct);
     }
 
     // ------------------------------------------------------------------------------------------------ lines

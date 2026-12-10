@@ -123,4 +123,19 @@
 .gp-prev span b{font:700 11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#00636D}
 @media(max-width:980px){.gp-lay{grid-template-columns:1fr}.gp-years{flex-direction:row;overflow:auto}.gp-yr{min-width:200px}}
 @media(max-width:640px){.gp-g{grid-template-columns:1fr}.gp{padding:0}.gp-hero{padding:18px}.gp-sel{min-width:0;width:100%}}
-@media(prefers-reduced-motion:reduce){.gp *{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.gp *{transition:none!important}}/* plain statuses (Ahmed, 10 Dec 2026) */
+.gp-st{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.gp-st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.gp-st.open{background:#DFF3E8;color:#146B43}.gp-st.closed{background:#EEF1F4;color:#3D4B58}.gp-st.notyet{background:#FFF1E6;color:#8A3A0A}.gp-st.locked{background:#F1E8FA;color:#5B2A86}
+.gp-legend{display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 16px;border-bottom:1px solid var(--ln);font-size:12.5px;color:var(--ink2)}
+.gp-legend>span{display:inline-flex;align-items:center;gap:8px}
+.gp-lc{font-size:11.5px;font-weight:700;color:var(--ink2);margin-right:4px}
+.gp-mean{display:block;margin-top:3px;font-size:11.5px;color:var(--ink2)}
+.gp-t th.r{text-align:right}
+.gp-acts-r{justify-content:flex-end;flex-wrap:nowrap}
+.gp-t td:has(.gp-acts-r){white-space:nowrap}
+.gp-dots{width:30px;justify-content:center;padding:0!important;font-size:16px!important;letter-spacing:1px}
+.gp-alert{gap:10px 14px;padding:12px 16px}
+.gp-alert .gp-alert-ic{flex:none;min-width:0;width:26px;height:26px;border-radius:50%;background:#E87722;color:#fff;display:grid;place-items:center;font-weight:800}
+.gp-alert-t{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}.gp-alert-t b{font-size:14px}.gp-alert .gp-alert-t span{color:#5A3A12;flex:none;min-width:0}
+.gp-say{margin:0 0 12px;font-size:14px;line-height:1.55;color:var(--ink2)}
