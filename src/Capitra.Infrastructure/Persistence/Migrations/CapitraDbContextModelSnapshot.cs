@@ -42444,10 +42444,36 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("CREATED_BY");
 
+                    b.Property<decimal?>("FixedRatePct")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("FIXED_RATE_PCT");
+
                     b.Property<string>("FraRegistrationNo")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("FRA_REGISTRATION_NO");
+
+                    b.Property<string>("InterestDayBasisCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("INTEREST_DAY_BASIS_CODE");
+
+                    b.Property<string>("InterestExpenseGlCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("INTEREST_EXPENSE_GL_CODE");
+
+                    b.Property<string>("InterestPayableGlCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("INTEREST_PAYABLE_GL_CODE");
+
+                    b.Property<string>("InterestPaymentCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("INTEREST_PAYMENT_CODE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -42466,6 +42492,26 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("KYC_STATUS");
+
+                    b.Property<decimal?>("MarginPct")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("MARGIN_PCT");
+
+                    b.Property<string>("PrincipalGlCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("PRINCIPAL_GL_CODE");
+
+                    b.Property<long?>("RateIndexId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("RATE_INDEX_ID");
+
+                    b.Property<string>("RateTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("RATE_TYPE_CODE");
 
                     b.Property<string>("RelationshipManagerEmail")
                         .HasMaxLength(320)
@@ -42506,6 +42552,9 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BankNameAr")
                         .HasDatabaseName("IX_TRS_BANKS_BANK_NAME_AR");
+
+                    b.HasIndex("RateIndexId")
+                        .HasDatabaseName("IX_TRS_BANKS_RATE_INDEX_ID");
 
                     b.HasIndex("SwiftBic")
                         .IsUnique()
@@ -42999,6 +43048,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(9,3)")
                         .HasColumnName("MARGIN_BPS");
 
+                    b.Property<decimal?>("MarginPct")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("MARGIN_PCT");
+
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date")
                         .HasColumnName("MATURITY_DATE");
@@ -43012,6 +43066,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("OUTSTANDING_BALANCE");
+
+                    b.Property<long?>("RateIndexId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("RATE_INDEX_ID");
 
                     b.Property<string>("RepaymentFrequencyCode")
                         .HasMaxLength(30)
@@ -43059,11 +43117,18 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("UPDATED_BY");
 
+                    b.Property<bool>("UsesBankRate")
+                        .HasColumnType("boolean")
+                        .HasColumnName("USES_BANK_RATE");
+
                     b.HasKey("FacilityId")
                         .HasName("PK_TRS_CREDIT_FACILITIES");
 
                     b.HasIndex("MaturityDate")
                         .HasDatabaseName("IX_TRS_CREDIT_FACILITIES_MATURITY_DATE");
+
+                    b.HasIndex("RateIndexId")
+                        .HasDatabaseName("IX_TRS_CREDIT_FACILITIES_RATE_INDEX_ID");
 
                     b.HasIndex("BankId", "FacilityTypeCode")
                         .HasDatabaseName("IX_TRS_CREDIT_FACILITIES_BANK_ID_FACILITY_TYPE_CODE");
@@ -51275,6 +51340,15 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_TLS_LOAN_SCENARIO_RATES_TLS_LOAN_SCENARIOS");
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsBank", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Adm.AdmRateIndex", null)
+                        .WithMany()
+                        .HasForeignKey("RateIndexId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_TRS_BANKS_ADM_RATE_INDEXES");
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsBankAccount", b =>
                 {
                     b.HasOne("Capitra.Domain.Modules.Trs.TrsBank", null)
@@ -51321,6 +51395,12 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_TRS_CREDIT_FACILITIES_TRS_BANKS");
+
+                    b.HasOne("Capitra.Domain.Modules.Adm.AdmRateIndex", null)
+                        .WithMany()
+                        .HasForeignKey("RateIndexId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_TRS_CREDIT_FACILITIES_ADM_RATE_INDEXES");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsDisbursementFunding", b =>

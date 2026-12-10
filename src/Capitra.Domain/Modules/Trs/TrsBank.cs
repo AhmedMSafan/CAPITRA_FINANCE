@@ -37,4 +37,35 @@ public class TrsBank : AuditableEntity
     public DateOnly? KycExpiryDate { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    // ---- the bank's default rate (agreed with Ahmed, 10 Dec 2026): a new facility uses it unless the facility overrides it
+
+    /// <summary>One of: FLOATING (base rate from Admin rate indexes + margin), FIXED.</summary>
+    public string RateTypeCode { get; set; } = "FLOATING";
+
+    /// <summary>ADM_RATE_INDEXES: the base rate of a floating rate; each day uses the value in force that day.</summary>
+    public long? RateIndexId { get; set; }
+
+    /// <summary>Added to the base rate, in percent; can be negative.</summary>
+    public decimal? MarginPct { get; set; }
+
+    /// <summary>The rate of a fixed rate, in percent a year.</summary>
+    public decimal? FixedRatePct { get; set; }
+
+    /// <summary>One of: ACTUAL_365, ACTUAL_360, THIRTY_360.</summary>
+    public string InterestDayBasisCode { get; set; } = "ACTUAL_365";
+
+    /// <summary>How often the bank takes its interest. One of: MONTHLY, QUARTERLY, SEMI_ANNUAL, AT_MATURITY.</summary>
+    public string? InterestPaymentCode { get; set; }
+
+    // ---- the bank's GL accounts (agreed with Ahmed, 10 Dec 2026); the display balances are read from them
+
+    /// <summary>Liability: the tranches received from this bank and not repaid yet (e.g. 220111 Bank Loan - NBE - Principal).</summary>
+    public string? PrincipalGlCode { get; set; }
+
+    /// <summary>Liability: interest accrued every day and not paid yet (e.g. 210111 Accrued Interest Payable - NBE).</summary>
+    public string? InterestPayableGlCode { get; set; }
+
+    /// <summary>P&amp;L: the cost of this bank's money (e.g. 510111 Interest Expense - NBE).</summary>
+    public string? InterestExpenseGlCode { get; set; }
 }

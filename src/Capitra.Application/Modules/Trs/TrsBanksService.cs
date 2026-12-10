@@ -1,0 +1,399 @@
+using Capitra.Application.Abstractions;
+using Capitra.Application.Common.Exceptions;
+using Capitra.Application.Modules.Apex;
+using Capitra.Application.Modules.Gl.Setup;
+using Capitra.Domain.Modules.Adm;
+using Capitra.Domain.Modules.Gl;
+using Capitra.Domain.Modules.Trs;
+using Microsoft.EntityFrameworkCore;
+
+namespace Capitra.Application.Modules.Trs;
+
+/// <summary>A base rate from Admin > Rate indexes, with the value in force today.</summary>
+public sealed record TrsRateIndexOptionDto(long RateIndexId, string Code, string Name, decimal? TodayPct, DateOnly? FromDate);
+
+public sealed record TrsGlOptionDto(string Code, string Name);
+
+public sealed record TrsBanksOptionsDto(IReadOnlyList<TrsRateIndexOptionDto> RateIndexes, IReadOnlyList<TrsGlOptionDto> GlAccounts,
+    IReadOnlyList<string> AccountTypes);
+
+public sealed record TrsBankListItemDto(long BankId, string BankCode, string BankName, bool IsActive, int Facilities, decimal TotalDue);
+
+/// <summary>One of the bank's GL accounts and its balance on the primary ledger (for interest expense: this year only).</summary>
+public sealed record TrsGlBalanceDto(string? Code, string? Name, decimal Balance);
+
+public sealed record TrsBankCurrentAccountDto(long AccountId, string AccountNo, string? Iban, string CurrencyCode, string AccountTypeCode,
+    string? GlCode, string? GlName, decimal Balance, string? PurposeEn, DateOnly? OpeningDate, bool IsActive);
+
+public sealed record TrsBankTrancheRowDto(long TrancheId, string TrancheName, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
+    decimal Amount, decimal Repaid, decimal Outstanding);
+
+public sealed record TrsBankFacilityRowDto(long FacilityId, string FacilityRef, string FacilityStatus, decimal ApprovedLimit, decimal Free,
+    DateOnly MaturityDate, bool UsesBankRate, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches);
+
+public sealed record TrsBankDetailDto(
+    long BankId, string BankCode, string BankNameEn, string BankNameAr, string? CbeCode, string? SwiftBic, string? FraRegistrationNo,
+    string? RelationshipManagerName, string? RelationshipManagerEmail, string? RelationshipManagerPhone, string KycStatus, DateOnly? KycReviewDate,
+    DateOnly? KycExpiryDate, bool IsActive, string RateTypeCode, long? RateIndexId, decimal? MarginPct, decimal? FixedRatePct, string InterestDayBasisCode,
+    string? InterestPaymentCode, string RateText, decimal? AllInTodayPct, TrsGlBalanceDto Principal, TrsGlBalanceDto InterestPayable,
+    TrsGlBalanceDto InterestExpenseYtd, decimal TotalDue, IReadOnlyList<TrsBankCurrentAccountDto> Accounts, IReadOnlyList<TrsBankFacilityRowDto> Facilities);
+
+public sealed record TrsBankFormDto(
+    string BankCode, string BankNameEn, string BankNameAr, string? CbeCode, string? SwiftBic, string? FraRegistrationNo, string? RelationshipManagerName,
+    string? RelationshipManagerEmail, string? RelationshipManagerPhone, string KycStatus, DateOnly? KycReviewDate, DateOnly? KycExpiryDate, bool IsActive,
+    string RateTypeCode, long? RateIndexId, decimal? MarginPct, decimal? FixedRatePct, string InterestDayBasisCode, string? InterestPaymentCode,
+    string? PrincipalGlCode, string? InterestPayableGlCode, string? InterestExpenseGlCode);
+
+public sealed record TrsBankAccountFormDto(string AccountNo, string? Iban, string CurrencyCode, string AccountTypeCode, string? ErpAccountCode,
+    string? PurposeEn, DateOnly? OpeningDate, bool IsActive);
+
+/// <summary>Create its GL accounts: the bank's name as it appears in the three account names, e.g. NBE or Banque Misr.</summary>
+public sealed record TrsCreateBankGlDto(string NameInGl);
+
+/// <summary>
+/// Treasury > Banks (agreed with Ahmed, 10 Dec 2026). A bank has facilities; a facility has tranches, and a tranche is the loan: paid into
+/// our current account and repaid with its interest. Each bank has three GL accounts (principal, accrued interest payable, interest
+/// expense) and our current accounts at it; the balances shown are read from the GL, never kept here. The bank's default rate is an
+/// Admin rate index + margin % (or a fixed rate); a facility uses it unless it overrides it.
+/// </summary>
+public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSetup coaSetup)
+{
+    public static readonly string[] RateTypes = ["FLOATING", "FIXED"];
+    public static readonly string[] DayBases = ["ACTUAL_365", "ACTUAL_360", "THIRTY_360"];
+    public static readonly string[] InterestPayments = ["MONTHLY", "QUARTERLY", "SEMI_ANNUAL", "AT_MATURITY"];
+    public static readonly string[] KycStatuses = ["CURRENT", "EXPIRING", "EXPIRED", "PENDING"];
+    private static readonly string[] DefaultAccountTypes = ["CURRENT", "ESCROW"];
+
+    private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow);
+
+    // ---------------------------------------------------------------- read
+
+    public async Task<TrsBanksOptionsDto> OptionsAsync(CancellationToken cancellationToken)
+    {
+        var gl = await db.Set<GlAccount>().AsNoTracking().Where(x => x.IsActive && x.IsPostingAllowed && !x.IsSummary).OrderBy(x => x.AccountCode)
+            .Select(x => new TrsGlOptionDto(x.AccountCode, x.AccountNameEn)).ToListAsync(cancellationToken);
+        var types = await db.Set<TrsBankAccount>().AsNoTracking().Select(x => x.AccountTypeCode).Distinct().ToListAsync(cancellationToken);
+        return new TrsBanksOptionsDto(await RateIndexesAsync(cancellationToken), gl, [.. DefaultAccountTypes.Union(types.Where(x => x != "")).Order()]);
+    }
+
+    /// <summary>The active rate indexes, each with the value in force today (none when no value covers today).</summary>
+    public Task<IReadOnlyList<TrsRateIndexOptionDto>> RateIndexesAsync(CancellationToken cancellationToken) => LoadRateIndexesAsync(db, Today, cancellationToken);
+
+    internal static async Task<IReadOnlyList<TrsRateIndexOptionDto>> LoadRateIndexesAsync(ICapitraDbContext db, DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var indexes = await db.Set<AdmRateIndex>().AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.RateIndexName).ToListAsync(cancellationToken);
+        var values = (await db.Set<AdmRateIndexValue>().AsNoTracking()
+                .Where(x => x.EffectiveFromDate <= today && (x.EffectiveToDate == null || x.EffectiveToDate >= today)).ToListAsync(cancellationToken))
+            .GroupBy(x => x.RateIndexId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.EffectiveFromDate).First());
+        return [.. indexes.Select(x => values.TryGetValue(x.RateIndexId, out var v)
+            ? new TrsRateIndexOptionDto(x.RateIndexId, x.RateIndexCode, x.RateIndexName, v.AnnualRatePct, v.EffectiveFromDate)
+            : new TrsRateIndexOptionDto(x.RateIndexId, x.RateIndexCode, x.RateIndexName, null, null))];
+    }
+
+    public async Task<IReadOnlyList<TrsBankListItemDto>> ListAsync(CancellationToken cancellationToken)
+    {
+        var banks = await db.Set<TrsBank>().AsNoTracking().OrderBy(x => x.BankNameEn).ToListAsync(cancellationToken);
+        var facilities = await db.Set<TrsCreditFacility>().AsNoTracking().Where(x => x.FacilityStatus != "CLOSED")
+            .GroupBy(x => x.BankId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+        var codes = banks.SelectMany(b => new[] { b.PrincipalGlCode, b.InterestPayableGlCode }).OfType<string>().ToHashSet();
+        var balances = await GlBalancesAsync(codes, null, cancellationToken);
+        return [.. banks.Select(b => new TrsBankListItemDto(b.BankId, b.BankCode, b.BankNameEn, b.IsActive, facilities.GetValueOrDefault(b.BankId),
+            Credit(balances, b.PrincipalGlCode) + Credit(balances, b.InterestPayableGlCode)))];
+    }
+
+    public async Task<TrsBankDetailDto> GetAsync(long bankId, CancellationToken cancellationToken)
+    {
+        var b = await db.Set<TrsBank>().AsNoTracking().SingleOrDefaultAsync(x => x.BankId == bankId, cancellationToken)
+            ?? throw new NotFoundException($"Bank {bankId} was not found.");
+        var indexes = (await RateIndexesAsync(cancellationToken)).ToDictionary(x => x.RateIndexId);
+        var accounts = await db.Set<TrsBankAccount>().AsNoTracking().Where(x => x.BankId == bankId).OrderByDescending(x => x.IsActive)
+            .ThenBy(x => x.AccountNo).ToListAsync(cancellationToken);
+        var facilities = await db.Set<TrsCreditFacility>().AsNoTracking().Where(x => x.BankId == bankId)
+            .OrderBy(x => x.FacilityStatus == "CLOSED").ThenBy(x => x.FacilityRef).ToListAsync(cancellationToken);
+        var facilityIds = facilities.Select(x => x.FacilityId).ToList();
+        var tranches = await db.Set<TrsFacilityTranche>().AsNoTracking().Where(x => facilityIds.Contains(x.FacilityId))
+            .OrderBy(x => x.ReleasedDate).ThenBy(x => x.TrancheName).ToListAsync(cancellationToken);
+
+        var codes = new[] { b.PrincipalGlCode, b.InterestPayableGlCode, b.InterestExpenseGlCode }.Concat(accounts.Select(x => x.ErpAccountCode))
+            .OfType<string>().ToHashSet();
+        var names = (await db.Set<GlAccount>().AsNoTracking().Where(x => codes.Contains(x.AccountCode)).OrderBy(x => x.AccountId)
+                .Select(x => new { x.AccountCode, x.AccountNameEn }).ToListAsync(cancellationToken))
+            .GroupBy(x => x.AccountCode).ToDictionary(g => g.Key, g => g.First().AccountNameEn);
+        var all = await GlBalancesAsync(codes, null, cancellationToken);
+        var ytd = await GlBalancesAsync(b.InterestExpenseGlCode is { } e ? [e] : [], new DateOnly(Today.Year, 1, 1), cancellationToken);
+
+        TrsGlBalanceDto Gl(string? code, decimal balance) => new(code, code is null ? null : names.GetValueOrDefault(code), balance);
+        var principal = Gl(b.PrincipalGlCode, Credit(all, b.PrincipalGlCode));
+        var payable = Gl(b.InterestPayableGlCode, Credit(all, b.InterestPayableGlCode));
+        var expense = Gl(b.InterestExpenseGlCode, Debit(ytd, b.InterestExpenseGlCode));
+
+        var bankRate = RateText(b.RateTypeCode, b.RateIndexId, b.MarginPct, b.FixedRatePct, indexes);
+        return new TrsBankDetailDto(b.BankId, b.BankCode, b.BankNameEn, b.BankNameAr, b.CbeCode, b.SwiftBic, b.FraRegistrationNo, b.RelationshipManagerName,
+            b.RelationshipManagerEmail, b.RelationshipManagerPhone, b.KycStatus, b.KycReviewDate, b.KycExpiryDate, b.IsActive, b.RateTypeCode, b.RateIndexId,
+            b.MarginPct, b.FixedRatePct, b.InterestDayBasisCode, b.InterestPaymentCode, bankRate.Text, bankRate.TodayPct, principal, payable, expense,
+            principal.Balance + payable.Balance,
+            [.. accounts.Select(a => new TrsBankCurrentAccountDto(a.AccountId, a.AccountNo, a.Iban, a.CurrencyCode, a.AccountTypeCode, a.ErpAccountCode,
+                a.ErpAccountCode is { } c ? names.GetValueOrDefault(c) : null, Debit(all, a.ErpAccountCode), a.PurposeEn, a.OpeningDate, a.IsActive))],
+            [.. facilities.Select(f =>
+            {
+                var rows = tranches.Where(t => t.FacilityId == f.FacilityId).Select(t =>
+                {
+                    // a tranche is the loan: received once it is Active; repayments come with the next step
+                    var received = t.StatusCode == "ACTIVE";
+                    return new TrsBankTrancheRowDto(t.TrancheId, t.TrancheName, t.StatusCode, t.ReleasedDate, t.MaturityDate, t.TrancheAmount, 0,
+                        received ? t.TrancheAmount : 0);
+                }).ToList();
+                var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);
+                var rate = f.UsesBankRate
+                    ? $"Bank default: {bankRate.Text}"
+                    : RateText(f.InterestRateType, f.RateIndexId, f.MarginPct, f.AllInRatePct, indexes, f.BaseRateCode).Text;
+                return new TrsBankFacilityRowDto(f.FacilityId, f.FacilityRef, f.FacilityStatus, f.ApprovedLimit, Math.Max(0, f.ApprovedLimit - requested),
+                    f.MaturityDate, f.UsesBankRate, rate, rows.Sum(x => x.Outstanding), rows);
+            })]);
+    }
+
+    /// <summary>"CBE corridor + 2.50% (23.75% today)" or "Fixed 18.00%"; a facility from before rate indexes shows its old base rate text.</summary>
+    internal static (string Text, decimal? TodayPct) RateText(string rateType, long? indexId, decimal? marginPct, decimal? fixedPct,
+        IReadOnlyDictionary<long, TrsRateIndexOptionDto> indexes, string? legacyBase = null)
+    {
+        if (rateType == "FIXED")
+            return fixedPct is decimal fx ? ($"Fixed {fx:0.00##}%", fx) : ("Fixed, rate not set", null);
+        var margin = marginPct ?? 0;
+        var sign = margin < 0 ? "-" : "+";
+        var marginText = $"{sign} {Math.Abs(margin):0.00##}%";
+        if (indexId is long id && indexes.TryGetValue(id, out var ix))
+            return ix.TodayPct is decimal today
+                ? ($"{ix.Name} {marginText} ({today + margin:0.00##}% today)", today + margin)
+                : ($"{ix.Name} {marginText} (no base rate for today)", null);
+        return legacyBase is not null ? ($"{legacyBase} {marginText}", null) : ("Rate not set", null);
+    }
+
+    // ---------------------------------------------------------------- GL balances
+
+    /// <summary>Posted debits and credits per account code on the primary ledger, all segments together; from a date when given.</summary>
+    private async Task<Dictionary<string, (decimal Dr, decimal Cr)>> GlBalancesAsync(IReadOnlyCollection<string> codes, DateOnly? from,
+        CancellationToken cancellationToken)
+    {
+        if (codes.Count == 0) return new();
+        var rows = await (from l in db.Set<GlJournalLine>().AsNoTracking()
+                          join h in db.Set<GlJournalHeader>() on l.JournalHeaderId equals h.JournalHeaderId
+                          join led in db.Set<GlLedger>() on l.LedgerId equals led.LedgerId
+                          join c in db.Set<GlAccountCombination>() on l.AccountCombinationId equals c.AccountCombinationId
+                          join a in db.Set<GlAccount>() on c.AccountId equals a.AccountId
+                          where h.PostingStatus == "POSTED" && l.IsActive && led.IsPrimaryLedger && codes.Contains(a.AccountCode)
+                                && (from == null || h.AccountingDate >= from)
+                          group l by a.AccountCode into g
+                          select new { g.Key, Dr = g.Sum(x => x.AccountedDr), Cr = g.Sum(x => x.AccountedCr) }).ToListAsync(cancellationToken);
+        return rows.ToDictionary(x => x.Key, x => (x.Dr, x.Cr));
+    }
+
+    private static decimal Credit(Dictionary<string, (decimal Dr, decimal Cr)> b, string? code) =>
+        code is not null && b.TryGetValue(code, out var x) ? x.Cr - x.Dr : 0;
+
+    private static decimal Debit(Dictionary<string, (decimal Dr, decimal Cr)> b, string? code) =>
+        code is not null && b.TryGetValue(code, out var x) ? x.Dr - x.Cr : 0;
+
+    // ---------------------------------------------------------------- banks
+
+    public async Task<long> SaveBankAsync(long? bankId, TrsBankFormDto dto, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        void Err(string field, string message) => errors[field] = [message];
+        var code = dto.BankCode?.Trim().ToUpperInvariant() ?? "";
+        var nameEn = dto.BankNameEn?.Trim() ?? "";
+        var nameAr = dto.BankNameAr?.Trim() ?? "";
+        var swift = Blank(dto.SwiftBic)?.ToUpperInvariant();
+        if (code.Length == 0) Err("bankCode", "Enter the bank code.");
+        if (nameEn.Length == 0) Err("bankNameEn", "Enter the bank name.");
+        if (nameAr.Length == 0) Err("bankNameAr", "Enter the bank name in Arabic.");
+        if (!KycStatuses.Contains(dto.KycStatus)) Err("kycStatus", "Choose the KYC status.");
+        if (dto.KycExpiryDate is DateOnly x && dto.KycReviewDate is DateOnly r && x <= r) Err("kycExpiryDate", "The KYC expiry must be after the review date.");
+        if (!RateTypes.Contains(dto.RateTypeCode)) Err("rateTypeCode", "Choose floating or fixed.");
+        if (dto.RateTypeCode == "FLOATING" && dto.RateIndexId is null) Err("rateIndexId", "Choose the base rate.");
+        if (dto.RateTypeCode == "FLOATING" && dto.RateIndexId is long ix && !await db.Set<AdmRateIndex>().AnyAsync(i => i.RateIndexId == ix && i.IsActive, cancellationToken))
+            Err("rateIndexId", "Choose an active base rate.");
+        if (dto.RateTypeCode == "FIXED" && dto.FixedRatePct is not > 0m) Err("fixedRatePct", "Enter the fixed rate.");
+        if (dto.MarginPct is < -100m or > 100m) Err("marginPct", "Enter the margin in percent, for example 2.5 or -0.5.");
+        if (!DayBases.Contains(dto.InterestDayBasisCode)) Err("interestDayBasisCode", "Choose the day basis.");
+        if (dto.InterestPaymentCode is not null && !InterestPayments.Contains(dto.InterestPaymentCode)) Err("interestPaymentCode", "Choose how interest is paid.");
+        foreach (var (field, gl) in new[] { ("principalGlCode", dto.PrincipalGlCode), ("interestPayableGlCode", dto.InterestPayableGlCode),
+                     ("interestExpenseGlCode", dto.InterestExpenseGlCode) })
+            if (Blank(gl) is { } g && !await db.Set<GlAccount>().AnyAsync(a => a.AccountCode == g && a.IsActive && a.IsPostingAllowed, cancellationToken))
+                Err(field, $"GL account {g} was not found or does not take postings.");
+        if (code.Length > 0 && await db.Set<TrsBank>().AnyAsync(b => b.BankCode == code && b.BankId != bankId, cancellationToken))
+            Err("bankCode", "Another bank has this code.");
+        if (swift is not null && await db.Set<TrsBank>().AnyAsync(b => b.SwiftBic == swift && b.BankId != bankId, cancellationToken))
+            Err("swiftBic", "Another bank has this SWIFT code.");
+        if (errors.Count > 0) throw new BusinessValidationException(errors);
+
+        TrsBank bank;
+        if (bankId is long id)
+            bank = await db.Set<TrsBank>().SingleOrDefaultAsync(b => b.BankId == id, cancellationToken) ?? throw new NotFoundException($"Bank {id} was not found.");
+        else
+        {
+            bank = new TrsBank { CompanyId = 1 };
+            db.Set<TrsBank>().Add(bank);
+        }
+        bank.BankCode = code;
+        bank.BankNameEn = nameEn;
+        bank.BankNameAr = nameAr;
+        bank.CbeCode = Blank(dto.CbeCode);
+        bank.SwiftBic = swift;
+        bank.FraRegistrationNo = Blank(dto.FraRegistrationNo);
+        bank.RelationshipManagerName = Blank(dto.RelationshipManagerName);
+        bank.RelationshipManagerEmail = Blank(dto.RelationshipManagerEmail);
+        bank.RelationshipManagerPhone = Blank(dto.RelationshipManagerPhone);
+        bank.KycStatus = dto.KycStatus;
+        bank.KycReviewDate = dto.KycReviewDate;
+        bank.KycExpiryDate = dto.KycExpiryDate;
+        bank.IsActive = dto.IsActive;
+        bank.RateTypeCode = dto.RateTypeCode;
+        bank.RateIndexId = dto.RateTypeCode == "FLOATING" ? dto.RateIndexId : null;
+        bank.MarginPct = dto.RateTypeCode == "FLOATING" ? dto.MarginPct : null;
+        bank.FixedRatePct = dto.RateTypeCode == "FIXED" ? dto.FixedRatePct : null;
+        bank.InterestDayBasisCode = dto.InterestDayBasisCode;
+        bank.InterestPaymentCode = dto.InterestPaymentCode;
+        bank.PrincipalGlCode = Blank(dto.PrincipalGlCode);
+        bank.InterestPayableGlCode = Blank(dto.InterestPayableGlCode);
+        bank.InterestExpenseGlCode = Blank(dto.InterestExpenseGlCode);
+        await db.SaveChangesAsync(cancellationToken);
+        return bank.BankId;
+    }
+
+    // ---------------------------------------------------------------- current accounts
+
+    public async Task<long> SaveAccountAsync(long bankId, long? accountId, TrsBankAccountFormDto dto, CancellationToken cancellationToken)
+    {
+        var bank = await db.Set<TrsBank>().AsNoTracking().SingleOrDefaultAsync(b => b.BankId == bankId, cancellationToken)
+            ?? throw new NotFoundException($"Bank {bankId} was not found.");
+        var errors = new Dictionary<string, string[]>();
+        void Err(string field, string message) => errors[field] = [message];
+        var no = dto.AccountNo?.Trim() ?? "";
+        var currency = dto.CurrencyCode?.Trim().ToUpperInvariant() ?? "";
+        var type = dto.AccountTypeCode?.Trim().ToUpperInvariant() ?? "";
+        var gl = Blank(dto.ErpAccountCode);
+        if (no.Length == 0) Err("accountNo", "Enter the account number.");
+        if (currency.Length != 3) Err("currencyCode", "Enter the 3-letter currency code.");
+        if (type.Length == 0) Err("accountTypeCode", "Choose the account type.");
+        if (gl is null) Err("erpAccountCode", "Choose the GL account of this current account.");
+        else if (!await db.Set<GlAccount>().AnyAsync(a => a.AccountCode == gl && a.IsActive && a.IsPostingAllowed, cancellationToken))
+            Err("erpAccountCode", $"GL account {gl} was not found or does not take postings.");
+        if (no.Length > 0 && await db.Set<TrsBankAccount>().AnyAsync(a => a.BankId == bankId && a.AccountNo == no && a.AccountId != accountId, cancellationToken))
+            Err("accountNo", "This bank already has an account with this number.");
+        if (errors.Count > 0) throw new BusinessValidationException(errors);
+
+        TrsBankAccount account;
+        if (accountId is long id)
+            account = await db.Set<TrsBankAccount>().SingleOrDefaultAsync(a => a.AccountId == id && a.BankId == bankId, cancellationToken)
+                ?? throw new NotFoundException($"Account {id} was not found.");
+        else
+        {
+            var reference = $"{bank.BankCode}-{no}";
+            if (reference.Length > 50) reference = reference[..50];
+            if (await db.Set<TrsBankAccount>().AnyAsync(a => a.AccountRef == reference, cancellationToken))
+                throw new BusinessValidationException(new Dictionary<string, string[]> { ["accountNo"] = [$"Account reference {reference} is already used."] });
+            account = new TrsBankAccount { CompanyId = bank.CompanyId, BankId = bankId, AccountRef = reference };
+            db.Set<TrsBankAccount>().Add(account);
+        }
+        account.AccountNo = no;
+        account.Iban = Blank(dto.Iban)?.Replace(" ", "").ToUpperInvariant();
+        account.CurrencyCode = currency;
+        account.AccountTypeCode = type;
+        account.ErpAccountCode = gl;
+        account.PurposeEn = Blank(dto.PurposeEn);
+        account.OpeningDate = dto.OpeningDate;
+        account.IsActive = dto.IsActive;
+        await db.SaveChangesAsync(cancellationToken);
+        return account.AccountId;
+    }
+
+    // ---------------------------------------------------------------- GL accounts of a new bank
+
+    /// <summary>The three GL accounts of a bank (agreed with Ahmed, 10 Dec 2026), each under its parent and copied from an account already there.</summary>
+    private static readonly (string Parent, string Prefix, string Field, Func<string, string> En, Func<string, string> Ar)[] BankGl =
+    [
+        ("220000", "2201", "principal", n => $"Bank Loan - {n} - Principal", n => $"قرض بنكي - {n} - أصل القرض"),
+        ("210000", "2101", "payable", n => $"Accrued Interest Payable - {n}", n => $"فوائد مستحقة الدفع - {n}"),
+        ("510000", "5101", "expense", n => $"Interest Expense - {n}", n => $"مصروف فوائد - {n}"),
+    ];
+
+    /// <summary>
+    /// Creates the bank's three GL accounts with the same two last digits (220111, 210111, 510111; then 12, 13 and so on, from 11), each
+    /// copied from the first account under its parent (type, balance side, statement class and flags), and links them to the bank.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> CreateGlAccountsAsync(long bankId, TrsCreateBankGlDto dto, CancellationToken cancellationToken)
+    {
+        var bank = await db.Set<TrsBank>().SingleOrDefaultAsync(b => b.BankId == bankId, cancellationToken)
+            ?? throw new NotFoundException($"Bank {bankId} was not found.");
+        var name = dto.NameInGl?.Trim() ?? "";
+        if (name.Length == 0)
+            throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = ["Enter the bank's name as it should appear in the GL accounts."] });
+        if (bank.PrincipalGlCode is not null || bank.InterestPayableGlCode is not null || bank.InterestExpenseGlCode is not null)
+            throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = ["This bank already has its GL accounts."] });
+
+        var parents = BankGl.Select(x => x.Parent).ToList();
+        var parentRows = await db.Set<GlAccount>().AsNoTracking().Where(a => parents.Contains(a.AccountCode)).ToListAsync(cancellationToken);
+        var templates = new Dictionary<string, GlAccount>();
+        foreach (var g in BankGl)
+        {
+            var parent = parentRows.FirstOrDefault(a => a.AccountCode == g.Parent)
+                ?? throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = [$"GL account {g.Parent} was not found."] });
+            templates[g.Parent] = await db.Set<GlAccount>().AsNoTracking()
+                .Where(a => a.ParentAccountId == parent.AccountId && a.IsPostingAllowed && !a.IsSummary).OrderBy(a => a.AccountCode).FirstOrDefaultAsync(cancellationToken)
+                ?? throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = [$"GL account {g.Parent} has no account under it to copy."] });
+        }
+        var coaId = templates.Values.First().CoaId;
+        var coa = await db.Set<GlCoaStructure>().AsNoTracking().SingleAsync(x => x.CoaId == coaId, cancellationToken);
+        var segment = await db.Set<GlCoaSegment>().AsNoTracking().SingleAsync(x => x.CoaId == coaId && x.SegmentNum == coa.AccountSegmentNum, cancellationToken);
+        var taken = (await db.Set<GlAccount>().AsNoTracking().Where(a => a.CoaId == coaId && a.AccountCode.Length == 6)
+            .Select(a => a.AccountCode).ToListAsync(cancellationToken)).ToHashSet();
+        var suffix = Enumerable.Range(11, 89).Select(n => n.ToString("00")).FirstOrDefault(s => BankGl.All(g => !taken.Contains(g.Prefix + s)))
+            ?? throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = ["No free account codes are left under 2201, 2101 and 5101."] });
+
+        var created = new List<string>();
+        await using var tx = await db.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            foreach (var g in BankGl)
+            {
+                var t = templates[g.Parent];
+                // the segment value sits where the copied account's value sits (as setup-bank-gl-accounts.sql does)
+                var parentValue = await (from v in db.Set<GlCoaSegmentValue>().AsNoTracking()
+                                         join pv in db.Set<GlCoaSegmentValue>() on v.ParentValueId equals pv.SegmentValueId
+                                         where v.SegmentValueId == t.AccountSegmentValueId
+                                         select pv.ValueCode).FirstOrDefaultAsync(cancellationToken);
+                var code = g.Prefix + suffix;
+                var en = g.En(name);
+                var ar = g.Ar(bank.BankNameAr);
+                var start = t.EffectiveStartDate;
+                var sort = long.Parse(code[2..], System.Globalization.CultureInfo.InvariantCulture);
+                static string Yn(bool b) => b ? "Y" : "N";
+                await coaSetup.SaveSegmentValueAsync(new GlCoaSetup.SegmentValueInput(
+                    coa.CoaCode, segment.SegmentCode, code, en, ar, null, parentValue, "N", "Y", "Y", start, null, sort, null, null, null, null), cancellationToken);
+                await coaSetup.SaveAccountAsync(new GlCoaSetup.AccountInput(
+                    coa.CoaCode, code, en, ar, null, g.Parent, code, t.AccountType, t.NormalBalance, t.FinancialStatementClass, t.CashFlowClass, "N", "Y",
+                    Yn(t.IsControlAccount), Yn(t.IsReconciliation), Yn(t.IsBranchRequired), Yn(t.IsCostCenterRequired), Yn(t.IsBusinessLineRequired),
+                    Yn(t.IsManualJournalAllowed), Yn(t.IsSubledgerPostingAllowed), Yn(t.IsCurrencyRevaluation), "N", "Y", start, null, sort), cancellationToken);
+                created.Add($"{code} {en}");
+                switch (g.Field)
+                {
+                    case "principal": bank.PrincipalGlCode = code; break;
+                    case "payable": bank.InterestPayableGlCode = code; break;
+                    default: bank.InterestExpenseGlCode = code; break;
+                }
+            }
+            await db.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        }
+        catch (ApexProcessException ex)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            db.DiscardChanges();
+            throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = [ex.Message] });
+        }
+        return created;
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

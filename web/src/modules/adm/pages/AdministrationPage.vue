@@ -66,6 +66,7 @@ const sections: SetupSection[] = [
     title: 'Module Setup', description: 'The rules of each module. A change takes effect once another user approves it.', icon: 'pi pi-sliders-v', color: '#E87722', tint: '#FFF1E6',
     items: [
       { title: 'CRM Settings', description: 'Maker-checker, bank account waiting days, KYC warning and review cycles.', icon: 'pi pi-users', route: { path: '/admin/module-settings', query: { tab: 'CRM' } }, perm: 'ADM.SETTINGS.VIEW' },
+      { title: 'Banks', description: 'Banks, their default rate, GL accounts and our current accounts at each bank.', icon: 'pi pi-building-columns', route: '/trs/banks', perm: 'TRS.VIEW' },
       { title: 'Treasury Settings', description: 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.', icon: 'pi pi-building-columns', route: { path: '/admin/module-settings', query: { tab: 'TRS' } }, perm: 'ADM.SETTINGS.VIEW' },
       { title: 'Factoring Settings', description: 'Minimum advance rate and open offers per client.', icon: 'pi pi-file', route: { path: '/admin/module-settings', query: { tab: 'FCT' } }, perm: 'ADM.SETTINGS.VIEW' },
       { title: 'Lending Parameters', description: 'Legal limits, provisions and policy values for microfinance and consumer finance, by effective date.', icon: 'pi pi-percentage', route: '/lnd/parameters', perm: 'LND.PARAMETERS.VIEW' }

@@ -12,11 +12,21 @@
       <label class="fc-field"><span>{{ tr('Currency') }}<b> *</b></span><input v-model="form.currencyCode" class="fx-search" maxlength="3"></label>
       <label class="fc-field"><span>{{ tr('Status') }}<b> *</b></span>
         <select v-model="form.facilityStatus" class="fx-select"><option v-for="s in statuses" :key="s" :value="s">{{ tr(label(s)) }}</option></select></label>
-      <label class="fc-field"><span>{{ tr('Rate Type') }}<b> *</b></span>
-        <select v-model="form.interestRateType" class="fx-select"><option value="FLOATING">{{ tr('Floating') }}</option><option value="FIXED">{{ tr('Fixed') }}</option></select></label>
-      <label class="fc-field"><span>{{ tr('Base Rate') }}</span><input v-model="form.baseRateCode" class="fx-search" maxlength="50" :placeholder="tr('e.g. CBE corridor')"></label>
-      <label class="fc-field"><span>{{ tr('Margin (bps)') }}</span><input v-model.number="form.marginBps" type="number" step="1" class="fx-search"></label>
-      <label class="fc-field"><span>{{ tr('All-in Rate %') }}</span><input v-model.number="form.allInRatePct" type="number" step="0.01" class="fx-search"></label>
+      <!-- the rate (agreed with Ahmed, 10 Dec 2026): the bank's default, or the facility's own base rate + margin % (or fixed rate) -->
+      <label class="trs-check c3-wide"><input v-model="form.usesBankRate" type="checkbox">{{ tr("Use the bank's default rate") }}
+        <small v-if="form.usesBankRate && bankRate" class="trs-muted">· {{ bankRate }}</small></label>
+      <template v-if="!form.usesBankRate">
+        <label class="fc-field"><span>{{ tr('Rate Type') }}<b> *</b></span>
+          <select v-model="form.interestRateType" class="fx-select"><option value="FLOATING">{{ tr('Floating') }}</option><option value="FIXED">{{ tr('Fixed') }}</option></select></label>
+        <template v-if="form.interestRateType === 'FLOATING'">
+          <label class="fc-field"><span>{{ tr('Base rate') }}<b> *</b></span>
+            <select v-model.number="form.rateIndexId" class="fx-select"><option :value="null">—</option>
+              <option v-for="o in rateIndexes" :key="o.rateIndexId" :value="o.rateIndexId">{{ indexLabel(o) }}</option></select></label>
+          <label class="fc-field"><span>{{ tr('Margin %') }}</span><input v-model.number="form.marginPct" type="number" step="0.01" class="fx-search" placeholder="2.50 / -0.50"></label>
+          <label class="fc-field"><span>{{ tr('All-in rate today') }}</span><input :value="allIn" class="fx-search" readonly></label>
+        </template>
+        <label v-else class="fc-field"><span>{{ tr('Fixed rate %') }}<b> *</b></span><input v-model.number="form.allInRatePct" type="number" step="0.01" class="fx-search"></label>
+      </template>
       <label class="fc-field"><span>{{ tr('Start Date') }}<b> *</b></span><input v-model="form.startDate" type="date" class="fx-search"></label>
       <label class="fc-field"><span>{{ tr('Maturity Date') }}<b> *</b></span><input v-model="form.maturityDate" type="date" class="fx-search"></label>
       <label class="trs-check c3-wide"><input v-model="form.isRevolving" type="checkbox">{{ tr('Revolving: what we repay can be drawn again') }}</label>
@@ -30,13 +40,15 @@
 
 <script setup lang="ts">
 import { todayIso as localToday } from '@/shared/format/datetime'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { trsLimitsApi, type TrsBankNode, type TrsFacilityForm, type TrsFacilityNode, type TrsOption } from '../api/trsLimits.api'
+import { trsBanksApi, rateIndexLabel, type TrsRateIndexOption } from '../api/trsBanks.api'
+import { formatDate } from '@/shared/format/datetime'
 import { label, num, save } from './trs'
 
-const props = defineProps<{ facility: TrsFacilityNode | null; bankId: number | null; banks: TrsBankNode[]; types: TrsOption[] }>()
+const props = defineProps<{ facility: TrsFacilityNode | null; bankId: number | null; banks: TrsBankNode[]; types: TrsOption[]; bankRates?: Record<number, string> }>()
 const emit = defineEmits<{ saved: [] }>()
 const visible = defineModel<boolean>('visible', { required: true })
 const statuses = ['TERM_SHEET', 'ACTIVE', 'SUSPENDED', 'UNDER_RENEWAL', 'EXPIRED', 'CLOSED']
@@ -47,7 +59,7 @@ function blank(): TrsFacilityForm {
   const today = localToday()
   return { bankId: props.bankId ?? props.banks[0]?.bankId ?? 0, facilityRef: '', facilityTypeCode: 'RCF', currencyCode: 'EGP', approvedLimit: 0,
     interestRateType: 'FLOATING', baseRateCode: null, marginBps: null, allInRatePct: null, startDate: today, maturityDate: today, isRevolving: true,
-    facilityStatus: 'ACTIVE' }
+    facilityStatus: 'ACTIVE', usesBankRate: true, rateIndexId: null, marginPct: null }
 }
 
 watch(visible, (v) => {
@@ -56,13 +68,24 @@ watch(visible, (v) => {
   form.value = f
     ? { bankId: f.bankId, facilityRef: f.facilityRef, facilityTypeCode: f.facilityTypeCode, currencyCode: f.currencyCode, approvedLimit: f.approvedLimit,
         interestRateType: f.interestRateType, baseRateCode: f.baseRateCode, marginBps: f.marginBps, allInRatePct: f.allInRatePct, startDate: f.startDate,
-        maturityDate: f.maturityDate, isRevolving: f.isRevolving, facilityStatus: f.facilityStatus }
+        maturityDate: f.maturityDate, isRevolving: f.isRevolving, facilityStatus: f.facilityStatus, usesBankRate: f.usesBankRate,
+        rateIndexId: f.rateIndexId, marginPct: f.marginPct }
     : blank()
+  if (!rateIndexes.value.length) trsBanksApi.options().then((o) => { rateIndexes.value = o.rateIndexes }).catch(() => {})
+})
+
+// the base rates of Admin > Rate indexes, each with today's value
+const rateIndexes = ref<TrsRateIndexOption[]>([])
+const indexLabel = (o: TrsRateIndexOption) => rateIndexLabel(o, formatDate)
+const bankRate = computed(() => props.bankRates?.[form.value.bankId] ?? '')
+const allIn = computed(() => {
+  const ix = rateIndexes.value.find((o) => o.rateIndexId === form.value.rateIndexId)
+  return !ix || ix.todayPct === null ? '—' : `${(ix.todayPct + (num(form.value.marginPct) ?? 0)).toFixed(2)}%`
 })
 
 async function submit() {
   busy.value = true
-  const body = { ...form.value, marginBps: num(form.value.marginBps), allInRatePct: num(form.value.allInRatePct), baseRateCode: form.value.baseRateCode || null }
+  const body = { ...form.value, marginBps: null, baseRateCode: null, allInRatePct: num(form.value.allInRatePct), marginPct: num(form.value.marginPct) }
   await save(() => trsLimitsApi.saveFacility(props.facility?.facilityId ?? null, body), 'Facility saved.', () => {
     visible.value = false
     emit('saved')
@@ -73,5 +96,6 @@ async function submit() {
 
 <style scoped>
 @import '@/modules/crm/components/crm360.css';
+.trs-muted { color: #2b3d4f; }
 .trs-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--fin-ink); }
 </style>
