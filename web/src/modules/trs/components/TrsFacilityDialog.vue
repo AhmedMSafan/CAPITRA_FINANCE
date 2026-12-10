@@ -48,7 +48,7 @@ import { trsBanksApi, rateIndexLabel, type TrsRateIndexOption } from '../api/trs
 import { formatDate } from '@/shared/format/datetime'
 import { label, num, save } from './trs'
 
-const props = defineProps<{ facility: TrsFacilityNode | null; bankId: number | null; banks: TrsBankNode[]; types: TrsOption[]; bankRates?: Record<number, string> }>()
+const props = defineProps<{ facility: TrsFacilityNode | null; bankId: number | null; banks: Pick<TrsBankNode, 'bankId' | 'bankName'>[]; types: TrsOption[]; bankRates?: Record<number, string> }>()
 const emit = defineEmits<{ saved: [] }>()
 const visible = defineModel<boolean>('visible', { required: true })
 const statuses = ['TERM_SHEET', 'ACTIVE', 'SUSPENDED', 'UNDER_RENEWAL', 'EXPIRED', 'CLOSED']
