@@ -159,8 +159,14 @@ export type TrsBankRuleForm = {
 
 const base = '/api/trs/limits'
 
+export type TrsSublimitMovement = {
+  movementId: number; movementDate: string; movementTypeCode: string; outstandingChange: number; reservedChange: number
+  reference: string | null; loanId: number | null; notes: string | null; createdBy: string | null
+}
+
 export const trsLimitsApi = {
   get: () => http.get<TrsLimits>(base),
+  movements: (sublimitId: number) => http.get<TrsSublimitMovement[]>(`${base}/sublimits/${sublimitId}/movements`),
   options: () => http.get<TrsLimitsOptions>(`${base}/options`),
   saveFacility: (id: number | null, body: TrsFacilityForm) =>
     id ? http.put<number>(`${base}/facilities/${id}`, body) : http.post<number>(`${base}/facilities`, body),

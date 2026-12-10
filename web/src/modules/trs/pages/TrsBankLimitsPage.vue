@@ -83,6 +83,21 @@
           <div v-for="f in sel.facts" :key="f.k"><dt>{{ tr(f.k) }}</dt><dd>{{ f.v }}</dd></div>
         </dl>
 
+        <!-- what moved this sublimit: drawdowns, reservations, releases, repayments (Ahmed, 10 Dec 2026) -->
+        <div v-if="sel.sublimit" class="trs-moves">
+          <div class="trs-rules-head"><b>{{ tr('Movements') }}</b><small class="trs-muted">{{ moves.length }}</small></div>
+          <div v-if="movesLoading" class="trs-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+          <div v-for="m in moves" :key="m.movementId" class="trs-move">
+            <div><b>{{ tr(label(m.movementTypeCode)) }}</b>
+              <small class="trs-muted">{{ formatDate(m.movementDate) }}<template v-if="m.reference"> · <RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference }}</template></template></small></div>
+            <div class="trs-move-amt">
+              <span v-if="m.outstandingChange">{{ m.outstandingChange > 0 ? '+' : '' }}{{ formatAmount(m.outstandingChange) }} <small>{{ tr('used') }}</small></span>
+              <span v-if="m.reservedChange" class="trs-muted">{{ m.reservedChange > 0 ? '+' : '' }}{{ formatAmount(m.reservedChange) }} <small>{{ tr('reserved') }}</small></span>
+            </div>
+          </div>
+          <div v-if="!movesLoading && !moves.length" class="trs-muted">{{ tr('No movements yet.') }}</div>
+        </div>
+
         <div v-if="sel.facility && !sel.tranche" class="trs-rules">
           <div class="trs-rules-head"><b>{{ tr('Bank rules') }}</b><small class="trs-muted">{{ tr('checked at every drawdown') }}</small></div>
           <div v-for="u in sel.rules" :key="u.ruleId" class="trs-rule">
@@ -136,7 +151,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
@@ -144,7 +159,8 @@ import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import {
-  trsLimitsApi, type TrsBankNode, type TrsBankRule, type TrsFacilityNode, type TrsLimitsOptions, type TrsSublimitNode, type TrsTrancheNode
+  trsLimitsApi, type TrsBankNode, type TrsBankRule, type TrsFacilityNode, type TrsLimitsOptions, type TrsSublimitMovement, type TrsSublimitNode,
+  type TrsTrancheNode
 } from '../api/trsLimits.api'
 import TrsFacilityDialog from '../components/TrsFacilityDialog.vue'
 import TrsRuleDialog from '../components/TrsRuleDialog.vue'
@@ -262,6 +278,16 @@ type Sel = {
   facility: TrsFacilityNode | null; tranche: TrsTrancheNode | null; sublimit: TrsSublimitNode | null; rules: TrsBankRule[]
 }
 
+// the selected sublimit's movements
+const moves = ref<TrsSublimitMovement[]>([])
+const movesLoading = ref(false)
+async function loadMoves(id: number | null) {
+  moves.value = []
+  if (!id) return
+  movesLoading.value = true
+  try { moves.value = await trsLimitsApi.movements(id) } catch { moves.value = [] } finally { movesLoading.value = false }
+}
+
 const sel = computed<Sel | null>(() => {
   const key = selKey.value
   for (const f of bank.value?.facilities ?? []) {
@@ -357,6 +383,7 @@ async function deactivate() {
   })
   busy.value = false
 }
+watch(() => sel.value?.sublimit?.sublimitId ?? null, (id) => { void loadMoves(id) }, { immediate: true })
 </script>
 
 <style scoped>
@@ -415,6 +442,10 @@ async function deactivate() {
 .trs-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
 .trs-facts dt { font-size: var(--fs-xs); font-weight: 700; color: var(--fin-muted); }
 .trs-facts dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
+.trs-moves { margin-top: 14px; }
+.trs-move { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--fin-line); font-size: 13px; }
+.trs-move > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.trs-move-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; font-weight: 600; }
 .trs-rules-head { display: flex; align-items: center; justify-content: space-between; margin-block-end: 4px; }
 .trs-rule { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-block-start: 1px solid var(--fin-line-soft); }
 .trs-rule-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
