@@ -172,7 +172,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
     // ---------------------------------------------------------------- GL balances
 
     /// <summary>Posted debits and credits per account code on the primary ledger, all segments together; from a date when given.</summary>
-    private async Task<Dictionary<string, (decimal Dr, decimal Cr)>> GlBalancesAsync(IReadOnlyCollection<string> codes, DateOnly? from,
+    private async Task<Dictionary<string, (decimal Dr, decimal Cr)>> GlBalancesAsync(IReadOnlyCollection<string> codes, DateOnly? since,
         CancellationToken cancellationToken)
     {
         if (codes.Count == 0) return new();
@@ -182,7 +182,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                           join c in db.Set<GlAccountCombination>() on l.AccountCombinationId equals c.AccountCombinationId
                           join a in db.Set<GlAccount>() on c.AccountId equals a.AccountId
                           where h.PostingStatus == "POSTED" && l.IsActive && led.IsPrimaryLedger && codes.Contains(a.AccountCode)
-                                && (from == null || h.AccountingDate >= from)
+                                && (since == null || h.AccountingDate >= since)
                           group l by a.AccountCode into g
                           select new { g.Key, Dr = g.Sum(x => x.AccountedDr), Cr = g.Sum(x => x.AccountedCr) }).ToListAsync(cancellationToken);
         return rows.ToDictionary(x => x.Key, x => (x.Dr, x.Cr));
