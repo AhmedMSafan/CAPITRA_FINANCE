@@ -172,7 +172,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
     // ---------------------------------------------------------------- GL balances
 
     /// <summary>Posted debits and credits per account code on the primary ledger, all segments together; from a date when given.</summary>
-    private async Task<Dictionary<string, (decimal Dr, decimal Cr)>> GlBalancesAsync(IReadOnlyCollection<string> codes, DateOnly? since,
+    private async Task<Dictionary<string, (decimal Dr, decimal Cr)>> GlBalancesAsync(HashSet<string> codes, DateOnly? since,
         CancellationToken cancellationToken)
     {
         if (codes.Count == 0) return new();
