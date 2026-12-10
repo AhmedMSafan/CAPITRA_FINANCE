@@ -8,6 +8,14 @@ function cls(s){s=String(s||'');return s==='OPEN'?'ok':(s.indexOf('CLOSE')>=0||!
 function pill(s){return '<span class="gp-pill '+cls(s)+'">'+esc(s?lbl(s):'-')+'</span>';}
 function fd(d){if(!d)return '-';var p=d.split('-');var m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return p[2]+' '+m[+p[1]-1]+' '+p[0];}
 function today(){if(S.today)return S.today;var t=new Date();function z(n){return (n<10?'0':'')+n;}return t.getFullYear()+'-'+z(t.getMonth()+1)+'-'+z(t.getDate());}
+/* the ledger period's status in plain words (Ahmed, 10 Dec 2026): Never opened and Future entry both block posting, so both are "Not open yet" */
+var ST={NEVER_OPENED:['Not open yet','notyet'],FUTURE_ENTRY:['Not open yet','notyet'],OPEN:['Open','open'],CLOSED:['Closed','closed'],PERMANENTLY_CLOSED:['Locked','locked']};
+function stw(s){return (ST[s]||[lbl(s),'notyet'])[0];}
+function stc(s){return (ST[s]||['','notyet'])[1];}
+function chip(s){return '<span class="gp-st '+stc(s)+'"><i></i>'+esc(stw(s))+'</span>';}
+function pname(p){return p.nameEn||p.code;}
+function findLp(lp){for(var i=0;i<S.periods.length;i++){var p=S.periods[i],l=(p.ledgers||[]).find(function(x){return String(x.lp)===String(lp);});if(l)return {p:p,l:l};}return null;}
+function many(){return S.ledgers.length>1;}
 function cal(){return S.cals.find(function(c){return String(c.id)===String(S.calId);});}
 function call(name,data,ok){
   apex.server.process(name,data,{dataType:'json'}).then(function(d){
@@ -18,7 +26,7 @@ function showErr(m){m=String(m||'').replace(/^ORA-\d+:\s*/,'').replace(/\nORA-[\
   if($('#gpMb').hasClass('open')){$('#gpErr').text(m).addClass('show');$('#gpMok').prop('disabled',false);}else{apex.message.clearErrors();apex.message.showErrors([{type:'error',location:'page',message:m,unsafe:false}]);}}
 function load(calId,keepYear){
   call('PER_LOAD',{x01:calId||''},function(d){
-    S.today=d.today||null;S.calId=d.calId;S.cals=d.calendars||[];S.ledgers=d.ledgers||[];S.years=d.years||[];S.periods=d.periods||[];
+    S.today=d.today||null;S.autoOpen=!!d.autoOpen;S.calId=d.calId;S.cals=d.calendars||[];S.ledgers=d.ledgers||[];S.years=d.years||[];S.periods=d.periods||[];
     S.st=d.statuses||[];S.yst=d.yearStatuses||[];S.types=d.types||[];S.freqs=d.freqs||[];
     if(!keepYear||!S.years.some(function(y){return String(y.id)===String(S.year);})){
       var t=today(),cur=S.years.find(function(y){return y.start<=t&& y.end>=t;});S.year=cur?cur.id:(S.years[0]?S.years[0].id:null);}
@@ -33,11 +41,13 @@ function render(){
     +'<div><span class="k">Type</span><span class="v">'+esc(lbl(c.type))+'</span></div><div><span class="k">Frequency</span><span class="v">'+esc(lbl(c.freq))+'</span></div>'
     +'<div><span class="k">Adjustment period</span><span class="v">'+(c.adj==='Y'?'Yes':'No')+'</span></div><div><span class="k">Status</span><span class="v">'+(c.active==='Y'?pill('ACTIVE').replace('gp-pill ','gp-pill ok '):'<span class="gp-pill off">Inactive</span>')+'</span></div>'
     +'<div class="led"><span class="k" style="margin-right:4px">Ledgers on this calendar</span>'+(S.ledgers.length?S.ledgers.map(function(l){return '<span class="gp-tag">'+esc(l.code)+'</span>';}).join(''):'<span class="gp-tag">None</span>')+'</div></div>';}
+  // this month not open: say what that means and offer to open it
   var tp=S.periods.find(function(p){return p.adj!=='Y'&& p.start<=today()&& p.end>=today();});
-  if(tp){var notOpen=(tp.ledgers||[]).filter(function(l){return l.status!=='OPEN';});
-    if(notOpen.length)h+='<div class="gp-alert"><b>Today\u2019s period '+esc(tp.code)+' is not open</b><span>'+notOpen.map(function(l){return esc(l.code)+': '+esc(lbl(l.status));}).join(' \u00b7 ')+'</span>'
-      +notOpen.map(function(l){return '<button type="button" class="gp-btn gp-btn--sm gp-btn--pri" data-lp="'+l.lp+'">Open '+esc(l.code)+'</button>';}).join('')+'</div>';}
-  else if(S.calId&& S.periods.length)h+='<div class="gp-alert"><b>No period covers today ('+fd(today())+')</b><span>Generate the fiscal year or add a period.</span></div>';
+  if(tp){var notOpen=(tp.ledgers||[]).filter(function(l){return stc(l.status)==='notyet';});
+    if(notOpen.length)h+='<div class="gp-alert"><span class="gp-alert-ic" aria-hidden="true">!</span><div class="gp-alert-t"><b>This month ('+esc(pname(tp))+') is not open'+(many()?' for '+notOpen.map(function(l){return esc(l.code);}).join(', '):'')+'.</b>'
+      +'<span>'+(S.autoOpen?'It opens by itself with the first payment, receipt or journal dated in it, or open it now.':'Payments, receipts and journals dated in '+esc(pname(tp))+' are refused until it is opened.')+'</span></div>'
+      +notOpen.map(function(l){return '<button type="button" class="gp-btn gp-btn--pri" data-open="'+l.lp+'">Open '+esc(pname(tp))+(many()?' \u00b7 '+esc(l.code):'')+'</button>';}).join('')+'</div>';}
+  else if(S.calId&& S.periods.length)h+='<div class="gp-alert"><span class="gp-alert-ic" aria-hidden="true">!</span><div class="gp-alert-t"><b>No period covers today ('+fd(today())+').</b><span>Generate the fiscal year or add a period.</span></div></div>';
   $('#gpCalInfo').html(h);
   $('#gpYears').html(S.years.length?S.years.map(function(y){return '<button type="button" class="gp-yr'+(String(y.id)===String(S.year)?' on':'')+'" data-y="'+y.id+'"><span class="r1"><b>'+esc(y.name||y.year)+'</b>'+pill(y.status)+'</span>'
     +'<small>'+fd(y.start)+' &ndash; '+fd(y.end)+'</small><small>'+y.periods+' periods'+(function(){var n=Object.keys(issues(y)).length;return n?' \u00b7 <span style="color:#B42318;font-weight:700">'+n+' to check</span>':'';})()+'</small></button>';}).join(''):'<div class="gp-empty" style="background:#fff;border:1px dashed #DFE8EC;border-radius:14px">No fiscal years yet.</div>');
@@ -58,14 +68,34 @@ function issues(y){ // data checks for the periods of fiscal year y: dates outsi
   if(reg.length&&reg[0].start>y.start)add(reg[0].id,'Gap: the year starts on '+fd(y.start)+' but the first period starts on '+fd(reg[0].start)+'.');
   if(reg.length&&reg[reg.length-1].end<y.end)add(reg[reg.length-1].id,'Gap: the year ends on '+fd(y.end)+' but the last period ends on '+fd(reg[reg.length-1].end)+'.');
   return out;}
-function ledCell(p){ // each ledger: status + a direct Open / Close button
-  if(!(p.ledgers||[]).length)return '<div class="gp-led"><span class="off"><i></i>Not created</span></div>';
-  return '<div class="gp-lrows">'+p.ledgers.map(function(l){var open=l.status==='OPEN',perm=String(l.status).indexOf('PERMANENT')>=0;
-    return '<div class="gp-lrow"><span class="gp-led"><button type="button" class="'+cls(l.status)+'" data-lp="'+l.lp+'" title="Details and all actions"><i></i>'+esc(l.code)+' \u00b7 '+esc(lbl(l.status))+'</button></span>'
-      +(perm?'':open?'<button type="button" class="gp-btn gp-btn--sm" data-close="'+l.lp+'">Close</button>'
-        :'<button type="button" class="gp-btn gp-btn--sm gp-btn--pri" data-open="'+l.lp+'" data-code="'+esc(p.code)+'" data-led="'+esc(l.code)+'">Open</button>')+'</div>';}).join('')+'</div>';}
-function quickOpen(lp,code,led){apex.message.confirm('Open period '+code+' for '+led+'?',function(yes){if(!yes)return;
-  call('PER_LP_ACTION',{x01:lp,x02:'OPEN',x03:'Opened from the periods page'},function(x){close();apex.message.showPageSuccess(led+' '+code+' is now '+lbl(x.status)+'.');load(S.calId,true);});});}
+function stCell(p){ // the status of each ledger's period: one chip (several ledgers: one line each, with the ledger code)
+  if(!(p.ledgers||[]).length)return '<span class="gp-st notyet"><i></i>No ledger period</span>';
+  return '<div class="gp-lrows">'+p.ledgers.map(function(l){return '<div class="gp-lrow">'+(many()?'<span class="gp-lc">'+esc(l.code)+'</span>':'')+chip(l.status)+'</div>';}).join('')
+    +(p.adj==='Y'&& p.ledgers.some(function(l){return l.status==='OPEN';})?'<span class="gp-mean">Only year-end adjustment journals</span>':'')+'</div>';}
+function actCell(p){ // one main action per ledger, the rarer ones (history, checklist, lock) under the dots
+  return '<div class="gp-lrows">'+(p.ledgers||[]).map(function(l){var c=stc(l.status),b='';
+    if(c==='notyet')b='<button type="button" class="gp-btn gp-btn--sm gp-btn--pri" data-open="'+l.lp+'">Open</button>';
+    else if(c==='open')b='<button type="button" class="gp-btn gp-btn--sm" data-close="'+l.lp+'">Close</button>';
+    else if(c==='closed')b='<button type="button" class="gp-btn gp-btn--sm" data-reopen="'+l.lp+'">Reopen\u2026</button>';
+    return '<div class="gp-lrow gp-acts-r">'+b+'<button type="button" class="gp-btn gp-btn--sm gp-dots" data-lp="'+l.lp+'" title="History, close checklist and more" aria-label="More for '+esc(p.code)+(many()?' '+esc(l.code):'')+'">\u22ef</button></div>';}).join('')+'</div>';}
+/* the confirmations say what will happen (CAPITRA dialog, not the browser's) */
+function confirmOpen(lp){var x=findLp(lp);if(!x)return;var n=pname(x.p);
+  modal('Open '+n+'?','<p class="gp-say">'+(x.p.adj==='Y'?'Year-end adjustment journals':'Payments, receipts and journals')+' dated '+fd(x.p.start)+' \u2013 '+fd(x.p.end)+' can then be posted to the GL'+(many()?' for '+esc(x.l.code):'')+'.</p>','Open '+(x.p.adj==='Y'?'the adjustment period':n.split(' ')[0]),function(){
+    $('#gpMok').prop('disabled',true);
+    call('PER_LP_ACTION',{x01:lp,x02:'OPEN',x03:'Opened from the periods page'},function(){close();apex.message.showPageSuccess(n+' is now open.');load(S.calId,true);});});}
+function confirmClose(lp){var x=findLp(lp);if(!x)return;var n=pname(x.p);
+  call('PER_LP_INFO',{x01:lp},function(d){var ok=String(d.canClose||'').toUpperCase().charAt(0)==='Y';
+    modal('Close '+n+'?','<p class="gp-say">Nothing dated in '+esc(n)+' can be posted after this. To post later, someone must reopen it with a reason.</p>'
+      +'<div class="gp-ready '+(ok?'ok':'no')+'"><b>'+(ok?'Ready to close.':'Not ready to close.')+'</b> '+esc(ok?'No unposted journals and the close checklist is complete.':(d.canCloseMsg||'')+' The \u22ef button shows the close checklist.')+'</div>'
+      +'<div class="gp-f"><label for="lpReason">Notes (optional)</label><textarea id="lpReason" maxlength="4000"></textarea></div>',ok?'Close '+n.split(' ')[0]:null,ok?function(){
+        $('#gpMok').prop('disabled',true);
+        call('PER_LP_ACTION',{x01:lp,x02:'CLOSE',x03:$.trim($('#lpReason').val())},function(){close();apex.message.showPageSuccess(n+' is closed.');load(S.calId,true);});}:null);});}
+function confirmReopen(lp){var x=findLp(lp);if(!x)return;var n=pname(x.p);
+  modal('Reopen '+n+'?','<p class="gp-say">Journals dated in '+esc(n)+' can be posted again until it is closed again. The reason is kept in the period\u2019s history.</p>'
+    +'<div class="gp-f"><label for="lpReason">Reason *</label><textarea id="lpReason" maxlength="4000" placeholder="e.g. late supplier invoice for '+esc(n)+'"></textarea></div>','Reopen '+n.split(' ')[0],function(){
+      var r=$.trim($('#lpReason').val());if(!r){showErr('Please enter the reason.');return;}
+      $('#gpMok').prop('disabled',true);
+      call('PER_LP_ACTION',{x01:lp,x02:'REOPEN',x03:r},function(){close();apex.message.showPageSuccess(n+' is open again.');load(S.calId,true);});});}
 function renderPeriods(){
   var y=S.years.find(function(x){return String(x.id)===String(S.year);});
   if(!S.calId){$('#gpPanel').html('<div class="gp-empty"><b>No calendar defined</b>Create a calendar first with <b style="display:inline">New calendar</b>.</div>');return;}
@@ -76,17 +106,21 @@ function renderPeriods(){
     +'<button type="button" class="gp-btn gp-btn--sm" id="gpYearEdit">'+ICO_EDIT+'<span>Edit year</span></button>'
     +'<button type="button" class="gp-btn gp-btn--sm" id="gpAdd">'+ICO_PLUS+'<span>Add period</span></button></div></div>';
   if(ni)h+='<div class="gp-warn"><b>'+ni+' period'+(ni>1?'s need':' needs')+' attention.</b> The data below does not match the fiscal year; rows are marked. Fix them with the edit button (dates and names) or ask for a data fix for codes.</div>';
+  h+='<div class="gp-legend">'+[['notyet','Not open yet','nothing can be posted'],['open','Open','journals can be posted'],['closed','Closed','nothing can be posted; can be reopened with a reason'],['locked','Locked','closed for good, after the audit']]
+    .map(function(x){return '<span><span class="gp-st '+x[0]+'"><i></i>'+x[1]+'</span>'+x[2]+'</span>';}).join('')+'</div>';
   if(!rows.length){h+='<div class="gp-empty">This fiscal year has no periods.</div>';}
-  else{h+='<div class="gp-tw"><table class="gp-t"><thead><tr><th>#</th><th>Code</th><th>Name</th><th>Start</th><th>End</th><th>Qtr</th><th>Default status</th><th>Ledger periods</th><th></th></tr></thead><tbody>';
+  else{h+='<div class="gp-tw"><table class="gp-t"><thead><tr><th>#</th><th>Code</th><th>Name</th><th>Start</th><th>End</th><th>Qtr</th><th>Status</th><th class="r">Action</th><th></th></tr></thead><tbody>';
     rows.forEach(function(p){var now=p.adj!=='Y'&& p.start<=t&& p.end>=t;
       var pi=iss[p.id]||[];
-      h+='<tr class="'+(p.adj==='Y'?'adj':'')+(now?' now':'')+(pi.length?' bad':'')+'"><td class="num">'+esc(p.no)+'</td><td><code>'+esc(p.code)+'</code>'+(now?'<span class="gp-today">Today</span>':'')+'</td><td>'+esc(p.nameEn)+(p.adj==='Y'?' <span class="gp-tag">Adjustment</span>':'')+(p.nameAr?'<span class="ar">'+esc(p.nameAr)+'</span>':'')
+      h+='<tr class="'+(p.adj==='Y'?'adj':'')+(now?' now':'')+(pi.length?' bad':'')+'"><td class="num">'+esc(p.no)+'</td><td><code>'+esc(p.code)+'</code>'+(now?'<span class="gp-today">This month</span>':'')+'</td><td>'+esc(p.nameEn)+(p.adj==='Y'?' <span class="gp-tag">Year-end adjustments only</span>':'')+(p.nameAr?'<span class="ar">'+esc(p.nameAr)+'</span>':'')
         +(pi.length?'<ul class="gp-iss">'+pi.map(function(m){return '<li>'+esc(m)+'</li>';}).join('')+'</ul>':'')+'</td>'
-        +'<td class="num">'+fd(p.start)+'</td><td class="num">'+fd(p.end)+'</td><td class="num">'+(p.qtr?'Q'+esc(p.qtr):'-')+'</td><td>'+pill(p.status)+'</td>'
-        +'<td>'+ledCell(p)+'</td>'
+        +'<td class="num">'+fd(p.start)+'</td><td class="num">'+fd(p.end)+'</td><td class="num">'+(p.qtr?'Q'+esc(p.qtr):'-')+'</td><td>'+stCell(p)+'</td>'
+        +'<td>'+actCell(p)+'</td>'
         +'<td><button type="button" class="gp-btn gp-btn--sm" data-edit="'+p.id+'" aria-label="Edit '+esc(p.code)+'">'+ICO_EDIT+'</button></td></tr>';});
     h+='</tbody></table></div>';}
-  h+='<div class="gp-note" style="padding:0 16px 14px">"Today" is the database date ('+fd(t)+'). The status is not set by the date: it is stored per period, and the default status is copied to a ledger period when it is first created. After that each ledger keeps its own status: click a ledger to open, close or reopen its period.</div>';
+  h+='<div class="gp-note" style="padding:0 16px 14px">The status decides whether journals dated in a period can be posted. A month is closed by hand after its closing entries; '
+    +(S.autoOpen?'the current month opens by itself with its first journal (Administration \u203a Module settings \u203a General ledger).':'each month must be opened here (Administration \u203a Module settings \u203a General ledger can make the current month open by itself).')
+    +' \u22ef shows the history, the close checklist and Lock for good.</div>';
   $('#gpPanel').html(h);
 }
 /* ---------- modal */
@@ -145,10 +179,9 @@ function periodForm(p){
     +'<div class="gp-f"><label for="pStart">Start date *</label><input type="date" id="pStart" value="'+esc(p.start||'')+'"></div>'
     +'<div class="gp-f"><label for="pEnd">End date *</label><input type="date" id="pEnd" value="'+esc(p.end||'')+'"></div>'
     +'<div class="gp-f"><label for="pQ">Quarter</label><select id="pQ"><option value="">-</option>'+[1,2,3,4].map(function(q){return '<option value="'+q+'"'+(String(p.qtr)===String(q)?' selected':'')+'>Q'+q+'</option>';}).join('')+'</select></div>'
-    +'<div class="gp-f"><label for="pSt">Default status for new ledger periods</label><select id="pSt">'+opts(S.st,p.status,['NEVER_OPENED','FUTURE_ENTRY','OPEN','CLOSED'])+'</select>'
-    +'<div class="gp-hint">Used only when a ledger period is first created. To open or close the period now, use the ledger buttons below.</div></div>'
+    +'<div class="gp-f"><label for="pSt">Starting status for a new ledger</label><select id="pSt">'+['NEVER_OPENED','OPEN','CLOSED'].concat(p.status&&['NEVER_OPENED','OPEN','CLOSED'].indexOf(p.status)<0?[p.status]:[]).map(function(x){return '<option value="'+x+'"'+(x===p.status?' selected':'')+'>'+esc(stw(x))+'</option>';}).join('')+'</select>'
+    +'<div class="gp-hint">Used only when a ledger is added to this calendar later. To open or close the period now, use the buttons in the table.</div></div>'
     +'<label class="gp-chk"><input type="checkbox" id="pAdj"'+(p.adj==='Y'?' checked':'')+'> Adjustment period</label><div></div>'
-    +(e&&(p.ledgers||[]).length?'<div class="gp-f full"><label>Ledger periods (open / close now)</label>'+ledCell(p)+'</div>':'')
     +'<div class="gp-f full"><div class="gp-hint">Dates must fall inside fiscal year '+esc(y.name||y.year)+' ('+fd(y.start)+' &ndash; '+fd(y.end)+') and must not overlap another regular period of this calendar.</div></div></div>',
     'Save period',function(){
       if(!v('pCode')||!v('pNo')||!v('pNameEn')||!v('pStart')||!v('pEnd')){showErr('Code, number, English name, start and end dates are required.');return;}
@@ -163,7 +196,7 @@ function sync(){
     if(!ok)return;call('PER_SYNC',{x01:c.id,x02:y.year},function(d){apex.message.showPageSuccess(d.message||'Ledger periods synchronised.');load(S.calId,true);});});
 }
 var YEAR_STATUSES=['DRAFT','OPEN','CLOSED','PERMANENTLY_CLOSED'];
-var ACTS=[['OPEN','Open period','gp-btn--pri'],['SET_FUTURE','Allow future entry',''],['CLOSE','Close period',''],['REOPEN','Reopen',''],['PERMANENT','Close permanently','gp-btn--danger']];
+var ACTS={notyet:[['OPEN','Open','gp-btn--pri']],open:[['CLOSE','Close','']],closed:[['REOPEN','Reopen\u2026',''],['PERMANENT','Lock for good','gp-btn--danger']],locked:[]};
 function yearForm(){
   var c=cal(),y=S.years.find(function(x){return String(x.id)===String(S.year);});if(!c||!y)return;
   modal('Edit fiscal year '+(y.name||y.year),
@@ -183,27 +216,25 @@ function yearForm(){
 }
 function lpForm(lp){
   call('PER_LP_INFO',{x01:lp},function(d){
-    var st=d.status||'',h='<div class="gp-kv"><div><small>Status</small><b>'+pill(st)+'</b></div><div><small>Opened</small><b>'+esc(d.openedBy||'-')+'</b><small>'+esc(d.openedDt||'')+'</small></div>'
+    var st=d.status||'',h='<div class="gp-kv"><div><small>Status</small><b>'+chip(st)+'</b></div><div><small>Opened</small><b>'+esc(d.openedBy||'-')+'</b><small>'+esc(d.openedDt||'')+'</small></div>'
       +'<div><small>Closed</small><b>'+esc(d.closedBy||d.permBy||'-')+'</b><small>'+esc(d.closedDt||d.permDt||'')+'</small></div></div>';
-    if(st!=='OPEN'&&st!=='FUTURE_ENTRY'&&st!=='NEVER_OPENED'&& d.next&& d.next.status!=='OPEN')
-      h+='<div class="gp-ready ok"><b>Next period:</b> '+esc(d.next.code)+' is '+esc(lbl(d.next.status))+'. <button type="button" class="gp-btn gp-btn--sm gp-btn--pri" id="lpNext" style="margin-left:6px">Open '+esc(d.next.code)+'</button></div>';
     if(st==='OPEN'){var ok=String(d.canClose||'').toUpperCase().charAt(0)==='Y';
       h+='<div class="gp-ready '+(ok?'ok':'no')+'"><b>'+(ok?'Ready to close.':'Not ready to close.')+'</b> '+esc(d.canCloseMsg||'')+(d.blockers!=null?' · '+esc(d.blockers)+' blocker(s)':'')+'</div>';}
     if(d.checklist&& d.checklist.length)h+='<div class="gp-led" style="margin-bottom:12px">'+d.checklist.map(function(c){return '<span class="off"><i></i>Checklist: '+esc(lbl(c.status))+' · '+esc(c.n)+'</span>';}).join('')+'</div>';
-    h+='<div class="gp-f"><label for="lpReason">Reason / notes</label><textarea id="lpReason" maxlength="4000" placeholder="Required to reopen or permanently close"></textarea></div>';
-    h+='<div class="gp-acts">'+ACTS.map(function(a){var same=(a[0]==='OPEN'&&st==='OPEN')||(a[0]==='SET_FUTURE'&&st==='FUTURE_ENTRY')||(a[0]==='PERMANENT'&& st.indexOf('PERMANENT')>=0);
-      return '<button type="button" class="gp-btn '+a[2]+'" data-act="'+a[0]+'"'+(same?' disabled':'')+'>'+a[1]+'</button>';}).join('')+'</div>';
-    if(d.history&& d.history.length)h+='<div class="gp-hist"><h4>History</h4>'+d.history.map(function(x){return '<div><span><b>'+esc(lbl(x.action))+'</b> '+esc(lbl(x.from||'-'))+' &rarr; '+esc(lbl(x.to))+(x.reason?' · '+esc(x.reason):'')+'</span><small>'+esc(x.by)+' · '+esc(x.at)+'</small></div>';}).join('')+'</div>';
-    modal(d.ledger+' · '+d.period,h,null,null);
-    $('#gpMc').off('click.lpn').on('click.lpn','#lpNext',function(){var n=d.next;apex.message.confirm('Open period '+n.code+' for '+d.ledger+'?',function(yes){if(!yes)return;
-      call('PER_LP_ACTION',{x01:n.lp,x02:'OPEN',x03:'Opened after closing '+d.period},function(x){close();apex.message.showPageSuccess(d.ledger+' '+n.code+' is now '+lbl(x.status)+'.');load(S.calId,true);});});});
+    var acts=ACTS[stc(st)]||[];
+    if(acts.length){if(stc(st)==='closed')h+='<div class="gp-f"><label for="lpReason">Reason *</label><textarea id="lpReason" maxlength="4000" placeholder="Needed to reopen or lock for good"></textarea></div>';
+      h+='<div class="gp-acts">'+acts.map(function(a){return '<button type="button" class="gp-btn '+a[2]+'" data-act="'+a[0]+'">'+a[1]+'</button>';}).join('')+'</div>';
+      if(stc(st)==='closed')h+='<div class="gp-hint">Lock for good after the year-end audit: a locked period can never be reopened.</div>';}
+    if(d.history&& d.history.length)h+='<div class="gp-hist"><h4>History</h4>'+d.history.map(function(x){return '<div><span><b>'+esc(lbl(x.action))+'</b> '+esc(x.from?stw(x.from):'-')+' &rarr; '+esc(stw(x.to))+(x.reason?' · '+esc(x.reason):'')+'</span><small>'+esc(x.by)+' · '+esc(x.at)+'</small></div>';}).join('')+'</div>';
+    var fx=findLp(lp);modal((fx?pname(fx.p):d.period)+(many()?' \u00b7 '+d.ledger:''),h,null,null);
     $('#gpMc').off('click.lp').on('click.lp','[data-act]',function(){
-      var act=$(this).data('act'),r=$.trim($('#lpReason').val()),lb=$(this).text();
-      if((act==='REOPEN'||act==='PERMANENT')&&!r){showErr('Please enter a reason.');return;}
-      apex.message.confirm(lb+': '+d.ledger+' '+d.period+'?'+(act==='PERMANENT'?' This cannot be undone.':''),function(yes){
-        if(!yes)return;call('PER_LP_ACTION',{x01:lp,x02:act,x03:r},function(x){close();apex.message.showPageSuccess(d.ledger+' '+d.period+' is now '+lbl(x.status)+'.');load(S.calId,true);
-          if(act==='CLOSE'&& x.next&& x.next.status!=='OPEN')setTimeout(function(){apex.message.confirm(d.period+' is closed. Open the next period '+x.next.code+' ('+lbl(x.next.status)+') for '+d.ledger+' now?',function(y2){if(!y2)return;
-            call('PER_LP_ACTION',{x01:x.next.lp,x02:'OPEN',x03:'Opened after closing '+d.period},function(z){apex.message.showPageSuccess(d.ledger+' '+x.next.code+' is now '+lbl(z.status)+'.');load(S.calId,true);});});},400);});});
+      var act=$(this).data('act');
+      if(act==='OPEN'){close();confirmOpen(lp);return;}
+      if(act==='CLOSE'){close();confirmClose(lp);return;}
+      var r=$.trim($('#lpReason').val());if(!r){showErr('Please enter the reason.');return;}
+      if(act==='REOPEN'){$(this).prop('disabled',true);call('PER_LP_ACTION',{x01:lp,x02:'REOPEN',x03:r},function(){close();apex.message.showPageSuccess('The period is open again.');load(S.calId,true);});return;}
+      if(act==='PERMANENT'){$('#gpMc').find('.gp-acts').html('<div class="gp-ready no" style="margin:0"><b>Lock for good?</b> It can never be reopened. <button type="button" class="gp-btn gp-btn--sm gp-btn--danger" id="lpLockYes" style="margin-left:6px">Yes, lock it</button></div>');
+        $('#lpLockYes').on('click',function(){$(this).prop('disabled',true);call('PER_LP_ACTION',{x01:lp,x02:'PERMANENT',x03:r},function(){close();apex.message.showPageSuccess('The period is locked.');load(S.calId,true);});});}
     });
   });
 }
@@ -213,19 +244,17 @@ $(function(){
   $('#gpCalEdit').on('click',function(){var c=cal();if(c)calForm(c);});
   $('#gpGen').on('click',genForm);
   $('#gpYears').on('click','.gp-yr',function(){S.year=$(this).data('y');render();});
-  $('#gpCalInfo').on('click','[data-lp]',function(){lpForm($(this).data('lp'));});
+  $('#gpCalInfo').on('click','[data-open]',function(){confirmOpen($(this).data('open'));});
   $('#gpPanel').on('click','#gpAdd',function(){periodForm(null);}).on('click','#gpYearEdit',yearForm).on('click','#gpSync',sync)
     .on('click','[data-lp]',function(){lpForm($(this).data('lp'));})
-    .on('click','[data-open]',function(){quickOpen($(this).data('open'),$(this).data('code'),$(this).data('led'));})
-    .on('click','[data-close]',function(){lpForm($(this).data('close'));})
+    .on('click','[data-open]',function(){confirmOpen($(this).data('open'));})
+    .on('click','[data-close]',function(){confirmClose($(this).data('close'));})
+    .on('click','[data-reopen]',function(){confirmReopen($(this).data('reopen'));})
     .on('click','[data-edit]',function(){var id=$(this).data('edit');periodForm(S.periods.find(function(p){return String(p.id)===String(id);}));});
   $('#gpMx,#gpMcancel').on('click',close);
   $('#gpMb').on('click',function(e){if(e.target===this)close();});
   $(document).on('keydown',function(e){if(e.key==='Escape'&&$('#gpMb').hasClass('open'))close();});
   $('#gpMok').on('click',function(){if(S.onOk)S.onOk();});
-  $('#gpMc').on('click','[data-open]',function(){quickOpen($(this).data('open'),$(this).data('code'),$(this).data('led'));})
-    .on('click','[data-close]',function(){var id=$(this).data('close');close();lpForm(id);})
-    .on('click','.gp-lrow [data-lp]',function(){var id=$(this).data('lp');close();lpForm(id);});
   load(null,false);
 });
 })(apex.jQuery);

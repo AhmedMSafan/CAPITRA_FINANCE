@@ -53,6 +53,8 @@ public static class ModuleSettingCatalog
         public const string LndCfMinAge = "LND.CF_MIN_AGE";
         public const string LndCfMaxAgeAtEnd = "LND.CF_MAX_AGE_AT_END";
         public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
+
+        public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
     }
 
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
@@ -61,10 +63,15 @@ public static class ModuleSettingCatalog
         new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
+        new("GL", "General ledger", "How accounting periods open.", "fa-book"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
     [
+        new("GL", Codes.GlAutoOpenPeriod, "Accounting periods", "The current month opens by itself",
+            "Yes: a month not opened yet opens by itself with the first payment, receipt or journal dated in it while it is the current month. Closing stays manual. No: someone must open each month on the Accounting periods page.",
+            ModuleSettingType.YesNo, "true"),
+
         new("CRM", Codes.CrmComplianceMakerChecker, "Compliance", "Compliance profile needs a maker and a checker",
             "Yes: a second user must verify every change to a customer's KYC, AML, sanctions and risk grade. No: the user who made the change can verify it.",
             ModuleSettingType.YesNo, "true"),
