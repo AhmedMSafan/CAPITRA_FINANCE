@@ -5,8 +5,6 @@ using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Gl.Setup;
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Gl;
 using Capitra.Domain.Modules.Trs;
@@ -31,7 +29,8 @@ public sealed record TrsBankCurrentAccountDto(long AccountId, string AccountNo, 
     string? GlCode, string? GlName, decimal Balance, string? PurposeEn, DateOnly? OpeningDate, bool IsActive);
 
 public sealed record TrsBankTrancheRowDto(long TrancheId, string TrancheName, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
-    decimal Amount, decimal Repaid, decimal Outstanding, long? AccountId, string? AccountName, string? GlTranSetId, bool IsUsed);
+    decimal Amount, decimal Repaid, decimal Outstanding, long? AccountId, string? AccountName, string? GlTranSetId, bool IsUsed,
+    decimal InterestAccrued);
 
 /// <summary>Activate a tranche: the day the bank paid it and our current account it was paid into.</summary>
 public sealed record TrsActivateTrancheDto(DateOnly ReceivedDate, long AccountId);
@@ -135,6 +134,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                            join sl in db.Set<TrsFacilitySublimit>() on m.SublimitId equals sl.SublimitId
                            where trancheIds.Contains(sl.TrancheId) && (m.OutstandingChange != 0 || m.ReservedChange != 0)
                            select sl.TrancheId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        // each tranche's interest accrued by the night batch (11 Dec 2026)
+        var interest = await db.Set<TrsTrancheAccrual>().AsNoTracking().Where(x => trancheIds.Contains(x.TrancheId)).GroupBy(x => x.TrancheId)
+            .Select(g => new { g.Key, Total = g.Sum(x => x.InterestAmount) }).ToDictionaryAsync(x => x.Key, x => x.Total, cancellationToken);
         var codes = new[] { b.PrincipalGlCode, b.InterestPayableGlCode, b.InterestExpenseGlCode }.Concat(accounts.Select(x => x.ErpAccountCode))
             .OfType<string>().ToHashSet();
         var names = (await db.Set<GlAccount>().AsNoTracking().Where(x => codes.Contains(x.AccountCode)).OrderBy(x => x.AccountId)
@@ -167,7 +169,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                         // the account it is paid into: its GL name and its number, since several accounts can share one GL (Ahmed, 11 Dec 2026)
                         into is null ? null : (into.ErpAccountCode is { } ec && names.TryGetValue(ec, out var n) ? n + " · No. " : "No. ") + into.AccountNo,
                         t.GlTranSetId,
-                        used.Contains(t.TrancheId));
+                        used.Contains(t.TrancheId), interest.GetValueOrDefault(t.TrancheId));
                 }).ToList();
                 var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);
                 var receivedTotal = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "ACTIVE").Sum(t => t.TrancheAmount);
@@ -269,49 +271,14 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
          select m.MovementId).AnyAsync(cancellationToken);
 
     /// <summary>Posts one tranche entry (Dr one GL / Cr the other, the tranche's amount) under the next CAP-TRS set, source TREASURY.</summary>
-    private async Task<string> PostTrancheAsync(TrsFacilityTranche t, TrsCreditFacility f, string drGl, string crGl, DateOnly date, string title,
+    private Task<string> PostTrancheAsync(TrsFacilityTranche t, TrsCreditFacility f, string drGl, string crGl, DateOnly date, string title,
         string description, string verb, CancellationToken cancellationToken)
     {
         var docNo = $"{f.FacilityRef} / {t.TrancheName}";
-        try
-        {
-            var ts = await tranSetIds.NextAsync("TRS", date, cancellationToken);
-            var line = (string code, decimal dr, decimal cr) => new JsonObject
-            {
-                ["company"] = "01", ["branch"] = "HQ", ["cost_center"] = "3100", ["account"] = code, ["business_line"] = "TREASURY",
-                ["future1"] = "000", ["future2"] = "000", ["dr"] = dr, ["cr"] = cr, ["description"] = description, ["reference_no"] = ts,
-            };
-            var day = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var payload = new JsonObject
-            {
-                ["tran_set_id"] = ts, ["source"] = "TREASURY", ["category"] = "TRS_TRANCHE", ["accounting_date"] = day, ["currency"] = f.CurrencyCode,
-                ["batch_name"] = title + " - " + docNo, ["description"] = description,
-                ["journals"] = new JsonArray(new JsonObject
-                {
-                    ["name"] = docNo + " - " + title, ["description"] = description, ["reference_no"] = ts,
-                    ["source_document_type"] = "TRS_TRANCHE", ["source_document_id"] = t.TrancheId.ToString(CultureInfo.InvariantCulture),
-                    ["source_document_no"] = docNo, ["source_transaction_date"] = day,
-                    ["lines"] = new JsonArray(line(drGl, t.TrancheAmount, 0), line(crGl, 0, t.TrancheAmount)),
-                }),
-            };
-            var res = JsonElement.Parse(await gl.PostTranSetAsync(payload.ToJsonString(), cancellationToken));
-            if (Str(res, "status") != "OK")
-                throw new BusinessRuleException($"GL refused the entry, nothing was {verb}: " + GlPostingApi.CleanMessage(Str(res, "message") + " " + FirstError(res)));
-            return ts;
-        }
-        catch (ApexProcessException ex)
-        {
-            throw new BusinessRuleException($"GL posting failed, nothing was {verb}: " + GlPostingApi.CleanMessage(ex.Message));
-        }
+        return TrsGl.PostAsync(tranSetIds, gl, "TRS_TRANCHE", date, f.CurrencyCode, title + " - " + docNo, description,
+            [new TrsGlJournal(docNo + " - " + title, description, "TRS_TRANCHE", t.TrancheId.ToString(CultureInfo.InvariantCulture), docNo,
+                [new TrsGlLine(drGl, t.TrancheAmount, 0, description), new TrsGlLine(crGl, 0, t.TrancheAmount, description)])], verb, cancellationToken);
     }
-
-    private static string? Str(JsonElement r, string name) =>
-        r.ValueKind == JsonValueKind.Object && r.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null
-            ? v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText()
-            : null;
-
-    private static string? FirstError(JsonElement r) =>
-        r.TryGetProperty("errors", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() > 0 ? Str(a[0], "message") : null;
 
     // ---------------------------------------------------------------- current account history
 

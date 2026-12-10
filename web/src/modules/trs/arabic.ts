@@ -138,5 +138,9 @@ export const TRS_AR: Record<string, string> = {
   'Our account decreases': 'يقل رصيد حسابنا',
   'Tranche reversed and posted.': 'تم عكس الشريحة وترحيل القيد.',
   "This tranche's money is already used; it cannot be reversed.": 'تم استخدام أموال هذه الشريحة؛ لا يمكن عكسها.',
+  'Interest accrued': 'الفوائد المستحقة',
+  'Total so far': 'الإجمالي حتى الآن',
+  'Transaction set': 'مجموعة القيد',
+  'No interest accrued yet. The night batch accrues it every day.': 'لا توجد فوائد مستحقة بعد. تُحتسب يومياً في دورة نهاية اليوم.',
   'Maintain rate indexes and the rate of each period.': 'إدارة مؤشرات الأسعار وسعر كل فترة.'
 }
