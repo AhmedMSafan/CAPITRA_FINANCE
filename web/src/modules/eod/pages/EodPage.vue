@@ -7,7 +7,6 @@
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-moon-o"></span></span>
         <div>
           <h1>{{ tr('End of Day') }}</h1>
-          <p>{{ tr('The night batch of every application: each business day, in order, every job switched on runs and its result is kept.') }}</p>
         </div>
       </div>
       <div class="fx-actions">
@@ -19,31 +18,15 @@
       </div>
     </div>
 
-    <section v-if="page" class="scr-band" :aria-label="tr('End of Day')">
-      <div class="scr-band-head">
-        <span class="scr-band-pulse" :class="{ 'eod-pulse-bad': page.isNextDayOpen }" aria-hidden="true"></span>
-        <b>{{ tr(page.isNextDayOpen ? 'A day is open: a job failed' : page.nextDate ? 'Ready to run' : 'Done up to today') }}</b>
-      </div>
-      <div class="scr-band-stats">
-        <div class="scr-stat">
-          <span class="scr-stat-ic" aria-hidden="true"><span class="fa fa-calendar"></span></span>
-          <span class="scr-stat-copy"><em>{{ tr('Today') }}</em><b class="eod-band-text">{{ formatDate(page.today) }}</b></span>
-        </div>
-        <div class="scr-stat">
-          <span class="scr-stat-ic" aria-hidden="true"><span class="fa fa-check"></span></span>
-          <span class="scr-stat-copy"><em>{{ tr('Last day done') }}</em><b class="eod-band-text">{{ page.lastDoneDate ? formatDate(page.lastDoneDate) : tr('None yet') }}</b></span>
-        </div>
-        <div class="scr-stat">
-          <span class="scr-stat-ic" :class="{ 'scr-stat-ic--orange': page.isNextDayOpen }" aria-hidden="true"><span class="fa fa-step-forward"></span></span>
-          <span class="scr-stat-copy"><em>{{ tr('Next day to run') }}</em><b class="eod-band-text">{{ page.nextDate ? formatDate(page.nextDate) : '-' }}</b>
-            <small v-if="page.isNextDayOpen">{{ tr('Open: only the jobs not done will run') }}</small></span>
-        </div>
-        <RouterLink :to="{ name: 'eod-jobs' }" class="scr-stat">
-          <span class="scr-stat-ic" aria-hidden="true"><span class="fa fa-tasks"></span></span>
-          <span class="scr-stat-copy"><em>{{ tr('Jobs switched on') }}</em><b class="eod-band-text">{{ enabledJobs }} / {{ page.jobs.length }}</b></span>
-        </RouterLink>
-      </div>
-    </section>
+    <!-- one status line (Ahmed, 11 Dec 2026): replaces the tall status card -->
+    <div v-if="page" class="eod-strip" :class="page.isNextDayOpen ? 'bad' : page.nextDate ? 'ready' : 'ok'" role="status">
+      <span class="eod-strip-st"><span class="eod-strip-dot" aria-hidden="true"></span>{{ tr(page.isNextDayOpen ? 'A day is open: a job failed' : page.nextDate ? 'Ready to run' : 'Done up to today') }}</span>
+      <span>{{ tr('Today') }} <b>{{ formatDate(page.today) }}</b></span>
+      <span>{{ tr('Last day done') }} <b>{{ page.lastDoneDate ? formatDate(page.lastDoneDate) : tr('None yet') }}</b></span>
+      <span>{{ tr('Next day to run') }} <b>{{ page.nextDate ? formatDate(page.nextDate) : '—' }}</b>
+        <small v-if="page.isNextDayOpen"> · {{ tr('Open: only the jobs not done will run') }}</small></span>
+      <RouterLink :to="{ name: 'eod-jobs' }">{{ tr('Jobs switched on') }} <b>{{ enabledJobs }} / {{ page.jobs.length }}</b></RouterLink>
+    </div>
 
     <div v-if="openDay && failedJobs.length" class="fx-card fx-card-pad eod-alert" role="alert">
       <span class="fa fa-exclamation-triangle" aria-hidden="true"></span>
@@ -214,3 +197,15 @@ async function load() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.eod-strip { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; background: #fff; border: 1px solid var(--fin-line); border-inline-start: 5px solid #146b43;
+  border-radius: 10px; padding: 10px 16px; margin-bottom: 12px; color: #2b3d4f; }
+.eod-strip b { color: #10223a; }
+.eod-strip a { color: #2b3d4f; text-decoration: none; }
+.eod-strip a:hover { text-decoration: underline; }
+.eod-strip-st { display: inline-flex; align-items: center; gap: 7px; font-weight: 800; color: #146b43; }
+.eod-strip-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.eod-strip.ready { border-inline-start-color: #1d5bbf; } .eod-strip.ready .eod-strip-st { color: #1d5bbf; }
+.eod-strip.bad { border-inline-start-color: #b4231a; } .eod-strip.bad .eod-strip-st { color: #b4231a; }
+</style>
