@@ -95,6 +95,7 @@ const sections: SetupSection[] = [
     items: [
       { title: 'GL Account Setup', description: 'Maintain chart of accounts and account mappings.', icon: 'pi pi-book', route: '/gl/chart-of-accounts', perm: 'GL.SETUP.VIEW' },
       { title: 'Accounting Periods', description: 'Define and manage accounting periods.', icon: 'pi pi-calendar', route: '/gl/accounting-periods', perm: 'GL.SETUP.VIEW' },
+      { title: 'Journal sources', description: 'Where each GL entry comes from, and whether it posts at once or waits for approval.', icon: 'pi pi-sitemap', route: '/gl/journal-sources', perm: 'GL.SETUP.VIEW' },
       { title: 'Posting Configuration', description: 'Maintain posting rules and accounting settings.', icon: 'pi pi-cog', route: '/gl/rule-sets', perm: 'GL.SETUP.VIEW' }
     ]
   },
