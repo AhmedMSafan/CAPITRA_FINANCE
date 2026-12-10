@@ -378,7 +378,7 @@ async function reverse() {
   busy.value = false
   if (ok) await afterFacilitySaved()
 }
-const trancheStatus = (c: string) => (c === 'ACTIVE' ? tr('Received') : c === 'DRAFT' ? tr('Requested') : tr(label(c)))
+const trancheStatus = (c: string) => (c === 'ACTIVE' ? tr('Active') : c === 'DRAFT' ? tr('Requested') : tr(label(c)))
 
 // ------------------------------------------------------------------ a current account's history
 
