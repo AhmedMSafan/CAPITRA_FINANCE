@@ -29,7 +29,14 @@ public sealed record TrsBankTrancheRowDto(long TrancheId, string TrancheName, st
     decimal Amount, decimal Repaid, decimal Outstanding);
 
 public sealed record TrsBankFacilityRowDto(long FacilityId, string FacilityRef, string FacilityStatus, decimal ApprovedLimit, decimal Free,
-    DateOnly MaturityDate, bool IsBankRateUsed, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches);
+    DateOnly MaturityDate, bool IsBankRateUsed, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches,
+    string FacilityTypeCode, DateOnly StartDate, decimal Received, decimal Requested);
+
+/// <summary>One posted GL line on a current account's GL account: + money in, - money out.</summary>
+public sealed record TrsAccountMoveDto(DateOnly Date, string JournalNo, string? Description, decimal Amount);
+
+/// <summary>A current account's history (Ahmed, 10 Dec 2026): the opening balance, then its posted GL lines, oldest first.</summary>
+public sealed record TrsAccountHistoryDto(string? GlCode, string? GlName, decimal Opening, IReadOnlyList<TrsAccountMoveDto> Moves);
 
 public sealed record TrsBankDetailDto(
     long BankId, string BankCode, string BankNameEn, string BankNameAr, string? CbeCode, string? SwiftBic, string? FraRegistrationNo,
@@ -145,15 +152,17 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                         received ? t.TrancheAmount : 0);
                 }).ToList();
                 var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);
+                var receivedTotal = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "ACTIVE").Sum(t => t.TrancheAmount);
                 var rate = f.IsBankRateUsed
-                    ? $"Bank default: {bankRate.Text}"
+                    ? $"Bank default rate ({bankRate.Text})"
                     : RateText(f.InterestRateType, f.RateIndexId, f.MarginPct, f.AllInRatePct, indexes, f.BaseRateCode).Text;
                 return new TrsBankFacilityRowDto(f.FacilityId, f.FacilityRef, f.FacilityStatus, f.ApprovedLimit, Math.Max(0, f.ApprovedLimit - requested),
-                    f.MaturityDate, f.IsBankRateUsed, rate, rows.Sum(x => x.Outstanding), rows);
+                    f.MaturityDate, f.IsBankRateUsed, rate, rows.Sum(x => x.Outstanding), rows, f.FacilityTypeCode, f.StartDate, receivedTotal,
+                    tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "DRAFT").Sum(t => t.TrancheAmount));
             })]);
     }
 
-    /// <summary>"CBE corridor + 2.50% (23.75% today)" or "Fixed 18.00%"; a facility from before rate indexes shows its old base rate text.</summary>
+    /// <summary>"CBE corridor + 2.50% = 23.75% today" or "Fixed 18.00%"; a facility from before rate indexes shows its old base rate text.</summary>
     internal static (string Text, decimal? TodayPct) RateText(string rateType, long? indexId, decimal? marginPct, decimal? fixedPct,
         IReadOnlyDictionary<long, TrsRateIndexOptionDto> indexes, string? legacyBase = null)
     {
@@ -164,9 +173,34 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         var marginText = $"{sign} {Math.Abs(margin):0.00##}%";
         if (indexId is long id && indexes.TryGetValue(id, out var ix))
             return ix.TodayPct is decimal today
-                ? ($"{ix.Name} {marginText} ({today + margin:0.00##}% today)", today + margin)
+                ? ($"{ix.Name} {marginText} = {today + margin:0.00##}% today", today + margin)
                 : ($"{ix.Name} {marginText} (no base rate for today)", null);
         return legacyBase is not null ? ($"{legacyBase} {marginText}", null) : ("Rate not set", null);
+    }
+
+    // ---------------------------------------------------------------- current account history
+
+    /// <summary>The posted GL lines of a current account's GL account on the primary ledger, oldest first: the last 500, with the balance before them.</summary>
+    public async Task<TrsAccountHistoryDto> AccountHistoryAsync(long bankId, long accountId, CancellationToken cancellationToken)
+    {
+        var account = await db.Set<TrsBankAccount>().AsNoTracking().SingleOrDefaultAsync(a => a.AccountId == accountId && a.BankId == bankId, cancellationToken)
+            ?? throw new NotFoundException($"Account {accountId} was not found.");
+        var code = account.ErpAccountCode;
+        if (code is null) return new TrsAccountHistoryDto(null, null, 0, []);
+        var name = await db.Set<GlAccount>().AsNoTracking().Where(x => x.AccountCode == code).OrderBy(x => x.AccountId)
+            .Select(x => x.AccountNameEn).FirstOrDefaultAsync(cancellationToken);
+        var lines = from l in db.Set<GlJournalLine>().AsNoTracking()
+                    join h in db.Set<GlJournalHeader>() on l.JournalHeaderId equals h.JournalHeaderId
+                    join led in db.Set<GlLedger>() on l.LedgerId equals led.LedgerId
+                    join c in db.Set<GlAccountCombination>() on l.AccountCombinationId equals c.AccountCombinationId
+                    join a in db.Set<GlAccount>() on c.AccountId equals a.AccountId
+                    where h.PostingStatus == "POSTED" && l.IsActive && led.IsPrimaryLedger && a.AccountCode == code
+                    select new { h.AccountingDate, h.JournalNo, Description = l.LineDescription ?? h.Description, l.JournalLineId, Amount = l.AccountedDr - l.AccountedCr };
+        var last = (await lines.OrderByDescending(x => x.AccountingDate).ThenByDescending(x => x.JournalLineId).Take(500).ToListAsync(cancellationToken))
+            .OrderBy(x => x.AccountingDate).ThenBy(x => x.JournalLineId).ToList();
+        var total = await lines.SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0;
+        var opening = total - last.Sum(x => x.Amount);
+        return new TrsAccountHistoryDto(code, name, opening, [.. last.Select(x => new TrsAccountMoveDto(x.AccountingDate, x.JournalNo, x.Description, x.Amount))]);
     }
 
     // ---------------------------------------------------------------- GL balances

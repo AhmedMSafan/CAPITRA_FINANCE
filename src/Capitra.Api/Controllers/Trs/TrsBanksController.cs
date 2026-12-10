@@ -35,6 +35,11 @@ public sealed class TrsBanksController(TrsBanksService service) : ControllerBase
     public Task<IReadOnlyList<string>> CreateGlAccounts(long bankId, TrsCreateBankGlDto dto, CancellationToken cancellationToken) =>
         service.CreateGlAccountsAsync(bankId, dto, cancellationToken);
 
+    [HttpGet("{bankId:long}/accounts/{accountId:long}/history")]
+    [HasPermission(Permissions.Trs.View)]
+    public Task<TrsAccountHistoryDto> AccountHistory(long bankId, long accountId, CancellationToken cancellationToken) =>
+        service.AccountHistoryAsync(bankId, accountId, cancellationToken);
+
     [HttpPost("{bankId:long}/accounts")]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<long> AddAccount(long bankId, TrsBankAccountFormDto dto, CancellationToken cancellationToken) =>
