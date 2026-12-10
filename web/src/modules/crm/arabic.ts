@@ -408,5 +408,6 @@ export const CRM_AR: Record<string, string> = {
   'Transactions': 'المعاملات',
   'Balance before': 'الرصيد قبل',
   'No transactions yet.': 'لا توجد معاملات بعد.',
-  'Available before': 'المتاح قبل'
+  'Available before': 'المتاح قبل',
+  'Already used when set up in CAPITRA': 'مستخدم بالفعل عند الإدخال في كابيترا'
 }

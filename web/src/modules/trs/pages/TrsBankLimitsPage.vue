@@ -383,14 +383,19 @@ async function deactivate() {
 }
 // the transactions that change what is drawn on the line, as the available balance before and after (limit minus drawn): a drawdown
 // takes from it, a repayment gives back (Ahmed, 10 Dec 2026). Worked out oldest first, shown newest first.
-const MOVE_WORDS: Record<string, string> = { OPENING: 'Opening balance', DRAWDOWN: 'Drawdown', REPAYMENT: 'Repayment' }
+const MOVE_WORDS: Record<string, string> = { OPENING: 'Already used when set up in CAPITRA', DRAWDOWN: 'Drawdown', REPAYMENT: 'Repayment' }
 const moveRows = computed(() => {
-  let bal = sel.value?.approved ?? 0
-  const rows = [...moves.value].reverse().filter((m) => m.outstandingChange !== 0).map((m) => {
+  const limit = sel.value?.approved ?? 0
+  // the first line is the limit itself: from zero to the full limit
+  const first = moves.value.length ? moves.value[moves.value.length - 1]! : null
+  const rows: (TrsSublimitMovement & { what: string; before: number; amount: number; after: number })[] = first
+    ? [{ ...first, movementId: -1, loanId: null, reference: null, what: 'Opening balance', before: 0, amount: limit, after: limit }] : []
+  let bal = limit
+  for (const m of [...moves.value].reverse().filter((x) => x.outstandingChange !== 0)) {
     const before = bal
     bal -= m.outstandingChange
-    return { ...m, what: MOVE_WORDS[m.movementTypeCode] ?? label(m.movementTypeCode), before, amount: -m.outstandingChange, after: bal }
-  })
+    rows.push({ ...m, what: MOVE_WORDS[m.movementTypeCode] ?? label(m.movementTypeCode), before, amount: -m.outstandingChange, after: bal })
+  }
   return rows.reverse()
 })
 const moveIds = computed(() => {
