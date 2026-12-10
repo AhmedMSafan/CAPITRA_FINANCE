@@ -74,17 +74,24 @@
           {{ tr(t.label) }}<small v-if="t.count !== null" class="trs-count">{{ t.count }}</small></button>
       </div>
 
-      <div v-if="tab === 'moves'">
+      <!-- the line's transactions, simply (Ahmed, 10 Dec 2026): balance before, amount, balance after; holds for unpaid payments are not listed -->
+      <div v-if="tab === 'moves'" class="fx-table-wrap">
         <div v-if="movesLoading" class="trs-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
-        <div v-for="m in moves" :key="m.movementId" class="trs-move">
-          <div><b>{{ tr(label(m.movementTypeCode)) }}</b>
-            <small class="trs-muted">{{ formatDate(m.movementDate) }}<template v-if="m.reference"> · <RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference }}</template></template></small></div>
-          <div class="trs-move-amt">
-            <span v-if="m.outstandingChange">{{ m.outstandingChange > 0 ? '+' : '' }}{{ formatAmount(m.outstandingChange) }} <small>{{ tr('used') }}</small></span>
-            <span v-if="m.reservedChange" class="trs-muted">{{ m.reservedChange > 0 ? '+' : '' }}{{ formatAmount(m.reservedChange) }} <small>{{ tr('reserved') }}</small></span>
-          </div>
-        </div>
-        <div v-if="!movesLoading && !moves.length" class="trs-muted">{{ tr('No movements yet.') }}</div>
+        <table v-else-if="moveRows.length" class="fx-table trs-mtable">
+          <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Transaction') }}</th><th>{{ tr('Finance') }}</th>
+            <th class="fx-r">{{ tr('Available before') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Available after') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="m in moveRows" :key="m.movementId">
+              <td class="trs-nw">{{ formatDate(m.movementDate) }}</td>
+              <td><b>{{ tr(m.what) }}</b></td>
+              <td><RouterLink v-if="m.loanId" :to="{ name: 'lnd-loan', params: { loanId: m.loanId } }">{{ m.reference }}</RouterLink><template v-else>{{ m.reference ?? '—' }}</template></td>
+              <td class="fx-r trs-nw">{{ formatAmount(m.before) }}</td>
+              <td class="fx-r trs-nw"><b>{{ m.amount > 0 ? '+' : '' }}{{ formatAmount(m.amount) }}</b></td>
+              <td class="fx-r trs-nw"><b>{{ formatAmount(m.after) }}</b></td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="trs-muted">{{ tr('No transactions yet.') }}</div>
       </div>
 
       <div v-else-if="tab === 'details'">
@@ -374,6 +381,24 @@ async function deactivate() {
   })
   busy.value = false
 }
+// the transactions that change what is drawn on the line, as the available balance before and after (limit minus drawn): a drawdown
+// takes from it, a repayment gives back (Ahmed, 10 Dec 2026). Shown oldest first, like a statement.
+const MOVE_WORDS: Record<string, string> = { OPENING: 'Already used when set up in CAPITRA', DRAWDOWN: 'Drawdown', REPAYMENT: 'Repayment' }
+const moveRows = computed(() => {
+  const limit = sel.value?.approved ?? 0
+  // the first line is the limit itself: from zero to the full limit
+  const first = moves.value.length ? moves.value[moves.value.length - 1]! : null
+  const rows: (TrsSublimitMovement & { what: string; before: number; amount: number; after: number })[] = first
+    ? [{ ...first, movementId: -1, loanId: null, reference: null, what: 'Opening balance', before: 0, amount: limit, after: limit }] : []
+  let bal = limit
+  for (const m of [...moves.value].reverse().filter((x) => x.outstandingChange !== 0)) {
+    const before = bal
+    bal -= m.outstandingChange
+    rows.push({ ...m, what: MOVE_WORDS[m.movementTypeCode] ?? label(m.movementTypeCode), before, amount: -m.outstandingChange, after: bal })
+  }
+  // oldest first, like a statement: the opening balance is the first line
+  return rows
+})
 const moveIds = computed(() => {
   const x = sel.value
   if (!x) return []
@@ -383,7 +408,7 @@ const moveIds = computed(() => {
 })
 watch(() => moveIds.value.join(','), () => { void loadMoves(moveIds.value) }, { immediate: true })
 const drawerTabs = computed(() => [
-  { key: 'moves' as const, label: 'Movements', count: moves.value.length },
+  { key: 'moves' as const, label: 'Transactions', count: moveRows.value.length },
   { key: 'details' as const, label: 'Details', count: null },
   { key: 'rules' as const, label: 'Bank rules', count: sel.value?.rules.length ?? 0 }
 ])
@@ -443,6 +468,10 @@ const drawerTabs = computed(() => [
 .trs-facts dt { font-size: var(--fs-xs); font-weight: 700; color: var(--fin-muted); }
 .trs-facts dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
 .trs-moves { margin-top: 14px; }
+.trs-mtable td { vertical-align: top; }
+.trs-mnote { display: block; color: #34495a; font-size: 12.5px; }
+.trs-nw { white-space: nowrap; }
+.trs-mhelp { margin: 10px 0 0; color: #34495a; font-size: 13px; }
 .trs-move { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--fin-line); font-size: 13px; }
 .trs-move > div:first-child { display: flex; flex-direction: column; gap: 2px; }
 .trs-move-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; font-weight: 600; }
