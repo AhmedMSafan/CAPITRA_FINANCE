@@ -57,6 +57,9 @@ public static class ModuleSettingCatalog
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
 
         public const string EodHolidayInterest = "EOD.HOLIDAY_INTEREST";
+
+        public const string ColBankTransferApproval = "COL.BANK_TRANSFER_APPROVAL";
+        public const string ColProofOfPayment = "COL.PROOF_OF_PAYMENT";
     }
 
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
@@ -65,12 +68,19 @@ public static class ModuleSettingCatalog
         new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
+        new("COL", "Collection", "Bank transfer approval and proof of payment.", "fa-money"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
         new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
     [
+        new("COL", Codes.ColBankTransferApproval, "Bank transfers", "Bank transfer needs a second user's approval",
+            "Yes: Save sends the transfer to the approver's Inbox; Approve posts the GL and updates the account. No: Save posts at once.",
+            ModuleSettingType.YesNo, "true"),
+        new("COL", Codes.ColProofOfPayment, "Bank transfers", "Proof of payment is required",
+            "Yes: a transfer cannot be saved without the deposit slip or bank advice.",
+            ModuleSettingType.YesNo, "true"),
         new("EOD", Codes.EodHolidayInterest, "Weekends and holidays", "Interest of weekends and holidays",
             "The business day that accrues the interest and fees of the days the business is closed. Days of the next month are always accrued in that month.",
             ModuleSettingType.Choice, "BEFORE",

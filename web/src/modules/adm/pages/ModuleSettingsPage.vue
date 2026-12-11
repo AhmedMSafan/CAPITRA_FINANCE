@@ -1,28 +1,27 @@
 <template>
-  <!-- Administration > Module Settings (Ahmed, 7 Nov 2026): the rules each module used to have fixed in code, one tab per module.
-       A change is a request; it takes effect only when another user approves it. The History tab keeps every request and decision. -->
+  <!-- Administration > {module} > {module} Settings (Ahmed, 7 Nov 2026; one module per page since 11 Dec 2026): the rules the module used
+       to have fixed in code. A change is a request; it takes effect only when another user approves it. History keeps every request and
+       decision of this module. -->
   <div class="fx fc">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
-          <b>{{ tr('Module Settings') }}</b>
+          <RouterLink :to="hubLink">{{ tr(hubTitle) }}</RouterLink><span aria-hidden="true">›</span>
+          <b>{{ tr(pageTitle) }}</b>
         </nav>
-        <h1>{{ tr('Module Settings') }}</h1>
+        <h1>{{ tr(pageTitle) }}<small v-if="tab === 'history'" class="ms-sub"> · {{ tr('History') }}</small></h1>
       </div>
       <div class="fx-actions">
         <button type="button" class="fx-btn" @click="openManual"><span class="fa fa-question-circle" aria-hidden="true"></span>{{ tr('Help') }}</button>
-        <RouterLink :to="{ name: 'adm-home' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Administration') }}</RouterLink>
+        <button type="button" class="fx-btn" @click="tab = tab === 'history' ? props.code : 'history'">
+          <span class="fa" :class="tab === 'history' ? 'fa-sliders' : 'fa-history'" aria-hidden="true"></span>{{ tr(tab === 'history' ? 'Settings' : 'History') }}</button>
+        <RouterLink :to="hubLink" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to') }} {{ tr(hubTitle) }}</RouterLink>
       </div>
     </div>
 
     <section class="fx-card">
-      <div class="fc-tabs" role="tablist">
-        <button v-for="t in tabs" :key="t.key" type="button" role="tab" class="fc-tab" :aria-selected="tab === t.key" @click="tab = t.key">
-          <span class="fa" :class="t.icon" aria-hidden="true"></span>{{ tr(t.label) }}<em v-if="t.count" class="ms-count">{{ t.count }}</em>
-        </button>
-      </div>
 
       <div class="c3-body">
         <div v-if="loading && !data" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading settings...') }}</div>
@@ -75,14 +74,14 @@
             <table class="fx-table">
               <thead><tr><th>{{ tr('When') }}</th><th>{{ tr('By') }}</th><th>{{ tr('Setting') }}</th><th>{{ tr('Action') }}</th><th>{{ tr('From') }}</th><th>{{ tr('To') }}</th><th>{{ tr('Notes') }}</th></tr></thead>
               <tbody>
-                <tr v-for="h in data.history" :key="h.historyId">
+                <tr v-for="h in history" :key="h.historyId">
                   <td>{{ formatDateTime(h.at) }}</td><td>{{ h.by }}</td><td>{{ tr(h.label) }}</td>
                   <td><span class="fx-chip" :class="ACTION_CHIP[h.actionCode]">{{ tr(ACTIONS[h.actionCode]) }}</span></td>
                   <td>{{ tr(h.oldValue ?? '') }}</td><td>{{ tr(h.newValue ?? '') }}</td><td>{{ h.notes ?? '' }}</td>
                 </tr>
               </tbody>
             </table>
-            <div v-if="!data.history.length" class="fx-empty"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('No changes recorded yet.') }}</div>
+            <div v-if="!history.length" class="fx-empty"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('No changes recorded yet.') }}</div>
           </div>
         </div>
       </div>
@@ -127,7 +126,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { hubOf } from '../moduleSetup'
 import { ApiError } from '@/shared/api/http'
 import { getUser, hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -145,15 +144,15 @@ const ACTION_CHIP = { REQUEST: 'fx-chip--warn', APPROVE: 'fx-chip--ok', REJECT: 
 const data = ref<ModuleSettingsPage | null>(null)
 const loading = ref(false)
 const busy = ref(false)
-// the Administration cards open a module's tab (?tab=TRS)
-const asked = String(useRoute().query.tab ?? 'CRM').toUpperCase()
-const tab = ref(asked === 'HISTORY' ? 'history' : asked)
-
-const tabs = computed(() => [
-  ...(data.value?.modules ?? []).map((m) => ({ key: m.code, label: m.title, icon: m.icon, count: m.pendingCount })),
-  { key: 'history', label: 'History', icon: 'fa-history', count: 0 }
-])
+// one module per page (Ahmed, 11 Dec 2026): its settings, or its history
+const props = defineProps<{ code: string }>()
+const tab = ref(props.code)
+const hubTitle = computed(() => hubOf(props.code)?.title ?? data.value?.modules.find((m) => m.code === props.code)?.title ?? props.code)
+const hubLink = computed(() => (hubOf(props.code) ? { name: 'adm-module', params: { code: props.code.toLowerCase() } } : { name: 'adm-home' }))
+const pageTitle = computed(() => hubOf(props.code)?.links.find((l) => typeof l.to === 'object' && 'name' in l.to && l.to.name === 'adm-module-settings-one')?.title
+  ?? `${hubTitle.value} Settings`)
 const module = computed(() => data.value?.modules.find((m) => m.code === tab.value) ?? null)
+const history = computed(() => (data.value?.history ?? []).filter((h) => h.code.startsWith(`${props.code}.`)))
 
 /** The module's settings by group, in the catalog's order; a setting that depends on a yes/no one is shown only while that one is Yes. */
 const groups = computed(() => {
@@ -253,7 +252,7 @@ onMounted(load)
 <style scoped>
 @import '@/modules/crm/components/crm360.css';
 .c3-body { padding: 16px 4px 4px; }
-.fc-tab em.ms-count { font-style: normal; opacity: 1; margin-inline-start: 6px; padding: 0 7px; border-radius: 999px; background: var(--fin-orange); color: #fff; font-size: 11px; line-height: 18px; }
+.ms-sub { font-size: 16px; font-weight: 600; color: #2b3d4f; }
 .ms-list { display: flex; flex-direction: column; }
 .ms-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--fin-line); }
 .ms-row:first-child { border-top: 0; padding-top: 2px; }
