@@ -13,6 +13,7 @@ export function statusChip(status: string | null | undefined): string {
     case 'PRESENTED':
     case 'DUE':
       return 'fx-chip--teal'
+    case 'UNALLOCATED':
     case 'DRAFT':
     case 'RECEIVED':
       return 'fx-chip--brand'

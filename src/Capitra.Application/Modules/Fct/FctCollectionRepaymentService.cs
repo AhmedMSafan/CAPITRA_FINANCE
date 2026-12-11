@@ -432,7 +432,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             AllocatedAmount = 0,
             BankStatementReference = bankStatementReference,
             ExternalReference = externalReference,
-            StatusCode = waitsForApproval ? "PENDING_APPROVAL" : "DRAFT",
+            StatusCode = waitsForApproval ? "PENDING_APPROVAL" : "UNALLOCATED",
             Notes = notes,
         };
         db.Add(txn);
