@@ -268,12 +268,12 @@
       </template>
     </Crm360Dialog>
 
-    <!-- a current account's history (Ahmed, 10 Dec 2026): opening balance first, then each posted GL line with the balance before and after -->
+    <!-- a current account's history (Ahmed, 10-11 Dec 2026): its own movements (not its shared GL account's), opening balance first, then each with the balance before and after -->
     <Crm360Dialog v-model:visible="dlg.history" :title="tr('Transaction history')" :subtitle="historyTitle" icon="fa-history" :width="980">
       <div v-if="historyLoading" class="tb-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
       <div v-else class="fx-table-wrap tb-hist">
         <table class="fx-table">
-          <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Journal no.') }}</th><th>{{ tr('Description') }}</th>
+          <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Transaction set') }}</th><th>{{ tr('Description') }}</th>
             <th class="fx-r">{{ tr('Balance before') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Balance after') }}</th></tr></thead>
           <tbody>
             <tr class="tb-open"><td>—</td><td>—</td><td><b>{{ tr('Opening balance') }}</b></td><td class="fx-r">—</td><td class="fx-r">—</td><td class="fx-r"><b>{{ formatAmount(history?.opening ?? 0) }}</b></td></tr>

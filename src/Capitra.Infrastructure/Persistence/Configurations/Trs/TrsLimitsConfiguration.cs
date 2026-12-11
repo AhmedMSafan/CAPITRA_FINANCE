@@ -20,6 +20,8 @@ public sealed class TrsFacilityTrancheConfiguration : IEntityTypeConfiguration<T
         builder.Property(x => x.StatusCode).HasMaxLength(20);
         builder.Property(x => x.Notes).HasMaxLength(1000);
         builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+        builder.Property(x => x.OutstandingAmount).HasPrecision(18, 3);
+        builder.Property(x => x.InterestDueAmount).HasPrecision(18, 2);
 
         builder.HasOne<TrsCreditFacility>().WithMany().HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TrsBankAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
@@ -219,6 +221,27 @@ public sealed class TrsFacilityFeeAccrualConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.GlTranSetId).HasMaxLength(40);
 
         builder.HasOne<TrsCreditFacility>().WithMany().HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Restrict);
+        builder.ConfigureAudit();
+    }
+}
+
+public sealed class TrsBankAccountMovementConfiguration : IEntityTypeConfiguration<TrsBankAccountMovement>
+{
+    public void Configure(EntityTypeBuilder<TrsBankAccountMovement> builder)
+    {
+        builder.ToTable("TRS_BANK_ACCOUNT_MOVEMENTS");
+        builder.HasKey(x => x.MovementId);
+        builder.HasIndex(x => new { x.AccountId, x.MovementDate });
+
+        builder.Property(x => x.MovementId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.Amount).HasPrecision(18, 3);
+        builder.Property(x => x.BalanceAfterAmount).HasPrecision(18, 3);
+        builder.Property(x => x.SourceCode).HasMaxLength(30);
+        builder.Property(x => x.SourceRef).HasMaxLength(100);
+        builder.Property(x => x.Description).HasMaxLength(240);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+
+        builder.HasOne<TrsBankAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();
     }
 }

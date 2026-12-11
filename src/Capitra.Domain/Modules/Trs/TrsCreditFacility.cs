@@ -91,4 +91,7 @@ public class TrsCreditFacility : AuditableEntity
 
     /// <summary>What the limit fee is worked on. One of: TOTAL_LIMIT (the approved limit), UNUSED (the limit less the Active tranches).</summary>
     public string? LimitFeeBaseCode { get; set; }
+
+    /// <summary>The facility's own limit fee due (Ahmed, 11 Dec 2026): raised by the night batch's accrual, cut by fees paid.</summary>
+    public decimal LimitFeeDueAmount { get; set; }
 }
