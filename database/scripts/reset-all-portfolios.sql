@@ -20,8 +20,8 @@
 -- approved suppliers are kept. Screening letters, decisions and the Final List are emptied: to have the demo list again,
 -- run demo-screening-list.sql afterwards (25 letters and published decisions, 400 people, 25 list versions).
 -- Updated 11 Dec 2026: the night batch history, so the business date is today again (no other script needed), each current account's balance and
--- history, each tranche's interest due and each facility's limit fee due. For a clean Treasury (no tranches), run
--- reset-treasury-limits.sql afterwards.
+-- history, each facility's limit fee due, and the tranches back to Requested (nothing received, outstanding or due). To remove the
+-- facilities and tranches too, run reset-treasury-limits.sql afterwards.
 -- This cannot be undone.
 -- =====================================================================
 BEGIN;
@@ -522,8 +522,13 @@ TRUNCATE TABLE "TRS_FACILITY_FEE_ACCRUALS" RESTART IDENTITY CASCADE;
 -- each current account's own balance and its history (11 Dec 2026): its GL entries are emptied above, so it starts again at 0
 TRUNCATE TABLE "TRS_BANK_ACCOUNT_MOVEMENTS" RESTART IDENTITY CASCADE;
 UPDATE "TRS_BANK_ACCOUNTS" SET "CURRENT_BALANCE" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "CURRENT_BALANCE" <> 0;
--- each tranche's interest due and each facility's limit fee due (11 Dec 2026): their accruals are emptied above
-UPDATE "TRS_FACILITY_TRANCHES" SET "INTEREST_DUE_AMOUNT" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "INTEREST_DUE_AMOUNT" <> 0;
+-- tranches (Ahmed, 11 Dec 2026): their GL entries and the current account balances are emptied above, so an Active tranche goes
+-- back to Requested with nothing received, outstanding or due; the tranche itself (name, amount, maturity) is kept
+UPDATE "TRS_FACILITY_TRANCHES"
+   SET "STATUS_CODE" = 'DRAFT', "RELEASED_DATE" = NULL, "GL_TRAN_SET_ID" = NULL, "OUTSTANDING_AMOUNT" = 0, "INTEREST_DUE_AMOUNT" = 0,
+       "ROW_VERSION" = "ROW_VERSION" + 1
+ WHERE "STATUS_CODE" = 'ACTIVE' OR "OUTSTANDING_AMOUNT" <> 0 OR "INTEREST_DUE_AMOUNT" <> 0 OR "GL_TRAN_SET_ID" IS NOT NULL;
+-- each facility's limit fee due: its accruals are emptied above
 UPDATE "TRS_CREDIT_FACILITIES" SET "LIMIT_FEE_DUE_AMOUNT" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "LIMIT_FEE_DUE_AMOUNT" <> 0;
 --Treasury bank limits: tranches, sublimits, scopes, bank rules and sublimit movements (kept: the movements hold the opening balances)
 --TRUNCATE TABLE "TRS_BANK_RULES" RESTART IDENTITY CASCADE;
