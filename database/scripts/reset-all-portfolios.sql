@@ -36,8 +36,9 @@ BEGIN;
 --TRUNCATE TABLE "EOD_JOBS" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "SYS_DATA_PROTECTION_KEYS" RESTART IDENTITY CASCADE;
 
---End of Day (Ahmed, 11 Dec 2026): the night batch history is emptied, so the business date starts again at today
---(the tasks, their order and settings are kept)
+--End of Day (Ahmed, 11 Dec 2026): the night batch history is emptied. The business date is worked out from it, so after this
+--script the business date and the calendar date are both the computer's date (today), even on a weekend or holiday; the first
+--night batch run closes today and the date then moves to the next business day. The tasks, their order and settings are kept.
 TRUNCATE TABLE "EOD_DAY_JOBS" RESTART IDENTITY CASCADE;
 TRUNCATE TABLE "EOD_DAYS" RESTART IDENTITY CASCADE;
 
