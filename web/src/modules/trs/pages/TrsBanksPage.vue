@@ -646,7 +646,12 @@ const glRows = computed(() => bank.value
   ? [{ what: 'Liability · tranches received, not repaid yet', gl: bank.value.principal },
       { what: 'Liability · interest owed, not paid yet', gl: bank.value.interestPayable },
       { what: 'P&L · cost of the bank\'s money, this year', gl: bank.value.interestExpenseYtd },
-      { what: 'Liability · limit fees owed, not paid yet', gl: bank.value.feesPayable }]
+      { what: 'Liability · limit fees owed, not paid yet', gl: bank.value.feesPayable },
+      // Asset · our current accounts at this bank: their own balances, by GL (the GL itself may hold other banks' accounts too)
+      ...[...new Set(bank.value.accounts.map((x) => x.glCode).filter((c): c is string => !!c))].map((code) => {
+        const mine = bank.value!.accounts.filter((x) => x.glCode === code)
+        return { what: 'Asset · current accounts ' + code, gl: { code, name: tr('Current accounts at this bank'), balance: mine.reduce((t, x) => t + x.balance, 0) } }
+      })]
   : [])
 const payments: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', SEMI_ANNUAL: 'Every six months', AT_MATURITY: 'At maturity' }
 const dayBasis = (c: string) => ({ ACTUAL_365: 'Actual / 365', ACTUAL_360: 'Actual / 360', THIRTY_360: '30 / 360' } as Record<string, string>)[c] ?? c

@@ -62,7 +62,7 @@ export const TRS_AR: Record<string, string> = {
   'Interest payable': 'فوائد مستحقة الدفع',
   'principal + interest payable': 'أصل القرض + الفوائد المستحقة',
   'Interest expense this year': 'مصروف الفوائد هذا العام',
-  'Our current accounts at this bank': 'حساباتنا الجارية لدى هذا البنك',
+  'Our current accounts at this bank': 'حساباتنا الجارية لدى هذا البنك', 'Current accounts at this bank': 'الحسابات الجارية لدى هذا البنك',
   'No current accounts yet.': 'لا توجد حسابات جارية بعد.',
   'Current account': 'حساب جاري',
   'New current account': 'حساب جاري جديد',
