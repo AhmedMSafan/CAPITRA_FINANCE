@@ -62,4 +62,14 @@ public class ColRepaymentTransaction : AuditableEntity
 
     /// <summary>The GL transaction set of the collection (DR the deposit bank account / CR customer liability), CAP-COL-...</summary>
     public string? GlTranSetId { get; set; }
+
+    /// <summary>TRS_BANK_ACCOUNTS: our current account a bank transfer was paid into (Ahmed, 11 Dec 2026).</summary>
+    public long? DepositAccountId { get; set; }
+
+    /// <summary>The bank transfer's approval run (COL_BANK_TRANSFER_APPROVAL) when Collection Settings ask for a second user.</summary>
+    public long? WorkflowInstanceId { get; set; }
+
+    public string? ApprovedBy { get; set; }
+
+    public DateTime? ApprovedAt { get; set; }
 }

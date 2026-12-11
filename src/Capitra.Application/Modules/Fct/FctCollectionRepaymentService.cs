@@ -4,6 +4,7 @@ using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
+using Capitra.Application.Modules.Trs;
 using Capitra.Domain.Modules.Chq;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
@@ -41,7 +42,7 @@ public sealed record FctRepaymentUpdateDto(
 /// <summary>App 136 page 7 "New Bank Transfer".</summary>
 public sealed record FctBankTransferDto(
     long? ClientId, decimal? ReceiptAmount, DateOnly? TransactionDate, DateOnly? ValueDate, string? Notes, string? BankStatementReference,
-    string? ExternalReference);
+    string? ExternalReference, long? DepositAccountId = null);
 
 public sealed record FctRepaymentSavedDto(long RepaymentTxnId, string RepaymentNumber, string Message);
 
@@ -163,25 +164,6 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             .Select(x => new { x.ClientId, x.ClientName }).ToListAsync(cancellationToken))
         .Select(x => new FctOptionDto(x.ClientId.ToString(CultureInfo.InvariantCulture), $"{x.ClientName} -{x.ClientId}"))
         .ToList();
-
-    /// <summary>Page 7 Save Transfer: save_repayment with method BANK_TRANSFER.</summary>
-    public async Task<FctRepaymentSavedDto> SaveBankTransferAsync(FctBankTransferDto dto, CancellationToken cancellationToken)
-    {
-        var errors = new Dictionary<string, string[]>();
-        if (dto.ClientId is null) errors["clientId"] = ["Customer ID must have some value."];
-        if (dto.ReceiptAmount is null) errors["receiptAmount"] = ["Receipt Amount must have some value."];
-        if (dto.TransactionDate is null) errors["transactionDate"] = ["Transaction Date must have some value."];
-        if (dto.ValueDate is null) errors["valueDate"] = ["Value Date must have some value."];
-        if (errors.Count > 0) throw new BusinessValidationException(errors);
-        if (!await db.Set<CrmClient>().AnyAsync(x => x.ClientId == dto.ClientId, cancellationToken))
-            throw BusinessValidationException.For("clientId", "Customer was not found.");
-
-        await using var tx = await db.BeginTransactionAsync(cancellationToken);
-        var txn = await SaveRepaymentAsync(dto.ClientId!.Value, "BANK_TRANSFER", dto.TransactionDate!.Value, dto.ValueDate!.Value,
-            dto.ReceiptAmount!.Value, Trim(dto.BankStatementReference), Trim(dto.ExternalReference), Trim(dto.Notes), cancellationToken);
-        await tx.CommitAsync(cancellationToken);
-        return new FctRepaymentSavedDto(txn.RepaymentTxnId, txn.RepaymentNumber, $"Bank transfer {txn.RepaymentNumber} saved.");
-    }
 
     // ---- page 712 ----
 
@@ -329,6 +311,10 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             batch.GlTranSetId = await PostCollectionGlAsync(batch, collected, repayments.Count, today, cancellationToken);
             foreach (var r in repayments)
                 r.GlTranSetId = batch.GlTranSetId;
+            // each deposit account keeps its own balance with the GL posting (Ahmed, 11 Dec 2026)
+            foreach (var g in collected.GroupBy(x => x.DepositBankAccountId!.Value))
+                await TrsAccountBook.MoveAsync(db, g.Key, today, g.Sum(x => x.ChequeAmount), TrsAccountBook.ChequesCollected, batch.BatchNo,
+                    $"{g.Count()} cheque(s) collected - batch {batch.BatchNo}", batch.GlTranSetId, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -422,9 +408,9 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
     // ---- FNV_COLLECTION_REPAYMENT_PKG ----
 
     /// <summary>save_repayment: a new DRAFT transaction numbered RPT-yyyyMM-id; a bank transfer also gets its source and request.</summary>
-    private async Task<ColRepaymentTransaction> SaveRepaymentAsync(
+    internal async Task<ColRepaymentTransaction> SaveRepaymentAsync(
         long clientId, string method, DateOnly transactionDate, DateOnly valueDate, decimal receiptAmount, string? bankStatementReference,
-        string? externalReference, string? notes, CancellationToken cancellationToken)
+        string? externalReference, string? notes, CancellationToken cancellationToken, bool waitsForApproval = false)
     {
         if (method == "BANK_TRANSFER" && receiptAmount <= 0)
             throw BusinessValidationException.For("receiptAmount", "Repayment amount must be greater than zero.");
@@ -446,7 +432,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             AllocatedAmount = 0,
             BankStatementReference = bankStatementReference,
             ExternalReference = externalReference,
-            StatusCode = "DRAFT",
+            StatusCode = waitsForApproval ? "PENDING_APPROVAL" : "DRAFT",
             Notes = notes,
         };
         db.Add(txn);
@@ -459,6 +445,8 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
         db.Add(new ColRepaymentSource
         {
             RepaymentTxnId = txn.RepaymentTxnId,
+            // a transfer waiting for its approval cannot pay anything yet (Ahmed, 11 Dec 2026)
+            StatusCode = waitsForApproval ? "PENDING" : "ACTIVE",
             SourceType = "BANK_TRANSFER",
             SourceReference = bankStatementReference ?? externalReference,
             SourceAmount = receiptAmount,

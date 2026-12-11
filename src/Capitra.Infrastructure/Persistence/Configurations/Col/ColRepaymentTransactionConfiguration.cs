@@ -1,4 +1,5 @@
 using Capitra.Domain.Modules.Col;
+using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,7 +30,26 @@ public sealed class ColRepaymentTransactionConfiguration : IEntityTypeConfigurat
         builder.Property(x => x.ReversedBy).HasMaxLength(100);
         builder.Property(x => x.Notes).HasMaxLength(2000);
         builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+        builder.Property(x => x.ApprovedBy).HasMaxLength(100);
 
+        builder.HasOne<TrsBankAccount>().WithMany().HasForeignKey(x => x.DepositAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.ConfigureAudit();
+    }
+}
+
+public sealed class ColRepaymentDocumentConfiguration : IEntityTypeConfiguration<ColRepaymentDocument>
+{
+    public void Configure(EntityTypeBuilder<ColRepaymentDocument> builder)
+    {
+        builder.ToTable("COL_REPAYMENT_DOCUMENTS");
+        builder.HasKey(x => x.DocumentId);
+        builder.HasIndex(x => x.RepaymentTxnId).IsUnique();
+
+        builder.Property(x => x.DocumentId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.FileName).HasMaxLength(260);
+        builder.Property(x => x.MimeType).HasMaxLength(100);
+
+        builder.HasOne<ColRepaymentTransaction>().WithMany().HasForeignKey(x => x.RepaymentTxnId).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();
     }
 }

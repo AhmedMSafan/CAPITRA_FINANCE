@@ -18,6 +18,8 @@ public static class TrsAccountBook
     public const string FactoringPayment = "FCT_DISBURSE";
     public const string BankDrawdown = "BANK_DRAWDOWN";
     public const string SupplierTransfer = "RF_TRANSFER";
+    public const string BankTransferIn = "COL_BANK_TRANSFER";
+    public const string ChequesCollected = "COL_CHEQUES";
 
     /// <summary>Money in (+) or out (-) of one current account: its balance moves and the movement is recorded.</summary>
     public static async Task MoveAsync(ICapitraDbContext db, long accountId, DateOnly date, decimal amount, string sourceCode, string? sourceRef,

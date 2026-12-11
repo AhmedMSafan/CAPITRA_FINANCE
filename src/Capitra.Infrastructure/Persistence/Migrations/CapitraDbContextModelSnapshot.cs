@@ -4409,6 +4409,74 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("COL_REPAYMENT_REQUESTS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentDocument", b =>
+                {
+                    b.Property<long>("DocumentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("DOCUMENT_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("DocumentId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<byte[]>("FileBlob")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("FILE_BLOB");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("FILE_NAME");
+
+                    b.Property<long>("FileSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FILE_SIZE_BYTES");
+
+                    b.Property<string>("MimeType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("MIME_TYPE");
+
+                    b.Property<long>("RepaymentTxnId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("REPAYMENT_TXN_ID");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("DocumentId")
+                        .HasName("PK_COL_REPAYMENT_DOCUMENTS");
+
+                    b.HasIndex("RepaymentTxnId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_COL_REPAYMENT_DOCUMENTS_REPAYMENT_TXN_ID");
+
+                    b.ToTable("COL_REPAYMENT_DOCUMENTS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentSource", b =>
                 {
                     b.Property<long>("RepaymentSourceId")
@@ -4521,6 +4589,15 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("ALLOCATED_AMOUNT");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("APPROVED_AT");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("APPROVED_BY");
 
                     b.Property<string>("BankStatementReference")
                         .HasMaxLength(100)
@@ -4647,6 +4724,14 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("VALUE_DATE");
 
+                    b.Property<long?>("DepositAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("DEPOSIT_ACCOUNT_ID");
+
+                    b.Property<long?>("WorkflowInstanceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("WORKFLOW_INSTANCE_ID");
+
                     b.HasKey("RepaymentTxnId")
                         .HasName("PK_COL_REPAYMENT_TRANSACTIONS");
 
@@ -4659,6 +4744,9 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClientId", "LegalEntityId", "ValueDate", "StatusCode")
                         .HasDatabaseName("IX_COL_REPAYMENT_TRANSACTIONS_CLIENT_ID_LEGAL_ENTITY_ID");
+
+                    b.HasIndex("DepositAccountId")
+                        .HasDatabaseName("IX_COL_REPAYMENT_TRANSACTIONS_DEPOSIT_ACCOUNT_ID");
 
                     b.ToTable("COL_REPAYMENT_TRANSACTIONS", (string)null);
                 });
@@ -46370,6 +46458,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_COL_COLLECTION_BATCH_LINES_COL_REPAYMENT_TRANSACTIONS");
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentDocument", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Col.ColRepaymentTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("RepaymentTxnId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_COL_REPAYMENT_DOCUMENTS_COL_REPAYMENT_TRANSACTIONS");
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentSource", b =>
                 {
                     b.HasOne("Capitra.Domain.Modules.Chq.ChqCheque", null)
@@ -46390,6 +46488,15 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SourceRepaymentTxnId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_COL_REPAYMENT_SOURCES_COL_REPAYMENT_TRANSACTIONS_SO_EC080C4A");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentTransaction", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Trs.TrsBankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("DepositAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_COL_REPAYMENT_TRANSACTIONS_TRS_BANK_ACCOUNTS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Crm.CrmCfSupplierApplication", b =>
