@@ -37,7 +37,7 @@ public sealed class TrsInterestService(ICapitraDbContext db, GlTranSetIds tranSe
         var tranches = await db.Set<TrsFacilityTranche>().Where(x => x.StatusCode == "ACTIVE" && x.ReleasedDate != null && x.ReleasedDate <= day)
             .OrderBy(x => x.TrancheId).ToListAsync(cancellationToken);
         // limit fees (11 Dec 2026): every active facility with a fee %, from its start date
-        var feeFacilities = await db.Set<TrsCreditFacility>().AsNoTracking()
+        var feeFacilities = await db.Set<TrsCreditFacility>()
             .Where(x => x.FacilityStatus == "ACTIVE" && x.LimitFeePct > 0 && x.StartDate <= day).OrderBy(x => x.FacilityId).ToListAsync(cancellationToken);
         if (tranches.Count == 0 && feeFacilities.Count == 0) return new TrsAccrualOutcome(0, 0, 0, null);
 
@@ -147,6 +147,9 @@ public sealed class TrsInterestService(ICapitraDbContext db, GlTranSetIds tranSe
         }
         foreach (var r in rows) r.Accrual.GlTranSetId = r.Accrual.InterestAmount != 0 ? ts : null;
         foreach (var r in fees) r.Accrual.GlTranSetId = r.Accrual.FeeAmount != 0 ? ts : null;
+        // the tranche keeps its own interest due and the facility its own limit fee due (Ahmed, 11 Dec 2026), with the GL posting
+        foreach (var r in rows) r.Tranche.InterestDueAmount += r.Accrual.InterestAmount;
+        foreach (var r in fees) r.Facility.LimitFeeDueAmount += r.Accrual.FeeAmount;
         db.Set<TrsTrancheAccrual>().AddRange(rows.Select(x => x.Accrual));
         db.Set<TrsFacilityFeeAccrual>().AddRange(fees.Select(x => x.Accrual));
         await db.SaveChangesAsync(cancellationToken);

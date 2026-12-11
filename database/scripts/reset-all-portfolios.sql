@@ -511,6 +511,9 @@ TRUNCATE TABLE "TRS_SUPPLIER_TRANSFERS" RESTART IDENTITY CASCADE;
 -- the daily interest of the tranches (11 Dec 2026): its GL entries are emptied above
 TRUNCATE TABLE "TRS_TRANCHE_ACCRUALS" RESTART IDENTITY CASCADE;
 TRUNCATE TABLE "TRS_FACILITY_FEE_ACCRUALS" RESTART IDENTITY CASCADE;
+-- each current account's own balance and its history (11 Dec 2026): its GL entries are emptied above, so it starts again at 0
+TRUNCATE TABLE "TRS_BANK_ACCOUNT_MOVEMENTS" RESTART IDENTITY CASCADE;
+UPDATE "TRS_BANK_ACCOUNTS" SET "CURRENT_BALANCE" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "CURRENT_BALANCE" <> 0;
 --Treasury bank limits: tranches, sublimits, scopes, bank rules and sublimit movements (kept: the movements hold the opening balances)
 --TRUNCATE TABLE "TRS_BANK_RULES" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "TRS_FACILITY_SUBLIMITS" RESTART IDENTITY CASCADE;

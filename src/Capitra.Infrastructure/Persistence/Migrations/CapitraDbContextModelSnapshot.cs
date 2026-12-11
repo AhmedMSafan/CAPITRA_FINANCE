@@ -42705,6 +42705,87 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("TRS_BANK_ACCOUNTS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsBankAccountMovement", b =>
+                {
+                    b.Property<long>("MovementId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("MOVEMENT_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("MovementId"));
+
+                    b.Property<long>("AccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ACCOUNT_ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<decimal>("BalanceAfterAmount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("BALANCE_AFTER_AMOUNT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<string>("GlTranSetId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("GL_TRAN_SET_ID");
+
+                    b.Property<DateOnly>("MovementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("MOVEMENT_DATE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("SourceCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("SOURCE_CODE");
+
+                    b.Property<string>("SourceRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("SOURCE_REF");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("MovementId")
+                        .HasName("PK_TRS_BANK_ACCOUNT_MOVEMENTS");
+
+                    b.HasIndex("AccountId", "MovementDate")
+                        .HasDatabaseName("IX_TRS_BANK_ACCOUNT_MOVEMENTS_ACCOUNT_ID_MOVEMENT_DATE");
+
+                    b.ToTable("TRS_BANK_ACCOUNT_MOVEMENTS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsBankRule", b =>
                 {
                     b.Property<long>("RuleId")
@@ -43095,6 +43176,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("RESERVED_BALANCE");
+
+                    b.Property<decimal>("LimitFeeDueAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("LIMIT_FEE_DUE_AMOUNT");
 
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()
@@ -43764,6 +43850,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("ReleasedDate")
                         .HasColumnType("date")
                         .HasColumnName("RELEASED_DATE");
+
+                    b.Property<decimal>("InterestDueAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("INTEREST_DUE_AMOUNT");
+
+                    b.Property<decimal>("OutstandingAmount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("OUTSTANDING_AMOUNT");
 
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()
@@ -51550,6 +51646,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ParentAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_TRS_BANK_ACCOUNTS_TRS_BANK_ACCOUNTS");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsBankAccountMovement", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Trs.TrsBankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_TRS_BANK_ACCOUNT_MOVEMENTS_TRS_BANK_ACCOUNTS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsBankRule", b =>

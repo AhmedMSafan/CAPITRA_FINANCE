@@ -67,8 +67,8 @@ public sealed record TrsCreateBankGlDto(string NameInGl);
 
 /// <summary>
 /// Treasury > Banks (agreed with Ahmed, 10 Dec 2026). A bank has facilities; a facility has tranches, and a tranche is the loan: paid into
-/// our current account and repaid with its interest. Each bank has three GL accounts (principal, accrued interest payable, interest
-/// expense) and our current accounts at it; the balances shown are read from the GL, never kept here. The bank's default rate is an
+/// our current account and repaid with its interest. Each bank has its GL accounts (principal, accrued interest payable, interest
+/// expense, fees payable), whose balances are read from the GL, and our current accounts at it, each with its own balance kept on it. The bank's default rate is an
 /// Admin rate index + margin % (or a fixed rate); a facility uses it unless it overrides it.
 /// </summary>
 public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSetup coaSetup, GlTranSetIds tranSetIds, GlPostingApi gl)
@@ -135,13 +135,6 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                            join sl in db.Set<TrsFacilitySublimit>() on m.SublimitId equals sl.SublimitId
                            where trancheIds.Contains(sl.TrancheId) && (m.OutstandingChange != 0 || m.ReservedChange != 0)
                            select sl.TrancheId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
-        // each tranche's interest accrued by the night batch (11 Dec 2026)
-        var interest = await db.Set<TrsTrancheAccrual>().AsNoTracking().Where(x => trancheIds.Contains(x.TrancheId)).GroupBy(x => x.TrancheId)
-            .Select(g => new { g.Key, Total = g.Sum(x => x.InterestAmount) }).ToDictionaryAsync(x => x.Key, x => x.Total, cancellationToken);
-        // each facility's limit fee accrued by the night batch (11 Dec 2026)
-        var facilityIdsAll = facilities.Select(x => x.FacilityId).ToList();
-        var feeDue = await db.Set<TrsFacilityFeeAccrual>().AsNoTracking().Where(x => facilityIdsAll.Contains(x.FacilityId)).GroupBy(x => x.FacilityId)
-            .Select(g => new { g.Key, Total = g.Sum(x => x.FeeAmount) }).ToDictionaryAsync(x => x.Key, x => x.Total, cancellationToken);
         var codes = new[] { b.PrincipalGlCode, b.InterestPayableGlCode, b.InterestExpenseGlCode, b.FeesPayableGlCode }.Concat(accounts.Select(x => x.ErpAccountCode))
             .OfType<string>().ToHashSet();
         var names = (await db.Set<GlAccount>().AsNoTracking().Where(x => codes.Contains(x.AccountCode)).OrderBy(x => x.AccountId)
@@ -161,20 +154,19 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
             b.MarginPct, b.FixedRatePct, b.InterestDayBasisCode, b.InterestPaymentCode, bankRate.Text, bankRate.TodayPct, principal, payable, expense,
             principal.Balance + payable.Balance,
             [.. accounts.Select(a => new TrsBankCurrentAccountDto(a.AccountId, a.AccountNo, a.Iban, a.CurrencyCode, a.AccountTypeCode, a.ErpAccountCode,
-                a.ErpAccountCode is { } c ? names.GetValueOrDefault(c) : null, Debit(all, a.ErpAccountCode), a.PurposeEn, a.OpeningDate, a.IsActive))],
+                a.ErpAccountCode is { } c ? names.GetValueOrDefault(c) : null, a.CurrentBalance, a.PurposeEn, a.OpeningDate, a.IsActive))],
             [.. facilities.Select(f =>
             {
                 var rows = tranches.Where(t => t.FacilityId == f.FacilityId).Select(t =>
                 {
-                    // a tranche is the loan: received once it is Active; repayments come with the next step
-                    var received = t.StatusCode == "ACTIVE";
+                    // a tranche is the loan: its own outstanding and interest due are kept on it (Ahmed, 11 Dec 2026)
                     var into = t.AccountId is long aid ? accounts.FirstOrDefault(a => a.AccountId == aid) : null;
-                    return new TrsBankTrancheRowDto(t.TrancheId, t.TrancheName, t.StatusCode, t.ReleasedDate, t.MaturityDate, t.TrancheAmount, 0,
-                        received ? t.TrancheAmount : 0, t.AccountId,
+                    return new TrsBankTrancheRowDto(t.TrancheId, t.TrancheName, t.StatusCode, t.ReleasedDate, t.MaturityDate, t.TrancheAmount,
+                        t.StatusCode == "ACTIVE" ? t.TrancheAmount - t.OutstandingAmount : 0, t.OutstandingAmount, t.AccountId,
                         // the account it is paid into: its GL name and its number, since several accounts can share one GL (Ahmed, 11 Dec 2026)
                         into is null ? null : (into.ErpAccountCode is { } ec && names.TryGetValue(ec, out var n) ? n + " · No. " : "No. ") + into.AccountNo,
                         t.GlTranSetId,
-                        used.Contains(t.TrancheId), interest.GetValueOrDefault(t.TrancheId));
+                        used.Contains(t.TrancheId), t.InterestDueAmount);
                 }).ToList();
                 var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);
                 var receivedTotal = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "ACTIVE").Sum(t => t.TrancheAmount);
@@ -184,7 +176,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                 return new TrsBankFacilityRowDto(f.FacilityId, f.FacilityRef, f.FacilityStatus, f.ApprovedLimit, Math.Max(0, f.ApprovedLimit - requested),
                     f.MaturityDate, f.IsBankRateUsed, rate, rows.Sum(x => x.Outstanding), rows, f.FacilityTypeCode, f.StartDate, receivedTotal,
                     tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "DRAFT").Sum(t => t.TrancheAmount), f.LimitFeePct, f.LimitFeeBaseCode,
-                    feeDue.GetValueOrDefault(f.FacilityId));
+                    f.LimitFeeDueAmount);
             })], Gl(b.FeesPayableGlCode, Credit(all, b.FeesPayableGlCode)));
     }
 
@@ -236,6 +228,10 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         t.ReleasedDate = dto.ReceivedDate;
         t.AccountId = account.AccountId;
         t.GlTranSetId = ts;
+        t.OutstandingAmount = t.TrancheAmount;
+        // the GL has the consolidated balance; the current account keeps its own (Ahmed, 11 Dec 2026)
+        await TrsAccountBook.MoveAsync(db, account.AccountId, dto.ReceivedDate, t.TrancheAmount, TrsAccountBook.TrancheIn, $"{f.FacilityRef} / {t.TrancheName}",
+            $"{t.TrancheName} received - {f.FacilityRef}", ts, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ts;
@@ -261,9 +257,12 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
 
         var ts = await PostTrancheAsync(t, f, bank.PrincipalGlCode.Trim(), account.ErpAccountCode.Trim(), GlTime.Today(clock), "Tranche reversed",
             $"Tranche {t.TrancheName} reversed ({t.GlTranSetId}) - {f.FacilityRef} - {bank.BankNameEn}", "reversed", cancellationToken);
+        await TrsAccountBook.MoveAsync(db, account.AccountId, GlTime.Today(clock), -t.TrancheAmount, TrsAccountBook.TrancheReversed,
+            $"{f.FacilityRef} / {t.TrancheName}", $"{t.TrancheName} reversed - {f.FacilityRef}", ts, cancellationToken);
         t.StatusCode = "DRAFT";
         t.ReleasedDate = null;
         t.GlTranSetId = null;
+        t.OutstandingAmount = 0;
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ts;
@@ -288,27 +287,23 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
 
     // ---------------------------------------------------------------- current account history
 
-    /// <summary>The posted GL lines of a current account's GL account on the primary ledger, oldest first: the last 500, with the balance before them.</summary>
+    /// <summary>
+    /// A current account's own history (Ahmed, 11 Dec 2026), not its GL account's (which other accounts can share): its movements, oldest
+    /// first, the last 500, with the balance before them.
+    /// </summary>
     public async Task<TrsAccountHistoryDto> AccountHistoryAsync(long bankId, long accountId, CancellationToken cancellationToken)
     {
         var account = await db.Set<TrsBankAccount>().AsNoTracking().SingleOrDefaultAsync(a => a.AccountId == accountId && a.BankId == bankId, cancellationToken)
             ?? throw new NotFoundException($"Account {accountId} was not found.");
         var code = account.ErpAccountCode;
-        if (code is null) return new TrsAccountHistoryDto(null, null, 0, []);
-        var name = await db.Set<GlAccount>().AsNoTracking().Where(x => x.AccountCode == code).OrderBy(x => x.AccountId)
+        var name = code is null ? null : await db.Set<GlAccount>().AsNoTracking().Where(x => x.AccountCode == code).OrderBy(x => x.AccountId)
             .Select(x => x.AccountNameEn).FirstOrDefaultAsync(cancellationToken);
-        var lines = from l in db.Set<GlJournalLine>().AsNoTracking()
-                    join h in db.Set<GlJournalHeader>() on l.JournalHeaderId equals h.JournalHeaderId
-                    join led in db.Set<GlLedger>() on l.LedgerId equals led.LedgerId
-                    join c in db.Set<GlAccountCombination>() on l.AccountCombinationId equals c.AccountCombinationId
-                    join a in db.Set<GlAccount>() on c.AccountId equals a.AccountId
-                    where h.PostingStatus == "POSTED" && l.IsActive && led.IsPrimaryLedger && a.AccountCode == code
-                    select new { h.AccountingDate, h.JournalNo, Description = l.LineDescription ?? h.Description, l.JournalLineId, Amount = l.AccountedDr - l.AccountedCr };
-        var last = (await lines.OrderByDescending(x => x.AccountingDate).ThenByDescending(x => x.JournalLineId).Take(500).ToListAsync(cancellationToken))
-            .OrderBy(x => x.AccountingDate).ThenBy(x => x.JournalLineId).ToList();
-        var total = await lines.SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0;
-        var opening = total - last.Sum(x => x.Amount);
-        return new TrsAccountHistoryDto(code, name, opening, [.. last.Select(x => new TrsAccountMoveDto(x.AccountingDate, x.JournalNo, x.Description, x.Amount))]);
+        var last = (await db.Set<TrsBankAccountMovement>().AsNoTracking().Where(x => x.AccountId == accountId)
+                .OrderByDescending(x => x.MovementDate).ThenByDescending(x => x.MovementId).Take(500).ToListAsync(cancellationToken))
+            .OrderBy(x => x.MovementDate).ThenBy(x => x.MovementId).ToList();
+        var opening = account.CurrentBalance - last.Sum(x => x.Amount);
+        return new TrsAccountHistoryDto(code, name, opening,
+            [.. last.Select(x => new TrsAccountMoveDto(x.MovementDate, x.GlTranSetId ?? "", x.Description, x.Amount))]);
     }
 
     // ---------------------------------------------------------------- GL balances

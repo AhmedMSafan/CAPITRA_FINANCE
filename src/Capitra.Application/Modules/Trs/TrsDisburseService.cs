@@ -376,6 +376,13 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
             }
             foreach (var t in all) t.GlTranSetId = ts;
             foreach (var f in bank) f.GlTranSetId = ts;
+            // each current account keeps its own balance with the GL posting (Ahmed, 11 Dec 2026): the bank drawdowns in, the transfers out
+            foreach (var f in bank)
+                await TrsAccountBook.MoveAsync(db, f.PaidFromAccountId!.Value, today, f.FundedAmount, TrsAccountBook.BankDrawdown, d.DisbursementNumber,
+                    $"Bank drawdown for reverse factoring {d.DisbursementNumber}", ts, cancellationToken);
+            foreach (var t in all)
+                await TrsAccountBook.MoveAsync(db, t.PaidFromAccountId, today, -t.Amount, TrsAccountBook.SupplierTransfer, d.DisbursementNumber,
+                    $"Transfer to {t.SupplierName} - {d.DisbursementNumber}", ts, cancellationToken);
             d.PaymentStatus = "EXECUTED";
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -1006,6 +1013,12 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
         {
             f.PaidFromAccountId = a.AccountId;
             f.GlTranSetId = ts;
+            // each current account keeps its own balance with the GL posting (Ahmed, 11 Dec 2026): a bank line is drawn into it, then paid out
+            if (f.SourceTypeCode == "BANK")
+                await TrsAccountBook.MoveAsync(db, a.AccountId, today, f.FundedAmount, TrsAccountBook.BankDrawdown, h.DisbursementNumber,
+                    $"Bank drawdown for disbursement {h.DisbursementNumber}", ts, cancellationToken);
+            await TrsAccountBook.MoveAsync(db, a.AccountId, today, -f.FundedAmount, TrsAccountBook.FactoringPayment, h.DisbursementNumber,
+                $"Paid to {h.ClientName} - disbursement {h.DisbursementNumber}", ts, cancellationToken);
         }
 
         await DisbursedAsync(h, paid, "EXECUTED", now, cancellationToken);

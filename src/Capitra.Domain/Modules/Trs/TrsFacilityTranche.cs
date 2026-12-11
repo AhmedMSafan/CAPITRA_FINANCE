@@ -30,4 +30,10 @@ public class TrsFacilityTranche : AuditableEntity
 
     /// <summary>The GL transaction set posted when the tranche was activated (CAP-TRS-...): Dr the current account / Cr the bank's principal.</summary>
     public string? GlTranSetId { get; set; }
+
+    /// <summary>The tranche's own principal still owed to the bank (Ahmed, 11 Dec 2026): set when it is activated, cut by repayments.</summary>
+    public decimal OutstandingAmount { get; set; }
+
+    /// <summary>The tranche's own interest due (Ahmed, 11 Dec 2026): raised by the night batch's accrual, cut by interest paid.</summary>
+    public decimal InterestDueAmount { get; set; }
 }
