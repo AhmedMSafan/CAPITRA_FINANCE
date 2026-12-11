@@ -52,6 +52,10 @@ public sealed class TrsLimitsController(TrsLimitsService service) : ControllerBa
     public Task<long> UpdateSublimit(long trancheId, long sublimitId, TrsSublimitFormDto dto, CancellationToken cancellationToken) =>
         service.SaveSublimitAsync(trancheId, sublimitId, dto, cancellationToken);
 
+    [HttpGet("banks/{bankId:long}/rules")]
+    [HasPermission(Permissions.Trs.View)]
+    public Task<IReadOnlyList<TrsBankRuleDto>> BankRules(long bankId, CancellationToken cancellationToken) => service.BankRulesAsync(bankId, cancellationToken);
+
     [HttpPost("rules")]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<long> AddRule(TrsBankRuleFormDto dto, CancellationToken cancellationToken) => service.SaveRuleAsync(null, dto, cancellationToken);

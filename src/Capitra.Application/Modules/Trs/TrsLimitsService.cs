@@ -194,6 +194,18 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         return new TrsLimitsDto(result);
     }
 
+    /// <summary>The Rules tab of the Banks page (Ahmed, 11 Dec 2026): every rule of one bank, the inactive ones last.</summary>
+    public async Task<IReadOnlyList<TrsBankRuleDto>> BankRulesAsync(long bankId, CancellationToken cancellationToken)
+    {
+        await LoadSettingsAsync(cancellationToken);
+        var facilities = await db.Set<TrsCreditFacility>().AsNoTracking().Where(x => x.BankId == bankId).ToListAsync(cancellationToken);
+        var facilityIds = facilities.Select(x => x.FacilityId).ToList();
+        var sublimits = await db.Set<TrsFacilitySublimit>().AsNoTracking().Where(x => facilityIds.Contains(x.FacilityId)).ToListAsync(cancellationToken);
+        var rules = await db.Set<TrsBankRule>().AsNoTracking().Where(x => x.BankId == bankId).ToListAsync(cancellationToken);
+        rules = [.. rules.OrderBy(x => x.StatusCode == "INACTIVE").ThenBy(x => x.StatusCode != "PENDING").ThenBy(x => x.RuleId)];
+        return await RulesAsync(rules, facilities, sublimits, cancellationToken);
+    }
+
     internal static TrsFacilityNodeDto FacilityNode(TrsCreditFacility f, List<TrsFacilityTranche> tranches, List<TrsFacilitySublimit> sublimits,
         ILookup<long, string> scopes, Dictionary<long, (decimal Out, decimal Res)> usage)
     {
@@ -591,7 +603,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         if (ruleId is long id)
         {
             r = await db.Set<TrsBankRule>().SingleOrDefaultAsync(x => x.RuleId == id, cancellationToken) ?? throw new NotFoundException($"Rule {id} was not found.");
-            if (r.StatusCode == "INACTIVE") throw new BusinessRuleException("The rule is inactive.");
+            // an inactive rule changed again is checked once more after a second user verifies it (Ahmed, 11 Dec 2026)
         }
         else
         {
