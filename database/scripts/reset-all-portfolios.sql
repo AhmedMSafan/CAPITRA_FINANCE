@@ -19,6 +19,9 @@
 -- Updated 28 Nov 2026: consumer finance (finances, claims and claim payments) and supplier applications not approved yet;
 -- approved suppliers are kept. Screening letters, decisions and the Final List are emptied: to have the demo list again,
 -- run demo-screening-list.sql afterwards (25 letters and published decisions, 400 people, 25 list versions).
+-- Updated 11 Dec 2026: the night batch history (the business date starts again at today), each current account's balance and
+-- history, each tranche's interest due and each facility's limit fee due. For a clean Treasury (no tranches), run
+-- reset-treasury-limits.sql afterwards.
 -- This cannot be undone.
 -- =====================================================================
 BEGIN;
@@ -29,11 +32,14 @@ BEGIN;
 --TRUNCATE TABLE "SEC_SIGN_INS" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "CMC_EMAIL_LOGS" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "CMC_MAIL_SERVERS" RESTART IDENTITY CASCADE;
---TRUNCATE TABLE "EOD_DAY_JOBS" RESTART IDENTITY CASCADE;
---TRUNCATE TABLE "EOD_DAYS" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "EOD_JOB_PARAMETERS" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "EOD_JOBS" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "SYS_DATA_PROTECTION_KEYS" RESTART IDENTITY CASCADE;
+
+--End of Day (Ahmed, 11 Dec 2026): the night batch history is emptied, so the business date starts again at today
+--(the tasks, their order and settings are kept)
+TRUNCATE TABLE "EOD_DAY_JOBS" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE "EOD_DAYS" RESTART IDENTITY CASCADE;
 
 --Workflow: running instances and their tasks (definitions are kept)
 TRUNCATE TABLE "WFE_ALERTS" RESTART IDENTITY CASCADE;
@@ -515,6 +521,9 @@ TRUNCATE TABLE "TRS_FACILITY_FEE_ACCRUALS" RESTART IDENTITY CASCADE;
 -- each current account's own balance and its history (11 Dec 2026): its GL entries are emptied above, so it starts again at 0
 TRUNCATE TABLE "TRS_BANK_ACCOUNT_MOVEMENTS" RESTART IDENTITY CASCADE;
 UPDATE "TRS_BANK_ACCOUNTS" SET "CURRENT_BALANCE" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "CURRENT_BALANCE" <> 0;
+-- each tranche's interest due and each facility's limit fee due (11 Dec 2026): their accruals are emptied above
+UPDATE "TRS_FACILITY_TRANCHES" SET "INTEREST_DUE_AMOUNT" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "INTEREST_DUE_AMOUNT" <> 0;
+UPDATE "TRS_CREDIT_FACILITIES" SET "LIMIT_FEE_DUE_AMOUNT" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "LIMIT_FEE_DUE_AMOUNT" <> 0;
 --Treasury bank limits: tranches, sublimits, scopes, bank rules and sublimit movements (kept: the movements hold the opening balances)
 --TRUNCATE TABLE "TRS_BANK_RULES" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "TRS_FACILITY_SUBLIMITS" RESTART IDENTITY CASCADE;
