@@ -52,6 +52,8 @@
           <button type="button" role="tab" class="fc-tab" :aria-selected="tab === 'setup'" @click="tab = 'setup'">{{ tr('Setup') }}</button>
           <button type="button" role="tab" class="fc-tab" :aria-selected="tab === 'facilities'" @click="tab = 'facilities'">
             {{ tr('Facilities and tranches') }}<em>{{ bank.facilities.length }}</em></button>
+          <button type="button" role="tab" class="fc-tab" :aria-selected="tab === 'rules'" @click="tab = 'rules'">
+            {{ tr('Rules') }}<em>{{ rules.length }}</em><em v-if="toVerify" class="tb-em-o">{{ toVerify }} {{ tr('to verify') }}</em></button>
         </div>
 
         <template v-if="tab === 'setup'">
@@ -120,7 +122,7 @@
 
         <!-- facilities and tranches (agreed with Ahmed, 10 Dec 2026, tranches-preview-v4): a box per facility with its 4 figures; its tranches
              below, indented. A tranche is the loan: Requested (Edit, Activate) or Received (locked, with its GL transaction set). -->
-        <div v-else class="tb-sec">
+        <div v-else-if="tab === 'facilities'" class="tb-sec">
           <div class="tb-ftop"><h3>{{ tr('Facilities and tranches') }}</h3>
             <button v-if="canEdit" type="button" class="fx-btn fx-btn--teal tb-push" @click="openFacility(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New facility') }}</button></div>
           <div v-for="f in bank.facilities" :key="f.facilityId" class="tb-fac">
@@ -168,6 +170,38 @@
           </div>
           <div v-if="!bank.facilities.length" class="tb-noneyet">{{ tr('This bank has no facilities yet.') }}</div>
         </div>
+
+        <!-- bank rules (agreed with Ahmed, 11 Dec 2026, rules-preview): the conditions the bank puts on its money, checked at every payment
+             funded from it; a saved rule is To verify until another user verifies it; only Active rules are checked -->
+        <div v-else class="tb-sec">
+          <div class="tb-ftop"><h3>{{ tr('Bank rules') }}</h3>
+            <small class="tb-rsub">· {{ tr('conditions') }} {{ bank.bankNameEn }} {{ tr('puts on its money, checked at every payment funded from it') }}</small>
+            <button v-if="canEdit && limitOptions" type="button" class="fx-btn fx-btn--teal" @click="openRule(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New rule') }}</button></div>
+          <div class="fx-table-wrap">
+            <table class="fx-table tb-rules">
+              <thead><tr><th>{{ tr('Rule') }}</th><th>{{ tr('Applies to') }}</th><th>{{ tr('Limit') }}</th><th>{{ tr('If broken') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
+              <tbody>
+                <tr v-for="r in rules" :key="r.ruleId">
+                  <td><span class="tb-rchip" :class="'rt-' + r.ruleTypeCode.toLowerCase()">{{ tr(RULE_NAMES[r.ruleTypeCode] ?? r.ruleTypeCode) }}</span>
+                    <b class="tb-rsubj">{{ r.subjectLabel }}</b><small v-if="r.notes" class="tb-muted">{{ r.notes }}</small></td>
+                  <td>{{ r.facilityRef ?? tr('Every facility of the bank') }}</td>
+                  <td>{{ ruleLimit(r) }}<small v-if="r.warningPct != null" class="tb-muted"><br>{{ tr('warn at') }} {{ r.warningPct }}%</small></td>
+                  <td><b :class="'ra-' + r.breachActionCode.toLowerCase()">{{ tr(ACTION_NAMES[r.breachActionCode] ?? r.breachActionCode) }}</b></td>
+                  <td><span class="tb-rchip" :class="'rs-' + r.statusCode.toLowerCase()">{{ tr(STATUS_NAMES[r.statusCode] ?? r.statusCode) }}</span>
+                    <small v-if="r.statusCode === 'ACTIVE' && r.verifiedBy" class="tb-muted"><br>{{ tr('verified by') }} {{ r.verifiedBy }} · {{ formatDate(r.verifiedAt) }}</small>
+                    <small v-else-if="r.statusCode === 'PENDING'" class="tb-muted"><br>{{ tr('saved by') }} {{ r.changedBy }} · {{ formatDate(r.changedAt) }}</small></td>
+                  <td class="fx-r"><div class="tb-racts">
+                    <button v-if="r.statusCode === 'PENDING' && r.canVerify && canVerify" type="button" class="fx-btn fx-btn--sm tb-green" :disabled="busy" @click="verifyRule(r)">
+                      <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Verify') }}</button>
+                    <button v-if="canEdit && limitOptions" type="button" class="fx-btn fx-btn--sm" @click="openRule(r)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
+                    <button v-if="canEdit && r.statusCode === 'ACTIVE'" type="button" class="fx-btn fx-btn--sm" @click="openStop(r)">{{ tr('Deactivate') }}</button>
+                  </div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="!rules.length" class="tb-noneyet">{{ tr('This bank has no rules yet.') }}</div>
+        </div>
       </section>
       <section v-else-if="!loading" class="fx-card tb-main fx-empty">{{ tr('Choose a bank.') }}</section>
     </div>
@@ -179,6 +213,14 @@
     <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="bankChoices" :types="limitOptions?.facilityTypes ?? []"
                        :bank-rates="bank ? { [bank.bankId]: bank.rateText } : {}" @saved="afterFacilitySaved" />
     <TrsTrancheDialog v-model:visible="dlg.tranche" :facility="ctxFacility" :tranche="editTranche" @saved="afterFacilitySaved" />
+    <TrsRuleDialog v-if="limitOptions" v-model:visible="dlg.rule" :bank="ruleBank" :rule="editRule" :options="limitOptions" :facility-id="null" @saved="loadRules" />
+    <Crm360Dialog v-model:visible="dlg.stop" :title="tr('Deactivate rule')" :subtitle="editRule?.subjectLabel ?? ''" icon="fa-ban" :busy="busy" :width="520">
+      <label class="fc-field tb-stop"><span>{{ tr('Why does the rule no longer apply?') }}<b> *</b></span><textarea v-model="stopReason" class="fx-search" rows="3" maxlength="500"></textarea></label>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="dlg.stop = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || !stopReason.trim()" @click="stopRule"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Deactivate') }}</button>
+      </template>
+    </Crm360Dialog>
 
     <!-- Activate tranche (agreed with Ahmed, 10 Dec 2026): the day it was received and the current account; shows the GL entry it posts -->
     <Crm360Dialog v-model:visible="dlg.activate" :title="tr('Activate') + ' ' + (act.tranche?.trancheName ?? '')"
@@ -320,11 +362,12 @@ import {
   trsBanksApi, type TrsAccountHistory, type TrsBankCurrentAccount, type TrsBankDetail, type TrsBankFacilityRow, type TrsBankListItem, type TrsBankTrancheRow, type TrsTrancheAccrual, type TrsFeeAccrual, type TrsBanksOptions,
   type TrsGlBalance
 } from '../api/trsBanks.api'
-import { trsLimitsApi, type TrsFacilityNode, type TrsLimitsOptions, type TrsTrancheNode } from '../api/trsLimits.api'
+import { trsLimitsApi, type TrsBankRule, type TrsFacilityNode, type TrsLimitsOptions, type TrsTrancheNode } from '../api/trsLimits.api'
 import TrsBankAccountDialog from '../components/TrsBankAccountDialog.vue'
 import TrsBankDialog from '../components/TrsBankDialog.vue'
 import TrsFacilityDialog from '../components/TrsFacilityDialog.vue'
 import TrsTrancheDialog from '../components/TrsTrancheDialog.vue'
+import TrsRuleDialog from '../components/TrsRuleDialog.vue'
 import { label, money, save } from '../components/trs'
 
 const canEdit = hasPermission('TRS.EDIT')
@@ -334,8 +377,8 @@ const options = ref<TrsBanksOptions | null>(null)
 const bankId = ref<number | null>(null)
 const loading = ref(false)
 const busy = ref(false)
-const tab = ref<'setup' | 'facilities'>('setup')
-const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false, interest: false, fees: false })
+const tab = ref<'setup' | 'facilities' | 'rules'>('setup')
+const dlg = reactive({ rule: false, stop: false, bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false, interest: false, fees: false })
 const editBank = ref<TrsBankDetail | null>(null)
 const editAccount = ref<TrsBankCurrentAccount | null>(null)
 const glName = ref('')
@@ -499,12 +542,62 @@ const historyRows = computed(() => {
 })
 
 async function loadBank() {
-  if (bankId.value === null) { bank.value = null; return }
+  if (bankId.value === null) { bank.value = null; rules.value = []; return }
   try {
-    bank.value = await trsBanksApi.get(bankId.value)
+    const id = bankId.value
+    const [b, r] = await Promise.all([trsBanksApi.get(id), trsLimitsApi.bankRules(id)])
+    bank.value = b
+    rules.value = r
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
   }
+}
+
+// ------------------------------------------------------------------ bank rules (11 Dec 2026): added, edited and verified with the Bank Limits windows
+
+const canVerify = hasPermission('TRS.VERIFY')
+const rules = ref<TrsBankRule[]>([])
+const editRule = ref<TrsBankRule | null>(null)
+const stopReason = ref('')
+const toVerify = computed(() => rules.value.filter((r) => r.statusCode === 'PENDING').length)
+const ruleBank = computed(() => bank.value
+  ? { bankId: bank.value.bankId, bankName: bank.value.bankNameEn, facilities: bank.value.facilities.map((f) => ({ facilityId: f.facilityId, facilityRef: f.facilityRef })) }
+  : null)
+const RULE_NAMES: Record<string, string> = { EXCLUDE: 'Exclude', CONCENTRATION: 'Maximum share', MAX_TENOR: 'Maximum invoice tenor' }
+const ACTION_NAMES: Record<string, string> = { BLOCK: 'Block', OVERRIDE: 'Needs override', WARN: 'Warn' }
+const STATUS_NAMES: Record<string, string> = { ACTIVE: 'Active', PENDING: 'To verify', INACTIVE: 'Inactive' }
+const BASIS_NAMES: Record<string, string> = { FUNDED_POOL: 'of the funded pool', FACILITY_LIMIT: 'of the facility limit' }
+function ruleLimit(r: TrsBankRule): string {
+  if (r.ruleTypeCode === 'MAX_TENOR') return r.maxTenorDays != null ? `${r.maxTenorDays} ${tr('days')}` : '—'
+  if (r.ruleTypeCode === 'EXCLUDE') return '—'
+  if (r.limitPct != null) return `${r.limitPct}% ${tr(BASIS_NAMES[r.basisCode] ?? '')}`
+  return r.limitAmount != null ? formatAmount(r.limitAmount) : '—'
+}
+async function loadRules() {
+  if (bankId.value !== null) rules.value = await trsLimitsApi.bankRules(bankId.value)
+}
+function openRule(r: TrsBankRule | null) {
+  editRule.value = r
+  dlg.rule = true
+}
+function openStop(r: TrsBankRule) {
+  editRule.value = r
+  stopReason.value = ''
+  dlg.stop = true
+}
+async function verifyRule(r: TrsBankRule) {
+  busy.value = true
+  await save(() => trsLimitsApi.verifyRule(r.ruleId), 'Rule verified. It is checked from now on.', loadRules)
+  busy.value = false
+}
+async function stopRule() {
+  if (!editRule.value) return
+  busy.value = true
+  await save(() => trsLimitsApi.deactivateRule(editRule.value!.ruleId, stopReason.value.trim()), 'Rule deactivated.', () => {
+    dlg.stop = false
+    void loadRules()
+  })
+  busy.value = false
 }
 
 async function pick(id: number) {
@@ -568,6 +661,18 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 </script>
 
 <style scoped>
+/* bank rules (rules-preview) */
+.fc-tab em.tb-em-o { background: #fff1e6; color: #b4570e; }
+.tb-rsub { color: #2b3d4f; margin-inline-end: auto; }
+.tb-rchip { display: inline-block; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+.rt-concentration { background: #eef4ff; color: #1d5bbf; } .rt-exclude { background: #fdecea; color: #b4231a; } .rt-max_tenor { background: #f3eefc; color: #5b3fb0; }
+.rs-active { background: #e7f6ef; color: #146b43; } .rs-pending { background: #fff1e6; color: #b4570e; } .rs-inactive { background: #eef1f4; color: #5d6b78; }
+.ra-block { color: #b4231a; } .ra-override { color: #b4570e; } .ra-warn { color: #1d5bbf; }
+.tb-rsubj { display: block; margin-top: 6px; }
+.tb-rules td { vertical-align: top; }
+.tb-racts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.tb-green { background: #146b43 !important; border-color: #146b43 !important; color: #fff !important; }
+.tb-stop { display: block; padding: 14px 18px; }
 .tb { --tb-ink: #10223a; --tb-ink2: #2b3d4f; }
 .tb-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .tb-list { padding: 8px; }

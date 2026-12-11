@@ -189,6 +189,7 @@ export const trsLimitsApi = {
   saveSublimit: (trancheId: number, id: number | null, body: TrsSublimitForm) =>
     id ? http.put<number>(`${base}/tranches/${trancheId}/sublimits/${id}`, body) : http.post<number>(`${base}/tranches/${trancheId}/sublimits`, body),
   saveRule: (id: number | null, body: TrsBankRuleForm) => (id ? http.put<number>(`${base}/rules/${id}`, body) : http.post<number>(`${base}/rules`, body)),
+  bankRules: (bankId: number) => http.get<TrsBankRule[]>(`${base}/banks/${bankId}/rules`),
   verifyRule: (id: number) => http.post<void>(`${base}/rules/${id}/verify`, {}),
   deactivateRule: (id: number, notes: string) => http.post<void>(`${base}/rules/${id}/deactivate`, { notes })
 }

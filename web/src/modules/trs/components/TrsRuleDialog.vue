@@ -56,7 +56,9 @@ import { trsLimitsApi, type TrsBankNode, type TrsBankRule, type TrsBankRuleForm,
 import { num, save } from './trs'
 import { formatAmount } from '@/shared/format/money'
 
-const props = defineProps<{ bank: TrsBankNode | null; rule: TrsBankRule | null; options: TrsLimitsOptions; facilityId: number | null }>()
+/** The bank the rule belongs to: a Bank Limits node, or the Banks page's bank (11 Dec 2026). */
+type RuleBank = Pick<TrsBankNode, 'bankId' | 'bankName'> & { facilities: { facilityId: number; facilityRef: string }[] }
+const props = defineProps<{ bank: RuleBank | null; rule: TrsBankRule | null; options: TrsLimitsOptions; facilityId: number | null }>()
 const emit = defineEmits<{ saved: [] }>()
 const visible = defineModel<boolean>('visible', { required: true })
 const busy = ref(false)

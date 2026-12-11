@@ -49,8 +49,7 @@ export const appMenu: MenuGroup[] = [
     title: 'Treasury',
     icon: 'pi pi-building-columns',
     links: [
-      { label: 'Banks', to: { name: 'trs-banks' } },
-      { label: 'Bank Limits', to: { name: 'trs-bank-limits' } }
+      { label: 'Banks', to: { name: 'trs-banks' } }
     ]
   },
   {
