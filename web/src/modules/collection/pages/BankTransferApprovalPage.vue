@@ -86,7 +86,7 @@ const busy = ref(false)
 const rejecting = ref(false)
 const reason = ref('')
 
-const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', DRAFT: 'Approved', ALLOCATED: 'Allocated', PARTIALLY_ALLOCATED: 'Partly allocated', CANCELLED: 'Rejected' }
+const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not allocated', ALLOCATED: 'Allocated', PARTIALLY_ALLOCATED: 'Partly allocated', CANCELLED: 'Rejected' }
 // maker-checker: any user with Collection edit rights except the one who saved it
 const me = (getUser()?.userName ?? '').toLowerCase()
 const canDecide = computed(() => view.value?.statusCode === 'PENDING_APPROVAL' && hasPermission('COLLECTION.EDIT') && view.value.savedBy.toLowerCase() !== me)
@@ -134,7 +134,7 @@ onMounted(load)
 <style scoped>
 .bta-st { display: inline-block; border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 12.5px; background: #eef1f4; color: #2b3d4f; }
 .bta-st.s-pending_approval { background: #fff1e6; color: #b4570e; }
-.bta-st.s-draft, .bta-st.s-allocated, .bta-st.s-partially_allocated { background: #e7f6ef; color: #146b43; }
+.bta-st.s-unallocated, .bta-st.s-allocated, .bta-st.s-partially_allocated { background: #e7f6ef; color: #146b43; }
 .bta-st.s-cancelled { background: #fdecea; color: #b4231a; }
 .bta-kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; }
 .bta-kv small { display: block; color: #2b3d4f; font-size: 12.5px; }

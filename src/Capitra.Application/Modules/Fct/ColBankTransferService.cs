@@ -207,7 +207,7 @@ public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, P
         var sources = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == t.RepaymentTxnId).ToListAsync(ct);
         if (string.Equals(action, "ACCEPT", StringComparison.OrdinalIgnoreCase))
         {
-            t.StatusCode = "DRAFT";
+            t.StatusCode = "UNALLOCATED";
             t.ApprovedBy = user;
             t.ApprovedAt = clock.UtcNow;
             foreach (var s in sources.Where(x => x.StatusCode == "PENDING")) s.StatusCode = "ACTIVE";

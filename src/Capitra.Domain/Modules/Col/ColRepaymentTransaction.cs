@@ -43,8 +43,8 @@ public class ColRepaymentTransaction : AuditableEntity
 
     public string? ExternalReference { get; set; }
 
-    /// <summary>One of: DRAFT, CONFIRMED, PARTIALLY_ALLOCATED, ALLOCATED, REVERSED, CANCELLED.</summary>
-    public string StatusCode { get; set; } = "DRAFT";
+    /// <summary>One of: PENDING_APPROVAL, UNALLOCATED (posted, nothing allocated yet), PARTIALLY_ALLOCATED, ALLOCATED, CANCELLED.</summary>
+    public string StatusCode { get; set; } = "UNALLOCATED";
 
     public long? AccountingEventId { get; set; }
 

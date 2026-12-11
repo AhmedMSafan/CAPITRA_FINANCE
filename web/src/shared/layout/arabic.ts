@@ -737,7 +737,7 @@ export const AR: Record<string, string> = {
   'Why is it rejected?': 'لماذا تم الرفض؟',
   'balance': 'الرصيد',
   'choose a file': 'اختر ملفًا',
-  'Waiting for approval': 'بانتظار الاعتماد',
+  'Waiting for approval': 'بانتظار الاعتماد', 'Not allocated': 'غير مخصص',
   'Allocated': 'مخصص',
   'Partly allocated': 'مخصص جزئيًا',
   'Choose the account the customer paid into.': 'اختر الحساب الذي أودع فيه العميل.',

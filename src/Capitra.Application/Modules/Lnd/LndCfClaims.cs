@@ -240,7 +240,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         await db.SaveChangesAsync(ct);
         var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")
             .SumAsync(x => (decimal?)x.SourceAmount, ct) ?? 0;
-        txn.StatusCode = txn.AllocatedAmount <= 0 ? "DRAFT" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
+        txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
