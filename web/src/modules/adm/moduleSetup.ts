@@ -36,13 +36,12 @@ export const MODULE_HUBS: ModuleHub[] = [
     links: [settings('COL', 'Collection Settings', 'Bank transfer approval and proof of payment.')]
   },
   {
-    code: 'GL', title: 'General ledger', icon: 'pi pi-book', description: 'GL settings, chart of accounts, periods, journal sources and posting.',
+    code: 'GL', title: 'General ledger', icon: 'pi pi-book', description: 'GL settings, chart of accounts, periods and journal sources.',
     links: [
       settings('GL', 'GL Settings', 'How accounting periods open.'),
       { title: 'Chart of accounts', text: 'Accounts and their mappings.', icon: 'fa-book', to: '/gl/chart-of-accounts', perm: 'GL.SETUP.VIEW' },
       { title: 'Accounting periods', text: 'Open and close months.', icon: 'fa-calendar', to: '/gl/accounting-periods', perm: 'GL.SETUP.VIEW' },
-      { title: 'Journal sources', text: 'Where each entry comes from; post at once or wait for approval.', icon: 'fa-exchange', to: '/gl/journal-sources', perm: 'GL.SETUP.VIEW' },
-      { title: 'Posting configuration', text: 'Posting rules and accounting settings.', icon: 'fa-cogs', to: '/gl/rule-sets', perm: 'GL.SETUP.VIEW' }
+      { title: 'Journal sources', text: 'Where each entry comes from; post at once or wait for approval.', icon: 'fa-exchange', to: '/gl/journal-sources', perm: 'GL.SETUP.VIEW' }
     ]
   },
   {

@@ -724,7 +724,7 @@ export const AR: Record<string, string> = {
   'Consumer finance Settings': 'إعدادات التمويل الاستهلاكي',
   'Collection Settings': 'إعدادات التحصيل',
   'GL Settings': 'إعدادات الأستاذ العام',
-  'GL settings, chart of accounts, periods, journal sources and posting.': 'إعدادات الأستاذ العام ودليل الحسابات والفترات ومصادر القيود والترحيل.',
+  'GL settings, chart of accounts, periods and journal sources.': 'إعدادات الأستاذ العام ودليل الحسابات والفترات ومصادر القيود.',
   'General ledger': 'الأستاذ العام',
   'Legal limits, provisions and policy values, by effective date.': 'الحدود القانونية والمخصصات وقيم السياسات حسب تاريخ السريان.',
   'No changes recorded yet.': 'لم تُسجَّل أي تغييرات بعد.',
