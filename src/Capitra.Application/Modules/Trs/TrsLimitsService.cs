@@ -24,7 +24,7 @@ public sealed record TrsFacilityNodeDto(
     long FacilityId, long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, string FacilityStatus, bool IsRevolving,
     decimal Outstanding, decimal Reserved, decimal Available, decimal NotReleased, IReadOnlyList<TrsTrancheNodeDto> Tranches,
-    bool IsBankRateUsed, long? RateIndexId, decimal? MarginPct, string? RateText = null);
+    bool IsBankRateUsed, long? RateIndexId, decimal? MarginPct, string? RateText = null, decimal? LimitFeePct = null, string? LimitFeeBaseCode = null);
 
 /// <summary>The highest exposure under a concentration rule right now; Level is OK, WARN or BREACH.</summary>
 public sealed record TrsRuleUsageDto(string SubjectName, decimal Exposure, decimal? Pct, string Level);
@@ -54,7 +54,7 @@ public sealed record TrsLimitsOptionsDto(
 public sealed record TrsFacilityFormDto(
     long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, bool IsRevolving, string FacilityStatus,
-    bool IsBankRateUsed = true, long? RateIndexId = null, decimal? MarginPct = null);
+    bool IsBankRateUsed = true, long? RateIndexId = null, decimal? MarginPct = null, decimal? LimitFeePct = null, string? LimitFeeBaseCode = null);
 
 /// <summary>A tranche is saved as Requested (DRAFT); it becomes Active only through Activate on the Banks page (Ahmed, 10 Dec 2026).</summary>
 public sealed record TrsTrancheFormDto(string TrancheName, decimal TrancheAmount, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
@@ -228,7 +228,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         var notReleased = Math.Max(0, f.ApprovedLimit - released);
         return new TrsFacilityNodeDto(f.FacilityId, f.BankId, f.FacilityRef, f.FacilityTypeCode, f.CurrencyCode, f.ApprovedLimit, f.InterestRateType,
             f.BaseRateCode, f.MarginBps, f.AllInRatePct, f.StartDate, f.MaturityDate, f.FacilityStatus, f.IsRevolving, fOut, fRes, drawable, notReleased, tNodes,
-            f.IsBankRateUsed, f.RateIndexId, f.MarginPct);
+            f.IsBankRateUsed, f.RateIndexId, f.MarginPct, null, f.LimitFeePct, f.LimitFeeBaseCode);
     }
 
     private async Task<List<TrsBankRuleDto>> RulesAsync(List<TrsBankRule> rules, List<TrsCreditFacility> facilities, List<TrsFacilitySublimit> sublimits,
@@ -342,6 +342,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         if (FacilityTypes.All(x => x.Value != dto.FacilityTypeCode)) Err("facilityTypeCode", "Choose the facility type.");
         if (string.IsNullOrWhiteSpace(dto.CurrencyCode) || dto.CurrencyCode.Trim().Length != 3) Err("currencyCode", "Enter the 3-letter currency code.");
         if (dto.ApprovedLimit <= 0) Err("approvedLimit", "Enter the approved limit.");
+        if (dto.LimitFeePct is < 0m or > 100m) Err("limitFeePct", "Enter the limit fee in percent a year, for example 0.5.");
+        if (dto.LimitFeePct is > 0m && dto.LimitFeeBaseCode is not ("TOTAL_LIMIT" or "UNUSED")) Err("limitFeeBaseCode", "Choose what the fee is worked on.");
         if (!dto.IsBankRateUsed)
         {
             // the facility's own rate overrides the bank's: a base rate from Admin + margin %, or a fixed rate
@@ -378,6 +380,9 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         f.FacilityTypeCode = dto.FacilityTypeCode;
         f.CurrencyCode = dto.CurrencyCode.Trim().ToUpperInvariant();
         f.ApprovedLimit = dto.ApprovedLimit;
+        // the limit fee (11 Dec 2026): a yearly % accrued every day on the whole limit or on its unused part
+        f.LimitFeePct = dto.LimitFeePct is > 0m ? dto.LimitFeePct : null;
+        f.LimitFeeBaseCode = f.LimitFeePct is null ? null : dto.LimitFeeBaseCode;
         f.IsBankRateUsed = dto.IsBankRateUsed;
         if (dto.IsBankRateUsed)
         {

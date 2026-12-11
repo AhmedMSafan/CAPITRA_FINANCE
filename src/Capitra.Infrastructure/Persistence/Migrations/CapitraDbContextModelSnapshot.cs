@@ -42444,6 +42444,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("CREATED_BY");
 
+                    b.Property<string>("FeesPayableGlCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("FEES_PAYABLE_GL_CODE");
+
                     b.Property<decimal?>("FixedRatePct")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
@@ -43042,6 +43047,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsRevolving")
                         .HasColumnType("boolean")
                         .HasColumnName("IS_REVOLVING");
+
+                    b.Property<string>("LimitFeeBaseCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("LIMIT_FEE_BASE_CODE");
+
+                    b.Property<decimal?>("LimitFeePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("LIMIT_FEE_PCT");
 
                     b.Property<decimal?>("MarginBps")
                         .HasPrecision(9, 3)
@@ -44103,6 +44118,89 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_TRS_SUPPLIER_TRANSFERS_DISBURSEMENT_ID_STATUS_CODE");
 
                     b.ToTable("TRS_SUPPLIER_TRANSFERS", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsFacilityFeeAccrual", b =>
+                {
+                    b.Property<long>("FeeAccrualId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("FEE_ACCRUAL_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("FeeAccrualId"));
+
+                    b.Property<DateOnly>("AccrualDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ACCRUAL_DATE");
+
+                    b.Property<decimal>("BaseAmount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("BASE_AMOUNT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("DayBasisCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("DAY_BASIS_CODE");
+
+                    b.Property<long>("FacilityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FACILITY_ID");
+
+                    b.Property<decimal>("FeeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("FEE_AMOUNT");
+
+                    b.Property<string>("FeeBaseCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("FEE_BASE_CODE");
+
+                    b.Property<decimal>("FeePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("FEE_PCT");
+
+                    b.Property<string>("GlTranSetId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("GL_TRAN_SET_ID");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("FeeAccrualId")
+                        .HasName("PK_TRS_FACILITY_FEE_ACCRUALS");
+
+                    b.HasIndex("FacilityId", "AccrualDate")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_TRS_FACILITY_FEE_ACCRUALS_FACILITY_ID_ACCRUAL_DATE");
+
+                    b.ToTable("TRS_FACILITY_FEE_ACCRUALS", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsTrancheAccrual", b =>
@@ -51644,6 +51742,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SupplierClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_TRS_SUPPLIER_TRANSFERS_CRM_CLIENTS");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsFacilityFeeAccrual", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Trs.TrsCreditFacility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_TRS_FACILITY_FEE_ACCRUALS_TRS_CREDIT_FACILITIES");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsTrancheAccrual", b =>

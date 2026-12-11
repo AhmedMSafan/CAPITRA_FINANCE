@@ -40,6 +40,8 @@ public sealed class TrsCreditFacilityConfiguration : IEntityTypeConfiguration<Tr
         builder.Property(x => x.AdjustmentPostingModeCode).HasMaxLength(30);
         builder.Property(x => x.ReservedBalance).HasPrecision(18, 3);
         builder.Property(x => x.MarginPct).HasPrecision(9, 6);
+        builder.Property(x => x.LimitFeePct).HasPrecision(9, 6);
+        builder.Property(x => x.LimitFeeBaseCode).HasMaxLength(20);
         builder.HasOne<AdmRateIndex>().WithMany().HasForeignKey(x => x.RateIndexId).OnDelete(DeleteBehavior.Restrict);
 
         // COMPANY_ID -> TRS_COMPANIES: added when that table is ported.

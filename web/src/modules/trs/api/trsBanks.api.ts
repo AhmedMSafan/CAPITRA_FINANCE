@@ -27,7 +27,10 @@ export type TrsBankFacilityRow = {
   facilityId: number; facilityRef: string; facilityStatus: string; approvedLimit: number; free: number; maturityDate: string
   isBankRateUsed: boolean; rateText: string; outstanding: number; tranches: TrsBankTrancheRow[]
   facilityTypeCode: string; startDate: string; received: number; requested: number
+  limitFeePct: number | null; limitFeeBaseCode: string | null; feeDue: number
 }
+
+export type TrsFeeAccrual = { date: string; feeBaseCode: string; baseAmount: number; feePct: number; fee: number; glTranSetId: string | null }
 
 export type TrsAccountMove = { date: string; journalNo: string; description: string | null; amount: number }
 export type TrsAccountHistory = { glCode: string | null; glName: string | null; opening: number; moves: TrsAccountMove[] }
@@ -38,7 +41,7 @@ export type TrsBankDetail = {
   relationshipManagerPhone: string | null; kycStatus: string; kycReviewDate: string | null; kycExpiryDate: string | null; isActive: boolean
   rateTypeCode: string; rateIndexId: number | null; marginPct: number | null; fixedRatePct: number | null; interestDayBasisCode: string
   interestPaymentCode: string | null; rateText: string; allInTodayPct: number | null
-  principal: TrsGlBalance; interestPayable: TrsGlBalance; interestExpenseYtd: TrsGlBalance; totalDue: number
+  principal: TrsGlBalance; interestPayable: TrsGlBalance; interestExpenseYtd: TrsGlBalance; totalDue: number; feesPayable: TrsGlBalance
   accounts: TrsBankCurrentAccount[]; facilities: TrsBankFacilityRow[]
 }
 
@@ -47,7 +50,7 @@ export type TrsBankForm = {
   relationshipManagerName: string | null; relationshipManagerEmail: string | null; relationshipManagerPhone: string | null; kycStatus: string
   kycReviewDate: string | null; kycExpiryDate: string | null; isActive: boolean; rateTypeCode: string; rateIndexId: number | null
   marginPct: number | null; fixedRatePct: number | null; interestDayBasisCode: string; interestPaymentCode: string | null
-  principalGlCode: string | null; interestPayableGlCode: string | null; interestExpenseGlCode: string | null
+  principalGlCode: string | null; interestPayableGlCode: string | null; interestExpenseGlCode: string | null; feesPayableGlCode: string | null
 }
 
 export type TrsBankAccountForm = {
@@ -63,6 +66,7 @@ export const trsBanksApi = {
   get: (bankId: number) => http.get<TrsBankDetail>(`${base}/${bankId}`),
   save: (id: number | null, body: TrsBankForm) => (id ? http.put<number>(`${base}/${id}`, body) : http.post<number>(base, body)),
   activateTranche: (trancheId: number, body: { receivedDate: string; accountId: number }) => http.post<string>(`${base}/tranches/${trancheId}/activate`, body),
+  fees: (facilityId: number) => http.get<TrsFeeAccrual[]>(`${base}/facilities/${facilityId}/fees`),
   accruals: (trancheId: number) => http.get<TrsTrancheAccrual[]>(`${base}/tranches/${trancheId}/accruals`),
   reverseTranche: (trancheId: number) => http.post<string>(`${base}/tranches/${trancheId}/reverse`, {}),
   history: (bankId: number, accountId: number) => http.get<TrsAccountHistory>(`${base}/${bankId}/accounts/${accountId}/history`),

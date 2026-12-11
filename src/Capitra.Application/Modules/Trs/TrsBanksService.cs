@@ -37,7 +37,7 @@ public sealed record TrsActivateTrancheDto(DateOnly ReceivedDate, long AccountId
 
 public sealed record TrsBankFacilityRowDto(long FacilityId, string FacilityRef, string FacilityStatus, decimal ApprovedLimit, decimal Free,
     DateOnly MaturityDate, bool IsBankRateUsed, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches,
-    string FacilityTypeCode, DateOnly StartDate, decimal Received, decimal Requested);
+    string FacilityTypeCode, DateOnly StartDate, decimal Received, decimal Requested, decimal? LimitFeePct, string? LimitFeeBaseCode, decimal FeeDue);
 
 /// <summary>One posted GL line on a current account's GL account: + money in, - money out.</summary>
 public sealed record TrsAccountMoveDto(DateOnly Date, string JournalNo, string? Description, decimal Amount);
@@ -50,13 +50,14 @@ public sealed record TrsBankDetailDto(
     string? RelationshipManagerName, string? RelationshipManagerEmail, string? RelationshipManagerPhone, string KycStatus, DateOnly? KycReviewDate,
     DateOnly? KycExpiryDate, bool IsActive, string RateTypeCode, long? RateIndexId, decimal? MarginPct, decimal? FixedRatePct, string InterestDayBasisCode,
     string? InterestPaymentCode, string RateText, decimal? AllInTodayPct, TrsGlBalanceDto Principal, TrsGlBalanceDto InterestPayable,
-    TrsGlBalanceDto InterestExpenseYtd, decimal TotalDue, IReadOnlyList<TrsBankCurrentAccountDto> Accounts, IReadOnlyList<TrsBankFacilityRowDto> Facilities);
+    TrsGlBalanceDto InterestExpenseYtd, decimal TotalDue, IReadOnlyList<TrsBankCurrentAccountDto> Accounts, IReadOnlyList<TrsBankFacilityRowDto> Facilities,
+    TrsGlBalanceDto FeesPayable);
 
 public sealed record TrsBankFormDto(
     string BankCode, string BankNameEn, string BankNameAr, string? CbeCode, string? SwiftBic, string? FraRegistrationNo, string? RelationshipManagerName,
     string? RelationshipManagerEmail, string? RelationshipManagerPhone, string KycStatus, DateOnly? KycReviewDate, DateOnly? KycExpiryDate, bool IsActive,
     string RateTypeCode, long? RateIndexId, decimal? MarginPct, decimal? FixedRatePct, string InterestDayBasisCode, string? InterestPaymentCode,
-    string? PrincipalGlCode, string? InterestPayableGlCode, string? InterestExpenseGlCode);
+    string? PrincipalGlCode, string? InterestPayableGlCode, string? InterestExpenseGlCode, string? FeesPayableGlCode = null);
 
 public sealed record TrsBankAccountFormDto(string AccountNo, string? Iban, string CurrencyCode, string AccountTypeCode, string? ErpAccountCode,
     string? PurposeEn, DateOnly? OpeningDate, bool IsActive);
@@ -137,7 +138,11 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         // each tranche's interest accrued by the night batch (11 Dec 2026)
         var interest = await db.Set<TrsTrancheAccrual>().AsNoTracking().Where(x => trancheIds.Contains(x.TrancheId)).GroupBy(x => x.TrancheId)
             .Select(g => new { g.Key, Total = g.Sum(x => x.InterestAmount) }).ToDictionaryAsync(x => x.Key, x => x.Total, cancellationToken);
-        var codes = new[] { b.PrincipalGlCode, b.InterestPayableGlCode, b.InterestExpenseGlCode }.Concat(accounts.Select(x => x.ErpAccountCode))
+        // each facility's limit fee accrued by the night batch (11 Dec 2026)
+        var facilityIdsAll = facilities.Select(x => x.FacilityId).ToList();
+        var feeDue = await db.Set<TrsFacilityFeeAccrual>().AsNoTracking().Where(x => facilityIdsAll.Contains(x.FacilityId)).GroupBy(x => x.FacilityId)
+            .Select(g => new { g.Key, Total = g.Sum(x => x.FeeAmount) }).ToDictionaryAsync(x => x.Key, x => x.Total, cancellationToken);
+        var codes = new[] { b.PrincipalGlCode, b.InterestPayableGlCode, b.InterestExpenseGlCode, b.FeesPayableGlCode }.Concat(accounts.Select(x => x.ErpAccountCode))
             .OfType<string>().ToHashSet();
         var names = (await db.Set<GlAccount>().AsNoTracking().Where(x => codes.Contains(x.AccountCode)).OrderBy(x => x.AccountId)
                 .Select(x => new { x.AccountCode, x.AccountNameEn }).ToListAsync(cancellationToken))
@@ -178,8 +183,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                     : RateText(f.InterestRateType, f.RateIndexId, f.MarginPct, f.AllInRatePct, indexes, f.BaseRateCode).Text;
                 return new TrsBankFacilityRowDto(f.FacilityId, f.FacilityRef, f.FacilityStatus, f.ApprovedLimit, Math.Max(0, f.ApprovedLimit - requested),
                     f.MaturityDate, f.IsBankRateUsed, rate, rows.Sum(x => x.Outstanding), rows, f.FacilityTypeCode, f.StartDate, receivedTotal,
-                    tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "DRAFT").Sum(t => t.TrancheAmount));
-            })]);
+                    tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "DRAFT").Sum(t => t.TrancheAmount), f.LimitFeePct, f.LimitFeeBaseCode,
+                    feeDue.GetValueOrDefault(f.FacilityId));
+            })], Gl(b.FeesPayableGlCode, Credit(all, b.FeesPayableGlCode)));
     }
 
     /// <summary>"CBE corridor + 2.50% = 23.75% today" or "Fixed 18.00%"; a facility from before rate indexes shows its old base rate text.</summary>
@@ -354,7 +360,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         if (!DayBases.Contains(dto.InterestDayBasisCode)) Err("interestDayBasisCode", "Choose the day basis.");
         if (dto.InterestPaymentCode is not null && !InterestPayments.Contains(dto.InterestPaymentCode)) Err("interestPaymentCode", "Choose how interest is paid.");
         foreach (var (field, gl) in new[] { ("principalGlCode", dto.PrincipalGlCode), ("interestPayableGlCode", dto.InterestPayableGlCode),
-                     ("interestExpenseGlCode", dto.InterestExpenseGlCode) })
+                     ("interestExpenseGlCode", dto.InterestExpenseGlCode), ("feesPayableGlCode", dto.FeesPayableGlCode) })
             if (Blank(gl) is { } g && !await db.Set<GlAccount>().AnyAsync(a => a.AccountCode == g && a.IsActive && a.IsPostingAllowed, cancellationToken))
                 Err(field, $"GL account {g} was not found or does not take postings.");
         if (code.Length > 0 && await db.Set<TrsBank>().AnyAsync(b => b.BankCode == code && b.BankId != bankId, cancellationToken))
@@ -393,6 +399,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         bank.PrincipalGlCode = Blank(dto.PrincipalGlCode);
         bank.InterestPayableGlCode = Blank(dto.InterestPayableGlCode);
         bank.InterestExpenseGlCode = Blank(dto.InterestExpenseGlCode);
+        bank.FeesPayableGlCode = Blank(dto.FeesPayableGlCode);
         await db.SaveChangesAsync(cancellationToken);
         return bank.BankId;
     }
@@ -446,16 +453,23 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
 
     // ---------------------------------------------------------------- GL accounts of a new bank
 
-    /// <summary>The three GL accounts of a bank (agreed with Ahmed, 10 Dec 2026), each under its parent and copied from an account already there.</summary>
-    private static readonly (string Parent, string Prefix, string Field, Func<string, string> En, Func<string, string> Ar)[] BankGl =
+    /// <summary>
+    /// The four GL accounts of a bank (agreed with Ahmed, 10-11 Dec 2026), each under its parent and copied from an account already there. The
+    /// accrued facility fees payable account takes the same two last digits plus 40 (210111 interest payable, 210151 fees payable).
+    /// </summary>
+    private static readonly (string Parent, string Prefix, int Add, string Field, Func<string, string> En, Func<string, string> Ar)[] BankGl =
     [
-        ("220000", "2201", "principal", n => $"Bank Loan - {n} - Principal", n => $"قرض بنكي - {n} - أصل القرض"),
-        ("210000", "2101", "payable", n => $"Accrued Interest Payable - {n}", n => $"فوائد مستحقة الدفع - {n}"),
-        ("510000", "5101", "expense", n => $"Interest Expense - {n}", n => $"مصروف فوائد - {n}"),
+        ("220000", "2201", 0, "principal", n => $"Bank Loan - {n} - Principal", n => $"قرض بنكي - {n} - أصل القرض"),
+        ("210000", "2101", 0, "payable", n => $"Accrued Interest Payable - {n}", n => $"فوائد مستحقة الدفع - {n}"),
+        ("510000", "5101", 0, "expense", n => $"Interest Expense - {n}", n => $"مصروف فوائد - {n}"),
+        ("210000", "2101", 40, "fees", n => $"Accrued Facility Fees Payable - {n}", n => $"رسوم تسهيلات مستحقة الدفع - {n}"),
     ];
 
+    private static string GlCode((string Parent, string Prefix, int Add, string Field, Func<string, string> En, Func<string, string> Ar) g, int suffix) =>
+        g.Prefix + (suffix + g.Add).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>
-    /// Creates the bank's three GL accounts with the same two last digits (220111, 210111, 510111; then 12, 13 and so on, from 11), each
+    /// Creates the bank's GL accounts with the same two last digits (220111, 210111, 510111, 210151; then 12, 13 and so on, from 11), each
     /// copied from the first account under its parent (type, balance side, statement class and flags), and links them to the bank.
     /// </summary>
     public async Task<IReadOnlyList<string>> CreateGlAccountsAsync(long bankId, TrsCreateBankGlDto dto, CancellationToken cancellationToken)
@@ -468,10 +482,10 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         if (bank.PrincipalGlCode is not null || bank.InterestPayableGlCode is not null || bank.InterestExpenseGlCode is not null)
             throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = ["This bank already has its GL accounts."] });
 
-        var parents = BankGl.Select(x => x.Parent).ToList();
+        var parents = BankGl.Select(x => x.Parent).Distinct().ToList();
         var parentRows = await db.Set<GlAccount>().AsNoTracking().Where(a => parents.Contains(a.AccountCode)).ToListAsync(cancellationToken);
         var templates = new Dictionary<string, GlAccount>();
-        foreach (var g in BankGl)
+        foreach (var g in BankGl.DistinctBy(x => x.Parent))
         {
             var parent = parentRows.FirstOrDefault(a => a.AccountCode == g.Parent)
                 ?? throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = [$"GL account {g.Parent} was not found."] });
@@ -484,8 +498,8 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         var segment = await db.Set<GlCoaSegment>().AsNoTracking().SingleAsync(x => x.CoaId == coaId && x.SegmentNum == coa.AccountSegmentNum, cancellationToken);
         var taken = (await db.Set<GlAccount>().AsNoTracking().Where(a => a.CoaId == coaId && a.AccountCode.Length == 6)
             .Select(a => a.AccountCode).ToListAsync(cancellationToken)).ToHashSet();
-        var suffix = Enumerable.Range(11, 89).Select(n => n.ToString("00")).FirstOrDefault(s => BankGl.All(g => !taken.Contains(g.Prefix + s)))
-            ?? throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = ["No free account codes are left under 2201, 2101 and 5101."] });
+        var free = Enumerable.Range(11, 39).Where(n => BankGl.All(g => !taken.Contains(GlCode(g, n)))).ToList();
+        var suffix = free.Count > 0 ? free[0] : throw new BusinessValidationException(new Dictionary<string, string[]> { ["nameInGl"] = ["No free account codes are left under 2201, 2101 and 5101."] });
 
         var created = new List<string>();
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
@@ -499,7 +513,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                                          join pv in db.Set<GlCoaSegmentValue>() on v.ParentValueId equals pv.SegmentValueId
                                          where v.SegmentValueId == t.AccountSegmentValueId
                                          select pv.ValueCode).FirstOrDefaultAsync(cancellationToken);
-                var code = g.Prefix + suffix;
+                var code = GlCode(g, suffix);
                 var en = g.En(name);
                 var ar = g.Ar(bank.BankNameAr);
                 var start = t.EffectiveStartDate;
@@ -516,6 +530,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                 {
                     case "principal": bank.PrincipalGlCode = code; break;
                     case "payable": bank.InterestPayableGlCode = code; break;
+                    case "fees": bank.FeesPayableGlCode = code; break;
                     default: bank.InterestExpenseGlCode = code; break;
                 }
             }

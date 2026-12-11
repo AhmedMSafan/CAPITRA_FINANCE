@@ -137,6 +137,9 @@
               <div class="n2"><small>{{ tr('Tranches received') }}</small><b>{{ formatAmount(f.received) }}</b></div>
               <div class="n3"><small>{{ tr('Still free to request') }}</small><b>{{ formatAmount(f.free) }}</b></div>
               <div class="n4"><small>{{ tr('Outstanding') }}</small><b>{{ formatAmount(f.outstanding) }}</b></div>
+              <div class="n5"><small>{{ tr('Limit fee due') }}</small><b>{{ formatAmount(f.feeDue) }}</b>
+                <span class="tb-feeline">{{ f.limitFeePct ? `${f.limitFeePct.toFixed(2)}% ${tr('a year on the')} ${tr(f.limitFeeBaseCode === 'UNUSED' ? 'unused part' : 'total limit')}` : tr('No limit fee') }}
+                  <button v-if="f.limitFeePct || f.feeDue" type="button" class="tb-link" @click="openFees(f)">{{ tr('Fees') }}</button></span></div>
             </div>
             <div class="tb-trs">
               <div class="tb-trs-h"><span class="fa fa-level-down" aria-hidden="true"></span>{{ tr('Tranches of this facility') }} ({{ f.tranches.length }})
@@ -203,6 +206,25 @@
         <button type="button" class="fx-btn tb-go" :disabled="busy || !act.accountId || !act.receivedDate" @click="activate">
           <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Activate and post') }}</button>
       </template>
+    </Crm360Dialog>
+
+    <!-- a facility's limit fee, day by day (11 Dec 2026): accrued by the night batch -->
+    <Crm360Dialog v-model:visible="dlg.fees" :title="tr('Limit fee') + ' · ' + (act.facility?.facilityRef ?? '')" icon="fa-percent" :width="980">
+      <div v-if="interestLoading" class="tb-muted"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+      <div v-else class="fx-table-wrap tb-hist">
+        <table class="fx-table">
+          <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Worked on') }}</th><th class="fx-r">{{ tr('Base') }}</th><th class="fx-r">%</th><th class="fx-r">{{ tr('Fee') }}</th>
+            <th class="fx-r">{{ tr('Total so far') }}</th><th>{{ tr('Transaction set') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="(a, i) in feeRows" :key="i">
+              <td class="tb-nw">{{ formatDate(a.date) }}</td><td>{{ tr(a.feeBaseCode === 'UNUSED' ? 'Unused part' : 'Total limit') }}</td>
+              <td class="fx-r tb-nw">{{ formatAmount(a.baseAmount) }}</td><td class="fx-r tb-nw">{{ a.feePct.toFixed(2) }}%</td><td class="fx-r tb-nw">{{ formatAmount(a.fee) }}</td>
+              <td class="fx-r tb-nw"><b>{{ formatAmount(a.total) }}</b></td><td class="tb-nw">{{ a.glTranSetId ?? '—' }}</td>
+            </tr>
+            <tr v-if="!feeRows.length"><td colspan="7" class="tb-muted">{{ tr('No limit fee accrued yet. The night batch accrues it every day.') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
     </Crm360Dialog>
 
     <!-- a tranche's interest, day by day (11 Dec 2026): accrued by the night batch -->
@@ -295,7 +317,7 @@ import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import {
-  trsBanksApi, type TrsAccountHistory, type TrsBankCurrentAccount, type TrsBankDetail, type TrsBankFacilityRow, type TrsBankListItem, type TrsBankTrancheRow, type TrsTrancheAccrual, type TrsBanksOptions,
+  trsBanksApi, type TrsAccountHistory, type TrsBankCurrentAccount, type TrsBankDetail, type TrsBankFacilityRow, type TrsBankListItem, type TrsBankTrancheRow, type TrsTrancheAccrual, type TrsFeeAccrual, type TrsBanksOptions,
   type TrsGlBalance
 } from '../api/trsBanks.api'
 import { trsLimitsApi, type TrsFacilityNode, type TrsLimitsOptions, type TrsTrancheNode } from '../api/trsLimits.api'
@@ -313,7 +335,7 @@ const bankId = ref<number | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const tab = ref<'setup' | 'facilities'>('setup')
-const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false, interest: false })
+const dlg = reactive({ bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false, interest: false, fees: false })
 const editBank = ref<TrsBankDetail | null>(null)
 const editAccount = ref<TrsBankCurrentAccount | null>(null)
 const glName = ref('')
@@ -418,6 +440,27 @@ async function openInterest(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
     interestLoading.value = false
   }
 }
+const feeList = ref<TrsFeeAccrual[]>([])
+async function openFees(f: TrsBankFacilityRow) {
+  act.facility = f
+  feeList.value = []
+  dlg.fees = true
+  interestLoading.value = true
+  try {
+    feeList.value = await trsBanksApi.fees(f.facilityId)
+  } catch (err) {
+    showError(err instanceof Error ? err.message : String(err))
+  } finally {
+    interestLoading.value = false
+  }
+}
+const feeRows = computed(() => {
+  let total = 0
+  return feeList.value.map((a) => {
+    total += a.fee
+    return { ...a, total }
+  })
+})
 const interestRows = computed(() => {
   let total = 0
   return accruals.value.map((a) => {
@@ -509,7 +552,8 @@ const glLabel = (g: TrsGlBalance) => (g.code ? `GL ${g.code} ${g.name ?? ''}` : 
 const glRows = computed(() => bank.value
   ? [{ what: 'Liability · tranches received, not repaid yet', gl: bank.value.principal },
       { what: 'Liability · interest owed, not paid yet', gl: bank.value.interestPayable },
-      { what: 'P&L · cost of the bank\'s money, this year', gl: bank.value.interestExpenseYtd }]
+      { what: 'P&L · cost of the bank\'s money, this year', gl: bank.value.interestExpenseYtd },
+      { what: 'Liability · limit fees owed, not paid yet', gl: bank.value.feesPayable }]
   : [])
 const payments: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', SEMI_ANNUAL: 'Every six months', AT_MATURITY: 'At maturity' }
 const dayBasis = (c: string) => ({ ACTUAL_365: 'Actual / 365', ACTUAL_360: 'Actual / 360', THIRTY_360: '30 / 360' } as Record<string, string>)[c] ?? c
@@ -571,6 +615,9 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-tr.req { border-inline-start-color: #e8a15c; }
 .tb-tr.closed { border-inline-start-color: #9aa8b2; }
 .tb-tr small { display: block; color: var(--tb-ink2); font-size: 11.5px; }
+.tb-nums .n5 { border-top: 4px solid #8a6d00; background: #fdf8e6; }
+.tb-nums .n5 b { color: #7a5c00; }
+.tb-feeline { display: block; font-size: 11.5px; color: #2b3d4f; margin-top: 2px; }
 .tb-int { display: block; margin-top: 2px; }
 .tb-lock { color: var(--tb-ink2); font-size: 12px; white-space: nowrap; }
 .tb-rev { background: #b4231a !important; border-color: #b4231a !important; color: #fff !important; }
@@ -581,7 +628,7 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 @media (max-width: 900px) { .tb-tr { grid-template-columns: 1fr 1fr; margin-inline-start: 0; } .tb-tr::before { display: none; } }
 .tb-fh b { font-size: 17px; color: var(--tb-ink); }
 .tb-fh small { color: var(--tb-ink2); }
-.tb-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--fin-line); }
+.tb-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--fin-line); }
 .tb-nums div { padding: 10px 16px; border-inline-end: 1px solid var(--fin-line); min-width: 0; }
 .tb-nums div:last-child { border-inline-end: 0; }
 .tb-nums small { color: var(--tb-ink2); font-size: 12px; }

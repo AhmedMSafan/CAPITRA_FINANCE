@@ -85,4 +85,10 @@ public class TrsCreditFacility : AuditableEntity
 
     /// <summary>The facility's own margin in percent, added to the base rate; can be negative. A fixed rate is kept in AllInRatePct.</summary>
     public decimal? MarginPct { get; set; }
+
+    /// <summary>The limit fee in percent a year, accrued every day by the night batch (agreed with Ahmed, 11 Dec 2026); none when null or 0.</summary>
+    public decimal? LimitFeePct { get; set; }
+
+    /// <summary>What the limit fee is worked on. One of: TOTAL_LIMIT (the approved limit), UNUSED (the limit less the Active tranches).</summary>
+    public string? LimitFeeBaseCode { get; set; }
 }
