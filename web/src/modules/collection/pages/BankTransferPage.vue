@@ -19,11 +19,10 @@
       </div>
     </div>
 
-    <!-- the form in four numbered sections and a summary beside it (Ahmed, 11 Dec 2026, form-redesign-preview) -->
+    <!-- the form in four groups and a summary beside it (Ahmed, 11 Dec 2026, form-redesign-preview; no explanations on the screen) -->
     <div class="bt-layout">
       <section class="fx-card bt-form">
         <div class="bt-sec">
-          <div class="bt-lbl"><b><i>1</i>{{ tr('Who paid, how much') }}</b><small>{{ tr('The customer and the amount on the bank advice.') }}</small></div>
           <div class="bt-g2">
             <label class="fc-field" :class="{ 'col-bad': bad('clientId') }">
               <span>{{ tr('Customer') }} <b>*</b></span>
@@ -40,7 +39,6 @@
         </div>
 
         <div class="bt-sec">
-          <div class="bt-lbl"><b><i>2</i>{{ tr('Where the money is') }}</b><small>{{ tr('Our current account the customer paid into.') }}</small></div>
           <div class="bt-g2">
             <label class="fc-field" :class="{ 'col-bad': bad('depositAccountId') }">
               <span>{{ tr('Bank') }} <b>*</b></span>
@@ -66,12 +64,10 @@
         </div>
 
         <div class="bt-sec">
-          <div class="bt-lbl"><b><i>3</i>{{ tr('Dates and references') }}</b><small>{{ tr('As printed on the bank statement.') }}</small></div>
           <div class="bt-g2">
             <label class="fc-field" :class="{ 'col-bad': bad('valueDate') }">
               <span>{{ tr('Value date') }} <b>*</b></span>
               <input v-model="form.valueDate" class="fx-search" type="date">
-              <small class="bt-hint">{{ tr('The day the money arrived.') }}</small>
             </label>
             <label class="fc-field" :class="{ 'col-bad': bad('transactionDate') }">
               <span>{{ tr('Transaction date') }} <b>*</b></span>
@@ -89,7 +85,6 @@
         </div>
 
         <div class="bt-sec">
-          <div class="bt-lbl"><b><i>4</i>{{ tr('Proof and notes') }}</b><small>{{ tr("The deposit slip or the bank's advice.") }}</small></div>
           <div class="bt-g2">
             <div class="bt-full" :class="{ 'col-bad': bad('proof') }">
               <div v-if="proof" class="bt-file">
@@ -123,18 +118,6 @@
             <div class="bt-row"><small>{{ tr('Value date') }}</small><b>{{ form.valueDate ? formatDate(form.valueDate) : '—' }}</b></div>
             <div class="bt-row"><small>{{ tr('Proof of payment') }}</small><b :class="proof ? 'bt-ok' : 'bt-miss'">{{ tr(proof ? 'Attached' : 'Missing') }}</b></div>
             <div class="bt-row"><small>{{ tr('Number') }}</small><b>{{ tr('given on Save') }}</b></div>
-          </div>
-          <div v-if="options" class="bt-steps">
-            <h3><span class="fa fa-shield" aria-hidden="true"></span> {{ tr('What happens on Save') }}</h3>
-            <ol v-if="options.isApprovalRequired">
-              <li>{{ tr("Sent to the approver's Inbox.") }}</li>
-              <li>{{ tr('Nothing is posted yet.') }}</li>
-              <li>{{ tr("On approval: GL (CAP-COL) and the account's balance.") }}</li>
-            </ol>
-            <ol v-else>
-              <li>{{ tr('Posted to GL at once (CAP-COL).') }}</li>
-              <li>{{ tr("The account's balance goes up.") }}</li>
-            </ol>
           </div>
         </div>
       </aside>
@@ -249,16 +232,11 @@ onMounted(async () => {
 .bt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
 @media (max-width: 1000px) { .bt-layout { grid-template-columns: 1fr; } }
 .bt-form { padding: 0; overflow: hidden; }
-.bt-sec { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; padding: 18px 20px; border-top: 1px solid #edf1f4; }
+.bt-sec { padding: 18px 20px; border-top: 1px solid #edf1f4; }
 .bt-sec:first-child { border-top: 0; }
-@media (max-width: 700px) { .bt-sec { grid-template-columns: 1fr; } }
-.bt-lbl b { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #06404a; }
-.bt-lbl b i { width: 26px; height: 26px; border-radius: 8px; background: #e6f3f4; display: grid; place-items: center; font-style: normal; font-size: 13px; }
-.bt-lbl small { display: block; color: #2b3d4f; margin-top: 6px; line-height: 1.4; }
 .bt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
 @media (max-width: 700px) { .bt-g2 { grid-template-columns: 1fr; } }
 .bt-full { grid-column: 1 / -1; }
-.bt-hint { display: block; font-size: 12.5px; font-weight: 400; color: #2b3d4f; margin-top: 5px; }
 .bt-amt { position: relative; display: block; }
 .bt-amt input { width: 100%; font-size: 17px; font-weight: 800; padding-inline-end: 52px; }
 .bt-amt em { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: #5d6b78; font-size: 13px; }
@@ -282,13 +260,11 @@ onMounted(async () => {
 .bt-side { position: sticky; top: 12px; }
 .bt-sumcard { padding: 0; overflow: hidden; }
 .bt-sum { padding: 16px 18px; }
-.bt-sum h3, .bt-steps h3 { margin: 0 0 10px; font-size: 15px; color: #06404a; }
+.bt-sum h3 { margin: 0 0 10px; font-size: 15px; color: #06404a; }
 .bt-total { font-size: 22px; font-weight: 800; color: #06404a; margin-bottom: 8px; }
 .bt-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px dashed #e3e9ee; }
 .bt-row small { color: #2b3d4f; }
 .bt-row b { text-align: end; color: #10223a; }
 .bt-ok { color: #146b43 !important; }
 .bt-miss { color: #b4570e !important; }
-.bt-steps { padding: 14px 18px; background: #e6f3f4; color: #06404a; }
-.bt-steps ol { margin: 0; padding-inline-start: 18px; line-height: 1.6; }
 </style>
