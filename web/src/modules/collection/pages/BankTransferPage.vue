@@ -56,15 +56,15 @@
             </label>
             <div v-if="account" class="bt-acct bt-full">
               <span class="bt-bk" aria-hidden="true"><span class="fa fa-university"></span></span>
-              <span><b>{{ account.accountName ?? account.bankName }}</b><small>{{ tr('No.') }} {{ account.accountNo }}<template v-if="account.glCode"> · GL {{ account.glCode }}</template></small></span>
-              <span class="bt-bal"><small>{{ tr('Balance now') }}</small><b>{{ formatAmount(account.balance) }}</b>
-                <small v-if="amount > 0">{{ tr('after this') }}: {{ formatAmount(account.balance + amount) }}</small></span>
+              <span class="bt-an"><b>{{ account.accountName ?? account.bankName }}</b><small>{{ tr('No.') }} {{ account.accountNo }}<template v-if="account.glCode"> · GL {{ account.glCode }}</template></small></span>
+              <span class="bt-bal"><small>{{ tr('Balance now') }}</small> <b>{{ formatAmount(account.balance) }}</b>
+                <small v-if="amount > 0"> · {{ tr('after this') }} <b>{{ formatAmount(account.balance + amount) }}</b></small></span>
             </div>
           </div>
         </div>
 
         <div class="bt-sec">
-          <div class="bt-g2">
+          <div class="bt-g4">
             <label class="fc-field" :class="{ 'col-bad': bad('valueDate') }">
               <span>{{ tr('Value date') }} <b>*</b></span>
               <input v-model="form.valueDate" class="fx-search" type="date">
@@ -86,7 +86,8 @@
 
         <div class="bt-sec">
           <div class="bt-g2">
-            <div class="bt-full" :class="{ 'col-bad': bad('proof') }">
+            <div class="fc-field" :class="{ 'col-bad': bad('proof') }">
+              <span>{{ tr('Proof of payment') }} <b v-if="options?.isProofRequired">*</b></span>
               <div v-if="proof" class="bt-file">
                 <span class="bt-ext">{{ ext(proof.name) }}</span>
                 <span><b>{{ proof.name }}</b><small>{{ Math.max(1, Math.round(proof.size / 1024)) }} KB</small></span>
@@ -95,12 +96,11 @@
               </div>
               <label v-else class="bt-drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
                 <span class="fa fa-upload bt-up" aria-hidden="true"></span>
-                <span>{{ tr('Drop the file here or') }} <b>{{ tr('choose a file') }}</b></span>
-                <small>{{ tr('PDF, JPG or PNG · up to 10 MB') }}{{ options?.isProofRequired ? ' · ' + tr('required') : '' }}</small>
+                <span>{{ tr('Drop the file here or') }} <b>{{ tr('choose a file') }}</b> <small>· {{ tr('PDF, JPG or PNG · up to 10 MB') }}</small></span>
                 <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" @change="pick">
               </label>
             </div>
-            <label class="fc-field bt-full">
+            <label class="fc-field">
               <span>{{ tr('Notes') }}</span>
               <input v-model="form.notes" class="fx-search" type="text" maxlength="2000">
             </label>
@@ -232,31 +232,35 @@ onMounted(async () => {
 .bt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
 @media (max-width: 1000px) { .bt-layout { grid-template-columns: 1fr; } }
 .bt-form { padding: 0; overflow: hidden; }
-.bt-sec { padding: 18px 20px; border-top: 1px solid #edf1f4; }
+.bt-sec { padding: 12px 18px; border-top: 1px solid #edf1f4; }
 .bt-sec:first-child { border-top: 0; }
-.bt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
-@media (max-width: 700px) { .bt-g2 { grid-template-columns: 1fr; } }
+.bt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.bt-g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; }
+@media (max-width: 1100px) { .bt-g4 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .bt-g2, .bt-g4 { grid-template-columns: 1fr; } }
 .bt-full { grid-column: 1 / -1; }
 .bt-amt { position: relative; display: block; }
 .bt-amt input { width: 100%; font-size: 17px; font-weight: 800; padding-inline-end: 52px; }
 .bt-amt em { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: #5d6b78; font-size: 13px; }
-.bt-acct { display: flex; align-items: center; gap: 12px; border: 1px solid #bfdcdc; background: #f3fafa; border-radius: 10px; padding: 10px 12px; }
-.bt-bk { width: 34px; height: 34px; border-radius: 9px; background: #fff; display: grid; place-items: center; color: #06404a; border: 1px solid #d7dfe6; flex: none; }
-.bt-acct b { display: block; color: #10223a; }
+.bt-acct { display: flex; align-items: center; gap: 10px; border: 1px solid #bfdcdc; background: #f3fafa; border-radius: 10px; padding: 6px 12px; }
+.bt-bk { width: 28px; height: 28px; border-radius: 9px; background: #fff; display: grid; place-items: center; color: #06404a; border: 1px solid #d7dfe6; flex: none; }
+.bt-an b { margin-inline-end: 8px; color: #10223a; }
+.bt-acct b { color: #10223a; }
 .bt-acct small { color: #2b3d4f; }
 .bt-bal { margin-inline-start: auto; text-align: end; }
 .bt-bal b { font-size: 15px; }
-.bt-bal small { display: block; }
-.bt-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px dashed #9fc3c6; border-radius: 12px; padding: 16px; background: #f6fbfb; color: #2b3d4f; cursor: pointer; text-align: center; }
+.bt-bal small { color: #2b3d4f; }
+.bt-drop { display: flex; align-items: center; gap: 10px; height: 42px; border: 2px dashed #9fc3c6; border-radius: 10px; padding: 0 12px; background: #f6fbfb; color: #2b3d4f; cursor: pointer; }
 .bt-drop.over { border-color: #0f6e6e; background: #e6f3f4; }
+.bt-drop span { font-size: 13.5px; font-weight: 500; color: #2b3d4f; margin: 0; }
 .bt-drop b { color: #0f6e6e; text-decoration: underline; }
 .bt-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.bt-up { font-size: 22px; color: #10223a; }
+.bt-up { font-size: 16px; color: #10223a; }
 .col-bad .bt-drop { border-color: #b4231a; }
-.bt-file { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #d7dfe6; border-radius: 10px; padding: 8px 12px; }
-.bt-file b { display: block; color: #10223a; }
+.bt-file { display: flex; align-items: center; gap: 10px; height: 42px; background: #fff; border: 1px solid #d7dfe6; border-radius: 10px; padding: 0 10px; }
+.bt-file b { color: #10223a; margin-inline-end: 6px; }
 .bt-file small { color: #5d6b78; }
-.bt-ext { width: 38px; height: 42px; border-radius: 6px; background: #fdecea; color: #b4231a; display: grid; place-items: center; font-weight: 800; font-size: 11px; }
+.bt-ext { width: 32px; height: 30px; border-radius: 6px; background: #fdecea; color: #b4231a; display: grid; place-items: center; font-weight: 800; font-size: 11px; }
 .bt-side { position: sticky; top: 12px; }
 .bt-sumcard { padding: 0; overflow: hidden; }
 .bt-sum { padding: 16px 18px; }
