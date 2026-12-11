@@ -6,8 +6,7 @@
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>
         <div>
-          <h1>{{ tr('Repayment Transactions') }}</h1>
-          <p>{{ tr('Customer Repayment Transactions') }}</p>
+          <h1>{{ tr('Customer Payment Sources') }}</h1>
         </div>
       </div>
       <RouterLink v-if="canEdit" class="fx-btn fx-btn--teal" :to="{ name: 'collection-bank-transfer' }">
@@ -17,7 +16,11 @@
 
     <div class="fx-card">
       <div class="fc-card-head">
-        <h2>{{ tr('Customer Repayment Transactions') }} ({{ filtered.length }})</h2>
+        <h2>{{ tr('Customer Payment Sources') }} ({{ filtered.length }})</h2>
+        <select v-model="customer" class="fx-search col-customer" :aria-label="tr('Customer')" @change="page = 1">
+          <option :value="0">{{ tr('All customers') }}</option>
+          <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
         <input v-model="query" class="fx-search col-search" type="search" :placeholder="tr('Search...')" :aria-label="tr('Search')" @input="page = 1">
       </div>
       <div class="fx-table-wrap">
@@ -98,10 +101,15 @@ useFeedback({ errors: [error] })
 // the grid's search box: any column containing the text
 const query = ref('')
 const page = ref(1)
+// the customer picker: the customers of the list, by name
+const customer = ref(0)
+const customers = computed(() => [...new Map(rows.value.map((r) => [r.clientId, r.clientName ?? String(r.clientId)])).entries()]
+  .map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)))
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return rows.value
-  return rows.value.filter((r) => [r.repaymentNumber, r.clientName, r.repaymentMethod, r.statusCode, r.glTranSetId, r.transactionDate, r.valueDate,
+  const mine = customer.value ? rows.value.filter((r) => r.clientId === customer.value) : rows.value
+  if (!q) return mine
+  return mine.filter((r) => [r.repaymentNumber, r.clientName, r.repaymentMethod, r.statusCode, r.glTranSetId, r.transactionDate, r.valueDate,
     String(r.receiptAmount), String(r.allocatedAmount)].some((v) => (v ?? '').toLowerCase().includes(q)))
 })
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)))
@@ -123,7 +131,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.col-search { width: min(260px, 100%); }
+.col-search { flex: 1; min-width: 180px; }
+.col-customer { flex: none; width: min(300px, 100%); }
 .col-link { width: 44px; }
 .fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

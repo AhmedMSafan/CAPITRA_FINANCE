@@ -53,3 +53,42 @@ public sealed class ColRepaymentDocumentConfiguration : IEntityTypeConfiguration
         builder.ConfigureAudit();
     }
 }
+
+public sealed class ColCustomerAccountConfiguration : IEntityTypeConfiguration<ColCustomerAccount>
+{
+    public void Configure(EntityTypeBuilder<ColCustomerAccount> builder)
+    {
+        builder.ToTable("COL_CUSTOMER_ACCOUNTS");
+        builder.HasKey(x => x.CustomerAccountId);
+        builder.HasIndex(x => x.ClientId).IsUnique();
+
+        builder.Property(x => x.CustomerAccountId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.CurrencyCode).HasMaxLength(3);
+        builder.Property(x => x.BalanceAmount).HasPrecision(18, 2);
+
+        builder.HasOne<Capitra.Domain.Modules.Crm.CrmClient>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
+        builder.ConfigureAudit();
+    }
+}
+
+public sealed class ColCustomerAccountMovementConfiguration : IEntityTypeConfiguration<ColCustomerAccountMovement>
+{
+    public void Configure(EntityTypeBuilder<ColCustomerAccountMovement> builder)
+    {
+        builder.ToTable("COL_CUSTOMER_ACCOUNT_MOVEMENTS");
+        builder.HasKey(x => x.MovementId);
+        builder.HasIndex(x => new { x.CustomerAccountId, x.MovementDate });
+
+        builder.Property(x => x.MovementId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.BalanceAfterAmount).HasPrecision(18, 2);
+        builder.Property(x => x.SourceCode).HasMaxLength(30);
+        builder.Property(x => x.SourceRef).HasMaxLength(100);
+        builder.Property(x => x.Description).HasMaxLength(240);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+
+        builder.HasOne<ColCustomerAccount>().WithMany().HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ColRepaymentTransaction>().WithMany().HasForeignKey(x => x.RepaymentTxnId).OnDelete(DeleteBehavior.Restrict);
+        builder.ConfigureAudit();
+    }
+}

@@ -266,6 +266,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
 
         await db.SaveChangesAsync(cancellationToken);
         var repayments = new List<ColRepaymentTransaction>();
+        var collectedOf = new Dictionary<long, (int Count, decimal Amount)>();
         foreach (var (key, sum) in customers)
         {
             var clientId = long.Parse(key, CultureInfo.InvariantCulture);
@@ -294,6 +295,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             }
 
             repayments.Add(txn);
+            collectedOf[txn.RepaymentTxnId] = sum;
         }
 
         var collected = lines.Where(l => l.ResultCode == "COLLECTED").ToList();
@@ -315,6 +317,11 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             foreach (var g in collected.GroupBy(x => x.DepositBankAccountId!.Value))
                 await TrsAccountBook.MoveAsync(db, g.Key, today, g.Sum(x => x.ChequeAmount), TrsAccountBook.ChequesCollected, batch.BatchNo,
                     $"{g.Count()} cheque(s) collected - batch {batch.BatchNo}", batch.GlTranSetId, cancellationToken);
+            // and each customer's account with us (Ahmed, 11 Dec 2026)
+            foreach (var r in repayments)
+                await ColCustomerAccountBook.MoveAsync(db, r.ClientId, today, collectedOf[r.RepaymentTxnId].Amount, ColCustomerAccountBook.ChequesCollected,
+                    r.RepaymentTxnId, r.RepaymentNumber, $"{collectedOf[r.RepaymentTxnId].Count} cheque(s) collected - batch {batch.BatchNo}", batch.GlTranSetId,
+                    cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
 

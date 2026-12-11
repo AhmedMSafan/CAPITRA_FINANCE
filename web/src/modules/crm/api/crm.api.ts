@@ -174,8 +174,18 @@ export type CrmCustomerOverview = {
   roles: CrmOverviewRole[]; open: CrmOverviewOpen[]; activity: CrmOverviewEvent[]; workspaces: { code: string; label: string }[]
 }
 
+/** The customer's account with us and what made it (Collection; 11 Dec 2026). */
+export type CrmCustomerMovement = { movementId: number; movementDate: string; sourceCode: string; description: string | null; sourceRef: string | null
+  amount: number; balanceAfterAmount: number; glTranSetId: string | null }
+export type CrmCustomerSource = { repaymentTxnId: number; repaymentNumber: string; repaymentMethod: string; reference: string | null; valueDate: string
+  amount: number; usedAmount: number; remainingAmount: number | null; statusCode: string }
+export type CrmCustomerPayment = { paymentDate: string; paidFor: string; fromSource: string | null; amount: number; glTranSetId: string | null }
+export type CrmCustomerCollection = { balance: number; currencyCode: string; lastMovementDate: string | null; totalIn: number; totalOut: number
+  movements: CrmCustomerMovement[]; sources: CrmCustomerSource[]; payments: CrmCustomerPayment[] }
+
 export const crm360Api = {
   get: (id: number) => http.get<CrmCustomer360>(`${c360(id)}/360`),
+  collection: (id: number) => http.get<CrmCustomerCollection>(`${c360(id)}/360/collection`),
   /** The Overview tab: roles, open work, latest activity and the customer's workspaces. */
   overview: (id: number) => http.get<CrmCustomerOverview>(`${c360(id)}/360/overview`),
   saveCompliance: (id: number, body: CrmCompliance) => http.put<void>(`${c360(id)}/compliance`, body),

@@ -237,6 +237,8 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
             Notes = $"Claim payment {pay:#,0.00} from {txn.RepaymentNumber} (charges {chargesPart:#,0.00}, down payment {downPart:#,0.00}); "
                 + (full ? "claim paid." : $"outstanding {charges + down - loan.ClaimPaidAmount:#,0.00}."),
         });
+        await ColCustomerAccountBook.MoveAsync(db, txn.ClientId, today, -pay, ColCustomerAccountBook.CfClaimPayment, txn.RepaymentTxnId, txn.RepaymentNumber,
+            $"Claim paid · {loan.LoanNumber}", gl, ct);
         await db.SaveChangesAsync(ct);
         var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")
             .SumAsync(x => (decimal?)x.SourceAmount, ct) ?? 0;

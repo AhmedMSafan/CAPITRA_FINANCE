@@ -5,7 +5,7 @@ import type { RouteRecordRaw } from 'vue-router'
 const meta = (functionName: string) => ({ moduleName: 'COLLECTION AND REPAYMENTS', functionName })
 
 export const collectionRoutes: RouteRecordRaw[] = [
-  { path: 'collection-repayments/payment-sources', name: 'collection-repayments', component: () => import('./pages/RepaymentsPage.vue'), meta: meta('Repayment Transactions') },
+  { path: 'collection-repayments/payment-sources', name: 'collection-repayments', component: () => import('./pages/RepaymentsPage.vue'), meta: meta('Customer Payment Sources') },
   { path: 'collection-repayments/payment-sources/new', name: 'collection-bank-transfer', component: () => import('./pages/BankTransferPage.vue'), meta: meta('New Bank Transfer') },
   // a bank transfer: any user other than the one who saved it approves or rejects it here (11 Dec 2026)
   {

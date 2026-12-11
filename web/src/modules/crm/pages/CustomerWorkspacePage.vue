@@ -39,6 +39,12 @@
         </div>
       </div>
       <div class="c3-badges">
+        <!-- the customer's account with us (Collection; 11 Dec 2026) -->
+        <button v-if="money" type="button" class="c3-badge c3-badge--acc" @click="tab = 'account'">
+          <span class="c3-badge-k"><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Customer account') }}</span>
+          <b class="c3-acc-bal">{{ formatAmount(money.balance) }} {{ money.currencyCode }}</b>
+          <small v-if="money.lastMovementDate">{{ tr('Last movement') }} {{ formatDate(money.lastMovementDate) }}</small>
+        </button>
         <button v-for="b in badges" :key="b.key" type="button" class="c3-badge" :class="`c3-badge--${tone(b.badge.code)}`"
                 :title="b.badge.reasons.map((r) => tr(r)).join('\n')" @click="tab = b.tab">
           <span class="c3-badge-k"><span class="fa" :class="b.icon" aria-hidden="true"></span>{{ tr(b.title) }}</span>
@@ -86,6 +92,8 @@
           <Crm360Roles v-else-if="tab === 'roles'" :client-id="clientId" :roles="data.roles" :programs="data.programs" :can-edit="canEdit" @changed="load"
                        @open-tab="(t) => (tab = t)" />
 
+          <Crm360Collection v-else-if="money && (tab === 'sources' || tab === 'payments' || tab === 'account')" :data="money" :view="tab" />
+
           <CfSupplierPanel v-else-if="tab === 'cf-supplier'" :client-id="clientId" :inbox-id="inboxId" @changed="load" @open-tab="tab = $event" />
         </template>
       </div>
@@ -104,18 +112,23 @@ import { useRoute } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
-import { crm360Api, crmApi, type CrmBadge, type CrmClientForm, type CrmCustomer360, type CrmOption } from '../api/crm.api'
+import { crm360Api, crmApi, type CrmBadge, type CrmClientForm, type CrmCustomer360, type CrmCustomerCollection, type CrmOption } from '../api/crm.api'
 import Crm360BankAccounts from '../components/Crm360BankAccounts.vue'
 import Crm360Compliance from '../components/Crm360Compliance.vue'
 import Crm360Overview from '../components/Crm360Overview.vue'
 import Crm360Roles from '../components/Crm360Roles.vue'
 import CfSupplierPanel from '../components/CfSupplierPanel.vue'
 import CrmClientDialog from '../components/CrmClientDialog.vue'
+import Crm360Collection from '../components/Crm360Collection.vue'
+import { formatDate } from '@/shared/format/datetime'
+import { formatAmount } from '@/shared/format/money'
 import { label } from '../components/crm360'
 
 const props = defineProps<{ clientId: number }>()
 
 const data = ref<CrmCustomer360 | null>(null)
+// Collection: the customer's account with us, payment sources and payments (display only)
+const money = ref<CrmCustomerCollection | null>(null)
 const currencies = ref<CrmOption[]>([])
 const baseCurrencyId = ref(0)
 const loading = ref(false)
@@ -141,16 +154,23 @@ const badges = computed(() => data.value ? [
   { key: 'r', title: 'Ready to Pay', icon: 'fa-money', badge: data.value.readyToPay, tab: 'overview' }
 ].filter((b) => !individual.value || b.key === 'c') as { key: string; title: string; icon: string; badge: CrmBadge; tab: string }[] : [])
 
+const collectionTabs = computed(() => [
+  { key: 'sources', label: 'Payment Sources', icon: 'fa-inbox', count: money.value?.sources.length },
+  { key: 'payments', label: 'Payments', icon: 'fa-credit-card', count: money.value?.payments.length },
+  { key: 'account', label: 'Account history', icon: 'fa-list', count: undefined }
+])
 const tabs = computed(() => individual.value ? [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
   { key: 'profile', label: 'Profile', icon: 'fa-id-card-o', count: undefined },
-  { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined }
+  { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
+  ...collectionTabs.value
 ] : [
-  { key: 'overview', label: 'Overview', icon: 'fa-th-large' },
-  { key: 'profile', label: 'Profile', icon: 'fa-id-card-o' },
-  { key: 'compliance', label: 'Compliance', icon: 'fa-shield' },
+  { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
+  { key: 'profile', label: 'Profile', icon: 'fa-id-card-o', count: undefined },
+  { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
   { key: 'bank', label: 'Bank Accounts', icon: 'fa-university', count: data.value?.bankAccounts.length },
   { key: 'roles', label: 'Roles and Programs', icon: 'fa-tags', count: data.value?.roles.length },
+  ...collectionTabs.value,
   // a Consumer Finance Supplier: its application, terms and approval workflow
   ...(data.value?.roles.some((r) => r.byWorkflow) || tab.value === 'cf-supplier'
     ? [{ key: 'cf-supplier', label: 'Consumer Finance Supplier', icon: 'fa-handshake-o', count: undefined }] : [])
@@ -158,7 +178,7 @@ const tabs = computed(() => individual.value ? [
 
 // a tab an individual does not have (an old link, the overview's shortcuts) opens the Overview
 watch([individual, tab], () => {
-  if (individual.value && !['overview', 'profile', 'compliance'].includes(tab.value)) tab.value = 'overview'
+  if (individual.value && !['overview', 'profile', 'compliance', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
 })
 
 const clientForm = ref<CrmClientForm | null>(null)
@@ -200,6 +220,8 @@ async function load() {
     ])
     data.value = d
     version.value++
+    // the Collection tabs: a failure here never stops the page
+    crm360Api.collection(props.clientId).then((m) => { money.value = m }).catch(() => undefined)
     if (opts) currencies.value = opts.currencies
     baseCurrencyId.value = client.baseCurrencyId
     clientForm.value = client
@@ -242,6 +264,8 @@ onMounted(() => {
 .c3-badge--ok { --c3-c: var(--fin-ok); }
 .c3-badge--warn { --c3-c: var(--fin-warn); }
 .c3-badge--bad { --c3-c: var(--fin-bad); }
+.c3-badge--acc { --c3-c: var(--fin-teal-600, #0f6e6e); }
+.c3-badge b.c3-acc-bal { font-size: 16px; }
 .c3-body { padding: 16px; }
 @media (max-width: 1100px) { .c3-head { flex-wrap: wrap; } .c3-badges { width: 100%; } .c3-badge { flex: 1; max-width: none; } }
 @media (max-width: 640px) { .c3-badges { flex-direction: column; } }

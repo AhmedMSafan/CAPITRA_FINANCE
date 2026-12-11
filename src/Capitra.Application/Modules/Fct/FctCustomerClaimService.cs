@@ -319,6 +319,8 @@ public sealed class FctCustomerClaimService(
         txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
 
         payment.GlTranSetId = await PostAsync(claim, d, payment, paidByCode, cancellationToken);
+        await ColCustomerAccountBook.MoveAsync(db, txn.ClientId, today, -pay, ColCustomerAccountBook.FactoringClaimPayment, txn.RepaymentTxnId,
+            txn.RepaymentNumber, $"Claim paid · {claim.ClaimNumber}", payment.GlTranSetId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
