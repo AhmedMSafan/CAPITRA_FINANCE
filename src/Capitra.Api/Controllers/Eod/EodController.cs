@@ -27,6 +27,10 @@ public sealed class EodController(EodService eod) : ControllerBase
         return new EodRunResponse(result, await eod.GetAsync(true, ct));
     }
 
+    /// <summary>The calendar date and the business date, shown on the top bar of every screen: any signed-in user.</summary>
+    [HttpGet("business-date")]
+    public Task<BusinessDateDto> BusinessDate(CancellationToken ct) => eod.BusinessDateAsync(ct);
+
     [HttpGet("jobs")]
     [HasPermission(Permissions.Eod.View)]
     public Task<IReadOnlyList<EodJobDto>> Jobs(CancellationToken ct) => eod.JobsAsync(ct);

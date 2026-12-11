@@ -53,7 +53,14 @@ public sealed class ScrLicenceExpiryEodJob(CapitraDbContext db, SystemEmails ema
         {
             if (!licences.TryGetValue(c.MemberCompanyId, out var l) || l.ValidTo is not { } end || day < l.ValidFrom) continue;
             var left = end.DayNumber - day.DayNumber;
-            if (left < 0 || (left > 0 && !reminders.Contains(left))) continue;
+            // a reminder day that fell on a weekend or holiday since the last business day closed is sent now (Ahmed, 11 Dec 2026)
+            var due = false;
+            for (var on = context.FromDate; on <= day; on = on.AddDays(1))
+            {
+                var leftOn = end.DayNumber - on.DayNumber;
+                if (leftOn == 0 || (leftOn > 0 && reminders.Contains(leftOn))) due = true;
+            }
+            if (left < 0 || !due) continue;
             companiesNoticed++;
             var subject = left == 0
                 ? $"CAPITRA — {c.CompanyCode}: your licence ends today ({end:yyyy-MM-dd}) / ينتهي ترخيصكم اليوم"

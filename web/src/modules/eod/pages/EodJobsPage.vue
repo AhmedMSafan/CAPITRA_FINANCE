@@ -1,13 +1,14 @@
 <template>
-  <!-- End of Day › Jobs (compact, Ahmed 11 Dec 2026): one line per job, grouped by application; what a job, its order or a setting means
+  <!-- Admin › End of Day › Tasks (compact, Ahmed 11 Dec 2026; moved to Admin the same day): one line per job, grouped by application; what a job, its order or a setting means
        shows on hover; one Save for every change. -->
   <div class="fx fc">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
-          <RouterLink :to="{ name: 'eod-home' }">{{ tr('End of Day') }}</RouterLink><span aria-hidden="true">›</span><b>{{ tr('Jobs') }}</b>
+          <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="{ name: 'adm-eod' }">{{ tr('End of Day') }}</RouterLink><span aria-hidden="true">›</span><b>{{ tr('Tasks') }}</b>
         </nav>
-        <h1 class="ej-h1">{{ tr('End of Day jobs') }}</h1>
+        <h1 class="ej-h1">{{ tr('End of Day tasks') }}</h1>
       </div>
       <div class="fx-actions">
         <button type="button" class="fx-btn" @click="openScreeningManual(10)"><span class="fa fa-question-circle" aria-hidden="true"></span>{{ tr('Help') }}</button>

@@ -1,6 +1,7 @@
 <template>
-  <!-- End of Day: the night batch of every application. An administrator runs it for today, or for several days up to a date; days run in
-       order and each job's result is kept. When a job fails the others still run and the day stays open until it is run again. -->
+  <!-- End of Day: the night batch of every application (Ahmed, 11 Dec 2026): ready for the next run (the business day to close, each task's
+       last run), then the history of the business days closed. Days run in order, business days only; weekends and holidays are covered by
+       the business day before or after them. The tasks and the setting are in Admin > Module Setup > End of Day. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
@@ -11,21 +12,19 @@
       </div>
       <div class="fx-actions">
         <button type="button" class="fx-btn" @click="openScreeningManual(10)"><span class="fa fa-question-circle" aria-hidden="true"></span>{{ tr('Help') }}</button>
-        <RouterLink :to="{ name: 'eod-jobs' }" class="fx-btn"><span class="fa fa-sliders" aria-hidden="true"></span>{{ tr('Jobs') }}</RouterLink>
         <button v-if="page?.canRun" type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="openRun">
-          <span class="fa fa-play" aria-hidden="true"></span>{{ tr(page.isNextDayOpen ? 'Run again' : 'Run end of day') }}
+          <span class="fa fa-play" aria-hidden="true"></span>{{ tr(page.isNextDayOpen ? 'Run again' : 'Run night batch') }}
         </button>
       </div>
     </div>
 
-    <!-- one status line (Ahmed, 11 Dec 2026): replaces the tall status card -->
-    <div v-if="page" class="eod-strip" :class="page.isNextDayOpen ? 'bad' : page.nextDate ? 'ready' : 'ok'" role="status">
-      <span class="eod-strip-st"><span class="eod-strip-dot" aria-hidden="true"></span>{{ tr(page.isNextDayOpen ? 'A day is open: a job failed' : page.nextDate ? 'Ready to run' : 'Done up to today') }}</span>
-      <span>{{ tr('Today') }} <b>{{ formatDate(page.today) }}</b></span>
-      <span>{{ tr('Last day done') }} <b>{{ page.lastDoneDate ? formatDate(page.lastDoneDate) : tr('None yet') }}</b></span>
-      <span>{{ tr('Next day to run') }} <b>{{ page.nextDate ? formatDate(page.nextDate) : '—' }}</b>
-        <small v-if="page.isNextDayOpen"> · {{ tr('Open: only the jobs not done will run') }}</small></span>
-      <RouterLink :to="{ name: 'eod-jobs' }">{{ tr('Jobs switched on') }} <b>{{ enabledJobs }} / {{ page.jobs.length }}</b></RouterLink>
+    <!-- one status line: ready for the next run (Ahmed, 11 Dec 2026) -->
+    <div v-if="page" class="eod-strip" :class="page.isNextDayOpen ? 'bad' : page.daysToClose > 1 ? 'behind' : page.nextDate ? 'ready' : 'ok'" role="status">
+      <span class="eod-strip-st"><span class="eod-strip-dot" aria-hidden="true"></span>{{ tr(page.isNextDayOpen ? 'A day is open: a task failed' : page.nextDate ? 'Ready for the next run' : 'Closed up to today') }}</span>
+      <span>{{ tr('Day to close') }} <b>{{ formatDate(page.businessDate) }}</b></span>
+      <span>{{ tr('Calendar') }} <b>{{ formatDate(page.today) }}</b></span>
+      <span v-if="page.daysToClose > 1"><b class="eod-behind">{{ page.daysToClose - 1 }} {{ tr('business day(s) behind') }}</b> – {{ tr('Run closes') }} {{ page.daysToClose }} {{ tr('business days in order') }}</span>
+      <small v-if="page.isNextDayOpen">{{ tr('Open: only the tasks not done will run') }}</small>
     </div>
 
     <div v-if="openDay && failedJobs.length" class="fx-card fx-card-pad eod-alert" role="alert">
@@ -38,8 +37,26 @@
       </div>
     </div>
 
+    <div v-if="page" class="fx-card eod-tasks">
+      <div class="fc-card-head"><h2>{{ tr('Tasks') }} ({{ page.tasks.length }})</h2></div>
+      <div class="fx-table-wrap">
+        <table class="fx-table">
+          <thead><tr><th>{{ tr('Task') }}</th><th>{{ tr('Last run for') }}</th><th>{{ tr('Result') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="t in page.tasks" :key="t.jobCode">
+              <td><span class="eod-mod">{{ t.moduleCode }}</span><b>{{ language === 'AR' ? t.nameAr : t.nameEn }}</b></td>
+              <td class="eod-nw">{{ t.lastRunDate ? formatDate(t.lastRunDate) : tr('Not run yet') }}</td>
+              <td><span v-if="t.lastStatusCode" class="fx-chip" :class="STATUS_CHIP[t.lastStatusCode]">{{ tr(STATUS[t.lastStatusCode] ?? t.lastStatusCode) }}</span>
+                <small v-if="t.lastSummary" class="eod-sum" dir="ltr">{{ t.lastSummary }}</small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="!page.tasks.length" class="fx-empty"><span class="fa fa-moon-o" aria-hidden="true"></span>{{ tr('No task is switched on. Switch them on in Admin > Module Setup > End of Day.') }}</div>
+    </div>
+
     <div class="fx-card">
-      <div class="fc-card-head"><h2>{{ tr('Business days') }} ({{ page?.days.length ?? 0 }})</h2>
+      <div class="fc-card-head"><h2>{{ tr('History') }} ({{ page?.days.length ?? 0 }})</h2>
         <button type="button" class="fx-btn fx-btn--sm" :disabled="loading" @click="load"><span :class="['fa', loading ? 'fa-spinner fa-spin' : 'fa-refresh']" aria-hidden="true"></span>{{ tr('Refresh') }}</button></div>
       <div class="fx-table-wrap">
         <table class="fx-table">
@@ -48,7 +65,7 @@
             <template v-for="d in page?.days ?? []" :key="d.dayId">
               <tr class="eod-day" @click="toggle(d.dayId)">
                 <td class="eod-toggle-col"><span :class="['fa', open.has(d.dayId) ? 'fa-chevron-down' : 'fa-chevron-right']" aria-hidden="true"></span></td>
-                <td><b>{{ formatDate(d.businessDate) }}</b></td>
+                <td><b>{{ formatDate(d.businessDate) }}</b><small v-if="d.accruedToDate && d.accruedToDate !== d.businessDate" class="c3-muted"> · {{ tr('accrued to') }} {{ formatDate(d.accruedToDate) }}</small></td>
                 <td><span class="fx-chip" :class="STATUS_CHIP[d.statusCode]">{{ tr(STATUS[d.statusCode] ?? d.statusCode) }}</span></td>
                 <td><span class="eod-dots">
                   <span v-for="j in d.jobs" :key="j.jobCode" class="eod-dot" :class="'eod-dot--' + j.statusCode.toLowerCase()" :title="jobName(j) + ': ' + tr(STATUS[j.statusCode] ?? j.statusCode)"></span>
@@ -85,29 +102,22 @@
       <div v-else-if="!page?.days.length" class="fx-empty"><span class="fa fa-calendar-o" aria-hidden="true"></span>{{ tr('End of day has not run yet.') }}</div>
     </div>
 
-    <ScrDialog v-if="running && page" :title="tr(page.isNextDayOpen ? 'Run again' : 'Run end of day')" :subtitle="tr('Administrators only. Days run in order and never ahead of today.')" icon="fa-play" @close="running = false">
+    <ScrDialog v-if="running && page" :title="tr(page.isNextDayOpen ? 'Run again' : 'Run night batch')" :subtitle="tr('Administrators only. Business days close in order and never ahead of today.')" icon="fa-play" @close="running = false">
       <div class="eod-run">
         <div class="eod-choice">
           <label class="eod-radio"><input v-model="mode" type="radio" value="next">
-            <span><b>{{ tr('One day') }}: {{ formatDate(page.nextDate!) }}</b><small>{{ tr(page.isNextDayOpen ? 'The open day: only its jobs not done run.' : 'The next business day not done yet.') }}</small></span></label>
-          <label class="eod-radio"><input v-model="mode" type="radio" value="upto" :disabled="page.nextDate === page.today">
-            <span><b>{{ tr('Several days, up to') }}</b><small>{{ tr('Every day from the next one to the day chosen, in order. It stops at a day where a job fails.') }}</small></span></label>
-          <label v-if="mode === 'upto'" class="fc-field eod-date"><span>{{ tr('Up to') }}</span>
-            <input v-model="toDate" class="fx-search" type="date" :min="page.nextDate ?? undefined" :max="page.today"></label>
+            <span><b>{{ tr('One business day') }}: {{ formatDate(page.nextDate!) }}</b><small>{{ tr(page.isNextDayOpen ? 'The open day: only its tasks not done run.' : 'The next business day not closed yet.') }}</small></span></label>
+          <label v-if="page.daysToClose > 1" class="eod-radio"><input v-model="mode" type="radio" value="upto">
+            <span><b>{{ tr('All business days up to today') }} ({{ page.daysToClose }})</b><small>{{ tr('In order. It stops at a day where a task fails.') }}</small></span></label>
         </div>
-        <p class="eod-days-count"><span class="fa fa-calendar-check-o" aria-hidden="true"></span>
-          {{ dayCount }} {{ tr('day(s) will run') }}: {{ formatDate(page.nextDate!) + (dayCount > 1 ? ` ${tr('to')} ${formatDate(target)}` : '') }}</p>
-        <h3>{{ tr('Jobs, in this order') }}</h3>
+        <h3>{{ tr('Tasks, in this order') }}</h3>
         <ol class="eod-run-jobs">
-          <li v-for="j in page.jobs" :key="j.jobCode" :class="{ 'eod-off': !j.isEnabled }">
-            <span>{{ language === 'AR' ? j.nameAr : j.nameEn }}</span>
-            <span class="fx-chip" :class="j.isEnabled ? 'fx-chip--ok' : 'fx-chip--plain'">{{ tr(j.isEnabled ? 'On' : 'Off') }}</span>
-          </li>
+          <li v-for="t in page.tasks" :key="t.jobCode"><span>{{ language === 'AR' ? t.nameAr : t.nameEn }}</span></li>
         </ol>
       </div>
       <template #actions>
         <button type="button" class="fx-btn" :disabled="busy" @click="running = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || (mode === 'upto' && !toDate)" @click="run">
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="run">
           <span :class="['fa', busy ? 'fa-spinner fa-spin' : 'fa-play']" aria-hidden="true"></span>{{ tr('Run') }}</button>
       </template>
     </ScrDialog>
@@ -133,18 +143,10 @@ const loading = ref(false)
 const busy = ref(false)
 const running = ref(false)
 const mode = ref<'next' | 'upto'>('next')
-const toDate = ref('')
 const open = ref(new Set<number>())
 
-const enabledJobs = computed(() => page.value?.jobs.filter((j) => j.isEnabled).length ?? 0)
 const openDay = computed(() => page.value?.days.find((d) => d.statusCode === 'OPEN') ?? null)
 const failedJobs = computed(() => openDay.value?.jobs.filter((j) => j.statusCode === 'FAILED') ?? [])
-const target = computed(() => (mode.value === 'upto' && toDate.value ? toDate.value : page.value?.nextDate ?? ''))
-const dayCount = computed(() => {
-  const from = page.value?.nextDate
-  if (!from || !target.value) return 0
-  return Math.max(1, Math.round((Date.parse(target.value) - Date.parse(from)) / 86_400_000) + 1)
-})
 
 const jobName = (j: EodDayJob) => (language.value === 'AR' ? j.nameAr : j.nameEn)
 const countDone = (d: EodDay) => d.jobs.filter((j) => j.statusCode === 'DONE' || j.statusCode === 'SKIPPED').length
@@ -158,14 +160,13 @@ function toggle(id: number) {
 
 function openRun() {
   mode.value = 'next'
-  toDate.value = page.value?.today ?? ''
   running.value = true
 }
 
 async function run() {
   busy.value = true
   try {
-    const r = await eodApi.run(mode.value === 'upto' ? toDate.value : page.value?.nextDate ?? null)
+    const r = await eodApi.run(mode.value === 'upto' ? page.value?.today ?? null : page.value?.nextDate ?? null)
     page.value = r.page
     running.value = false
     if (r.result.openDate) {
@@ -208,4 +209,9 @@ onMounted(load)
 .eod-strip-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .eod-strip.ready { border-inline-start-color: #1d5bbf; } .eod-strip.ready .eod-strip-st { color: #1d5bbf; }
 .eod-strip.bad { border-inline-start-color: #b4231a; } .eod-strip.bad .eod-strip-st { color: #b4231a; }
+.eod-strip.behind { border-inline-start-color: #b4570e; } .eod-strip.behind .eod-strip-st, .eod-behind { color: #b4570e; }
+.eod-tasks { margin-bottom: 12px; }
+.eod-mod { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; background: #eef4ff; color: #1d5bbf; margin-inline-end: 8px; }
+.eod-nw { white-space: nowrap; }
+.eod-sum { display: block; color: #2b3d4f; margin-top: 3px; }
 </style>

@@ -40,8 +40,12 @@ public sealed class ScrInvoicesEodJob(ICapitraDbContext db, ScrBillingService bi
         var failed = new List<string>();
         foreach (var c in companies)
         {
-            var (from, to) = ScrBilling.PeriodOf(c.BillingCycleCode, day);
-            if (to != day) continue;
+            // a period that ended on any day since the last business day closed (a Saturday month end too; Ahmed, 11 Dec 2026)
+            (DateOnly From, DateOnly To)? ended = null;
+            for (var on = context.FromDate; on <= day; on = on.AddDays(1))
+                if (ScrBilling.PeriodOf(c.BillingCycleCode, on) is var p && p.To == on) ended = p;
+            if (ended is not { } period) continue;
+            var (from, to) = period;
             if (await db.Set<ScrInvoice>().AsNoTracking().AnyAsync(i => i.MemberCompanyId == c.MemberCompanyId && i.StatusCode == "ISSUED"
                     && i.PeriodFrom <= to && i.PeriodTo >= from, cancellationToken))
             {

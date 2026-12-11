@@ -22,6 +22,112 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Adm.AdmHoliday", b =>
+                {
+                    b.Property<long>("HolidayId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("HOLIDAY_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("HolidayId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateOnly>("HolidayDate")
+                        .HasColumnType("date")
+                        .HasColumnName("HOLIDAY_DATE");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("NAME_AR");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("NAME_EN");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("HolidayId")
+                        .HasName("PK_ADM_HOLIDAYS");
+
+                    b.HasIndex("HolidayDate")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ADM_HOLIDAYS_HOLIDAY_DATE");
+
+                    b.ToTable("ADM_HOLIDAYS", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Adm.AdmWeekendDay", b =>
+                {
+                    b.Property<long>("WeekendDayId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("WEEKEND_DAY_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("WeekendDayId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<int>("DayOfWeekNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("DAY_OF_WEEK_NO");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("WeekendDayId")
+                        .HasName("PK_ADM_WEEKEND_DAYS");
+
+                    b.HasIndex("DayOfWeekNo")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ADM_WEEKEND_DAYS_DAY_OF_WEEK_NO");
+
+                    b.ToTable("ADM_WEEKEND_DAYS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Adm.AdmCharge", b =>
                 {
                     b.Property<long>("ChargeId")
@@ -6579,6 +6685,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("DAY_ID");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("DayId"));
+
+                    b.Property<DateOnly?>("AccruedToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ACCRUED_TO_DATE");
 
                     b.Property<DateOnly>("BusinessDate")
                         .HasColumnType("date")
@@ -42922,88 +43032,6 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_TRS_BANK_RULES_BANK_ID_STATUS_CODE");
 
                     b.ToTable("TRS_BANK_RULES", (string)null);
-                });
-
-            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsCalendar", b =>
-                {
-                    b.Property<long>("CalendarId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("CALENDAR_ID");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("CalendarId"));
-
-                    b.Property<DateOnly>("CalendarDate")
-                        .HasColumnType("date")
-                        .HasColumnName("CALENDAR_DATE");
-
-                    b.Property<long>("CompanyId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("COMPANY_ID");
-
-                    b.Property<string>("CountryCode")
-                        .IsRequired()
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)")
-                        .HasColumnName("COUNTRY_CODE");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("CREATED_AT");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("CREATED_BY");
-
-                    b.Property<string>("HolidayNameAr")
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)")
-                        .HasColumnName("HOLIDAY_NAME_AR");
-
-                    b.Property<string>("HolidayNameEn")
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)")
-                        .HasColumnName("HOLIDAY_NAME_EN");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean")
-                        .HasColumnName("IS_ACTIVE");
-
-                    b.Property<bool>("IsBusinessDay")
-                        .HasColumnType("boolean")
-                        .HasColumnName("IS_BUSINESS_DAY");
-
-                    b.Property<bool>("IsCbeNonWorking")
-                        .HasColumnType("boolean")
-                        .HasColumnName("IS_CBE_NON_WORKING");
-
-                    b.Property<int>("RowVersion")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer")
-                        .HasColumnName("ROW_VERSION");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("UPDATED_AT");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("UPDATED_BY");
-
-                    b.HasKey("CalendarId")
-                        .HasName("PK_TRS_CALENDARS");
-
-                    b.HasIndex("CalendarDate", "IsBusinessDay")
-                        .HasDatabaseName("IX_TRS_CALENDARS_CALENDAR_DATE_IS_BUSINESS_DAY");
-
-                    b.HasIndex("CompanyId", "CalendarDate")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_TRS_CALENDARS_COMPANY_ID_CALENDAR_DATE");
-
-                    b.ToTable("TRS_CALENDARS", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsCreditFacility", b =>

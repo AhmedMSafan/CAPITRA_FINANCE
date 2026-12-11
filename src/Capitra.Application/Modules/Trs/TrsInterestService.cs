@@ -32,13 +32,18 @@ public sealed class TrsInterestService(ICapitraDbContext db, GlTranSetIds tranSe
     /// <summary>The account every bank's limit fee is charged to (agreed with Ahmed, 10 Dec 2026: bank fees go to 510102 Facility Charges).</summary>
     public const string FacilityChargesGlCode = "510102";
 
-    public async Task<TrsAccrualOutcome> AccrueAsync(DateOnly day, CancellationToken cancellationToken)
+    /// <summary>
+    /// Accrues every day not accrued yet up to <paramref name="upTo"/> and posts it on the business day <paramref name="day"/>. The night
+    /// batch passes the last day the business day covers (Ahmed, 11 Dec 2026): with the default, Thursday accrues up to Saturday.
+    /// </summary>
+    public async Task<TrsAccrualOutcome> AccrueAsync(DateOnly day, DateOnly upTo, CancellationToken cancellationToken)
     {
+        if (upTo < day) upTo = day;
         var tranches = await db.Set<TrsFacilityTranche>().Where(x => x.StatusCode == "ACTIVE" && x.ReleasedDate != null && x.ReleasedDate <= day)
             .OrderBy(x => x.TrancheId).ToListAsync(cancellationToken);
         // limit fees (11 Dec 2026): every active facility with a fee %, from its start date
         var feeFacilities = await db.Set<TrsCreditFacility>()
-            .Where(x => x.FacilityStatus == "ACTIVE" && x.LimitFeePct > 0 && x.StartDate <= day).OrderBy(x => x.FacilityId).ToListAsync(cancellationToken);
+            .Where(x => x.FacilityStatus == "ACTIVE" && x.LimitFeePct > 0 && x.StartDate <= upTo).OrderBy(x => x.FacilityId).ToListAsync(cancellationToken);
         if (tranches.Count == 0 && feeFacilities.Count == 0) return new TrsAccrualOutcome(0, 0, 0, null);
 
         var facilityIds = tranches.Select(x => x.FacilityId).Concat(feeFacilities.Select(x => x.FacilityId)).Distinct().ToList();
@@ -64,7 +69,7 @@ public sealed class TrsInterestService(ICapitraDbContext db, GlTranSetIds tranSe
             var f = facilities[t.FacilityId];
             var bank = banks[f.BankId];
             var from = lastDone.TryGetValue(t.TrancheId, out var last) ? last.AddDays(1) : t.ReleasedDate!.Value;
-            var to = t.MaturityDate is DateOnly m && m.AddDays(-1) < day ? m.AddDays(-1) : day;
+            var to = t.MaturityDate is DateOnly m && m.AddDays(-1) < upTo ? m.AddDays(-1) : upTo;
             for (var d = from; d <= to; d = d.AddDays(1))
             {
                 var rate = RateOn(d, f, bank, values);
@@ -87,7 +92,7 @@ public sealed class TrsInterestService(ICapitraDbContext db, GlTranSetIds tranSe
         {
             var bank = banks[f.BankId];
             var from = lastFee.TryGetValue(f.FacilityId, out var last) ? last.AddDays(1) : f.StartDate;
-            var to = f.MaturityDate.AddDays(-1) < day ? f.MaturityDate.AddDays(-1) : day;
+            var to = f.MaturityDate.AddDays(-1) < upTo ? f.MaturityDate.AddDays(-1) : upTo;
             var baseCode = f.LimitFeeBaseCode ?? "TOTAL_LIMIT";
             for (var d = from; d <= to; d = d.AddDays(1))
             {

@@ -1,7 +1,7 @@
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Wfe;
-using Capitra.Domain.Modules.Trs;
+using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Wfe;
 using Capitra.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -131,7 +131,7 @@ public sealed class WorkflowSlaTests
         var thursday = new DateTime(2026, 11, 12, 8, 0, 0, DateTimeKind.Utc);
         Assert.Equal(new DateTime(2026, 11, 16, 8, 0, 0, DateTimeKind.Utc), await WfeSla.DueAsync(db, two, thursday, default));
 
-        db.Add(new TrsCalendar { CompanyId = 1, CalendarDate = new DateOnly(2026, 11, 15), IsBusinessDay = false, HolidayNameEn = "Bank holiday" });
+        db.Add(new AdmHoliday { HolidayDate = new DateOnly(2026, 11, 15), NameEn = "Bank holiday", NameAr = "عطلة" });
         await db.SaveChangesAsync();
         Assert.Equal(new DateTime(2026, 11, 17, 8, 0, 0, DateTimeKind.Utc), await WfeSla.DueAsync(db, two, thursday, default));
     }
