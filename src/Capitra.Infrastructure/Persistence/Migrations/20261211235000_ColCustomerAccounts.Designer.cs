@@ -4475,7 +4475,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_COL_CUSTOMER_ACCOUNT_MOVEMENTS_REPAYMENT_TXN_ID");
 
                     b.HasIndex("CustomerAccountId", "MovementDate")
-                        .HasDatabaseName("IX_COL_CUSTOMER_ACCOUNT_MOVEMENTS_CUSTOMER_ACCOUNT_ID_MOVEMENT_DATE");
+                        .HasDatabaseName("IX_COL_CUSTOMER_ACCOUNT_MOVEMENTS_CUSTOMER_ACCOUNT_ID");
 
                     b.ToTable("COL_CUSTOMER_ACCOUNT_MOVEMENTS", (string)null);
                 });

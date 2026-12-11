@@ -68,7 +68,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     table.ForeignKey(name: "FK_COL_CUSTOMER_ACCOUNT_MOVEMENTS_COL_REPAYMENT_TRANSACTIONS", column: x => x.REPAYMENT_TXN_ID,
                         principalTable: "COL_REPAYMENT_TRANSACTIONS", principalColumn: "REPAYMENT_TXN_ID", onDelete: ReferentialAction.Restrict);
                 });
-            migrationBuilder.CreateIndex(name: "IX_COL_CUSTOMER_ACCOUNT_MOVEMENTS_CUSTOMER_ACCOUNT_ID_MOVEMENT_DATE", table: "COL_CUSTOMER_ACCOUNT_MOVEMENTS",
+            migrationBuilder.CreateIndex(name: "IX_COL_CUSTOMER_ACCOUNT_MOVEMENTS_CUSTOMER_ACCOUNT_ID", table: "COL_CUSTOMER_ACCOUNT_MOVEMENTS",
                 columns: ["CUSTOMER_ACCOUNT_ID", "MOVEMENT_DATE"]);
             migrationBuilder.CreateIndex(name: "IX_COL_CUSTOMER_ACCOUNT_MOVEMENTS_REPAYMENT_TXN_ID", table: "COL_CUSTOMER_ACCOUNT_MOVEMENTS", column: "REPAYMENT_TXN_ID");
 
