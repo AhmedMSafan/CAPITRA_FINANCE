@@ -73,7 +73,10 @@ export type BankTransfer = {
   depositAccountId: number | null
 }
 
-export type DepositAccount = { accountId: number; bankId: number; bankName: string; label: string; currencyCode: string; balance: number }
+export type DepositAccount = {
+  accountId: number; bankId: number; bankName: string; label: string; currencyCode: string; balance: number
+  accountNo: string; accountName: string | null; glCode: string | null; purpose: string | null
+}
 /** The Collection Settings in force and the accounts a customer can pay into. */
 export type BankTransferOptions = { isApprovalRequired: boolean; isProofRequired: boolean; accounts: DepositAccount[] }
 export type BankTransferGlLine = { journalNo: number; account: string; accountName: string | null; dr: number; cr: number; description: string | null }

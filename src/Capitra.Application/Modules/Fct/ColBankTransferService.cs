@@ -18,7 +18,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Capitra.Application.Modules.Fct;
 
 /// <summary>One of our current accounts a customer can pay into, with its own balance.</summary>
-public sealed record ColDepositAccountDto(long AccountId, long BankId, string BankName, string Label, string CurrencyCode, decimal Balance);
+public sealed record ColDepositAccountDto(long AccountId, long BankId, string BankName, string Label, string CurrencyCode, decimal Balance,
+    string AccountNo = "", string? AccountName = null, string? GlCode = null, string? Purpose = null);
 
 /// <summary>What the New Bank Transfer page needs: the Collection Settings in force and the accounts.</summary>
 public sealed record ColBankTransferOptionsDto(bool IsApprovalRequired, bool IsProofRequired, IReadOnlyList<ColDepositAccountDto> Accounts);
@@ -63,7 +64,7 @@ public sealed class ColBankTransferService(
                               join b in db.Set<TrsBank>() on a.BankId equals b.BankId
                               where a.IsActive && b.IsActive && a.CurrencyCode == FctCollectionRepaymentService.CurrencyCode
                               orderby b.BankNameEn, a.AccountNo
-                              select new { a.AccountId, a.BankId, b.BankNameEn, a.AccountNo, a.ErpAccountCode, a.CurrencyCode, a.CurrentBalance }).ToListAsync(ct);
+                              select new { a.AccountId, a.BankId, b.BankNameEn, a.AccountNo, a.ErpAccountCode, a.CurrencyCode, a.CurrentBalance, a.PurposeEn }).ToListAsync(ct);
         var codes = accounts.Select(x => x.ErpAccountCode).OfType<string>().Distinct().ToList();
         var names = await db.Set<GlAccount>().AsNoTracking().Where(x => codes.Contains(x.AccountCode))
             .GroupBy(x => x.AccountCode).Select(g => new { g.Key, Name = g.Min(x => x.AccountNameEn) }).ToDictionaryAsync(x => x.Key, x => x.Name, ct);
@@ -71,7 +72,8 @@ public sealed class ColBankTransferService(
             await settings.BoolAsync(ModuleSettingCatalog.Codes.ColBankTransferApproval, ct),
             await settings.BoolAsync(ModuleSettingCatalog.Codes.ColProofOfPayment, ct),
             [.. accounts.Select(a => new ColDepositAccountDto(a.AccountId, a.BankId, a.BankNameEn,
-                (a.ErpAccountCode is { } c && names.TryGetValue(c, out var n) ? n + " · " : "") + "No. " + a.AccountNo, a.CurrencyCode, a.CurrentBalance))]);
+                (a.ErpAccountCode is { } c && names.TryGetValue(c, out var n) ? n + " · " : "") + "No. " + a.AccountNo, a.CurrencyCode, a.CurrentBalance,
+                a.AccountNo, a.ErpAccountCode is { } c2 ? names.GetValueOrDefault(c2) : null, a.ErpAccountCode, a.PurposeEn))]);
     }
 
     /// <summary>Save: the transfer, its source and its proof; then the approval run, or the posting when no second user is asked for.</summary>
