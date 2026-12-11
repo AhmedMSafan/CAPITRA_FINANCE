@@ -44,6 +44,7 @@
 <script setup lang="ts">
 import { language, tr } from '@/shared/layout/language'
 import { hasPermission } from '@/shared/auth/session'
+import { MODULE_HUBS } from '../moduleSetup'
 import { onMounted, ref } from 'vue'
 import { getAdminUsers } from '@/modules/sec/services/adminUserService'
 import { getAdminRoles } from '@/modules/sec/services/adminRoleService'
@@ -64,14 +65,8 @@ type SetupSection = { title: string; description: string; icon: string; color: s
 const sections: SetupSection[] = [
   {
     title: 'Module Setup', description: 'The rules of each module. A change takes effect once another user approves it.', icon: 'pi pi-sliders-v', color: '#E87722', tint: '#FFF1E6',
-    items: [
-      { title: 'CRM Settings', description: 'Maker-checker, bank account waiting days, KYC warning and review cycles.', icon: 'pi pi-users', route: { path: '/admin/module-settings', query: { tab: 'CRM' } }, perm: 'ADM.SETTINGS.VIEW' },
-      { title: 'Banks', description: 'Banks, their default rate, GL accounts and our current accounts at each bank.', icon: 'pi pi-building-columns', route: '/trs/banks', perm: 'TRS.VIEW' },
-      { title: 'Treasury Settings', description: 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.', icon: 'pi pi-building-columns', route: { path: '/admin/module-settings', query: { tab: 'TRS' } }, perm: 'ADM.SETTINGS.VIEW' },
-      { title: 'End of Day', description: 'The night batch tasks and how weekends and holidays are covered.', icon: 'pi pi-moon', route: '/admin/end-of-day', perm: 'EOD.VIEW' },
-      { title: 'Factoring Settings', description: 'Minimum advance rate and open offers per client.', icon: 'pi pi-file', route: { path: '/admin/module-settings', query: { tab: 'FCT' } }, perm: 'ADM.SETTINGS.VIEW' },
-      { title: 'Lending Parameters', description: 'Legal limits, provisions and policy values for microfinance and consumer finance, by effective date.', icon: 'pi pi-percentage', route: '/lnd/parameters', perm: 'LND.PARAMETERS.VIEW' }
-    ]
+    // one card per module, each opening its own setup page (Ahmed, 11 Dec 2026)
+    items: MODULE_HUBS.map((h) => ({ title: h.title, description: h.description, icon: h.icon, route: `/admin/setup/${h.code.toLowerCase()}` }))
   },
   {
     title: 'Product Setup', description: 'Configure products and their processing rules.', icon: 'pi pi-box', color: '#1D5BBF', tint: '#E8F1FF',
@@ -89,15 +84,6 @@ const sections: SetupSection[] = [
       { title: 'Charge Component Types', description: 'Maintain charge component classifications.', icon: 'pi pi-tags', route: '/admin/reference-data/charge-type' },
       { title: 'Rate Maintenance', description: 'Maintain rate indexes and the rate of each period.', icon: 'pi pi-percentage', route: '/admin/rate-indexes', perm: 'ADM.PRODUCT.VIEW' },
       { title: 'Charge Parameters', description: 'Configure charge defaults and calculation settings.', icon: 'pi pi-sliders-h' }
-    ]
-  },
-  {
-    title: 'Accounting Setup', description: 'Maintain GL, posting and accounting period configuration.', icon: 'pi pi-book', color: '#B4570E', tint: '#FFF1E6',
-    items: [
-      { title: 'GL Account Setup', description: 'Maintain chart of accounts and account mappings.', icon: 'pi pi-book', route: '/gl/chart-of-accounts', perm: 'GL.SETUP.VIEW' },
-      { title: 'Accounting Periods', description: 'Define and manage accounting periods.', icon: 'pi pi-calendar', route: '/gl/accounting-periods', perm: 'GL.SETUP.VIEW' },
-      { title: 'Journal sources', description: 'Where each GL entry comes from, and whether it posts at once or waits for approval.', icon: 'pi pi-sitemap', route: '/gl/journal-sources', perm: 'GL.SETUP.VIEW' },
-      { title: 'Posting Configuration', description: 'Maintain posting rules and accounting settings.', icon: 'pi pi-cog', route: '/gl/rule-sets', perm: 'GL.SETUP.VIEW' }
     ]
   },
   {

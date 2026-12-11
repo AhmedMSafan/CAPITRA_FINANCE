@@ -299,12 +299,29 @@ const router = createRouter({
           component: () => import('@/modules/adm/pages/AdministrationPage.vue'),
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Administration' }
         },
-        // Module settings: each module's rules, one tab per module; a change needs a second user's approval
+        // Module settings: one module's rules on its own page (11 Dec 2026); a change needs a second user's approval.
+        // The old page with a tab per module sends ?tab=X to that module's page.
         {
           path: 'admin/module-settings',
           name: 'adm-module-settings',
+          redirect: (to) => to.query.tab && String(to.query.tab).toUpperCase() !== 'HISTORY'
+            ? { name: 'adm-module-settings-one', params: { code: String(to.query.tab).toLowerCase() } }
+            : { name: 'adm-home' }
+        },
+        {
+          path: 'admin/module-settings/:code([a-z]+)',
+          name: 'adm-module-settings-one',
           component: () => import('@/modules/adm/pages/ModuleSettingsPage.vue'),
+          props: (route) => ({ code: String(route.params.code).toUpperCase() }),
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Module Settings' }
+        },
+        // Admin > Module Setup: one page per module with its setup (11 Dec 2026)
+        {
+          path: 'admin/setup/:code([a-z]+)',
+          name: 'adm-module',
+          component: () => import('@/modules/adm/pages/ModuleSetupPage.vue'),
+          props: (route) => ({ code: String(route.params.code).toUpperCase() }),
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Module Setup' }
         },
         // Product and charge setup (FINOVA_FINANCEING Admin Setup)
         {
@@ -342,12 +359,7 @@ const router = createRouter({
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Charges' }
         },
         // End of Day setup (Ahmed, 11 Dec 2026): one Admin link, a small page with its tasks and its setting
-        {
-          path: 'admin/end-of-day',
-          name: 'adm-eod',
-          component: () => import('@/modules/adm/pages/EodSetupPage.vue'),
-          meta: { moduleName: 'ADMINISTRATION', functionName: 'End of Day' }
-        },
+        { path: 'admin/end-of-day', name: 'adm-eod', redirect: { name: 'adm-module', params: { code: 'eod' } } },
         {
           path: 'admin/end-of-day/tasks',
           name: 'eod-jobs',
