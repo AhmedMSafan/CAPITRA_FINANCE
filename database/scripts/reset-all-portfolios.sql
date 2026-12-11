@@ -19,7 +19,7 @@
 -- Updated 28 Nov 2026: consumer finance (finances, claims and claim payments) and supplier applications not approved yet;
 -- approved suppliers are kept. Screening letters, decisions and the Final List are emptied: to have the demo list again,
 -- run demo-screening-list.sql afterwards (25 letters and published decisions, 400 people, 25 list versions).
--- Updated 11 Dec 2026: the night batch history (the business date starts again at today), each current account's balance and
+-- Updated 11 Dec 2026: the night batch history, so the business date is today again (no other script needed), each current account's balance and
 -- history, each tranche's interest due and each facility's limit fee due. For a clean Treasury (no tranches), run
 -- reset-treasury-limits.sql afterwards.
 -- This cannot be undone.
