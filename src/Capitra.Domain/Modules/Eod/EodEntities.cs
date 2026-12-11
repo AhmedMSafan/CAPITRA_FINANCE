@@ -42,8 +42,9 @@ public class EodJobParameter : AuditableEntity
 }
 
 /// <summary>
-/// EOD_DAYS: one business day of the night batch. Days run in order and never ahead of today. A day is OPEN while any of its jobs is
-/// not done; the next day can run only once it is DONE.
+/// EOD_DAYS: one business day of the night batch. Days run in order and never ahead of today; weekends and holidays are not days of
+/// their own (Ahmed, 11 Dec 2026): the business day before or after covers them. A day is OPEN while any of its jobs is not done; the
+/// next day can run only once it is DONE.
 /// </summary>
 public class EodDay : AuditableEntity
 {
@@ -59,6 +60,9 @@ public class EodDay : AuditableEntity
     public DateTime? FinishedAt { get; set; }
 
     public string RunBy { get; set; } = string.Empty;
+
+    /// <summary>The last day whose interest this business day accrues (the day itself, or up to the day before the next business day).</summary>
+    public DateOnly? AccruedToDate { get; set; }
 
     public List<EodDayJob> Jobs { get; set; } = [];
 }

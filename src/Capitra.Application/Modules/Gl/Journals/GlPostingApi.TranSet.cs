@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Apex;
+using Capitra.Application.Modules.Eod;
+using Capitra.Domain.Modules.Eod;
 using Capitra.Domain.Modules.Gl;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,6 +58,13 @@ public sealed partial class GlPostingApi
     /// </summary>
     public async Task<string> PostTranSetAsync(string? payload, CancellationToken ct)
     {
+        // no entry may land on a day the night batch is closing (Ahmed, 11 Dec 2026); the batch's own postings go through
+        if (!EodScope.IsActive)
+        {
+            var since = clock.UtcNow.AddHours(-1);
+            if (await db.Set<EodDayJob>().AsNoTracking().AnyAsync(j => j.StatusCode == EodService.Statuses.Running && j.StartedAt > since, ct))
+                throw new BusinessRuleException("The night batch is running. Try again when it has finished.");
+        }
         var tx = db.CurrentTransaction ?? throw new InvalidOperationException("The journal API needs an open transaction.");
         await db.SaveChangesAsync(ct);
         await tx.CreateSavepointAsync("gl_api_tran_set", ct);

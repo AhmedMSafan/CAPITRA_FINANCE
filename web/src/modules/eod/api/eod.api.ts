@@ -14,12 +14,23 @@ export type EodDayJob = {
   summary: string | null; errorMessage: string | null; attempts: number; startedAt: string | null; finishedAt: string | null; runBy: string | null
 }
 
-export type EodDay = { dayId: number; businessDate: string; statusCode: string; startedAt: string; finishedAt: string | null; runBy: string; jobs: EodDayJob[] }
+export type EodDay = {
+  dayId: number; businessDate: string; statusCode: string; startedAt: string; finishedAt: string | null; runBy: string; jobs: EodDayJob[]
+  accruedToDate: string | null
+}
+
+/** A task switched on, with the last business day it ran for (Ahmed, 11 Dec 2026). */
+export type EodTask = {
+  jobCode: string; moduleCode: string; nameEn: string; nameAr: string; lastRunDate: string | null; lastStatusCode: string | null; lastSummary: string | null
+}
 
 export type EodPage = {
   today: string; lastDoneDate: string | null; nextDate: string | null; isNextDayOpen: boolean; canRun: boolean; blocked: string | null
-  days: EodDay[]; jobs: EodJob[]
+  days: EodDay[]; jobs: EodJob[]; businessDate: string; daysToClose: number; tasks: EodTask[]
 }
+
+/** The two dates of the top bar. */
+export type BusinessDate = { calendarDate: string; businessDate: string; daysBehind: number }
 
 export type EodRunResult = { daysDone: number; openDate: string | null; message: string }
 
@@ -37,6 +48,7 @@ const API = '/api/eod'
 
 export const eodApi = {
   page: () => http.get<EodPage>(API),
+  businessDate: () => http.get<BusinessDate>(`${API}/business-date`),
   run: (toDate: string | null) => http.post<{ result: EodRunResult; page: EodPage }>(`${API}/run`, { toDate }),
   jobs: () => http.get<EodJob[]>(`${API}/jobs`),
   saveJob: (jobCode: string, body: EodJobRequest) => http.put<EodJob>(`${API}/jobs/${encodeURIComponent(jobCode)}`, body)

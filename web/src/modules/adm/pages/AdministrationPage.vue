@@ -68,6 +68,7 @@ const sections: SetupSection[] = [
       { title: 'CRM Settings', description: 'Maker-checker, bank account waiting days, KYC warning and review cycles.', icon: 'pi pi-users', route: { path: '/admin/module-settings', query: { tab: 'CRM' } }, perm: 'ADM.SETTINGS.VIEW' },
       { title: 'Banks', description: 'Banks, their default rate, GL accounts and our current accounts at each bank.', icon: 'pi pi-building-columns', route: '/trs/banks', perm: 'TRS.VIEW' },
       { title: 'Treasury Settings', description: 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.', icon: 'pi pi-building-columns', route: { path: '/admin/module-settings', query: { tab: 'TRS' } }, perm: 'ADM.SETTINGS.VIEW' },
+      { title: 'End of Day', description: 'The night batch tasks and how weekends and holidays are covered.', icon: 'pi pi-moon', route: '/admin/end-of-day', perm: 'EOD.VIEW' },
       { title: 'Factoring Settings', description: 'Minimum advance rate and open offers per client.', icon: 'pi pi-file', route: { path: '/admin/module-settings', query: { tab: 'FCT' } }, perm: 'ADM.SETTINGS.VIEW' },
       { title: 'Lending Parameters', description: 'Legal limits, provisions and policy values for microfinance and consumer finance, by effective date.', icon: 'pi pi-percentage', route: '/lnd/parameters', perm: 'LND.PARAMETERS.VIEW' }
     ]
@@ -128,6 +129,7 @@ const sections: SetupSection[] = [
     items: [
       { title: 'User Management', description: 'Maintain system users and access configuration.', icon: 'pi pi-users', route: '/admin/users', perm: 'SEC.USER.ADMIN' },
       { title: 'Role Management', description: 'Configure roles and application permissions.', icon: 'pi pi-shield', route: '/admin/roles', perm: 'SEC.USER.ADMIN' },
+      { title: 'Business Calendar', description: 'Weekend days and holidays for all of CAPITRA.', icon: 'pi pi-calendar', route: '/admin/business-calendar', perm: 'ADM.SETTINGS.VIEW' },
       { title: 'System Parameters', description: 'Maintain application parameters.', icon: 'pi pi-cog' }
     ]
   }

@@ -91,7 +91,6 @@ export const appMenu: MenuGroup[] = [
     icon: 'pi pi-moon',
     links: [
       { label: 'Run end of day', to: { name: 'eod-home' } },
-      { label: 'End of Day jobs', to: { name: 'eod-jobs' } },
       { label: 'Lending end of day', to: { name: 'lnd-eod' } }
     ]
   },

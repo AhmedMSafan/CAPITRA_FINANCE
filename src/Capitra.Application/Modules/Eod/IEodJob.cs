@@ -3,9 +3,19 @@ namespace Capitra.Application.Modules.Eod;
 /// <summary>A setting of a job: its code, its words, and the value used while none is saved.</summary>
 public sealed record EodParameterDefinition(string Code, string LabelEn, string LabelAr, string HelpEn, string HelpAr, string DefaultValue);
 
-/// <summary>What one job is given for a business day: the day, and its settings (saved values, else the defaults).</summary>
-public sealed record EodJobContext(DateOnly BusinessDate, IReadOnlyDictionary<string, string> Parameters)
+/// <summary>
+/// What one job is given for a business day: the day, and its settings (saved values, else the defaults). Weekends and holidays are not
+/// days of their own (Ahmed, 11 Dec 2026): FromDate is the first calendar day since the last business day closed, so a job that acts on
+/// calendar days (an invoice period ending on a Saturday) also looks at the closed days; AccrueToDate is the last day whose interest the
+/// day accrues (see the End of Day setting "Interest of weekends and holidays").
+/// </summary>
+public sealed record EodJobContext(DateOnly BusinessDate, IReadOnlyDictionary<string, string> Parameters, DateOnly? FromDateValue = null,
+    DateOnly? AccrueToDateValue = null)
 {
+    public DateOnly FromDate => FromDateValue is { } f && f < BusinessDate ? f : BusinessDate;
+
+    public DateOnly AccrueToDate => AccrueToDateValue is { } a && a > BusinessDate ? a : BusinessDate;
+
     public string Text(string code) => Parameters.TryGetValue(code, out var v) ? v : string.Empty;
 
     public int Number(string code, int fallback = 0) =>

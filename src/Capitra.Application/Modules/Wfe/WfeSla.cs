@@ -1,6 +1,6 @@
 using System.Globalization;
 using Capitra.Application.Abstractions;
-using Capitra.Domain.Modules.Trs;
+using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Domain.Modules.Wfe;
 using Microsoft.EntityFrameworkCore;
 
@@ -51,11 +51,11 @@ public sealed class WfeSla(ICapitraDbContext db, IClock clock, IUserDirectory di
                 var local = TimeZoneInfo.ConvertTimeFromUtc(startUtc, Cairo);
                 var day = DateOnly.FromDateTime(local);
                 var days = (int)Math.Ceiling(sla.Duration);
-                var holidays = await HolidaysAsync(db, day, day.AddDays(days * 3 + 14), ct);
+                var calendar = await BusinessCalendar.LoadAsync(db, ct);
                 while (days > 0)
                 {
                     day = day.AddDays(1);
-                    if (IsWorkingDay(day, holidays))
+                    if (calendar.IsBusinessDay(day))
                         days--;
                 }
 
@@ -65,19 +65,6 @@ public sealed class WfeSla(ICapitraDbContext db, IClock clock, IUserDirectory di
                 return startUtc.AddHours((double)sla.Duration);
         }
     }
-
-    /// <summary>Days the Treasury calendar marks as working (true) or not (false); days it does not list follow the Friday-Saturday weekend.</summary>
-    private static async Task<Dictionary<DateOnly, bool>> HolidaysAsync(ICapitraDbContext db, DateOnly from, DateOnly to, CancellationToken ct)
-    {
-        var rows = await db.Set<TrsCalendar>().AsNoTracking()
-            .Where(x => x.IsActive && x.CalendarDate > from && x.CalendarDate <= to)
-            .Select(x => new { x.CalendarDate, x.IsBusinessDay })
-            .ToListAsync(ct);
-        return rows.GroupBy(x => x.CalendarDate).ToDictionary(g => g.Key, g => g.All(x => x.IsBusinessDay));
-    }
-
-    private static bool IsWorkingDay(DateOnly day, Dictionary<DateOnly, bool> calendar) =>
-        calendar.TryGetValue(day, out var working) ? working : day.DayOfWeek is not (DayOfWeek.Friday or DayOfWeek.Saturday);
 
     /// <summary>The mistakes in the steps' time limits, for the designer to fix before release.</summary>
     public static List<string> Check(string xml)

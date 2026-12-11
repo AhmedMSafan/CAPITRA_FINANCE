@@ -8,6 +8,7 @@ import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { getUser, hasPermission, type SessionUser, isCompanyUser } from '@/shared/auth/session'
 import { logout as endSession, refreshCurrentUser } from '@/modules/sec/api/auth.api'
 import { alertService, workflowService, type WorkflowAlert } from '@/modules/wfe/services/workflowService'
+import { eodApi, type BusinessDate } from '@/modules/eod/api/eod.api'
 import { appMenu, type MenuGroup, type MenuLink } from './appMenu'
 import { currentLang, switchLanguage, tr } from './language'
 
@@ -115,16 +116,29 @@ function onDocClick() {
   userOpen.value = false
   alertsOpen.value = false
 }
+// the calendar date and the business date (Ahmed, 11 Dec 2026): orange while the night batch is behind the calendar
+const dates = ref<BusinessDate | null>(null)
+async function loadDates() {
+  if (isCompanyUser()) return
+  try {
+    dates.value = await eodApi.businessDate()
+  } catch {
+    dates.value = null
+  }
+}
+const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(ar.value ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 watch(() => route.fullPath, () => {
   closeAll()
   void loadInbox()
   void loadAlerts()
+  void loadDates()
 })
 onMounted(async () => {
   window.addEventListener('keydown', onKey)
   document.addEventListener('click', onDocClick)
   void loadInbox()
   void loadAlerts()
+  void loadDates()
   // the deadline checker runs every minute on the server; the bell looks again every minute
   alertTimer = window.setInterval(() => void loadAlerts(), 60000)
   try {
@@ -157,6 +171,11 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
     <div class="t-Header-branding">
       <RouterLink :to="{ name: 'home' }" class="fx-brand" aria-label="CAPITRA Home"><img :src="capitraLogo" alt="" class="fx-logo" />CAPITRA</RouterLink>
       <div class="fx-right">
+        <div v-if="dates" class="fxh-dates" :class="{ behind: dates.businessDate < dates.calendarDate }"
+             :title="dates.businessDate < dates.calendarDate ? t('The night batch is behind the calendar.', 'التشغيل الليلي متأخر عن التقويم.') : ''">
+          <span>{{ t('Calendar', 'التقويم') }} <b>{{ shortDate(dates.calendarDate) }}</b></span>
+          <span class="bd">{{ t('Business date', 'تاريخ العمل') }} <b>{{ shortDate(dates.businessDate) }}</b></span>
+        </div>
         <RouterLink :to="{ name: 'home' }" class="fx-btn fx-home"><span v-html="ICON.home"></span>{{ t('Home', 'الرئيسية') }}</RouterLink>
         <button type="button" class="fx-btn" aria-haspopup="true" :aria-expanded="menuOpen ? 'true' : 'false'" @click.stop="menuOpen = !menuOpen; userOpen = false">
           {{ t('Menu', 'القائمة') }}
@@ -234,6 +253,15 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
 }
 .fx-logo { width: 38px; height: 38px; border-radius: 10px; display: block; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
 .fx-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 700 16px/1 Inter, Arial, sans-serif; letter-spacing: .01em; }
+/* the two dates (Ahmed, 11 Dec 2026): white while up to date, orange while the night batch is behind */
+.fxh-dates { display: inline-flex; align-items: stretch; border-radius: 9px; overflow: hidden; font: 600 12.5px/1 Inter, Arial, sans-serif; }
+.fxh-dates > span { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; height: 34px; background: rgba(255, 255, 255, .1); color: #fff; white-space: nowrap; }
+.fxh-dates > span b { font-weight: 800; }
+.fxh-dates > .bd { background: #fff; color: #014B55; }
+.fxh-dates.behind > .bd { background: #FFF1E6; color: #B4570E; }
+[dir=rtl] .fxh-dates { font-family: Cairo, 'Segoe UI', Arial, sans-serif; }
+@media (max-width: 1100px) { .fxh-dates > span:first-child { display: none; } }
+@media (max-width: 760px) { .fxh-dates { display: none; } }
 /* !important: some copied APEX pages style a global .fx-btn of their own, which must not reach the header */
 .fx-btn {
   height: 40px !important; min-height: 0 !important; padding: 0 14px !important; border-radius: 10px !important;

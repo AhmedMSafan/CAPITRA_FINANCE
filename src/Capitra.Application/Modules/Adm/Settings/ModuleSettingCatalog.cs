@@ -55,6 +55,8 @@ public static class ModuleSettingCatalog
         public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
+
+        public const string EodHolidayInterest = "EOD.HOLIDAY_INTEREST";
     }
 
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
@@ -64,10 +66,16 @@ public static class ModuleSettingCatalog
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
+        new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
     [
+        new("EOD", Codes.EodHolidayInterest, "Weekends and holidays", "Interest of weekends and holidays",
+            "The business day that accrues the interest and fees of the days the business is closed. Days of the next month are always accrued in that month.",
+            ModuleSettingType.Choice, "BEFORE",
+            Choices: [new("BEFORE", "On the last business day before (Thursday accrues Thu, Fri and Sat)"),
+                new("AFTER", "On the first business day after (Sunday accrues Fri, Sat and Sun)")]),
         new("GL", Codes.GlAutoOpenPeriod, "Accounting periods", "The current month opens by itself",
             "Yes: a month not opened yet opens by itself with the first payment, receipt or journal dated in it while it is the current month. Closing stays manual. No: someone must open each month on the Accounting periods page.",
             ModuleSettingType.YesNo, "true"),
