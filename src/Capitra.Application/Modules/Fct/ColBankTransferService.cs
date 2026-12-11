@@ -7,12 +7,10 @@ using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Trs;
-using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Gl;
 using Capitra.Domain.Modules.Trs;
-using Capitra.Domain.Modules.Wfe;
 using Microsoft.EntityFrameworkCore;
 
 namespace Capitra.Application.Modules.Fct;
@@ -36,22 +34,20 @@ public sealed record ColBankTransferViewDto(
     string? Notes, string SavedBy, DateTime SavedAt, string? ProofFileName, long? ProofSizeBytes, string? GlTranSetId, string? ApprovedBy,
     DateTime? ApprovedAt, string? RejectedBy, string? RejectReason, IReadOnlyList<ColGlLineDto> GlLines, string? GlProblem);
 
-/// <summary>The approver's decision: ACCEPT (approve and post) or REJECT (with the reason).</summary>
-public sealed record ColBankTransferDecisionDto(long InboxId, string Action, string? Comment);
+/// <summary>The second user's decision: ACCEPT (approve and post) or REJECT (with the reason).</summary>
+public sealed record ColBankTransferDecisionDto(string Action, string? Comment);
 
 /// <summary>
 /// Collection > New Bank Transfer (agreed with Ahmed, 11 Dec 2026, bank-transfer-preview): the customer's money paid into one of our
-/// current accounts, with its proof of payment. When Collection Settings ask for a second user, Save starts COL_BANK_TRANSFER_APPROVAL
-/// and nothing is posted until another user approves; otherwise Save posts at once. Posting = the rule linked to the action
+/// current accounts, with its proof of payment. When Collection Settings ask for a second user, Save leaves it PENDING_APPROVAL and
+/// nothing is posted until any other user approves it on the transfer's page (maker-checker, as Treasury); otherwise Save posts at once. Posting = the rule linked to the action
 /// "Bank transfer receipt" (Dr the account's GL / Cr customer liability) under a CAP-COL set, and the account's own balance goes up,
 /// both in one database transaction. A rejected transfer is CANCELLED and posts nothing.
 /// </summary>
 public sealed class ColBankTransferService(
     ICapitraDbContext db, ICurrentUser currentUser, IModuleSettings settings, ProductActionPosting posting,
-    FctCollectionRepaymentService repayments, WfeRuntime runtime, WfeInbox inbox, ColBankTransferPosting poster)
+    FctCollectionRepaymentService repayments, ColBankTransferPosting poster)
 {
-    public const string WorkflowCode = "COL_BANK_TRANSFER_APPROVAL";
-    public const string StepCode = "COL_BANK_TRANSFER_APPROVAL";
     public const string PendingApproval = "PENDING_APPROVAL";
     public const long MaxProofBytes = 10 * 1024 * 1024;
     private static readonly string[] ProofTypes = ["application/pdf", "image/jpeg", "image/png"];
@@ -76,7 +72,7 @@ public sealed class ColBankTransferService(
                 a.AccountNo, a.ErpAccountCode is { } c2 ? names.GetValueOrDefault(c2) : null, a.ErpAccountCode, a.PurposeEn))]);
     }
 
-    /// <summary>Save: the transfer, its source and its proof; then the approval run, or the posting when no second user is asked for.</summary>
+    /// <summary>Save: the transfer, its source and its proof; posted at once when no second user is asked for.</summary>
     public async Task<FctRepaymentSavedDto> SaveAsync(FctBankTransferDto dto, ColUploadFile? proof, CancellationToken ct)
     {
         var approval = await settings.BoolAsync(ModuleSettingCatalog.Codes.ColBankTransferApproval, ct);
@@ -115,18 +111,7 @@ public sealed class ColBankTransferService(
 
         string message;
         if (approval)
-        {
-            var variables = new Dictionary<string, string?>
-            {
-                ["entity_id"] = txn.RepaymentTxnId.ToString(CultureInfo.InvariantCulture),
-                ["entity_ref"] = txn.RepaymentNumber,
-                ["entity_type"] = "COL_BANK_TRANSFER",
-                ["module_code"] = "COL",
-            };
-            var instance = await runtime.StartAsync(WorkflowCode, txn.RepaymentNumber, variables, Me, ct);
-            txn.WorkflowInstanceId = instance.WorkflowInstanceId;
-            message = $"Bank transfer {txn.RepaymentNumber} saved and sent for approval. Nothing is posted until another user approves it.";
-        }
+            message = $"Bank transfer {txn.RepaymentNumber} saved. Another user must approve it before it is posted.";
         else
         {
             var ts = await poster.PostAsync(txn, ct);
@@ -187,7 +172,7 @@ public sealed class ColBankTransferService(
         return new ColUploadFile(d.FileName, d.MimeType, d.FileBlob);
     }
 
-    /// <summary>The approval step's Approve or Reject (the page of the step); a reject needs its reason. The task then closes.</summary>
+    /// <summary>Approve or Reject by any user other than the one who saved it; a reject needs its reason.</summary>
     public async Task<ColBankTransferViewDto> DecideAsync(long repaymentTxnId, ColBankTransferDecisionDto dto, CancellationToken ct)
     {
         var action = (dto.Action ?? "").Trim().ToUpperInvariant();
@@ -197,14 +182,8 @@ public sealed class ColBankTransferService(
         await using var tx = await db.BeginTransactionAsync(ct);
         var t = await db.Set<ColRepaymentTransaction>().SingleOrDefaultAsync(x => x.RepaymentTxnId == repaymentTxnId, ct)
             ?? throw new NotFoundException($"Bank transfer {repaymentTxnId} was not found.");
-        var run = await db.Set<WfeInboxItem>().AsNoTracking().Where(x => x.InboxItemId == dto.InboxId).Select(x => (long?)x.WorkflowInstanceId).FirstOrDefaultAsync(ct);
-        if (run is null || run != t.WorkflowInstanceId) throw new BusinessRuleException("This task is not the approval of this bank transfer.");
-        if (action == "REJECT")
-        {
-            t.ReversalReason = Cut(comment!, 1000);
-            await db.SaveChangesAsync(ct);
-        }
-        await inbox.CompleteAsync(dto.InboxId, new CompleteInboxItemRequest(action, comment), ct);
+        if (t.RepaymentMethod != "BANK_TRANSFER") throw new BusinessRuleException($"{t.RepaymentNumber} is not a bank transfer.");
+        await poster.DecideAsync(t, action, Me, comment is null ? null : Cut(comment, 1000), ct);
         await tx.CommitAsync(ct);
         return await GetAsync(repaymentTxnId, ct);
     }
@@ -215,16 +194,13 @@ public sealed class ColBankTransferService(
 }
 
 /// <summary>
-/// A bank transfer's posting and its approval step's effect (kept apart from <see cref="ColBankTransferService"/>, which starts the
-/// workflow, so the step handler does not depend on the workflow engine).
+/// A bank transfer's posting and the second user's decision.
 /// </summary>
 public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, ProductActionPosting posting)
 {
-    /// <summary>The step's business effect, inside the task's completion: Approve posts, Reject cancels. Never by the user who saved it.</summary>
-    public async Task CompleteStepAsync(long workflowInstanceId, string action, string user, CancellationToken ct)
+    /// <summary>Approve posts, Reject cancels. Never by the user who saved it. The caller's transaction holds it.</summary>
+    public async Task DecideAsync(ColRepaymentTransaction t, string action, string user, string? reason, CancellationToken ct)
     {
-        var t = await db.Set<ColRepaymentTransaction>().SingleOrDefaultAsync(x => x.WorkflowInstanceId == workflowInstanceId, ct)
-            ?? throw new BusinessRuleException("The workflow's bank transfer was not found.");
         if (t.StatusCode != ColBankTransferService.PendingApproval) throw new BusinessRuleException($"Bank transfer {t.RepaymentNumber} is not waiting for approval.");
         if (string.Equals(t.CreatedBy, user, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("You saved this bank transfer. Another user must approve or reject it.");
@@ -242,7 +218,7 @@ public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, P
             t.StatusCode = "CANCELLED";
             t.ReversedBy = user;
             t.ReversedAt = clock.UtcNow;
-            t.ReversalReason ??= "Rejected.";
+            t.ReversalReason = reason ?? "Rejected.";
             foreach (var s in sources) s.StatusCode = "CANCELLED";
         }
         await db.SaveChangesAsync(ct);
@@ -273,16 +249,4 @@ public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, P
             $"Bank transfer {t.RepaymentNumber} - {client}", ts, ct);
         return ts;
     }
-}
-
-/// <summary>COL_BANK_TRANSFER_APPROVAL's step: Approve posts the transfer, Reject cancels it (<see cref="ColBankTransferService"/>).</summary>
-public sealed class ColBankTransferCompletionHandler(ColBankTransferPosting transfers) : IWfeTaskCompletionHandler
-{
-    public bool CanHandle(WfeTaskContext context) =>
-        string.Equals(context.WorkflowCode, ColBankTransferService.WorkflowCode, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(context.StepCode, ColBankTransferService.StepCode, StringComparison.OrdinalIgnoreCase)
-        && context.Action.ToUpperInvariant() is "ACCEPT" or "REJECT";
-
-    public Task HandleAsync(WfeTaskContext context, CancellationToken cancellationToken) =>
-        transfers.CompleteStepAsync(context.WorkflowInstanceId, context.Action, context.User, cancellationToken);
 }

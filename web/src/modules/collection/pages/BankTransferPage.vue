@@ -207,7 +207,7 @@ async function save() {
   try {
     const saved = await collectionApi.saveBankTransfer({ ...form, receiptAmount: Number(form.receiptAmount) }, proof.value)
     showSuccess(saved.message)
-    await router.push({ name: 'collection-repayment', params: { repaymentTxnId: saved.repaymentTxnId } })
+    await router.push({ name: 'collection-bank-transfer-approval', params: { repaymentTxnId: saved.repaymentTxnId } })
   } catch (err) {
     errors.value = fieldErrors(err) ?? {}
     showError(messageOf(err))
