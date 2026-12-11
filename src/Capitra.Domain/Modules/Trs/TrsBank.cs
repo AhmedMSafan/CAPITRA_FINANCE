@@ -68,4 +68,7 @@ public class TrsBank : AuditableEntity
 
     /// <summary>P&amp;L: the cost of this bank's money (e.g. 510111 Interest Expense - NBE).</summary>
     public string? InterestExpenseGlCode { get; set; }
+
+    /// <summary>Liability: limit fees accrued every day and not paid yet (e.g. 210151 Accrued Facility Fees Payable - NBE; 11 Dec 2026).</summary>
+    public string? FeesPayableGlCode { get; set; }
 }

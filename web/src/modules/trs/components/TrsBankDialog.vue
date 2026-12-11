@@ -44,6 +44,9 @@
       <label class="fc-field"><span>{{ tr('Interest expense (P&L)') }}</span>
         <select v-model="form.interestExpenseGlCode" class="fx-select"><option :value="null">—</option>
           <option v-for="g in glFor('5')" :key="g.code" :value="g.code">{{ g.code }} {{ g.name }}</option></select></label>
+      <label class="fc-field"><span>{{ tr('Accrued facility fees payable (liability)') }}</span>
+        <select v-model="form.feesPayableGlCode" class="fx-select"><option :value="null">—</option>
+          <option v-for="g in glFor('2')" :key="g.code" :value="g.code">{{ g.code }} {{ g.name }}</option></select></label>
     </div>
     <p v-if="!bank" class="tb-hint">{{ tr('A new bank: leave these empty and use Create its GL accounts after saving.') }}</p>
 
@@ -86,7 +89,7 @@ const blank = (): TrsBankForm => ({
   bankCode: '', bankNameEn: '', bankNameAr: '', cbeCode: null, swiftBic: null, fraRegistrationNo: null, relationshipManagerName: null,
   relationshipManagerEmail: null, relationshipManagerPhone: null, kycStatus: 'CURRENT', kycReviewDate: null, kycExpiryDate: null, isActive: true,
   rateTypeCode: 'FLOATING', rateIndexId: null, marginPct: null, fixedRatePct: null, interestDayBasisCode: 'ACTUAL_365', interestPaymentCode: 'MONTHLY',
-  principalGlCode: null, interestPayableGlCode: null, interestExpenseGlCode: null
+  principalGlCode: null, interestPayableGlCode: null, interestExpenseGlCode: null, feesPayableGlCode: null
 })
 const form = ref<TrsBankForm>(blank())
 
@@ -99,7 +102,7 @@ watch(visible, (v) => {
         kycStatus: b.kycStatus, kycReviewDate: b.kycReviewDate, kycExpiryDate: b.kycExpiryDate, isActive: b.isActive, rateTypeCode: b.rateTypeCode,
         rateIndexId: b.rateIndexId, marginPct: b.marginPct, fixedRatePct: b.fixedRatePct, interestDayBasisCode: b.interestDayBasisCode,
         interestPaymentCode: b.interestPaymentCode, principalGlCode: b.principal.code, interestPayableGlCode: b.interestPayable.code,
-        interestExpenseGlCode: b.interestExpenseYtd.code }
+        interestExpenseGlCode: b.interestExpenseYtd.code, feesPayableGlCode: b.feesPayable.code }
     : blank()
 })
 

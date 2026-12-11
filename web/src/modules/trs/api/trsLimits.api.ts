@@ -58,6 +58,8 @@ export type TrsFacilityNode = {
   rateIndexId: number | null
   marginPct: number | null
   rateText: string | null
+  limitFeePct: number | null
+  limitFeeBaseCode: string | null
 }
 
 export type TrsRuleUsage = { subjectName: string; exposure: number; pct: number | null; level: 'OK' | 'WARN' | 'BREACH' }
@@ -130,6 +132,8 @@ export type TrsFacilityForm = {
   isBankRateUsed: boolean
   rateIndexId: number | null
   marginPct: number | null
+  limitFeePct: number | null
+  limitFeeBaseCode: string | null
 }
 
 export type TrsTrancheForm = {

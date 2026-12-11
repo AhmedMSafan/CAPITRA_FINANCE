@@ -201,3 +201,24 @@ public sealed class TrsTrancheAccrualConfiguration : IEntityTypeConfiguration<Tr
         builder.ConfigureAudit();
     }
 }
+
+public sealed class TrsFacilityFeeAccrualConfiguration : IEntityTypeConfiguration<TrsFacilityFeeAccrual>
+{
+    public void Configure(EntityTypeBuilder<TrsFacilityFeeAccrual> builder)
+    {
+        builder.ToTable("TRS_FACILITY_FEE_ACCRUALS");
+        builder.HasKey(x => x.FeeAccrualId);
+        builder.HasIndex(x => new { x.FacilityId, x.AccrualDate }).IsUnique();
+
+        builder.Property(x => x.FeeAccrualId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.FeeBaseCode).HasMaxLength(20);
+        builder.Property(x => x.BaseAmount).HasPrecision(18, 3);
+        builder.Property(x => x.FeePct).HasPrecision(9, 6);
+        builder.Property(x => x.DayBasisCode).HasMaxLength(30);
+        builder.Property(x => x.FeeAmount).HasPrecision(18, 2);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+
+        builder.HasOne<TrsCreditFacility>().WithMany().HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Restrict);
+        builder.ConfigureAudit();
+    }
+}

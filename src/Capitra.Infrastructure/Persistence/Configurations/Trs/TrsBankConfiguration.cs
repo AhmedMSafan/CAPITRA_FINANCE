@@ -34,6 +34,7 @@ public sealed class TrsBankConfiguration : IEntityTypeConfiguration<TrsBank>
         builder.Property(x => x.PrincipalGlCode).HasMaxLength(80);
         builder.Property(x => x.InterestPayableGlCode).HasMaxLength(80);
         builder.Property(x => x.InterestExpenseGlCode).HasMaxLength(80);
+        builder.Property(x => x.FeesPayableGlCode).HasMaxLength(80);
         builder.HasOne<AdmRateIndex>().WithMany().HasForeignKey(x => x.RateIndexId).OnDelete(DeleteBehavior.Restrict);
 
         // COMPANY_ID -> TRS_COMPANIES: added when that table is ported.

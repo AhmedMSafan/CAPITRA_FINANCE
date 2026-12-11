@@ -29,6 +29,11 @@
       </template>
       <label class="fc-field"><span>{{ tr('Start Date') }}<b> *</b></span><input v-model="form.startDate" type="date" class="fx-search"></label>
       <label class="fc-field"><span>{{ tr('Maturity Date') }}<b> *</b></span><input v-model="form.maturityDate" type="date" class="fx-search"></label>
+      <!-- the limit fee (Ahmed, 11 Dec 2026): a yearly %, accrued every day by the night batch on the whole limit or its unused part -->
+      <label class="fc-field"><span>{{ tr('Limit fee % a year') }}</span><input v-model.number="form.limitFeePct" type="number" step="0.01" min="0" class="fx-search" placeholder="0.50"></label>
+      <label class="fc-field"><span>{{ tr('Limit fee worked on') }}<b v-if="num(form.limitFeePct)"> *</b></span>
+        <select v-model="form.limitFeeBaseCode" class="fx-select" :disabled="!num(form.limitFeePct)"><option :value="null">—</option>
+          <option value="TOTAL_LIMIT">{{ tr('Total limit') }}</option><option value="UNUSED">{{ tr('Unused part of the limit') }}</option></select></label>
       <label class="trs-check c3-wide"><input v-model="form.isRevolving" type="checkbox">{{ tr('Revolving: what we repay can be drawn again') }}</label>
     </div>
     <template #footer>
@@ -59,7 +64,7 @@ function blank(): TrsFacilityForm {
   const today = localToday()
   return { bankId: props.bankId ?? props.banks[0]?.bankId ?? 0, facilityRef: '', facilityTypeCode: 'RCF', currencyCode: 'EGP', approvedLimit: 0,
     interestRateType: 'FLOATING', baseRateCode: null, marginBps: null, allInRatePct: null, startDate: today, maturityDate: today, isRevolving: true,
-    facilityStatus: 'ACTIVE', isBankRateUsed: true, rateIndexId: null, marginPct: null }
+    facilityStatus: 'ACTIVE', isBankRateUsed: true, rateIndexId: null, marginPct: null, limitFeePct: null, limitFeeBaseCode: null }
 }
 
 watch(visible, (v) => {
@@ -68,7 +73,7 @@ watch(visible, (v) => {
   form.value = f
     ? { bankId: f.bankId, facilityRef: f.facilityRef, facilityTypeCode: f.facilityTypeCode, currencyCode: f.currencyCode, approvedLimit: f.approvedLimit,
         interestRateType: f.interestRateType, baseRateCode: f.baseRateCode, marginBps: f.marginBps, allInRatePct: f.allInRatePct, startDate: f.startDate,
-        maturityDate: f.maturityDate, isRevolving: f.isRevolving, facilityStatus: f.facilityStatus, isBankRateUsed: f.isBankRateUsed,
+        maturityDate: f.maturityDate, isRevolving: f.isRevolving, facilityStatus: f.facilityStatus, isBankRateUsed: f.isBankRateUsed, limitFeePct: f.limitFeePct, limitFeeBaseCode: f.limitFeeBaseCode,
         rateIndexId: f.rateIndexId, marginPct: f.marginPct }
     : blank()
   if (!rateIndexes.value.length) trsBanksApi.options().then((o) => { rateIndexes.value = o.rateIndexes }).catch(() => {})
@@ -85,7 +90,8 @@ const allIn = computed(() => {
 
 async function submit() {
   busy.value = true
-  const body = { ...form.value, marginBps: null, baseRateCode: null, allInRatePct: num(form.value.allInRatePct), marginPct: num(form.value.marginPct) }
+  const body = { ...form.value, marginBps: null, baseRateCode: null, allInRatePct: num(form.value.allInRatePct), marginPct: num(form.value.marginPct),
+    limitFeePct: num(form.value.limitFeePct), limitFeeBaseCode: num(form.value.limitFeePct) ? form.value.limitFeeBaseCode : null }
   await save(() => trsLimitsApi.saveFacility(props.facility?.facilityId ?? null, body), 'Facility saved.', () => {
     visible.value = false
     emit('saved')

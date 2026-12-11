@@ -45,6 +45,11 @@ public sealed class TrsBanksController(TrsBanksService service, TrsInterestServi
     public Task<string> ActivateTranche(long trancheId, TrsActivateTrancheDto dto, CancellationToken cancellationToken) =>
         service.ActivateTrancheAsync(trancheId, dto, cancellationToken);
 
+    [HttpGet("facilities/{facilityId:long}/fees")]
+    [HasPermission(Permissions.Trs.View)]
+    public Task<IReadOnlyList<TrsFeeAccrualDto>> FacilityFees(long facilityId, CancellationToken cancellationToken) =>
+        interest.FacilityFeesAsync(facilityId, cancellationToken);
+
     [HttpGet("tranches/{trancheId:long}/accruals")]
     [HasPermission(Permissions.Trs.View)]
     public Task<IReadOnlyList<TrsTrancheAccrualDto>> TrancheAccruals(long trancheId, CancellationToken cancellationToken) =>
