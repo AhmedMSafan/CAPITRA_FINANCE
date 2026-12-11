@@ -28,11 +28,6 @@ public sealed class CollectionRepaymentController(FctCollectionRepaymentService 
     [HasPermission(Permissions.Collection.View)]
     public Task<FctRepaymentFormDto> Get(long repaymentTxnId, CancellationToken cancellationToken) => service.GetAsync(repaymentTxnId, cancellationToken);
 
-    [HttpPut("repayments/{repaymentTxnId:long}")]
-    [HasPermission(Permissions.Collection.Edit)]
-    public Task<FctRepaymentFormDto> Update(long repaymentTxnId, FctRepaymentUpdateDto dto, CancellationToken cancellationToken) =>
-        service.UpdateAsync(repaymentTxnId, dto, cancellationToken);
-
     [HttpGet("customers")]
     [HasPermission(Permissions.Collection.View)]
     public Task<IReadOnlyList<FctOptionDto>> Customers(CancellationToken cancellationToken) => service.CustomersAsync(cancellationToken);

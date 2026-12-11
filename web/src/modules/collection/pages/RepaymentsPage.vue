@@ -88,9 +88,8 @@ import { statusChip } from './collection'
 
 const PAGE_SIZE = 15
 
-// a bank transfer waiting for approval, or rejected, opens its own page (approve / reject there)
-const openName = (r: RepaymentRow) => r.repaymentMethod === 'BANK_TRANSFER' && ['PENDING_APPROVAL', 'CANCELLED'].includes(r.statusCode)
-  ? 'collection-bank-transfer-approval' : 'collection-repayment'
+// a bank transfer opens its own page (everything entered, its GL and payments; approve / reject there)
+const openName = (r: RepaymentRow) => r.repaymentMethod === 'BANK_TRANSFER' ? 'collection-bank-transfer-approval' : 'collection-repayment'
 
 const rows = ref<RepaymentRow[]>([])
 const canEdit = hasPermission('COLLECTION.EDIT')
