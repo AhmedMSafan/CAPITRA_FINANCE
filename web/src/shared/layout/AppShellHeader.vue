@@ -126,7 +126,13 @@ async function loadDates() {
     dates.value = null
   }
 }
-const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(ar.value ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+// "Thu 10 Dec 2026" (dates-preview, option A)
+function shortDate(iso: string) {
+  const d = new Date(`${iso}T00:00:00`)
+  const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(ar.value ? 'ar-EG' : 'en-GB', o)
+  return `${part({ weekday: 'short' })} ${part({ day: 'numeric' })} ${part({ month: 'short' })} ${part({ year: 'numeric' })}`
+}
+const behind = computed(() => !!dates.value && dates.value.businessDate < dates.value.calendarDate)
 watch(() => route.fullPath, () => {
   closeAll()
   void loadInbox()
@@ -171,10 +177,13 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
     <div class="t-Header-branding">
       <RouterLink :to="{ name: 'home' }" class="fx-brand" aria-label="CAPITRA Home"><img :src="capitraLogo" alt="" class="fx-logo" />CAPITRA</RouterLink>
       <div class="fx-right">
-        <div v-if="dates" class="fxh-dates" :class="{ behind: dates.businessDate < dates.calendarDate }"
-             :title="dates.businessDate < dates.calendarDate ? t('The night batch is behind the calendar.', 'التشغيل الليلي متأخر عن التقويم.') : ''">
-          <span>{{ t('Calendar', 'التقويم') }} <b>{{ shortDate(dates.calendarDate) }}</b></span>
-          <span class="bd">{{ t('Business date', 'تاريخ العمل') }} <b>{{ shortDate(dates.businessDate) }}</b></span>
+        <!-- the two dates (Ahmed, 11 Dec 2026, dates-preview option A): one box, the business date big, the calendar date under it -->
+        <div v-if="dates" class="fxh-dates" :class="{ behind }">
+          <span class="ic" aria-hidden="true">📅</span>
+          <span class="tx">
+            <b>{{ t('Business date', 'تاريخ العمل') }}: {{ shortDate(dates.businessDate) }}</b>
+            <small>{{ t('Calendar', 'التقويم') }}: {{ shortDate(dates.calendarDate) }}<template v-if="behind"> · {{ dates.daysBehind || 1 }} {{ t('day behind', 'يوم تأخير') }}</template></small>
+          </span>
         </div>
         <RouterLink :to="{ name: 'home' }" class="fx-btn fx-home"><span v-html="ICON.home"></span>{{ t('Home', 'الرئيسية') }}</RouterLink>
         <button type="button" class="fx-btn" aria-haspopup="true" :aria-expanded="menuOpen ? 'true' : 'false'" @click.stop="menuOpen = !menuOpen; userOpen = false">
@@ -254,13 +263,17 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
 .fx-logo { width: 38px; height: 38px; border-radius: 10px; display: block; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
 .fx-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 700 16px/1 Inter, Arial, sans-serif; letter-spacing: .01em; }
 /* the two dates (Ahmed, 11 Dec 2026): white while up to date, orange while the night batch is behind */
-.fxh-dates { display: inline-flex; align-items: stretch; border-radius: 9px; overflow: hidden; font: 600 12.5px/1 Inter, Arial, sans-serif; }
-.fxh-dates > span { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; height: 34px; background: rgba(255, 255, 255, .1); color: #fff; white-space: nowrap; }
-.fxh-dates > span b { font-weight: 800; }
-.fxh-dates > .bd { background: #fff; color: #014B55; }
-.fxh-dates.behind > .bd { background: #FFF1E6; color: #B4570E; }
+.fxh-dates { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .22); color: #fff; font-family: Inter, Arial, sans-serif; white-space: nowrap; }
+.fxh-dates .ic { width: 26px; height: 26px; border-radius: 7px; background: #fff; display: grid; place-items: center; font-size: 14px; }
+.fxh-dates .tx { display: flex; flex-direction: column; line-height: 1.15; }
+.fxh-dates .tx b { font-size: 14px; font-weight: 700; }
+.fxh-dates .tx small { font-size: 11.5px; color: #cfe3e6; }
+.fxh-dates.behind { border-color: #f3b37a; }
+.fxh-dates.behind .ic { background: #fff1e6; }
+.fxh-dates.behind .tx small { color: #ffd2ab; }
 [dir=rtl] .fxh-dates { font-family: Cairo, 'Segoe UI', Arial, sans-serif; }
-@media (max-width: 1100px) { .fxh-dates > span:first-child { display: none; } }
+@media (max-width: 1100px) { .fxh-dates .tx small { display: none; } }
 @media (max-width: 760px) { .fxh-dates { display: none; } }
 /* !important: some copied APEX pages style a global .fx-btn of their own, which must not reach the header */
 .fx-btn {
