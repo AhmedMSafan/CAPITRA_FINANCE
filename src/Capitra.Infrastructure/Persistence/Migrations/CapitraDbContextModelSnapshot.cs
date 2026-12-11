@@ -4728,10 +4728,6 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("DEPOSIT_ACCOUNT_ID");
 
-                    b.Property<long?>("WorkflowInstanceId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("WORKFLOW_INSTANCE_ID");
-
                     b.HasKey("RepaymentTxnId")
                         .HasName("PK_COL_REPAYMENT_TRANSACTIONS");
 

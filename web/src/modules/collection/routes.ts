@@ -7,11 +7,11 @@ const meta = (functionName: string) => ({ moduleName: 'COLLECTION AND REPAYMENTS
 export const collectionRoutes: RouteRecordRaw[] = [
   { path: 'collection-repayments/payment-sources', name: 'collection-repayments', component: () => import('./pages/RepaymentsPage.vue'), meta: meta('Repayment Transactions') },
   { path: 'collection-repayments/payment-sources/new', name: 'collection-bank-transfer', component: () => import('./pages/BankTransferPage.vue'), meta: meta('New Bank Transfer') },
-  // the approval step of COL_BANK_TRANSFER_APPROVAL (11 Dec 2026), opened from the Inbox with ?inboxId=
+  // a bank transfer: any user other than the one who saved it approves or rejects it here (11 Dec 2026)
   {
     path: 'collection-repayments/bank-transfers/:repaymentTxnId(\\d+)', name: 'collection-bank-transfer-approval',
     component: () => import('./pages/BankTransferApprovalPage.vue'),
-    props: (r) => ({ repaymentTxnId: Number(r.params.repaymentTxnId), inboxId: r.query.inboxId ? Number(r.query.inboxId) : null }), meta: meta('Bank Transfer Approval')
+    props: (r) => ({ repaymentTxnId: Number(r.params.repaymentTxnId) }), meta: meta('Bank Transfer')
   },
   { path: 'collection-repayments/payment-sources/:repaymentTxnId(\\d+)', name: 'collection-repayment', component: () => import('./pages/RepaymentPage.vue'), props: (r) => ({ repaymentTxnId: Number(r.params.repaymentTxnId) }), meta: meta('Repayment Transactions') },
   { path: 'collection-repayments/cheques', name: 'collection-cheques', component: () => import('./pages/ChequesCollectionPage.vue'), meta: meta('Cheques Collection') },

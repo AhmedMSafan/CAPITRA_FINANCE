@@ -80,7 +80,7 @@ export type DepositAccount = {
 /** The Collection Settings in force and the accounts a customer can pay into. */
 export type BankTransferOptions = { isApprovalRequired: boolean; isProofRequired: boolean; accounts: DepositAccount[] }
 export type BankTransferGlLine = { journalNo: number; account: string; accountName: string | null; dr: number; cr: number; description: string | null }
-/** A bank transfer as its approver sees it (bank-transfer-preview). */
+/** A bank transfer as its second user sees it (bank-transfer-preview). */
 export type BankTransferView = {
   repaymentTxnId: number; repaymentNumber: string; clientId: number; clientName: string | null; statusCode: string; amount: number; currencyCode: string | null
   depositAccountId: number | null; accountLabel: string | null; transactionDate: string; valueDate: string; bankStatementReference: string | null
@@ -180,8 +180,8 @@ export const collectionApi = {
   },
   bankTransfer: (id: number) => http.get<BankTransferView>(`${base}/bank-transfers/${id}`),
   bankTransferProof: (id: number) => http.blob(`${base}/bank-transfers/${id}/proof`),
-  decideBankTransfer: (id: number, inboxId: number, action: 'ACCEPT' | 'REJECT', comment: string | null) =>
-    http.post<BankTransferView>(`${base}/bank-transfers/${id}/decision`, { inboxId, action, comment }),
+  decideBankTransfer: (id: number, action: 'ACCEPT' | 'REJECT', comment: string | null) =>
+    http.post<BankTransferView>(`${base}/bank-transfers/${id}/decision`, { action, comment }),
   depositAccounts: () => http.get<Option[]>(`${base}/deposit-accounts`),
   dueCheques: (filter: { depositBankAccountId: string; dueFrom: string; dueTo: string }) => {
     const q = new URLSearchParams()

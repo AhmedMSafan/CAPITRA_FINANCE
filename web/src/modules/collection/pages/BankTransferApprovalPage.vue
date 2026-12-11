@@ -1,7 +1,6 @@
 <template>
-  <!-- A bank transfer as its approver sees it (agreed with Ahmed, 11 Dec 2026, bank-transfer-preview): the step of
-       COL_BANK_TRANSFER_APPROVAL, opened from the Inbox (?inboxId=). Approve posts the GL and adds the money to the account; Reject
-       (with its reason) posts nothing. Both go back to the Inbox. Without a task the page only shows the transfer. -->
+  <!-- A bank transfer (agreed with Ahmed, 11 Dec 2026): any user other than the one who saved it approves it here (posts the GL and
+       adds the money to the account) or rejects it with a reason (posts nothing). Both go back to Repayment Transactions. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
@@ -15,8 +14,8 @@
         <button v-if="canDecide" type="button" class="fx-btn bta-reject" :disabled="busy" @click="rejecting = true"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
         <button v-if="canDecide" type="button" class="fx-btn bta-approve" :disabled="busy || !!view?.glProblem" @click="decide('ACCEPT')">
           <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Approve and post') }}</button>
-        <button v-if="!canDecide" type="button" class="fx-btn" @click="router.push(inboxId ? { name: 'workflow-inbox' } : { name: 'collection-repayments' })">
-          <span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr(inboxId ? 'Back to Inbox' : 'Back') }}</button>
+        <button type="button" class="fx-btn" @click="router.push({ name: 'collection-repayments' })">
+          <span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</button>
       </div>
     </div>
 
@@ -51,7 +50,6 @@
           </tbody>
         </table>
       </div>
-      <p class="bta-note">{{ tr('Approve: posts this entry and raises the account\'s own balance, in one step; then back to the Inbox. Reject asks for a reason, posts nothing, and the saver sees it in the Inbox. The user who saved it cannot approve it.') }}</p>
     </section>
 
     <Crm360Dialog v-model:visible="rejecting" :title="tr('Reject bank transfer')" :subtitle="view?.repaymentNumber ?? ''" icon="fa-times" :busy="busy" :width="520">
@@ -76,29 +74,27 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
-import { workflowService } from '@/modules/wfe/services/workflowService'
-import type { WorkflowInboxTask } from '@/modules/wfe/models/workflow'
+import { getUser, hasPermission } from '@/shared/auth/session'
 import { collectionApi, type BankTransferView } from '../api/collection.api'
 import { messageOf } from './collection'
 
-const props = defineProps<{ repaymentTxnId: number; inboxId: number | null }>()
+const props = defineProps<{ repaymentTxnId: number }>()
 const router = useRouter()
 const view = ref<BankTransferView | null>(null)
-const task = ref<WorkflowInboxTask | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const rejecting = ref(false)
 const reason = ref('')
 
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', DRAFT: 'Approved', ALLOCATED: 'Allocated', PARTIALLY_ALLOCATED: 'Partly allocated', CANCELLED: 'Rejected' }
-const canDecide = computed(() => !!props.inboxId && view.value?.statusCode === 'PENDING_APPROVAL' && !!task.value && task.value.status !== 'COMPLETED')
+// maker-checker: any user with Collection edit rights except the one who saved it
+const me = (getUser()?.userName ?? '').toLowerCase()
+const canDecide = computed(() => view.value?.statusCode === 'PENDING_APPROVAL' && hasPermission('COLLECTION.EDIT') && view.value.savedBy.toLowerCase() !== me)
 
 async function load() {
   loading.value = true
   try {
-    const jobs: Promise<unknown>[] = [collectionApi.bankTransfer(props.repaymentTxnId).then((v) => { view.value = v })]
-    if (props.inboxId) jobs.push(workflowService.getTask(props.inboxId).then((t) => { task.value = t }))
-    await Promise.all(jobs)
+    view.value = await collectionApi.bankTransfer(props.repaymentTxnId)
   } catch (err) {
     showError(messageOf(err))
   } finally {
@@ -116,17 +112,14 @@ async function openProof() {
 }
 
 async function decide(action: 'ACCEPT' | 'REJECT') {
-  if (!props.inboxId) return
   busy.value = true
   try {
-    // a task not taken yet is taken first, so the approver does not have to go back to the inbox for it
-    if (task.value && task.value.status !== 'CLAIMED' && task.value.status !== 'IN_PROGRESS') task.value = await workflowService.claim(props.inboxId)
-    const v = await collectionApi.decideBankTransfer(props.repaymentTxnId, props.inboxId, action, action === 'REJECT' ? reason.value.trim() : null)
+    const v = await collectionApi.decideBankTransfer(props.repaymentTxnId, action, action === 'REJECT' ? reason.value.trim() : null)
     rejecting.value = false
     showSuccess(action === 'ACCEPT'
       ? `${tr('Bank transfer approved and posted')} (${v.glTranSetId ?? ''}).`
       : tr('Bank transfer rejected. Nothing was posted.'))
-    await router.push({ name: 'workflow-inbox' })
+    await router.push({ name: 'collection-repayments' })
   } catch (err) {
     showError(messageOf(err))
     await load()
@@ -148,7 +141,6 @@ onMounted(load)
 .bta-kv b { font-size: 15px; color: #10223a; }
 @media (max-width: 900px) { .bta-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .bta-h { margin: 20px 0 8px; font-size: 16px; color: #06404a; }
-.bta-note { color: #2b3d4f; font-size: 13px; margin: 10px 0 0; }
 .bta-bad { color: #b4231a; font-weight: 700; }
 .bta-link { background: none; border: 0; padding: 0; color: #0f6e6e; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
 .bta-approve { background: #146b43 !important; border-color: #146b43 !important; color: #fff !important; }

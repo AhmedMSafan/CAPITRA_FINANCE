@@ -39,7 +39,7 @@
           <tbody>
             <tr v-for="r in paged" :key="r.repaymentTxnId">
               <td class="col-link">
-                <RouterLink class="fx-btn fx-btn--sm" :to="{ name: 'collection-repayment', params: { repaymentTxnId: r.repaymentTxnId } }" :title="tr('Edit')" :aria-label="tr('Edit') + ' ' + r.repaymentNumber">
+                <RouterLink class="fx-btn fx-btn--sm" :to="{ name: openName(r), params: { repaymentTxnId: r.repaymentTxnId } }" :title="tr('Edit')" :aria-label="tr('Edit') + ' ' + r.repaymentNumber">
                   <span class="fa fa-pencil" aria-hidden="true"></span>
                 </RouterLink>
               </td>
@@ -84,6 +84,10 @@ import { collectionApi, type RepaymentRow } from '../api/collection.api'
 import { statusChip } from './collection'
 
 const PAGE_SIZE = 15
+
+// a bank transfer waiting for approval, or rejected, opens its own page (approve / reject there)
+const openName = (r: RepaymentRow) => r.repaymentMethod === 'BANK_TRANSFER' && ['PENDING_APPROVAL', 'CANCELLED'].includes(r.statusCode)
+  ? 'collection-bank-transfer-approval' : 'collection-repayment'
 
 const rows = ref<RepaymentRow[]>([])
 const canEdit = hasPermission('COLLECTION.EDIT')
