@@ -247,6 +247,9 @@ public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, P
         t.IsGlPosted = true;
         await TrsAccountBook.MoveAsync(db, account.AccountId, date, t.ReceiptAmount, TrsAccountBook.BankTransferIn, t.RepaymentNumber,
             $"Bank transfer {t.RepaymentNumber} - {client}", ts, ct);
+        // the customer's account with us goes up with it (Ahmed, 11 Dec 2026)
+        await ColCustomerAccountBook.MoveAsync(db, t.ClientId, date, t.ReceiptAmount, ColCustomerAccountBook.BankTransfer, t.RepaymentTxnId, t.RepaymentNumber,
+            "Bank transfer received", ts, ct);
         return ts;
     }
 }

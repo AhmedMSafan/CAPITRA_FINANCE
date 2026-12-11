@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Crm.CfSuppliers.CrmCfSupplierService>();
         services.AddScoped<Modules.Wfe.IWfeTaskCompletionHandler, Modules.Crm.CfSuppliers.CrmCfSupplierWorkflowHandler>();
         services.AddScoped<Modules.Fct.ColBankTransferService>();
+        services.AddScoped<Modules.Fct.ColCustomerAccountService>();
         services.AddScoped<Modules.Fct.ColBankTransferPosting>();
         services.AddScoped<Modules.Wfe.IWfeTaskCompletionHandler, Modules.Lnd.LndCfFinanceWorkflowHandler>();
         services.AddScoped<Modules.Lnd.LndCfFinanceService>();

@@ -777,6 +777,10 @@ export const AR: Record<string, string> = {
   'required': 'مطلوب',
   'Attached': 'مرفق',
   'Missing': 'غير مرفق',
+  // Customer account (Collection; 11 Dec 2026)
+  'Customer Payment Sources': 'مصادر سداد العملاء', 'All customers': 'كل العملاء', 'Customer account': 'حساب العميل', 'Last movement': 'آخر حركة',
+  'Payment Sources': 'مصادر السداد', 'Account history': 'حركة الحساب', 'Paid for': 'مدفوع عن', 'From source': 'من المصدر', 'GL tran set': 'مجموعة القيود',
+  'In': 'وارد', 'Out': 'صادر', 'Movement': 'الحركة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

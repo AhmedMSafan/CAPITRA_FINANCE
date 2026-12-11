@@ -8,8 +8,15 @@ namespace Capitra.Api.Controllers.Crm;
 /// <summary>Customer 360: compliance, roles and bank accounts of one customer. Verifying needs CRM.VERIFY (four eyes).</summary>
 [ApiController]
 [Route("api/crm/clients/{clientId:long}")]
-public sealed class CrmCustomer360Controller(CrmCustomer360Service service, CrmCustomerOverviewService overview) : ControllerBase
+public sealed class CrmCustomer360Controller(CrmCustomer360Service service, CrmCustomerOverviewService overview,
+    Capitra.Application.Modules.Fct.ColCustomerAccountService collection) : ControllerBase
 {
+    /// <summary>The customer's account with us, its payment sources, payments and history (display only).</summary>
+    [HttpGet("360/collection")]
+    [HasPermission(Permissions.Crm.View)]
+    public Task<Capitra.Application.Modules.Fct.ColCustomerCollectionDto> Collection(long clientId, CancellationToken cancellationToken) =>
+        collection.GetAsync(clientId, cancellationToken);
+
     [HttpGet("360")]
     [HasPermission(Permissions.Crm.View)]
     public Task<CrmCustomer360Dto> Get(long clientId, CancellationToken cancellationToken) => service.GetAsync(clientId, cancellationToken);
