@@ -69,6 +69,21 @@ export type BankTransfer = {
   notes: string | null
   bankStatementReference: string | null
   externalReference: string | null
+  /** our current account the customer paid into (11 Dec 2026) */
+  depositAccountId: number | null
+}
+
+export type DepositAccount = { accountId: number; bankId: number; bankName: string; label: string; currencyCode: string; balance: number }
+/** The Collection Settings in force and the accounts a customer can pay into. */
+export type BankTransferOptions = { isApprovalRequired: boolean; isProofRequired: boolean; accounts: DepositAccount[] }
+export type BankTransferGlLine = { journalNo: number; account: string; accountName: string | null; dr: number; cr: number; description: string | null }
+/** A bank transfer as its approver sees it (bank-transfer-preview). */
+export type BankTransferView = {
+  repaymentTxnId: number; repaymentNumber: string; clientId: number; clientName: string | null; statusCode: string; amount: number; currencyCode: string | null
+  depositAccountId: number | null; accountLabel: string | null; transactionDate: string; valueDate: string; bankStatementReference: string | null
+  externalReference: string | null; notes: string | null; savedBy: string; savedAt: string; proofFileName: string | null; proofSizeBytes: number | null
+  glTranSetId: string | null; approvedBy: string | null; approvedAt: string | null; rejectedBy: string | null; rejectReason: string | null
+  glLines: BankTransferGlLine[]; glProblem: string | null
 }
 
 export type RepaymentSaved = { repaymentTxnId: number; repaymentNumber: string; message: string }
@@ -152,7 +167,18 @@ export const collectionApi = {
   repayment: (id: number) => http.get<RepaymentForm>(`${base}/repayments/${id}`),
   updateRepayment: (id: number, dto: RepaymentUpdate) => http.put<RepaymentForm>(`${base}/repayments/${id}`, dto),
   customers: () => http.get<Option[]>(`${base}/customers`),
-  saveBankTransfer: (dto: BankTransfer) => http.post<RepaymentSaved>(`${base}/bank-transfers`, dto),
+  bankTransferOptions: () => http.get<BankTransferOptions>(`${base}/bank-transfers/options`),
+  /** Save Transfer (11 Dec 2026): the form as JSON and the proof of payment file. */
+  saveBankTransfer: (dto: BankTransfer, proof: File | null) => {
+    const form = new FormData()
+    form.append('payload', JSON.stringify(dto))
+    if (proof) form.append('proof', proof)
+    return http.upload<RepaymentSaved>(`${base}/bank-transfers`, form)
+  },
+  bankTransfer: (id: number) => http.get<BankTransferView>(`${base}/bank-transfers/${id}`),
+  bankTransferProof: (id: number) => http.blob(`${base}/bank-transfers/${id}/proof`),
+  decideBankTransfer: (id: number, inboxId: number, action: 'ACCEPT' | 'REJECT', comment: string | null) =>
+    http.post<BankTransferView>(`${base}/bank-transfers/${id}/decision`, { inboxId, action, comment }),
   depositAccounts: () => http.get<Option[]>(`${base}/deposit-accounts`),
   dueCheques: (filter: { depositBankAccountId: string; dueFrom: string; dueTo: string }) => {
     const q = new URLSearchParams()
