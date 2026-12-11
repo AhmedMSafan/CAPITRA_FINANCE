@@ -114,14 +114,16 @@ public sealed class EodService(ICapitraDbContext db, IClock clock, ICurrentUser 
         return new BusinessDateDto(today, business, behind);
     }
 
-    /// <summary>The business date: the open day, else the business day after the last one closed, else today (or the next business day).</summary>
+    /// <summary>The business date: the open day, else the business day after the last one closed, else today (or the business day before it).</summary>
     private async Task<DateOnly> BusinessDateAsync(BusinessCalendar calendar, CancellationToken ct)
     {
         var open = await db.Set<EodDay>().AsNoTracking().Where(d => d.StatusCode == Statuses.Open).OrderBy(d => d.BusinessDate)
             .Select(d => (DateOnly?)d.BusinessDate).FirstOrDefaultAsync(ct);
         if (open is { } o) return o;
         var lastDone = await db.Set<EodDay>().AsNoTracking().MaxAsync(d => (DateOnly?)d.BusinessDate, ct);
-        return lastDone is { } l ? calendar.Next(l) : calendar.OnOrAfter(GlTime.Today(clock));
+        // with no day closed yet, the business date is today, or the last business day before it on a weekend or holiday: a day
+        // counts as closed only once the night batch has run for it (Ahmed, 11 Dec 2026)
+        return lastDone is { } l ? calendar.Next(l) : calendar.OnOrBefore(GlTime.Today(clock));
     }
 
     /// <summary>Every job, in the order it runs, with its settings.</summary>
@@ -141,7 +143,7 @@ public sealed class EodService(ICapitraDbContext db, IClock clock, ICurrentUser 
     }
 
     /// <summary>
-    /// The next day to run (the open day, else the business day after the last done, else today's business day) and whether it is open;
+    /// The next day to run (the open day, else the business day after the last done, else today or the business day before it) and whether it is open;
     /// null when done up to today.
     /// </summary>
     private async Task<(DateOnly? Next, bool Open)> NextAsync(DateOnly today, BusinessCalendar calendar, CancellationToken ct)
@@ -150,7 +152,7 @@ public sealed class EodService(ICapitraDbContext db, IClock clock, ICurrentUser 
             .Select(d => (DateOnly?)d.BusinessDate).FirstOrDefaultAsync(ct);
         if (open is { } o) return (o, true);
         var lastDone = await db.Set<EodDay>().AsNoTracking().MaxAsync(d => (DateOnly?)d.BusinessDate, ct);
-        var next = lastDone is { } l ? calendar.Next(l) : calendar.OnOrAfter(today);
+        var next = lastDone is { } l ? calendar.Next(l) : calendar.OnOrBefore(today);
         return (next > today ? null : next, false);
     }
 

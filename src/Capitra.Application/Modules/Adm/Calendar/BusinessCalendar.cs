@@ -26,6 +26,9 @@ public sealed class BusinessCalendar(IReadOnlySet<DayOfWeek> weekend, IReadOnlyS
         return day;
     }
 
+    /// <summary>The day itself when it is a business day, else the last business day before it.</summary>
+    public DateOnly OnOrBefore(DateOnly day) => IsBusinessDay(day) ? day : Previous(day);
+
     /// <summary>The last business day before the day.</summary>
     public DateOnly Previous(DateOnly day)
     {
