@@ -23,34 +23,55 @@
     <section v-else-if="view" class="col-sec">
       <div class="bta-kv">
         <div><small>{{ tr('Amount') }}</small><b>{{ formatAmount(view.amount) }} {{ view.currencyCode }}</b></div>
-        <div><small>{{ tr('Paid into') }}</small><b>{{ view.accountLabel ?? '—' }}</b></div>
+        <div><small>{{ tr('Used') }} · {{ tr('Remaining') }}</small><b>{{ formatAmount(view.usedAmount) }} · {{ formatAmount(view.amount - view.usedAmount) }}</b></div>
+        <div><small>{{ tr('Bank') }}</small><b>{{ view.bankName ?? '—' }}</b></div>
+        <div><small>{{ tr('Account') }}</small><b>{{ view.accountNo ? tr('No.') + ' ' + view.accountNo : '—' }}<template v-if="view.accountName"> · {{ view.accountName }}</template></b></div>
         <div><small>{{ tr('Value date') }}</small><b>{{ formatDate(view.valueDate) }}</b></div>
+        <div><small>{{ tr('Transaction date') }}</small><b>{{ formatDate(view.transactionDate) }}</b></div>
         <div><small>{{ tr('Bank statement ref.') }}</small><b>{{ view.bankStatementReference ?? '—' }}</b></div>
-        <div><small>{{ tr('Saved by') }}</small><b>{{ view.savedBy }} · {{ formatDateTime(view.savedAt) }}</b></div>
         <div><small>{{ tr('Proof of payment') }}</small>
           <b v-if="view.proofFileName"><button type="button" class="bta-link" @click="openProof"><span class="fa fa-file-o" aria-hidden="true"></span> {{ view.proofFileName }}</button></b>
           <b v-else>—</b></div>
-        <div v-if="view.externalReference"><small>{{ tr('External Reference') }}</small><b>{{ view.externalReference }}</b></div>
-        <div v-if="view.notes"><small>{{ tr('Notes') }}</small><b>{{ view.notes }}</b></div>
+        <div><small>{{ tr('Saved by') }}</small><b>{{ view.savedBy }} · {{ formatDateTime(view.savedAt) }}</b></div>
         <div v-if="view.approvedBy"><small>{{ tr('Approved by') }}</small><b>{{ view.approvedBy }} · {{ formatDateTime(view.approvedAt) }}</b></div>
         <div v-if="view.rejectedBy"><small>{{ tr('Rejected by') }}</small><b>{{ view.rejectedBy }} · {{ view.rejectReason }}</b></div>
-      </div>
-
-      <h2 class="bta-h">{{ tr(view.glTranSetId ? 'GL entry' : 'GL entry on approval') }} · {{ view.glTranSetId ?? 'CAP-COL-…' }}</h2>
-      <p v-if="view.glProblem" class="bta-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span> {{ view.glProblem }}</p>
-      <div v-else class="fx-table-wrap">
-        <table class="fx-table">
-          <thead><tr><th>{{ tr('Account') }}</th><th class="fx-r">{{ tr('Debit') }}</th><th class="fx-r">{{ tr('Credit') }}</th></tr></thead>
-          <tbody>
-            <tr v-for="(l, i) in view.glLines" :key="i">
-              <td>{{ l.account }} {{ l.accountName ?? '' }}</td>
-              <td class="fx-r">{{ l.dr ? formatAmount(l.dr) : '' }}</td>
-              <td class="fx-r">{{ l.cr ? formatAmount(l.cr) : '' }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-if="view.externalReference"><small>{{ tr('External Reference') }}</small><b>{{ view.externalReference }}</b></div>
+        <div v-if="view.notes"><small>{{ tr('Notes') }}</small><b>{{ view.notes }}</b></div>
       </div>
     </section>
+
+    <div v-if="view" class="bta-two">
+      <section class="col-sec">
+        <h2 class="bta-h">{{ tr(view.glTranSetId ? 'GL entry' : 'GL entry on approval') }} · {{ view.glTranSetId ?? 'CAP-COL-…' }}</h2>
+        <p v-if="view.glProblem" class="bta-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span> {{ view.glProblem }}</p>
+        <div v-else class="fx-table-wrap">
+          <table class="fx-table">
+            <thead><tr><th>{{ tr('Account') }}</th><th class="fx-r">{{ tr('Debit') }}</th><th class="fx-r">{{ tr('Credit') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="(l, i) in view.glLines" :key="i">
+                <td>{{ l.account }} {{ l.accountName ?? '' }}</td>
+                <td class="fx-r">{{ l.dr ? formatAmount(l.dr) : '' }}</td>
+                <td class="fx-r">{{ l.cr ? formatAmount(l.cr) : '' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="col-sec">
+        <h2 class="bta-h">{{ tr('Payments from this transfer') }}</h2>
+        <div class="fx-table-wrap">
+          <table class="fx-table">
+            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Paid for') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>{{ tr('GL tran set') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="(x, i) in view.payments" :key="i">
+                <td>{{ formatDate(x.paymentDate) }}</td><td>{{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
+              </tr>
+              <tr v-if="!view.payments.length"><td colspan="4" class="bta-none">{{ tr('No payments yet') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 
     <Crm360Dialog v-model:visible="rejecting" :title="tr('Reject bank transfer')" :subtitle="view?.repaymentNumber ?? ''" icon="fa-times" :busy="busy" :width="520">
       <label class="fc-field bta-reason"><span>{{ tr('Why is it rejected?') }}<b> *</b></span><textarea v-model="reason" class="fx-search" rows="3" maxlength="1000"></textarea></label>
@@ -140,7 +161,10 @@ onMounted(load)
 .bta-kv small { display: block; color: #2b3d4f; font-size: 12.5px; }
 .bta-kv b { font-size: 15px; color: #10223a; }
 @media (max-width: 900px) { .bta-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.bta-h { margin: 20px 0 8px; font-size: 16px; color: #06404a; }
+.bta-h { margin: 0 0 8px; font-size: 16px; color: #06404a; }
+.bta-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+@media (max-width: 900px) { .bta-two { grid-template-columns: 1fr; } }
+.bta-none { color: #2b3d4f; }
 .bta-bad { color: #b4231a; font-weight: 700; }
 .bta-link { background: none; border: 0; padding: 0; color: #0f6e6e; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
 .bta-approve { background: #146b43 !important; border-color: #146b43 !important; color: #fff !important; }

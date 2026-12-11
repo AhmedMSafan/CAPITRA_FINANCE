@@ -58,7 +58,6 @@ export type RepaymentForm = {
   glTranSetId?: string | null
 }
 
-export type RepaymentUpdate = Pick<RepaymentForm, 'transactionDate' | 'valueDate' | 'notes' | 'bankStatementReference' | 'externalReference' | 'reversalReason'>
 
 /** Page 7 New Bank Transfer */
 export type BankTransfer = {
@@ -87,6 +86,8 @@ export type BankTransferView = {
   externalReference: string | null; notes: string | null; savedBy: string; savedAt: string; proofFileName: string | null; proofSizeBytes: number | null
   glTranSetId: string | null; approvedBy: string | null; approvedAt: string | null; rejectedBy: string | null; rejectReason: string | null
   glLines: BankTransferGlLine[]; glProblem: string | null
+  bankName: string | null; accountNo: string | null; accountName: string | null; usedAmount: number
+  payments: { paymentDate: string; paidFor: string; amount: number; glTranSetId: string | null }[]
 }
 
 export type RepaymentSaved = { repaymentTxnId: number; repaymentNumber: string; message: string }
@@ -168,7 +169,6 @@ const base = '/api/collection'
 export const collectionApi = {
   repayments: () => http.get<RepaymentRow[]>(`${base}/repayments`),
   repayment: (id: number) => http.get<RepaymentForm>(`${base}/repayments/${id}`),
-  updateRepayment: (id: number, dto: RepaymentUpdate) => http.put<RepaymentForm>(`${base}/repayments/${id}`, dto),
   customers: () => http.get<Option[]>(`${base}/customers`),
   bankTransferOptions: () => http.get<BankTransferOptions>(`${base}/bank-transfers/options`),
   /** Save Transfer (11 Dec 2026): the form as JSON and the proof of payment file. */

@@ -35,10 +35,6 @@ public sealed record FctRepaymentFormDto(
     string? ReversalReason, string? Notes, IReadOnlyList<FctRepaymentSourceDto> Sources, IReadOnlyList<FctRepaymentAllocationDto> Allocations,
     string? GlTranSetId = null);
 
-/// <summary>The fields page 6 lets the user change (all read-only once the transaction is ALLOCATED).</summary>
-public sealed record FctRepaymentUpdateDto(
-    DateOnly? TransactionDate, DateOnly? ValueDate, string? Notes, string? BankStatementReference, string? ExternalReference, string? ReversalReason);
-
 /// <summary>App 136 page 7 "New Bank Transfer".</summary>
 public sealed record FctBankTransferDto(
     long? ClientId, decimal? ReceiptAmount, DateOnly? TransactionDate, DateOnly? ValueDate, string? Notes, string? BankStatementReference,
@@ -131,29 +127,6 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
         return new FctRepaymentFormDto(r.RepaymentTxnId, r.RepaymentNumber, r.ClientId, clientName, r.RepaymentMethod, r.TransactionDate,
             r.ValueDate, r.ReceiptAmount, r.StatusCode, r.BankStatementReference, r.ExternalReference, r.ReversalReason, r.Notes, sources, allocations,
             r.GlTranSetId);
-    }
-
-    /// <summary>Page 6 Update (form DML); the button and the fields are off once the transaction is ALLOCATED.</summary>
-    public async Task<FctRepaymentFormDto> UpdateAsync(long repaymentTxnId, FctRepaymentUpdateDto dto, CancellationToken cancellationToken)
-    {
-        var r = await db.Set<ColRepaymentTransaction>().FirstOrDefaultAsync(x => x.RepaymentTxnId == repaymentTxnId, cancellationToken)
-            ?? throw new NotFoundException($"Repayment transaction {repaymentTxnId} was not found.");
-        if (r.StatusCode == "ALLOCATED")
-            throw new BusinessRuleException("An allocated repayment transaction cannot be changed.");
-
-        var errors = new Dictionary<string, string[]>();
-        if (dto.TransactionDate is null) errors["transactionDate"] = ["Transaction Date must have some value."];
-        if (dto.ValueDate is null) errors["valueDate"] = ["Value Date must have some value."];
-        if (errors.Count > 0) throw new BusinessValidationException(errors);
-
-        r.TransactionDate = dto.TransactionDate!.Value;
-        r.ValueDate = dto.ValueDate!.Value;
-        r.Notes = Trim(dto.Notes);
-        r.BankStatementReference = Trim(dto.BankStatementReference);
-        r.ExternalReference = Trim(dto.ExternalReference);
-        r.ReversalReason = Trim(dto.ReversalReason);
-        await db.SaveChangesAsync(cancellationToken);
-        return await GetAsync(repaymentTxnId, cancellationToken);
     }
 
     // ---- page 7 ----

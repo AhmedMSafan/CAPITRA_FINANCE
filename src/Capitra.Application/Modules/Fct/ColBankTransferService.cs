@@ -9,7 +9,9 @@ using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Trs;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
+using Capitra.Domain.Modules.Fct;
 using Capitra.Domain.Modules.Gl;
+using Capitra.Domain.Modules.Lnd;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,7 +34,8 @@ public sealed record ColBankTransferViewDto(
     long RepaymentTxnId, string RepaymentNumber, long ClientId, string? ClientName, string StatusCode, decimal Amount, string? CurrencyCode,
     long? DepositAccountId, string? AccountLabel, DateOnly TransactionDate, DateOnly ValueDate, string? BankStatementReference, string? ExternalReference,
     string? Notes, string SavedBy, DateTime SavedAt, string? ProofFileName, long? ProofSizeBytes, string? GlTranSetId, string? ApprovedBy,
-    DateTime? ApprovedAt, string? RejectedBy, string? RejectReason, IReadOnlyList<ColGlLineDto> GlLines, string? GlProblem);
+    DateTime? ApprovedAt, string? RejectedBy, string? RejectReason, IReadOnlyList<ColGlLineDto> GlLines, string? GlProblem,
+    string? BankName, string? AccountNo, string? AccountName, decimal UsedAmount, IReadOnlyList<ColCustomerPaymentDto> Payments);
 
 /// <summary>The second user's decision: ACCEPT (approve and post) or REJECT (with the reason).</summary>
 public sealed record ColBankTransferDecisionDto(string Action, string? Comment);
@@ -158,11 +161,26 @@ public sealed class ColBankTransferService(
         }
         else problem = "The account has no GL account. Set it on the Banks page.";
 
+        // what was paid from it, and the GL account's name as the account's name
+        var used = await db.Set<ColRepaymentSource>().AsNoTracking().Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceType == "BANK_TRANSFER")
+            .SumAsync(x => (decimal?)x.AllocatedAmount, ct) ?? 0;
+        var fct = await (from p in db.Set<FctCustomerClaimPayment>().AsNoTracking()
+                         join c in db.Set<FctCustomerClaim>() on p.ClaimId equals c.ClaimId
+                         where p.RepaymentTxnId == repaymentTxnId
+                         select new ColCustomerPaymentDto(p.PaymentDate, "Factoring claim " + c.ClaimNumber, null, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
+        var cf = await (from p in db.Set<LndCfClaimPayment>().AsNoTracking()
+                        join l in db.Set<LndLoan>() on p.LoanId equals l.LoanId
+                        where p.RepaymentTxnId == repaymentTxnId
+                        select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", null, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
+        var accountName = account?.ErpAccountCode is { } glCode
+            ? await db.Set<GlAccount>().AsNoTracking().Where(x => x.AccountCode == glCode.Trim()).Select(x => x.AccountNameEn).FirstOrDefaultAsync(ct)
+            : null;
+
         return new ColBankTransferViewDto(t.RepaymentTxnId, t.RepaymentNumber, t.ClientId, client, t.StatusCode, t.ReceiptAmount, t.CurrencyCode,
             t.DepositAccountId, account is null ? null : $"{account.BankCode} · No. {account.AccountNo}", t.TransactionDate, t.ValueDate,
             t.BankStatementReference, t.ExternalReference, t.Notes, t.CreatedBy, t.CreatedAt, proof?.FileName, proof?.FileSizeBytes, t.GlTranSetId,
             t.ApprovedBy, t.ApprovedAt, t.StatusCode == "CANCELLED" ? t.ReversedBy : null, t.StatusCode == "CANCELLED" ? t.ReversalReason : null,
-            lines, problem);
+            lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used, [.. fct.Concat(cf).OrderBy(x => x.PaymentDate)]);
     }
 
     public async Task<ColUploadFile> ProofAsync(long repaymentTxnId, CancellationToken ct)
