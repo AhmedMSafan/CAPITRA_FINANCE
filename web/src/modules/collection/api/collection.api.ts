@@ -216,11 +216,18 @@ export type ClaimSource = {
 /** Customer Payments by dues (12 Dec 2026): a factoring claim (FCT) or a consumer finance claim (CF, id = the finance); instalments later */
 export type Due = { kind: 'FCT' | 'CF'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
   outstandingAmount: number; statusCode: string }
+/** Customer Payments History (13 Dec 2026): one payment of a due (one GL entry) with each payment source it used */
+export type PaymentHistory = {
+  paymentDate: string; clientId: number; clientName: string | null; clientNumber: string | null; kind: string; dueId: number; dueReference: string
+  paidFrom: { source: string; amount: number }[]; amount: number; isPart: boolean; glTranSetId: string | null
+}
 export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[] }
 
 /** Customer Payments: customer claims paid from the customer's payment sources */
 export const claimPaymentApi = {
   dues: (clientId: number) => http.get<Dues>(`${base}/claims/dues/${clientId}`),
+  payments: (from: string | null, to: string | null) =>
+    http.get<PaymentHistory[]>(`${base}/claims/payments?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
   /** one due from one or more sources, an amount from each; one GL entry */
   payDue: (clientId: number, kind: string, id: number, sources: { repaymentSourceId: number; amount: number }[]) =>
     http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, kind, id, sources }),
