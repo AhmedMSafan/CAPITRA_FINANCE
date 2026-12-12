@@ -140,6 +140,11 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
 
     // ---- page 712 ----
 
+    /// <summary>The reasons a cheque can bounce or be rejected (CHQ_LKP_REJECTION_REASONS), active ones in their order.</summary>
+    public async Task<IReadOnlyList<FctOptionDto>> RejectionReasonsAsync(CancellationToken cancellationToken) =>
+        await db.Set<ChqLkpRejectionReason>().AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.DisplayOrder).ThenBy(x => x.NameEn)
+            .Select(x => new FctOptionDto(x.ReasonCode, x.NameEn)).ToListAsync(cancellationToken);
+
     /// <summary>Every one of our current accounts a cheque was deposited into, as "bank · No. account" (Treasury's accounts).</summary>
     public async Task<IReadOnlyList<FctOptionDto>> DepositAccountsAsync(CancellationToken cancellationToken)
     {
@@ -187,6 +192,13 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
     {
         if (rows is null) throw new BusinessRuleException("No cheque result rows were submitted.");
         if (rows.Count == 0) throw new BusinessRuleException("Select at least one cheque result.");
+
+        // a bounced or rejected cheque needs its reason, one of the list (12 Dec 2026)
+        var reasons = (await db.Set<ChqLkpRejectionReason>().AsNoTracking().Select(x => x.ReasonCode).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var r in rows.Where(x => x.NewStatusCode?.Trim().ToUpperInvariant() is "BOUNCED" or "REJECTED"))
+            if (Trim(r.ReasonCode) is not { } why || !reasons.Contains(why))
+                throw new BusinessRuleException("Choose the reason of every bounced or rejected cheque from the list.");
 
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var today = await businessDay.PostingDateAsync(cancellationToken);

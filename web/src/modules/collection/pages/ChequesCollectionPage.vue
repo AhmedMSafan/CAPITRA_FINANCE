@@ -58,8 +58,11 @@
                   </span>
                 </td>
                 <td>
-                  <input v-if="row.edit.newStatusCode === 'BOUNCED' || row.edit.newStatusCode === 'REJECTED'" v-model="row.edit.reasonCode" class="fx-search cc-reason"
-                    type="text" maxlength="50" :aria-label="tr('Reason') + ' ' + row.chequeNo" :disabled="!canEdit">
+                  <select v-if="row.edit.newStatusCode === 'BOUNCED' || row.edit.newStatusCode === 'REJECTED'" v-model="row.edit.reasonCode" class="fx-select cc-reason"
+                    :class="{ 'cc-missing-r': missing && !row.edit.reasonCode }" :aria-label="tr('Reason') + ' ' + row.chequeNo" :disabled="!canEdit">
+                    <option value="">{{ tr('- Select -') }}</option>
+                    <option v-for="r in reasons" :key="r.value" :value="r.value">{{ tr(r.label) }}</option>
+                  </select>
                   <span v-else class="cc-sub">—</span>
                 </td>
                 <td class="fx-r">
@@ -117,6 +120,7 @@ type Row = DueCheque & { edit: Edit; open: boolean }
 
 const canEdit = hasPermission('COLLECTION.EDIT')
 const accounts = ref<Option[]>([])
+const reasons = ref<Option[]>([])
 // each due cheque with what the user fills: its result, a reason when bounced or rejected, notes
 const rows = ref<Row[]>([])
 // entered once for all the cheques of the statement
@@ -177,6 +181,11 @@ async function apply() {
       showError(tr('Please select a bank result for every cheque.'))
       return
     }
+    if ((e.newStatusCode === 'BOUNCED' || e.newStatusCode === 'REJECTED') && !e.reasonCode) {
+      missing.value = true
+      showError(tr('Choose the reason of every bounced or rejected cheque.'))
+      return
+    }
     if (!row.customerId?.trim()) {
       showError(`${tr('Customer ID is missing for cheque ID')} ${row.chequeNo}`)
       return
@@ -207,7 +216,9 @@ async function apply() {
 
 onMounted(async () => {
   try {
-    accounts.value = await collectionApi.depositAccounts()
+    const [a, r] = await Promise.all([collectionApi.depositAccounts(), collectionApi.rejectionReasons()])
+    accounts.value = a
+    reasons.value = r
     // one account only: it is the one
     if (accounts.value.length === 1) filter.depositBankAccountId = accounts.value[0]!.value
   } catch (err) {
@@ -222,10 +233,10 @@ onMounted(async () => {
 .cc-f { display: flex; flex-direction: column; gap: 3px; }
 .cc-f small { font-size: 12px; font-weight: 600; color: #2b3d4f; }
 .cc-f small b { color: #b4231a; }
-.cc-f .fx-search, .cc-f .fx-select { height: 36px; flex: none; }
+.cc-f .fx-search, .cc-f .fx-select { height: 36px; flex: none; width: 100%; min-width: 0; }
 .cc-acc { width: 240px; }
 .cc-ref { width: 170px; }
-.cc-f input[type='date'] { width: 150px; }
+.cc-f:has(input[type='date']) { width: 155px; }
 .cc-sep { width: 1px; align-self: stretch; background: var(--fin-line, #e3e8ec); }
 .cc-all { margin-inline-start: auto; }
 .cc-table td { vertical-align: middle; }
@@ -241,6 +252,7 @@ onMounted(async () => {
 .cc-seg button.on-bounced { background: #b4570e; color: #fff; }
 .cc-seg button.on-rejected { background: #b4231a; color: #fff; }
 .cc-reason { height: 32px; width: 100%; border-color: #e6b3ae; }
+.cc-missing-r { border-color: #b4231a; box-shadow: 0 0 0 1px #b4231a; }
 .cc-note { border: 0; background: none; color: #0f6e6e; font-size: 16px; cursor: pointer; padding: 4px 6px; }
 .cc-note-on { color: #e8772e; }
 .cc-noterow td { background: #fafbfc; }

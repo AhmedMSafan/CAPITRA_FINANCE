@@ -28,8 +28,10 @@ public sealed class CapitraDbContext(DbContextOptions<CapitraDbContext> options)
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
-            throw new ConflictException(
-                "This record is used by other records, so it cannot be deleted. Make it inactive instead.", ex);
+            // a delete blocked by the records that use it, or a value that is not in its list (12 Dec 2026: not "cannot be deleted" for a save)
+            throw new ConflictException(ex.Entries.Any(e => e.State == EntityState.Deleted)
+                ? "This record is used by other records, so it cannot be deleted. Make it inactive instead."
+                : "A value entered is not in its list, so it cannot be saved. Choose it from the list.", ex);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
