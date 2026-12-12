@@ -16,7 +16,7 @@ export default defineConfigWithVueTs(
   },
 
   // Page scripts copied unchanged from the APEX exports are not linted.
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**', 'src/modules/*/apex/**/*.js']),
+  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**', 'src/modules/*/apex/**/*.js', 'public/ocr/**']),
 
   ...pluginVue.configs['flat/essential'],
   vueTsConfigs.recommended,

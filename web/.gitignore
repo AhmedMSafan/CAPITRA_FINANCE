@@ -37,3 +37,6 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+# OCR engine and data, copied by scripts/copy-ocr.mjs
+public/ocr

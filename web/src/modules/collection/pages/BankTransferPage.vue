@@ -12,7 +12,7 @@
         </div>
       </div>
       <div class="col-actions">
-        <RouterLink class="fx-btn" :to="{ name: 'collection-repayments' }"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Cancel') }}</RouterLink>
+        <RouterLink class="fx-btn" :to="back ?? { name: 'collection-repayments' }"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Cancel') }}</RouterLink>
         <button type="button" class="fx-btn fx-btn--teal" :disabled="saving" @click="save">
           <span class="fa" :class="saving ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr(options?.isApprovalRequired ? 'Save and send for approval' : 'Save') }}
         </button>
@@ -92,13 +92,21 @@
                 <span class="bt-ext">{{ ext(proof.name) }}</span>
                 <span><b>{{ proof.name }}</b><small>{{ Math.max(1, Math.round(proof.size / 1024)) }} KB</small></span>
                 <button type="button" class="fx-btn fx-btn--sm" @click="view"><span class="fa fa-eye" aria-hidden="true"></span>{{ tr('View') }}</button>
-                <button type="button" class="fx-btn fx-btn--sm" :aria-label="tr('Remove')" @click="proof = null"><span class="fa fa-times" aria-hidden="true"></span></button>
+                <button type="button" class="fx-btn fx-btn--sm" :aria-label="tr('Remove')" @click="proof = null; finding = null"><span class="fa fa-times" aria-hidden="true"></span></button>
               </div>
               <label v-else class="bt-drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
                 <span class="fa fa-upload bt-up" aria-hidden="true"></span>
                 <span>{{ tr('Drop the file here or') }} <b>{{ tr('choose a file') }}</b> <small>· {{ tr('PDF, JPG or PNG · up to 10 MB') }}</small></span>
                 <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" @change="pick">
               </label>
+              <!-- what was read on the proof (12 Dec 2026): our account found, or not -->
+              <small v-if="reading" class="bt-read"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Reading the proof...') }}</small>
+              <small v-else-if="finding && finding.accountNo" class="bt-read bt-read-ok"><span class="fa fa-check-circle" aria-hidden="true"></span>
+                {{ tr('Account') }} {{ finding.accountNo }} {{ tr('found on the proof') }}</small>
+              <small v-else-if="finding" class="bt-read bt-read-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>
+                {{ tr('No account of ours found on the proof — choose it') }}</small>
+              <small v-if="amountDiffers" class="bt-read bt-read-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>
+                {{ tr('The proof says') }} {{ formatAmount(finding!.amount!) }} EGP</small>
             </div>
             <label class="fc-field">
               <span>{{ tr('Notes') }}</span>
@@ -131,15 +139,19 @@ import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { tr } from '@/shared/layout/language'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, todayInCairo } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { collectionApi, type BankTransfer, type BankTransferOptions, type Option } from '../api/collection.api'
 import { fieldErrors, messageOf } from './collection'
+import { proofText, readProof, type ProofFinding } from './proofReader'
 
 const router = useRouter()
+const route = useRoute()
+// opened from Settle Customer Dues: its customer, and back there after Save
+const back = route.query.back === 'dues' ? { name: 'collection-customer-payments', query: { clientId: String(route.query.clientId ?? '') } } : null
 const customers = ref<Option[]>([])
 const saving = ref(false)
 const errors = ref<Record<string, string[]>>({})
@@ -147,7 +159,7 @@ const bad = (field: string) => !!errors.value[field]
 
 const today = todayInCairo()
 const form = reactive<BankTransfer>({
-  clientId: null,
+  clientId: route.query.clientId ? Number(route.query.clientId) : null,
   receiptAmount: null,
   transactionDate: today,
   valueDate: today,
@@ -168,11 +180,37 @@ const customerName = computed(() => customers.value.find((c) => Number(c.value) 
 const proof = ref<File | null>(null)
 const dragging = ref(false)
 const ext = (name: string) => (name.split('.').pop() ?? '').toUpperCase().slice(0, 4)
+// what the proof says, read when it is attached; it fills only what is still empty (and the account), the user checks before Save
+const reading = ref(false)
+const finding = ref<ProofFinding | null>(null)
+const amountDiffers = computed(() => !!finding.value?.amount && amount.value > 0 && Math.abs(finding.value.amount - amount.value) >= 0.01)
+async function readIt(f: File) {
+  reading.value = true
+  finding.value = null
+  try {
+    const found = readProof(await proofText(f), (options.value?.accounts ?? []).map((a) => ({ accountId: a.accountId, accountNo: a.accountNo })))
+    if (proof.value !== f) return
+    finding.value = found
+    const acc = options.value?.accounts.find((a) => a.accountId === found.accountId)
+    if (acc) {
+      bankId.value = acc.bankId
+      form.depositAccountId = acc.accountId
+    }
+    if (found.amount && !amount.value) form.receiptAmount = found.amount
+    if (found.valueDate && form.valueDate === options.value?.businessDate) form.valueDate = found.valueDate
+    if (found.reference && !form.bankStatementReference) form.bankStatementReference = found.reference
+  } catch {
+    if (proof.value === f) finding.value = { accountId: null, accountNo: null, amount: null, valueDate: null, reference: null }
+  } finally {
+    reading.value = false
+  }
+}
 function take(f: File | undefined) {
   if (!f) return
   if (!/\.(pdf|jpe?g|png)$/i.test(f.name)) { showError(tr('The proof of payment must be a PDF, JPG or PNG file.')); return }
   if (f.size > 10 * 1024 * 1024) { showError(tr('The proof of payment is larger than 10 MB.')); return }
   proof.value = f
+  void readIt(f)
 }
 function pick(e: Event) {
   const input = e.target as HTMLInputElement
@@ -207,7 +245,7 @@ async function save() {
   try {
     const saved = await collectionApi.saveBankTransfer({ ...form, receiptAmount: Number(form.receiptAmount) }, proof.value)
     showSuccess(saved.message)
-    await router.push({ name: 'collection-bank-transfer-approval', params: { repaymentTxnId: saved.repaymentTxnId } })
+    await router.push(back ?? { name: 'collection-bank-transfer-approval', params: { repaymentTxnId: saved.repaymentTxnId } })
   } catch (err) {
     errors.value = fieldErrors(err) ?? {}
     showError(messageOf(err))
@@ -274,4 +312,7 @@ onMounted(async () => {
 .bt-row b { text-align: end; color: #10223a; }
 .bt-ok { color: #146b43 !important; }
 .bt-miss { color: #b4570e !important; }
+.bt-read { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 600; color: #2b3d4f; }
+.bt-read-ok { color: #146b43; }
+.bt-read-bad { color: #b4570e; }
 </style>

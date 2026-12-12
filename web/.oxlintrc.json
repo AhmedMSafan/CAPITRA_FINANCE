@@ -15,6 +15,7 @@
   },
   "ignorePatterns": [
     "src/modules/*/apex/**/*.js",
-    "public/apex/**"
+    "public/apex/**",
+    "public/ocr/**"
   ]
 }

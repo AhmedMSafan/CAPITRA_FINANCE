@@ -1,5 +1,5 @@
 <template>
-  <!-- Customer Payments by dues (agreed with Ahmed, 12 Dec 2026, dues-preview): every open due of the customer, oldest first, whatever it
+  <!-- Settle Customer Dues (renamed 12 Dec 2026: the money is already received; this uses it for the dues). Customer Payments by dues (agreed with Ahmed, 12 Dec 2026, dues-preview): every open due of the customer, oldest first, whatever it
        is (a factoring claim, a consumer finance claim; instalments later). Tick the dues, pick one payment source, pay: oldest first, in
        full while the amount lasts. Each due posts its own GL; the customer account goes down by the total. Pay on the Factoring Workspace's
        Claims tab or on a consumer finance claim opens it with the customer and that due ticked. -->
@@ -7,9 +7,11 @@
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>
-        <div><h1>{{ tr('Customer Payments') }}</h1></div>
+        <div><h1>{{ tr('Settle Customer Dues') }}</h1></div>
       </div>
       <div class="col-actions">
+        <RouterLink v-if="canEdit && clientId != null" class="fx-btn" :to="{ name: 'collection-bank-transfer', query: { clientId: String(clientId), back: 'dues' } }">
+          <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Record payment received') }}</RouterLink>
         <RouterLink v-if="fromLending" class="fx-btn" :to="{ name: 'lnd-loan', params: { loanId: Number(route.query.cfLoanId) } }">
           <span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to the finance') }}</RouterLink>
         <RouterLink v-else-if="fromWorkspace" class="fx-btn" :to="{ name: 'FactoringCustomerWorkspace', params: { clientId: clientId }, query: { tab: 'claims', from: 'customer' } }">
@@ -61,10 +63,10 @@
       </section>
 
       <section class="fx-card">
-        <div class="cp-h"><h2>{{ tr('Pay from') }}</h2></div>
+        <div class="cp-h"><h2>{{ tr('Customer money received') }}</h2></div>
         <div class="fx-table-wrap">
           <table class="fx-table">
-            <thead><tr><th>{{ tr('Payment source') }}</th><th class="fx-r">{{ tr('Available') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Received as') }}</th><th class="fx-r">{{ tr('Available') }}</th></tr></thead>
             <tbody>
               <tr v-for="s in data.sources" :key="s.repaymentSourceId" :class="{ 'is-on': sourceId === s.repaymentSourceId }" @click="pick(s.repaymentSourceId)">
                 <td>
@@ -74,7 +76,7 @@
                 </td>
                 <td class="fx-r"><b>{{ formatAmount(s.availableAmount) }}</b></td>
               </tr>
-              <tr v-if="!data.sources.length"><td colspan="2" class="fx-empty">{{ tr('No payment source with balance. Record the customer\'s payment (bank transfer or collected cheques) first.') }}</td></tr>
+              <tr v-if="!data.sources.length"><td colspan="2" class="fx-empty">{{ tr('No money received from this customer is left. Record the payment received first.') }}</td></tr>
             </tbody>
           </table>
         </div>
@@ -85,7 +87,7 @@
           <div v-for="p in plan" :key="p.ref" class="cp-row cp-sub"><span>{{ p.ref }}</span><span>{{ formatAmount(p.pay) }} → {{ tr(p.full ? 'paid' : 'part paid') }}</span></div>
           <div v-if="source" class="cp-row cp-sub"><span>{{ tr('Source left after') }}</span><b>{{ formatAmount(source.availableAmount - planned) }}</b></div>
           <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="busy || sourceId == null || !ticked.size || !(planned > 0)" @click="pay">
-            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(planned) }}</button>
+            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Settle') }} {{ formatAmount(planned) }}</button>
         </div>
       </section>
     </div>
