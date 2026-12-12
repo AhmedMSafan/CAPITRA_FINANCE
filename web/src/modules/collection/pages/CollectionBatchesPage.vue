@@ -5,14 +5,14 @@
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-list"></span></span>
-        <div><h1>{{ tr('Collection Batches') }}</h1></div>
+        <div><h1>{{ tr('Cheque Collection History') }}</h1></div>
       </div>
       <RouterLink class="fx-btn" :to="{ name: 'collection-cheques' }"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Cheques Collection') }}</RouterLink>
     </div>
 
     <div class="fx-card">
       <div class="fc-card-head">
-        <h2>{{ tr('Collection Batches') }} ({{ filtered.length }})</h2>
+        <h2>{{ tr('Cheque Collection History') }} ({{ filtered.length }})</h2>
         <input v-model="query" class="fx-search col-search" type="search" :placeholder="tr('Search...')" :aria-label="tr('Search')" @input="page = 1">
       </div>
       <div class="fx-table-wrap">
