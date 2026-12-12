@@ -2,6 +2,9 @@ using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Domain.Modules.Col;
+using Capitra.Domain.Modules.Crm;
+using Capitra.Domain.Modules.Fct;
+using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
 
 namespace Capitra.Application.Modules.Fct;
@@ -19,6 +22,13 @@ public sealed record ColDuesDto(decimal CustomerBalance, IReadOnlyList<ColDueDto
 public sealed record ColPayDueDto(long ClientId, string Kind, long Id, IReadOnlyList<ColSourcePartDto>? Sources);
 
 public sealed record ColDuesPaidDto(string Message, ColDuesDto Dues);
+
+/// <summary>One source's part of a payment: the payment source number (or the reference when paid outside the sources) and the amount.</summary>
+public sealed record ColPaidFromDto(string Source, decimal Amount);
+
+/// <summary>One payment of a due (Customer Payments History): one row per GL entry, with every source it used.</summary>
+public sealed record ColPaymentHistoryDto(DateOnly PaymentDate, long ClientId, string? ClientName, string? ClientNumber, string Kind, long DueId,
+    string DueReference, IReadOnlyList<ColPaidFromDto> PaidFrom, decimal Amount, bool IsPart, string? GlTranSetId);
 
 /// <summary>
 /// Collection › Customer Payments (Ahmed, 13 Dec 2026, alloc-preview): every open due of the customer, oldest first, and the customer's
@@ -67,4 +77,51 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         var r = kind == "CF" ? await cfClaims.PayFromSourcesAsync(due.Id, parts, ct) : await claims.PayAsync(due.Id, parts, ct);
         return new ColDuesPaidDto(r.Message, await GetAsync(dto.ClientId, ct));
     }
+
+    /// <summary>
+    /// Customer Payments History (Ahmed, 13 Dec 2026, hist-preview): every payment of a due by every customer between the dates, newest first;
+    /// the parts of one payment (one GL entry) are one row. IsPart: the due was not fully paid after it.
+    /// </summary>
+    public async Task<IReadOnlyList<ColPaymentHistoryDto>> HistoryAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken ct)
+    {
+        var fct = await (from p in db.Set<FctCustomerClaimPayment>().AsNoTracking()
+                         join c in db.Set<FctCustomerClaim>() on p.ClaimId equals c.ClaimId
+                         join t in db.Set<ColRepaymentTransaction>() on p.RepaymentTxnId equals t.RepaymentTxnId into ts
+                         from t in ts.DefaultIfEmpty()
+                         select new Part("FCT", c.ClaimId, c.ClaimNumber, c.ClientId, c.TotalAmount, p.ClaimPaymentId, p.PaymentDate, p.PaymentAmount,
+                             t == null ? null : t.RepaymentNumber, null, p.GlTranSetId)).ToListAsync(ct);
+        var cf = await (from p in db.Set<LndCfClaimPayment>().AsNoTracking()
+                        join l in db.Set<LndLoan>() on p.LoanId equals l.LoanId
+                        join t in db.Set<ColRepaymentTransaction>() on p.RepaymentTxnId equals t.RepaymentTxnId into ts
+                        from t in ts.DefaultIfEmpty()
+                        select new Part("CF", l.LoanId, l.LoanNumber, l.ClientId, (l.ClaimChargesAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0), p.ClaimPaymentId,
+                            p.PaymentDate, p.PaymentAmount, t == null ? null : t.RepaymentNumber, p.PaymentReference ?? p.PaymentMethodCode, p.GlTranSetId))
+            .ToListAsync(ct);
+
+        // one payment = one GL entry of one due; paid so far after each, to know a part payment
+        var payments = fct.Concat(cf)
+            .GroupBy(x => (x.Kind, x.DueId, Key: x.GlTranSetId ?? "#" + x.PaymentId))
+            .Select(g => (First: g.OrderBy(x => x.PaymentId).First(), Parts: g.OrderBy(x => x.PaymentId).ToList(), Amount: g.Sum(x => x.Amount)))
+            .OrderBy(x => x.First.PaymentId).ToList();
+        var paid = new Dictionary<(string, long), decimal>();
+        var rows = new List<(ColPaymentHistoryDto Row, long Order)>();
+        foreach (var (first, parts, amount) in payments)
+        {
+            var key = (first.Kind, first.DueId);
+            paid[key] = paid.GetValueOrDefault(key) + amount;
+            if (first.Date < fromDate || first.Date > toDate) continue;
+            rows.Add((new ColPaymentHistoryDto(first.Date, first.ClientId, null, null, first.Kind, first.DueId, first.DueReference,
+                [.. parts.Select(x => new ColPaidFromDto(x.SourceNumber ?? x.Reference ?? "-", x.Amount))], amount, paid[key] < first.DueTotal,
+                first.GlTranSetId), first.PaymentId));
+        }
+
+        var ids = rows.Select(r => r.Row.ClientId).Distinct().ToList();
+        var clients = await db.Set<CrmClient>().AsNoTracking().Where(x => ids.Contains(x.ClientId))
+            .Select(x => new { x.ClientId, x.ClientName, x.ClientNumber }).ToDictionaryAsync(x => x.ClientId, ct);
+        return [.. rows.OrderByDescending(r => r.Row.PaymentDate).ThenByDescending(r => r.Order)
+            .Select(r => clients.TryGetValue(r.Row.ClientId, out var c) ? r.Row with { ClientName = c.ClientName, ClientNumber = c.ClientNumber } : r.Row)];
+    }
+
+    private sealed record Part(string Kind, long DueId, string DueReference, long ClientId, decimal DueTotal, long PaymentId, DateOnly Date, decimal Amount,
+        string? SourceNumber, string? Reference, string? GlTranSetId);
 }

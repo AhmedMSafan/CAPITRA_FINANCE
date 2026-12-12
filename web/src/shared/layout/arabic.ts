@@ -822,6 +822,9 @@ export const AR: Record<string, string> = {
   // Collection screen names (13 Dec 2026)
   'Cheque Collection History': 'سجل تحصيل الشيكات', 'Pay Customer Dues': 'سداد مستحقات العملاء',
   'Each cheque collection run: its cheques, the results and the GL entry.': 'كل عملية تحصيل للشيكات: شيكاتها ونتائجها وقيد الأستاذ العام.',
+  // Customer Payments History (13 Dec 2026)
+  'Customer Payments History': 'سجل مدفوعات العملاء', 'Due or source reference': 'مرجع المستحق أو المصدر', 'part': 'جزئي', 'payment': 'دفعة',
+  'payments': 'دفعات', 'No data found': 'لا توجد بيانات', 'Every payment of a due by every customer, with its sources and GL entry.': 'كل سداد لمستحق من كل العملاء، مع مصادره وقيد الأستاذ العام.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

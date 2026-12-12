@@ -21,6 +21,12 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     [HasPermission(Permissions.Collection.Edit)]
     public Task<ColDuesPaidDto> PayDues(ColPayDueDto dto, CancellationToken cancellationToken) => dues.PayAsync(dto, cancellationToken);
 
+    /// <summary>Customer Payments History: every payment of a due between the dates, newest first.</summary>
+    [HttpGet("payments")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<IReadOnlyList<ColPaymentHistoryDto>> Payments(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        dues.HistoryAsync(from, to, cancellationToken);
+
     [HttpGet]
     [HasPermission(Permissions.Collection.View)]
     public Task<IReadOnlyList<FctClaimRowDto>> List(long? clientId, bool openOnly, CancellationToken cancellationToken) =>
