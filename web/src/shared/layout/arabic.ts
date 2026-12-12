@@ -819,6 +819,9 @@ export const AR: Record<string, string> = {
   'Left on the due after': 'المتبقي على المستحق بعد السداد', 'one entry · Dr 230104 Customer receipts / Cr the claim': 'قيد واحد · مدين 230104 متحصلات العملاء / دائن المطالبة',
   'This customer has no payment source with balance.': 'لا يوجد لدى هذا العميل مصدر سداد به رصيد.',
   "Pay a customer's due from the customer's payment sources.": 'سداد مستحق العميل من مصادر السداد الخاصة به.',
+  // Collection screen names (13 Dec 2026)
+  'Cheque Collection History': 'سجل تحصيل الشيكات', 'Pay Customer Dues': 'سداد مستحقات العملاء',
+  'Each cheque collection run: its cheques, the results and the GL entry.': 'كل عملية تحصيل للشيكات: شيكاتها ونتائجها وقيد الأستاذ العام.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

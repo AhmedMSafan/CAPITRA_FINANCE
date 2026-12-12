@@ -192,7 +192,7 @@
             <div class="cfl-tile"><small>{{ tr('Paid') }}</small><b>{{ money(loan.claim.paidAmount) }}</b></div>
             <div class="cfl-tile" :class="{ warn: loan.claim.outstandingAmount > 0 }"><small>{{ tr('Outstanding') }}</small><b>{{ money(loan.claim.outstandingAmount) }}</b></div>
           </div>
-          <p v-if="loan.claim.outstandingAmount > 0" class="cfl-note">{{ tr('The claim is paid in Collection › Customer Payments; accept once it is paid.') }}</p>
+          <p v-if="loan.claim.outstandingAmount > 0" class="cfl-note">{{ tr('The claim is paid in Collection › Pay Customer Dues; accept once it is paid.') }}</p>
         </template>
       </div>
     </div>
@@ -216,7 +216,7 @@
           <div class="cfl-tile"><small>{{ tr('Paid') }}</small><b>{{ money(loan.claim.paidAmount) }}</b></div>
           <div class="cfl-tile" :class="{ warn: loan.claim.outstandingAmount > 0 }"><small>{{ tr('Outstanding') }}</small><b>{{ money(loan.claim.outstandingAmount) }}</b></div>
         </div>
-        <p v-if="loan.claim.outstandingAmount > 0" class="cfl-note bad">{{ tr('Accept waits until the claim is paid in Collection › Customer Payments.') }}</p>
+        <p v-if="loan.claim.outstandingAmount > 0" class="cfl-note bad">{{ tr('Accept waits until the claim is paid in Collection › Pay Customer Dues.') }}</p>
       </div>
       <div v-else class="cfl-key">
         <h3>{{ tr('Upfront claim') }}</h3>

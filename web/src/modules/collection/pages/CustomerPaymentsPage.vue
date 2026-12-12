@@ -7,7 +7,7 @@
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>
-        <div><h1>{{ tr('Customer Payments') }}</h1></div>
+        <div><h1>{{ tr('Pay Customer Dues') }}</h1></div>
       </div>
       <div class="col-actions">
         <RouterLink v-if="fromLending" class="fx-btn" :to="{ name: 'lnd-loan', params: { loanId: Number(route.query.cfLoanId) } }">

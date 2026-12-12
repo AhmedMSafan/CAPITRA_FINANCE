@@ -39,7 +39,7 @@
       </table>
       <p v-else class="c3-muted ccd-p">{{ tr('No payment yet.') }}</p>
 
-      <p v-if="open" class="c3-muted ccd-p">{{ tr('The claim is paid in Collection › Customer Payments, from the customer\'s payment sources. The schedule step waits until it is paid.') }}</p>
+      <p v-if="open" class="c3-muted ccd-p">{{ tr('The claim is paid in Collection › Pay Customer Dues, from the customer\'s payment sources. The schedule step waits until it is paid.') }}</p>
     </template>
     <template #footer>
       <RouterLink v-if="claim && showFinance" class="fx-btn" :to="{ name: 'lnd-loan', params: { loanId: claim.loanId } }">

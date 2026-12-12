@@ -13,7 +13,7 @@
         <div><h1>{{ tr('Cheques Collection') }}</h1></div>
       </div>
       <RouterLink class="fx-btn" :to="{ name: 'collection-batches' }">
-        <span class="fa fa-list" aria-hidden="true"></span>{{ tr('Collection Batches') }}
+        <span class="fa fa-list" aria-hidden="true"></span>{{ tr('Cheque Collection History') }}
       </RouterLink>
     </div>
 
