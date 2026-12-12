@@ -221,8 +221,9 @@ export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[
 /** Customer Payments: customer claims paid from the customer's payment sources */
 export const claimPaymentApi = {
   dues: (clientId: number) => http.get<Dues>(`${base}/claims/dues/${clientId}`),
-  payDues: (clientId: number, repaymentSourceId: number, amount: number | null, dues: { kind: string; id: number }[]) =>
-    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, repaymentSourceId, amount, dues }),
+  /** one due from one or more sources, an amount from each; one GL entry */
+  payDue: (clientId: number, kind: string, id: number, sources: { repaymentSourceId: number; amount: number }[]) =>
+    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, kind, id, sources }),
   customers: () => http.get<Option[]>(`${base}/claims/customers`),
   claims: (clientId: number, openOnly = true) => http.get<ClaimRow[]>(`${base}/claims?clientId=${clientId}&openOnly=${openOnly}`),
   claim: (claimId: number) => http.get<Claim>(`${base}/claims/${claimId}`),

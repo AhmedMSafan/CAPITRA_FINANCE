@@ -813,6 +813,12 @@ export const AR: Record<string, string> = {
   'The proof says': 'الإثبات يذكر', 'Received': 'المستلم',
   'Money received from customers: bank transfers and collected cheques.': 'الأموال المستلمة من العملاء: تحويلات بنكية وشيكات محصلة.',
   "Use the money received from a customer to settle the customer's dues.": 'استخدام الأموال المستلمة من العميل لتسوية مستحقاته.',
+  // Customer Payments: one due from one or more payment sources (13 Dec 2026)
+  'choose one': 'اختر واحدًا', 'Payment sources available': 'المتاح في مصادر السداد', 'Payment sources': 'مصادر السداد',
+  'Allocate full amount': 'تخصيص كامل المبلغ', 'Allocated from': 'مخصص من', 'source': 'مصدر', 'sources': 'مصادر',
+  'Left on the due after': 'المتبقي على المستحق بعد السداد', 'one entry · Dr 230104 Customer receipts / Cr the claim': 'قيد واحد · مدين 230104 متحصلات العملاء / دائن المطالبة',
+  'This customer has no payment source with balance.': 'لا يوجد لدى هذا العميل مصدر سداد به رصيد.',
+  "Pay a customer's due from the customer's payment sources.": 'سداد مستحق العميل من مصادر السداد الخاصة به.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
