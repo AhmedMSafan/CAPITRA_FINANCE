@@ -1,71 +1,47 @@
 <template>
-  <!-- View Collection Batch: the batch header with its GL Tran Set ID and the cheques it applied (COL_COLLECTION_BATCH_LINES),
-       as View Batch does for the cheque wallet. -->
+  <!-- A collection batch (12 Dec 2026, compact): its account, results and GL transaction set, then its cheques. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-file-text-o"></span></span>
-        <div>
-          <h1>{{ tr('Collection Batch') }}</h1>
-          <p>{{ v ? v.batch.batchNo : tr('Loading...') }}</p>
-        </div>
+        <div><h1>{{ tr('Collection Batch') }} {{ v?.batch.batchNo ?? '' }}</h1></div>
       </div>
       <RouterLink class="fx-btn" :to="{ name: 'collection-batches' }"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</RouterLink>
     </div>
-
     <div v-if="v" class="col-stack">
       <section class="col-sec">
-        <h2><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Collection Batch') }}</h2>
-        <div class="col-grid">
-          <div class="fc-field"><span>{{ tr('Batch No') }}</span><div class="col-ro">{{ v.batch.batchNo }}</div></div>
-          <div class="fc-field"><span>{{ tr('Batch Date') }}</span><div class="col-ro">{{ formatDate(v.batch.batchDate) }}</div></div>
-          <div class="fc-field"><span>{{ tr('GL Tran Set ID') }}</span><div class="col-ro">{{ v.batch.glTranSetId || tr('Not posted') }}</div></div>
-          <div class="fc-field"><span>{{ tr('Collected') }}</span><div class="col-ro">{{ v.batch.collectedCount }} / {{ formatAmount(v.batch.collectedAmount) }}</div></div>
-          <div class="fc-field"><span>{{ tr('Bounced') }}</span><div class="col-ro">{{ v.batch.bouncedCount }} / {{ formatAmount(v.batch.bouncedAmount) }}</div></div>
-          <div class="fc-field"><span>{{ tr('Rejected') }}</span><div class="col-ro">{{ v.batch.rejectedCount }} / {{ formatAmount(v.batch.rejectedAmount) }}</div></div>
-          <div class="fc-field"><span>{{ tr('Repayments') }}</span><div class="col-ro">{{ v.batch.repaymentsCount }}</div></div>
-          <div class="fc-field"><span>{{ tr('Created By') }}</span><div class="col-ro">{{ v.batch.createdBy || '-' }}</div></div>
+        <div class="cbp-kv">
+          <div><small>{{ tr('Date') }}</small><b>{{ formatDate(v.batch.batchDate) }}</b></div>
+          <div><small>{{ tr('Deposited into') }}</small><b>{{ v.batch.depositedInto ?? '—' }}</b></div>
+          <div><small>{{ tr('GL tran set') }}</small><b>{{ v.batch.glTranSetId || tr('Not posted') }}</b></div>
+          <div><small>{{ tr('By') }}</small><b>{{ v.batch.createdBy || '—' }}</b></div>
+          <div><small>{{ tr('Collected') }}</small><b class="cb-ok">{{ formatAmount(v.batch.collectedAmount) }}</b> <span class="cb-sub">{{ cheques(v.batch.collectedCount) }}</span></div>
+          <div><small>{{ tr('Bounced') }}</small><b :class="{ 'cb-bo': v.batch.bouncedCount }">{{ formatAmount(v.batch.bouncedAmount) }}</b> <span class="cb-sub">{{ cheques(v.batch.bouncedCount) }}</span></div>
+          <div><small>{{ tr('Rejected') }}</small><b :class="{ 'cb-rj': v.batch.rejectedCount }">{{ formatAmount(v.batch.rejectedAmount) }}</b> <span class="cb-sub">{{ cheques(v.batch.rejectedCount) }}</span></div>
+          <div><small>{{ tr('Customers') }}</small><b>{{ v.batch.repaymentsCount }}</b></div>
         </div>
       </section>
-
       <section class="fx-card">
         <div class="fc-card-head"><h2>{{ tr('Cheques') }} ({{ v.lines.length }})</h2></div>
         <div class="fx-table-wrap">
           <table class="fx-table">
             <thead>
               <tr>
-                <th>#</th>
-                <th>{{ tr('Cheque Ref') }}</th>
-                <th>{{ tr('Cheque No') }}</th>
-                <th>{{ tr('Due Date') }}</th>
-                <th>{{ tr('Client Name') }}</th>
-                <th>{{ tr('Deposited Bank Account') }}</th>
-                <th>{{ tr('GL Account') }}</th>
-                <th class="fx-r">{{ tr('Cheque Amount') }}</th>
-                <th>{{ tr('Bank Result') }}</th>
-                <th>{{ tr('Status Date') }}</th>
-                <th>{{ tr('Bank Statement Reference') }}</th>
-                <th>{{ tr('Reason Code') }}</th>
-                <th>{{ tr('Repayment Number') }}</th>
+                <th>{{ tr('Cheque') }}</th><th>{{ tr('Customer') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>{{ tr('Bank result') }}</th>
+                <th>{{ tr('Reason') }}</th><th>{{ tr('Statement') }}</th><th>{{ tr('Payment source') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="l in v.lines" :key="l.lineNo">
-                <td>{{ l.lineNo }}</td>
-                <td>{{ l.chequeRef || '-' }}</td>
-                <td>{{ l.chequeNo }}</td>
-                <td>{{ formatDate(l.dueDate) }}</td>
-                <td>{{ l.clientName || l.customerId || '-' }}</td>
-                <td>{{ [l.bankName, l.accountNo].filter(Boolean).join(' - ') || '-' }}</td>
-                <td>{{ l.glAccount || '-' }}</td>
-                <td class="fx-r">{{ formatAmount(l.chequeAmount) }} {{ l.currencyCode || '' }}</td>
-                <td><span class="fx-chip" :class="statusChip(l.resultCode)">{{ l.resultCode }}</span></td>
-                <td>{{ formatDate(l.statusDate) }}</td>
-                <td>{{ l.bankStatementReference || '-' }}</td>
-                <td>{{ l.reasonCode || '-' }}</td>
+                <td><b>{{ l.chequeNo }}</b><div class="cb-sub">{{ tr('Due') }} {{ formatDate(l.dueDate) }}</div></td>
+                <td>{{ l.clientName || '—' }}</td>
+                <td class="fx-r cbp-nw">{{ formatAmount(l.chequeAmount) }}</td>
+                <td><span class="fx-chip" :class="statusChip(l.resultCode)">{{ tr(RESULTS[l.resultCode] ?? l.resultCode) }}</span></td>
+                <td>{{ l.reasonCode ? tr(reasonName(l.reasonCode)) : '—' }}</td>
+                <td>{{ formatDate(l.statusDate) }}<div v-if="l.bankStatementReference" class="cb-sub">{{ l.bankStatementReference }}</div></td>
                 <td>
                   <RouterLink v-if="l.repaymentTxnId" :to="{ name: 'collection-repayment', params: { repaymentTxnId: l.repaymentTxnId } }">{{ l.repaymentNumber }}</RouterLink>
-                  <span v-else>-</span>
+                  <span v-else>—</span>
                 </td>
               </tr>
             </tbody>
@@ -88,18 +64,24 @@ import { tr } from '@/shared/layout/language'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
-import { collectionApi, type CollectionBatchView } from '../api/collection.api'
+import { collectionApi, type CollectionBatchView, type Option } from '../api/collection.api'
 import { messageOf, statusChip } from './collection'
 
 const props = defineProps<{ collectionBatchId: number }>()
 
 const v = ref<CollectionBatchView | null>(null)
+const reasons = ref<Option[]>([])
+const RESULTS: Record<string, string> = { COLLECTED: 'Collected', BOUNCED: 'Bounced', REJECTED: 'Rejected' }
+const reasonName = (code: string) => reasons.value.find((r) => r.value === code)?.label ?? code
+const cheques = (n: number) => `${n} ${tr(n === 1 ? 'cheque' : 'cheques')}`
 const loading = ref(false)
 
 async function load() {
   loading.value = true
   try {
-    v.value = await collectionApi.batch(props.collectionBatchId)
+    const [b, r] = await Promise.all([collectionApi.batch(props.collectionBatchId), collectionApi.rejectionReasons()])
+    v.value = b
+    reasons.value = r
   } catch (err) {
     showError(messageOf(err))
   } finally {
@@ -109,3 +91,13 @@ async function load() {
 
 watch(() => props.collectionBatchId, load, { immediate: true })
 </script>
+
+<style scoped>
+.cbp-kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; }
+.cbp-kv small { display: block; color: #2b3d4f; font-size: 12.5px; }
+.cbp-kv b { font-size: 15px; color: #10223a; }
+@media (max-width: 900px) { .cbp-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cb-sub { color: #2b3d4f; font-size: 12.5px; }
+.cbp-kv b.cb-ok { color: #146b43; } .cbp-kv b.cb-bo { color: #b4570e; } .cbp-kv b.cb-rj { color: #b4231a; }
+.cbp-nw { white-space: nowrap; }
+</style>

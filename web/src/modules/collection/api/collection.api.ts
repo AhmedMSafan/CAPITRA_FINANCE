@@ -141,6 +141,7 @@ export type CollectionBatch = {
   glTranSetId: string | null
   createdBy: string | null
   createdAt: string | null
+  depositedInto: string | null
 }
 
 /** A cheque of a collection batch (COL_COLLECTION_BATCH_LINES) */
