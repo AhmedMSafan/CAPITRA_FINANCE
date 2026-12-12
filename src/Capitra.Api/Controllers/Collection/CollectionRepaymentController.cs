@@ -77,6 +77,12 @@ public sealed class CollectionRepaymentController(FctCollectionRepaymentService 
     public Task<ColBankTransferViewDto> Decide(long repaymentTxnId, ColBankTransferDecisionDto dto, CancellationToken cancellationToken) =>
         transfers.DecideAsync(repaymentTxnId, dto, cancellationToken);
 
+    /// <summary>Reverse a posted bank transfer nothing was paid from, with its reason (a second user approves when Collection Settings ask).</summary>
+    [HttpPost("bank-transfers/{repaymentTxnId:long}/reverse")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public Task<ColBankTransferViewDto> Reverse(long repaymentTxnId, ColBankTransferReverseDto dto, CancellationToken cancellationToken) =>
+        transfers.ReverseAsync(repaymentTxnId, dto, cancellationToken);
+
     [HttpGet("deposit-accounts")]
     [HasPermission(Permissions.Collection.View)]
     public Task<IReadOnlyList<FctOptionDto>> DepositAccounts(CancellationToken cancellationToken) => service.DepositAccountsAsync(cancellationToken);

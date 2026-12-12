@@ -19,6 +19,7 @@ public static class TrsAccountBook
     public const string BankDrawdown = "BANK_DRAWDOWN";
     public const string SupplierTransfer = "RF_TRANSFER";
     public const string BankTransferIn = "COL_BANK_TRANSFER";
+    public const string BankTransferReversed = "COL_BANK_TRANSFER_REVERSE";
     public const string ChequesCollected = "COL_CHEQUES";
 
     /// <summary>Money in (+) or out (-) of one current account: its balance moves and the movement is recorded.</summary>

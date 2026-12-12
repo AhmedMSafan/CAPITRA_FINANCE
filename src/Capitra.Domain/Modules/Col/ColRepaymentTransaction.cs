@@ -69,4 +69,11 @@ public class ColRepaymentTransaction : AuditableEntity
     public string? ApprovedBy { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
+
+    /// <summary>A posted bank transfer's reversal (Ahmed, 12 Dec 2026): who asked for it, when, and its GL transaction set.</summary>
+    public string? ReversalRequestedBy { get; set; }
+
+    public DateTime? ReversalRequestedAt { get; set; }
+
+    public string? ReversalGlTranSetId { get; set; }
 }

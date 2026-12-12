@@ -16,6 +16,7 @@ public static class ProductActions
     public const string ChequeBatchSubmit = "CHW_BATCH_SUBMIT";
     public const string ChequeCollection = "CHQ_COLLECTION";
     public const string BankTransferReceipt = "COL_BANK_TRANSFER";
+    public const string BankTransferReversal = "COL_BANK_TRANSFER_REVERSAL";
     public const string TreasuryDisburse = "TRS_DISBURSE_EXECUTE";
     public const string ReverseDrawdown = "TRS_RF_DRAWDOWN";
     public const string ReverseTransferConfirm = "TRS_RF_TRANSFER_CONFIRM";
@@ -44,6 +45,11 @@ public static class ProductActions
             + "current account at the bank (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",
             "COL", ["TRANSFER_AMOUNT"], "3100", "FACTORING",
             "Collection and Repayments › New Bank Transfer › Save, or the approval step's Approve"),
+        new(BankTransferReversal, "CHEQUE_WALLET", "Bank transfer reversal", "عكس تحويل بنكي",
+            "Collection and Repayments, a bank transfer's page: Reverse (and its approval when Collection Settings ask for a second user). The money goes "
+            + "back out of our current account and the customer is no longer owed it (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",
+            "COL", ["TRANSFER_AMOUNT"], "3100", "FACTORING",
+            "Collection and Repayments › Bank transfer page › Reverse"),
         new(TreasuryDisburse, "TREASURY_FUNDING", "Treasury disbursement", "صرف الخزينة",
             "Treasury, Treasury Disburse page: Execute. BANK_DRAWDOWN is each bank line (the bank puts it in our account at that bank); "
             + "PAYMENT_AMOUNT is each line, own funds included, paid to the client from that account (the rule's bank-account lines).",

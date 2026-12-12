@@ -4837,6 +4837,20 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("REVERSED_AT");
 
+                    b.Property<string>("ReversalGlTranSetId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("REVERSAL_GL_TRAN_SET_ID");
+
+                    b.Property<DateTime?>("ReversalRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("REVERSAL_REQUESTED_AT");
+
+                    b.Property<string>("ReversalRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("REVERSAL_REQUESTED_BY");
+
                     b.Property<string>("ReversedBy")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")

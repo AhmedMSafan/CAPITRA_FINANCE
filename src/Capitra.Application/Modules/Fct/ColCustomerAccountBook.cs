@@ -12,6 +12,7 @@ namespace Capitra.Application.Modules.Fct;
 public static class ColCustomerAccountBook
 {
     public const string BankTransfer = "COL_BANK_TRANSFER";
+    public const string BankTransferReversed = "COL_BANK_TRANSFER_REVERSE";
     public const string ChequesCollected = "COL_CHEQUES";
     public const string FactoringClaimPayment = "FCT_CLAIM_PAYMENT";
     public const string CfClaimPayment = "CF_CLAIM_PAYMENT";

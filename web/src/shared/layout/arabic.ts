@@ -783,6 +783,11 @@ export const AR: Record<string, string> = {
   'In': 'وارد', 'Out': 'صادر', 'Movement': 'الحركة',
   // Bank transfer page (12 Dec 2026)
   'Payment Source': 'مصدر السداد', 'Payments from this transfer': 'المدفوعات من هذا التحويل', 'No payments yet': 'لا توجد مدفوعات بعد',
+  // Bank transfer reversal (12 Dec 2026)
+  'Approve reversal': 'اعتماد العكس', 'Reversal requested by': 'طلب العكس', 'Reversal approved by': 'اعتمد العكس', 'Reversal GL entry': 'قيد العكس',
+  'Reversal GL entry on approval': 'قيد العكس عند الاعتماد', 'Reverse bank transfer': 'عكس التحويل البنكي', 'Bank transfer reversed': 'تم عكس التحويل البنكي',
+  'Reversal sent for approval. Nothing is posted until another user approves it.': 'أُرسل العكس للاعتماد. لن يُرحّل شيء حتى يعتمده مستخدم آخر.',
+  'Reversal rejected. The transfer stays as it was.': 'رُفض العكس. يبقى التحويل كما هو.', 'Reversal pending': 'العكس بانتظار الاعتماد',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
