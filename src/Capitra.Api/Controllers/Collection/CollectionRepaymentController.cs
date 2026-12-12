@@ -83,6 +83,10 @@ public sealed class CollectionRepaymentController(FctCollectionRepaymentService 
     public Task<ColBankTransferViewDto> Reverse(long repaymentTxnId, ColBankTransferReverseDto dto, CancellationToken cancellationToken) =>
         transfers.ReverseAsync(repaymentTxnId, dto, cancellationToken);
 
+    [HttpGet("rejection-reasons")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<IReadOnlyList<FctOptionDto>> RejectionReasons(CancellationToken cancellationToken) => service.RejectionReasonsAsync(cancellationToken);
+
     [HttpGet("deposit-accounts")]
     [HasPermission(Permissions.Collection.View)]
     public Task<IReadOnlyList<FctOptionDto>> DepositAccounts(CancellationToken cancellationToken) => service.DepositAccountsAsync(cancellationToken);

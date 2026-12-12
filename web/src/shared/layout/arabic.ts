@@ -792,6 +792,11 @@ export const AR: Record<string, string> = {
   'Deposited into': 'أُودع في', 'Due from': 'الاستحقاق من', 'Statement date (all)': 'تاريخ الكشف (للكل)', 'Statement reference (all)': 'مرجع الكشف (للكل)',
   'Mark all collected': 'تحديد الكل كمُحصّل', 'Bank result': 'نتيجة البنك', 'without a result': 'بدون نتيجة', 'Apply bank results': 'تطبيق نتائج البنك',
   'Choose the account the cheques were deposited into.': 'اختر الحساب الذي أُودعت فيه الشيكات.', 'Cheques Collection': 'تحصيل الشيكات',
+  // Cheque rejection reasons (12 Dec 2026)
+  'Choose the reason of every bounced or rejected cheque.': 'اختر سبب كل شيك مرتد أو مرفوض.', 'Insufficient funds': 'رصيد غير كاف',
+  'Signature does not match': 'التوقيع غير مطابق', 'Account closed': 'الحساب مغلق', 'Payment stopped by the drawer': 'إيقاف صرف من الساحب',
+  'Amount in words and figures differ': 'اختلاف المبلغ بالحروف والأرقام', 'Stale or post-dated': 'شيك متقادم أو مؤجل التاريخ', 'Cheque altered': 'الشيك به كشط أو تعديل',
+  'Other (see notes)': 'أخرى (انظر الملاحظات)',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

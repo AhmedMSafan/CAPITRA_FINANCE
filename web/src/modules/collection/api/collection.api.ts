@@ -187,6 +187,7 @@ export const collectionApi = {
     http.post<BankTransferView>(`${base}/bank-transfers/${id}/decision`, { action, comment }),
   reverseBankTransfer: (id: number, reason: string) => http.post<BankTransferView>(`${base}/bank-transfers/${id}/reverse`, { reason }),
   depositAccounts: () => http.get<Option[]>(`${base}/deposit-accounts`),
+  rejectionReasons: () => http.get<Option[]>(`${base}/rejection-reasons`),
   dueCheques: (filter: { depositBankAccountId: string; dueFrom: string; dueTo: string }) => {
     const q = new URLSearchParams()
     if (filter.depositBankAccountId) q.set('depositBankAccountId', filter.depositBankAccountId)
