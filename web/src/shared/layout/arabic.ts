@@ -788,6 +788,10 @@ export const AR: Record<string, string> = {
   'Reversal GL entry on approval': 'قيد العكس عند الاعتماد', 'Reverse bank transfer': 'عكس التحويل البنكي', 'Bank transfer reversed': 'تم عكس التحويل البنكي',
   'Reversal sent for approval. Nothing is posted until another user approves it.': 'أُرسل العكس للاعتماد. لن يُرحّل شيء حتى يعتمده مستخدم آخر.',
   'Reversal rejected. The transfer stays as it was.': 'رُفض العكس. يبقى التحويل كما هو.', 'Reversal pending': 'العكس بانتظار الاعتماد',
+  // Cheques Collection (12 Dec 2026)
+  'Deposited into': 'أُودع في', 'Due from': 'الاستحقاق من', 'Statement date (all)': 'تاريخ الكشف (للكل)', 'Statement reference (all)': 'مرجع الكشف (للكل)',
+  'Mark all collected': 'تحديد الكل كمُحصّل', 'Bank result': 'نتيجة البنك', 'without a result': 'بدون نتيجة', 'Apply bank results': 'تطبيق نتائج البنك',
+  'Choose the account the cheques were deposited into.': 'اختر الحساب الذي أُودعت فيه الشيكات.', 'Cheques Collection': 'تحصيل الشيكات',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

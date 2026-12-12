@@ -140,30 +140,34 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
 
     // ---- page 712 ----
 
-    /// <summary>FNV_DEPOSIT_BANK_LOV_V: every deposit account used on a cheque, by its IBAN.</summary>
+    /// <summary>Every one of our current accounts a cheque was deposited into, as "bank · No. account" (Treasury's accounts).</summary>
     public async Task<IReadOnlyList<FctOptionDto>> DepositAccountsAsync(CancellationToken cancellationToken)
     {
         var rows = await (from c in db.Set<ChqCheque>().AsNoTracking()
                           where c.DepositBankAccountId != null
-                          join b in db.Set<TrsBankAccount>().AsNoTracking() on c.DepositBankAccountId equals b.AccountId into bs
-                          from b in bs.DefaultIfEmpty()
-                          select new { Id = c.DepositBankAccountId!.Value, Iban = b == null ? null : b.Iban })
+                          join a in db.Set<TrsBankAccount>().AsNoTracking() on c.DepositBankAccountId equals (long?)a.AccountId
+                          join b in db.Set<TrsBank>().AsNoTracking() on a.BankId equals b.BankId
+                          select new { a.AccountId, b.BankCode, a.AccountNo })
             .Distinct().ToListAsync(cancellationToken);
-        return rows.Select(x => new FctOptionDto(x.Id.ToString(CultureInfo.InvariantCulture), x.Iban ?? $"Bank Account {x.Id}"))
+        return rows.Select(x => new FctOptionDto(x.AccountId.ToString(CultureInfo.InvariantCulture), $"{x.BankCode} · No. {x.AccountNo}"))
             .OrderBy(x => x.Label, StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>The Due Cheques grid: FNV_DUE_CHEQUES_V (factoring cheques not yet collected) joined to the deposit bank.</summary>
+    /// <summary>
+    /// The Due Cheques grid: the factoring cheques not yet collected that were deposited into the chosen account (12 Dec 2026: one
+    /// account, one bank statement, at a time; a cheque with no deposit account cannot be collected, so it is not listed).
+    /// </summary>
     public async Task<IReadOnlyList<FctDueChequeDto>> DueChequesAsync(
         long? depositBankAccountId, DateOnly? dueFrom, DateOnly? dueTo, CancellationToken cancellationToken)
     {
+        if (depositBankAccountId is null) return [];
         var start = dueFrom ?? new DateOnly(1900, 1, 1);
         var end = dueTo ?? new DateOnly(2999, 12, 31);
         return await (from c in db.Set<ChqCheque>().AsNoTracking()
                       join fc in db.Set<CrmClient>().AsNoTracking() on c.CustomerId equals fc.ClientId.ToString()
                       join bk in db.Set<TrsBank>().AsNoTracking() on c.DepositBankId equals (long?)bk.BankId
                       where c.SourceModule == "FACTORING" && DueStatuses.Contains(c.StatusCode)
-                            && (depositBankAccountId == null || c.DepositBankAccountId == depositBankAccountId)
+                            && c.DepositBankAccountId == depositBankAccountId
                             && c.DueDate >= start && c.DueDate <= end
                       orderby c.DueDate, c.ChequeId
                       select new FctDueChequeDto(c.ChequeId, c.ChequeRef, c.ChequeNo, c.DueDate, c.IssuerBankName, c.DrawerNameEn, c.CustomerId,
