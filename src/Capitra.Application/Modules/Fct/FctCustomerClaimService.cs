@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
@@ -228,7 +228,8 @@ public sealed class FctCustomerClaimService(
     /// </summary>
     public async Task<FctClaimPaidDto> PayAsync(long claimId, FctClaimPayDto dto, CancellationToken cancellationToken)
     {
-        await using var tx = await db.BeginTransactionAsync(cancellationToken);
+        // inside Customer Payments' several dues it joins their transaction
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
         var claim = await db.Set<FctCustomerClaim>().FirstOrDefaultAsync(x => x.ClaimId == claimId, cancellationToken)
             ?? throw new NotFoundException($"Claim {claimId} was not found.");
         if (claim.StatusCode is not (FctCustomerClaim.Open or FctCustomerClaim.PartiallyPaid))
@@ -322,7 +323,7 @@ public sealed class FctCustomerClaimService(
         await ColCustomerAccountBook.MoveAsync(db, txn.ClientId, today, -pay, ColCustomerAccountBook.FactoringClaimPayment, txn.RepaymentTxnId,
             txn.RepaymentNumber, $"Claim paid · {claim.ClaimNumber}", payment.GlTranSetId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
 
         var message = claim.StatusCode == FctCustomerClaim.Paid
             ? $"Claim {claim.ClaimNumber} is fully paid ({payment.GlTranSetId}). The disbursement request can now be completed."
