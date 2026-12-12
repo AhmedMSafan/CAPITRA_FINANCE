@@ -806,6 +806,13 @@ export const AR: Record<string, string> = {
   'Source left after': 'المتبقي في المصدر بعد السداد', 'Factoring claim': 'مطالبة تخصيم', 'Consumer finance claim': 'مطالبة تمويل استهلاكي', 'Collected cheques': 'شيكات محصلة',
   // Collection Batches (12 Dec 2026)
   'Batch': 'الدفعة', 'customer': 'عميل', 'customers': 'عملاء', 'cheque': 'شيك', 'cheques': 'شيكات',
+  // Settle Customer Dues and reading the proof (12 Dec 2026)
+  'Settle Customer Dues': 'تسوية مستحقات العملاء', 'Record payment received': 'تسجيل دفعة مستلمة', 'Customer money received': 'أموال العميل المستلمة',
+  'Received as': 'استُلمت كـ', 'Settle': 'تسوية', 'No money received from this customer is left. Record the payment received first.': 'لا يوجد رصيد متبقٍ من أموال هذا العميل. سجّل الدفعة المستلمة أولًا.',
+  'Reading the proof...': 'جارٍ قراءة الإثبات...', 'found on the proof': 'موجود في الإثبات', 'No account of ours found on the proof — choose it': 'لم يُعثر على أي من حساباتنا في الإثبات — اختره',
+  'The proof says': 'الإثبات يذكر', 'Received': 'المستلم',
+  'Money received from customers: bank transfers and collected cheques.': 'الأموال المستلمة من العملاء: تحويلات بنكية وشيكات محصلة.',
+  "Use the money received from a customer to settle the customer's dues.": 'استخدام الأموال المستلمة من العميل لتسوية مستحقاته.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
