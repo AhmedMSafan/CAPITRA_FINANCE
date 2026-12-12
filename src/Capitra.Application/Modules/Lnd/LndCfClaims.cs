@@ -169,7 +169,8 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
     /// </summary>
     public async Task<FctClaimPaidDto> PayFromSourceAsync(long loanId, FctClaimPayDto dto, CancellationToken ct)
     {
-        await using var tx = await db.BeginTransactionAsync(ct);
+        // inside Customer Payments' several dues it joins their transaction
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
         var loan = await db.Set<LndLoan>().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
         if (!IsOpen(loan.ClaimStatusCode)) throw new BusinessRuleException($"The claim of finance {loan.LoanNumber} is not waiting for payment.");
         var source = await db.Set<ColRepaymentSource>().FirstOrDefaultAsync(x => x.RepaymentSourceId == dto.RepaymentSourceId, ct)
@@ -244,7 +245,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
             .SumAsync(x => (decimal?)x.SourceAmount, ct) ?? 0;
         txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
 
         var message = full
             ? $"The claim of finance {loan.LoanNumber} is fully paid ({gl}). Its Schedule and contract step can now be accepted."

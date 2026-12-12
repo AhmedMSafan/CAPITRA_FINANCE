@@ -212,8 +212,16 @@ export type ClaimSource = {
   availableAmount: number
 }
 
+/** Customer Payments by dues (12 Dec 2026): a factoring claim (FCT) or a consumer finance claim (CF, id = the finance); instalments later */
+export type Due = { kind: 'FCT' | 'CF'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
+  outstandingAmount: number; statusCode: string }
+export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[] }
+
 /** Customer Payments: customer claims paid from the customer's payment sources */
 export const claimPaymentApi = {
+  dues: (clientId: number) => http.get<Dues>(`${base}/claims/dues/${clientId}`),
+  payDues: (clientId: number, repaymentSourceId: number, amount: number | null, dues: { kind: string; id: number }[]) =>
+    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, repaymentSourceId, amount, dues }),
   customers: () => http.get<Option[]>(`${base}/claims/customers`),
   claims: (clientId: number, openOnly = true) => http.get<ClaimRow[]>(`${base}/claims?clientId=${clientId}&openOnly=${openOnly}`),
   claim: (claimId: number) => http.get<Claim>(`${base}/claims/${claimId}`),

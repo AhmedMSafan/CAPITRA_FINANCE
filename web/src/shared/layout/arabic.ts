@@ -797,6 +797,13 @@ export const AR: Record<string, string> = {
   'Signature does not match': 'التوقيع غير مطابق', 'Account closed': 'الحساب مغلق', 'Payment stopped by the drawer': 'إيقاف صرف من الساحب',
   'Amount in words and figures differ': 'اختلاف المبلغ بالحروف والأرقام', 'Stale or post-dated': 'شيك متقادم أو مؤجل التاريخ', 'Cheque altered': 'الشيك به كشط أو تعديل',
   'Other (see notes)': 'أخرى (انظر الملاحظات)',
+  // Customer Payments by dues (12 Dec 2026)
+  'Customer Payments': 'مدفوعات العملاء', 'Back to Claims': 'العودة إلى المطالبات', 'Collection and Repayments': 'التحصيل والسداد', 'Dues outstanding': 'المستحقات القائمة',
+  'Dues': 'المستحقات', 'oldest first': 'الأقدم أولًا', 'day overdue': 'يوم تأخير', 'days overdue': 'أيام تأخير', 'due today': 'مستحق اليوم',
+  'This customer has nothing due.': 'لا توجد مستحقات على هذا العميل.', 'Pay from': 'السداد من', 'Payment source': 'مصدر السداد',
+  "No payment source with balance. Record the customer's payment (bank transfer or collected cheques) first.": 'لا يوجد مصدر سداد له رصيد. سجّل دفعة العميل (تحويل بنكي أو شيكات محصلة) أولًا.',
+  'due ticked': 'مستحق محدد', 'dues ticked': 'مستحقات محددة', 'Amount to pay': 'المبلغ المراد سداده', 'paid': 'مسدد', 'part paid': 'مسدد جزئيًا',
+  'Source left after': 'المتبقي في المصدر بعد السداد', 'Factoring claim': 'مطالبة تخصيم', 'Consumer finance claim': 'مطالبة تمويل استهلاكي', 'Collected cheques': 'شيكات محصلة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -1,16 +1,13 @@
 <template>
-  <!-- Customer Payments (Ahmed, 2 Nov 2026): pay a customer's open claim of disbursement charges from one of the customer's payment
-       sources, fully or in part. Each payment posts its own GL Tran Set (DR customer liability / CR each charge's income). Pay on the
-       Claims tab of the Factoring Workspace opens this page with the customer and the claim already chosen. Consumer finance claims
-       (27 Nov 2026) are listed and paid here the same way; Pay on the claim popup of Retail Lending opens them. -->
+  <!-- Customer Payments by dues (agreed with Ahmed, 12 Dec 2026, dues-preview): every open due of the customer, oldest first, whatever it
+       is (a factoring claim, a consumer finance claim; instalments later). Tick the dues, pick one payment source, pay: oldest first, in
+       full while the amount lasts. Each due posts its own GL; the customer account goes down by the total. Pay on the Factoring Workspace's
+       Claims tab or on a consumer finance claim opens it with the customer and that due ticked. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>
-        <div>
-          <h1>{{ tr('Customer Payments') }}</h1>
-          <p>{{ tr('Pay a customer\'s open claim from the customer\'s payment sources.') }}</p>
-        </div>
+        <div><h1>{{ tr('Customer Payments') }}</h1></div>
       </div>
       <div class="col-actions">
         <RouterLink v-if="fromLending" class="fx-btn" :to="{ name: 'lnd-loan', params: { loanId: Number(route.query.cfLoanId) } }">
@@ -21,126 +18,78 @@
       </div>
     </div>
 
-    <section class="col-sec">
-      <h2><span class="fa fa-user" aria-hidden="true"></span>{{ tr('Customer and Claim') }}</h2>
-      <div class="col-grid">
-        <label class="fc-field">
-          <span>{{ tr('Customer') }} <b>*</b></span>
-          <select v-model="clientId" class="fx-select" :disabled="busy" @change="customerChanged">
-            <option :value="null">{{ tr('- Select -') }}</option>
-            <option v-for="c in customers" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
-          </select>
-        </label>
-        <label class="fc-field">
-          <span>{{ tr('Open Claim') }} <b>*</b></span>
-          <select v-model="claimKey" class="fx-select" :disabled="busy || clientId == null" @change="claimChanged">
-            <option :value="null">{{ tr('- Select -') }}</option>
-            <option v-for="c in claims" :key="keyOf(c)" :value="keyOf(c)">
-              <template v-if="c.kind === 'CF'">{{ tr('Finance') }} {{ c.claimNumber }} · {{ formatAmount(c.outstandingAmount) }}</template>
-              <template v-else>{{ c.claimNumber }} · {{ c.disbursementNumber }} · {{ formatAmount(c.outstandingAmount) }}</template></option>
-          </select>
-        </label>
+    <section class="fx-card cp-top">
+      <label class="cp-f">
+        <small>{{ tr('Customer') }} <b>*</b></small>
+        <select v-model="clientId" class="fx-select" :disabled="busy" @change="load">
+          <option :value="null">{{ tr('- Select -') }}</option>
+          <option v-for="c in customers" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
+        </select>
+      </label>
+      <div v-if="data" class="cp-kp">
+        <div><small>{{ tr('Dues outstanding') }}</small><b class="cp-due">{{ formatAmount(totalDue) }}</b></div>
+        <div><small>{{ tr('Customer account') }}</small><b class="cp-acc">{{ formatAmount(data.customerBalance) }}</b></div>
       </div>
-      <p v-if="clientId != null && !claims.length && !loading" class="ie-hint">
-        <span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('This customer has no open claim.') }}</p>
     </section>
 
-    <section v-if="claim" class="col-sec">
-      <h2>
-        <span class="fa fa-flag-o" aria-hidden="true"></span>{{ tr('Claim') }} {{ claim.claim.claimNumber }}
-        <span class="fx-chip" :class="claimTone(claim.claim.statusCode)">{{ tr(claimLabel(claim.claim.statusCode)) }}</span>
-      </h2>
-      <div class="cp-totals">
-        <div><small>{{ tr(kind === 'CF' ? 'Finance No' : 'Disbursement No') }}</small><b>{{ claim.claim.disbursementNumber }}</b></div>
-        <div><small>{{ tr('Claim Total') }}</small><b>{{ formatAmount(claim.claim.totalAmount) }}</b></div>
-        <div><small>{{ tr('Paid') }}</small><b class="cp-ok">{{ formatAmount(claim.claim.paidAmount) }}</b></div>
-        <div><small>{{ tr('Outstanding') }}</small><b :class="{ 'cp-due': claim.claim.outstandingAmount > 0 }">{{ formatAmount(claim.claim.outstandingAmount) }}</b></div>
-      </div>
-      <div class="fx-table-wrap">
-        <table class="fx-table">
-          <thead>
-            <tr>
-              <th>{{ tr('Charge') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Tax') }}</th><th class="fx-r">{{ tr('Total') }}</th>
-              <th class="fx-r">{{ tr('Paid') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="l in claim.lines" :key="l.claimLineId">
-              <td><b>{{ l.chargeName || l.chargeCode }}</b> <small class="cp-code">{{ l.chargeCode }}</small></td>
-              <td class="fx-r">{{ formatAmount(l.chargeAmount) }}</td>
-              <td class="fx-r">{{ formatAmount(l.taxAmount) }}</td>
-              <td class="fx-r"><b>{{ formatAmount(l.totalAmount) }}</b></td>
-              <td class="fx-r">{{ formatAmount(l.paidAmount) }}</td>
-              <td class="fx-r"><b>{{ formatAmount(l.outstandingAmount) }}</b></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <template v-if="claim.payments.length">
-        <h3 class="cp-sub">{{ tr('Payments') }}</h3>
+    <div v-if="data" class="cp-grid">
+      <section class="fx-card">
+        <div class="cp-h"><h2>{{ tr('Dues') }} ({{ data.dues.length }})</h2><span class="cp-sub">{{ tr('oldest first') }}</span></div>
         <div class="fx-table-wrap">
           <table class="fx-table">
             <thead>
               <tr>
-                <th>{{ tr('Date') }}</th><th>{{ tr('Repayment No.') }}</th><th>{{ tr('Source') }}</th><th>{{ tr('Reference') }}</th>
-                <th class="fx-r">{{ tr('Amount') }}</th><th>{{ tr('GL Tran Set ID') }}</th>
+                <th class="cp-tick"><span class="fx-sr">{{ tr('Pay') }}</span></th><th>{{ tr('Type') }}</th><th>{{ tr('Reference') }}</th><th>{{ tr('Due date') }}</th>
+                <th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Paid') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in claim.payments" :key="p.claimPaymentId">
-                <td>{{ formatDate(p.paymentDate) }}</td>
-                <td>{{ p.repaymentNumber }}</td>
-                <td>{{ tr(sourceLabel(p.sourceType)) }}</td>
-                <td>{{ p.reference || '-' }}</td>
-                <td class="fx-r"><b>{{ formatAmount(p.paymentAmount) }}</b></td>
-                <td><b>{{ p.glTranSetId || '-' }}</b></td>
+              <tr v-for="d in data.dues" :key="key(d)" :class="{ 'is-on': ticked.has(key(d)) }" @click="toggle(d)">
+                <td class="cp-tick"><input type="checkbox" :checked="ticked.has(key(d))" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + d.reference" @click.stop="toggle(d)"></td>
+                <td><span class="cp-type" :class="'t-' + d.kind.toLowerCase()">{{ tr(TYPES[d.kind]) }}</span></td>
+                <td><b>{{ d.reference }}</b><div v-if="d.detail" class="cp-sub">{{ d.detail }}</div></td>
+                <td class="cp-nw">{{ formatDate(d.dueDate) }}<div v-if="late(d.dueDate) > 0" class="cp-late">{{ late(d.dueDate) }} {{ tr(late(d.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
+                  <div v-else-if="late(d.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div></td>
+                <td class="fx-r">{{ formatAmount(d.amount) }}</td>
+                <td class="fx-r">{{ formatAmount(d.paidAmount) }}</td>
+                <td class="fx-r"><b>{{ formatAmount(d.outstandingAmount) }}</b></td>
               </tr>
+              <tr v-if="!data.dues.length"><td colspan="7" class="fx-empty">{{ tr('This customer has nothing due.') }}</td></tr>
             </tbody>
           </table>
         </div>
-      </template>
-    </section>
+      </section>
 
-    <section v-if="claim && isOpen" class="col-sec">
-      <h2><span class="fa fa-university" aria-hidden="true"></span>{{ tr('Payment Sources') }}</h2>
-      <div class="fx-table-wrap">
-        <table class="fx-table">
-          <thead>
-            <tr>
-              <th class="cp-pick"><span class="fx-sr">{{ tr('Use') }}</span></th>
-              <th>{{ tr('Repayment No.') }}</th><th>{{ tr('Source') }}</th><th>{{ tr('Reference') }}</th><th>{{ tr('Value Date') }}</th>
-              <th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Used') }}</th><th class="fx-r">{{ tr('Available') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in sources" :key="s.repaymentSourceId" :class="{ 'is-chosen': sourceId === s.repaymentSourceId }">
-              <td class="cp-pick"><input :id="`src-${s.repaymentSourceId}`" v-model="sourceId" type="radio" name="source" :value="s.repaymentSourceId"
-                                         :disabled="!canEdit || busy" @change="amount = suggested"></td>
-              <td><label :for="`src-${s.repaymentSourceId}`"><b>{{ s.repaymentNumber }}</b></label></td>
-              <td>{{ tr(sourceLabel(s.sourceType)) }}</td>
-              <td>{{ s.reference || '-' }}</td>
-              <td>{{ formatDate(s.valueDate) }}</td>
-              <td class="fx-r">{{ formatAmount(s.sourceAmount) }}</td>
-              <td class="fx-r">{{ formatAmount(s.usedAmount) }}</td>
-              <td class="fx-r"><b>{{ formatAmount(s.availableAmount) }}</b></td>
-            </tr>
-            <tr v-if="!sources.length">
-              <td colspan="8" class="fx-empty">{{ tr('This customer has no payment source with balance. Record the customer\'s payment (collected cheque or bank transfer) first.') }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-if="canEdit" class="col-actions cp-pay">
-        <label class="fc-field">
-          <span>{{ tr('Amount to Pay') }}</span>
-          <input v-model.number="amount" class="fx-search" type="number" min="0" step="0.01" inputmode="decimal" :disabled="sourceId == null || busy">
-        </label>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="sourceId == null || busy || !(Number(amount) > 0)" @click="pay">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay Claim') }}
-        </button>
-      </div>
-    </section>
+      <section class="fx-card">
+        <div class="cp-h"><h2>{{ tr('Pay from') }}</h2></div>
+        <div class="fx-table-wrap">
+          <table class="fx-table">
+            <thead><tr><th>{{ tr('Payment source') }}</th><th class="fx-r">{{ tr('Available') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="s in data.sources" :key="s.repaymentSourceId" :class="{ 'is-on': sourceId === s.repaymentSourceId }" @click="pick(s.repaymentSourceId)">
+                <td>
+                  <label class="cp-src"><input v-model="sourceId" type="radio" name="source" :value="s.repaymentSourceId" :disabled="!canEdit || busy" @change="amount = suggested">
+                    <b>{{ s.repaymentNumber }}</b></label>
+                  <div class="cp-sub">{{ tr(SOURCES[s.sourceType] ?? s.sourceType) }}<template v-if="s.reference"> · {{ s.reference }}</template> · {{ formatDate(s.valueDate) }}</div>
+                </td>
+                <td class="fx-r"><b>{{ formatAmount(s.availableAmount) }}</b></td>
+              </tr>
+              <tr v-if="!data.sources.length"><td colspan="2" class="fx-empty">{{ tr('No payment source with balance. Record the customer\'s payment (bank transfer or collected cheques) first.') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="canEdit" class="cp-pay">
+          <div class="cp-row"><span>{{ ticked.size }} {{ tr(ticked.size === 1 ? 'due ticked' : 'dues ticked') }}</span><b>{{ formatAmount(tickedTotal) }}</b></div>
+          <label class="cp-f"><small>{{ tr('Amount to pay') }}</small>
+            <input v-model.number="amount" class="fx-search" type="number" min="0" step="0.01" inputmode="decimal" :disabled="sourceId == null || !ticked.size || busy"></label>
+          <div v-for="p in plan" :key="p.ref" class="cp-row cp-sub"><span>{{ p.ref }}</span><span>{{ formatAmount(p.pay) }} → {{ tr(p.full ? 'paid' : 'part paid') }}</span></div>
+          <div v-if="source" class="cp-row cp-sub"><span>{{ tr('Source left after') }}</span><b>{{ formatAmount(source.availableAmount - planned) }}</b></div>
+          <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="busy || sourceId == null || !ticked.size || !(planned > 0)" @click="pay">
+            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(planned) }}</button>
+        </div>
+      </section>
+    </div>
+    <div v-else-if="loading" class="fx-card fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
   </div>
 </template>
 
@@ -156,54 +105,82 @@ import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
-import type { Claim, ClaimRow } from '@/modules/crm/api/invoiceEntry.api'
-import { claimPaymentApi, type ClaimSource, type Option } from '../api/collection.api'
+import { eodApi } from '@/modules/eod/api/eod.api'
+import { claimPaymentApi, type Due, type Dues, type Option } from '../api/collection.api'
 import { messageOf } from './collection'
 
 const route = useRoute()
 const canEdit = hasPermission('COLLECTION.EDIT')
-// Pay on the Factoring Workspace's Claims tab passes the customer and the claim
-const fromWorkspace = route.query.clientId != null
-// Pay on a consumer finance claim (Retail Lending) passes the customer and the finance
+// Pay on the Factoring Workspace's Claims tab passes the customer and the claim; Pay on a consumer finance claim the finance
+const fromWorkspace = route.query.clientId != null && route.query.cfLoanId == null
 const fromLending = route.query.cfLoanId != null
+
+const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim' }
+const SOURCES: Record<string, string> = { CHEQUE: 'Collected cheques', BANK_TRANSFER: 'Bank transfer', CREDIT_BALANCE: 'Credit balance' }
 
 const customers = ref<Option[]>([])
 const clientId = ref<number | null>(route.query.clientId ? Number(route.query.clientId) : null)
-/** Factoring claims (FCT) and consumer finance claims (CF, id = the finance) in one list. */
-type Row = ClaimRow & { kind: 'FCT' | 'CF' }
-const claims = ref<Row[]>([])
-const keyOf = (c: { kind: string; claimId: number }) => `${c.kind}:${c.claimId}`
-const claimKey = ref<string | null>(route.query.cfLoanId ? `CF:${route.query.cfLoanId}` : route.query.claimId ? `FCT:${route.query.claimId}` : null)
-const kind = computed(() => (claimKey.value?.startsWith('CF:') ? 'CF' : 'FCT'))
-const idOf = (key: string) => Number(key.split(':')[1])
-async function listClaims(id: number): Promise<Row[]> {
-  const [fct, cf] = await Promise.all([claimPaymentApi.claims(id), claimPaymentApi.cfClaims(id)])
-  return [...fct.map((c) => ({ ...c, kind: 'FCT' as const })), ...cf.map((c) => ({ ...c, kind: 'CF' as const }))]
-}
-const claim = ref<Claim | null>(null)
-const sources = ref<ClaimSource[]>([])
+const data = ref<Dues | null>(null)
+const ticked = ref(new Set<string>())
 const sourceId = ref<number | null>(null)
 const amount = ref<number | null>(null)
 const loading = ref(false)
 const busy = ref(false)
+const businessDate = ref<string | null>(null)
 
-const isOpen = computed(() => claim.value?.claim.statusCode === 'OPEN' || claim.value?.claim.statusCode === 'PARTIALLY_PAID')
-// the most the chosen source can pay of the claim
-const suggested = computed(() => {
-  const s = sources.value.find((x) => x.repaymentSourceId === sourceId.value)
-  return s && claim.value ? Math.round(Math.min(s.availableAmount, claim.value.claim.outstandingAmount) * 100) / 100 : null
+const key = (d: Due) => `${d.kind}:${d.id}`
+const totalDue = computed(() => (data.value?.dues ?? []).reduce((t, d) => t + d.outstandingAmount, 0))
+const chosen = computed(() => (data.value?.dues ?? []).filter((d) => ticked.value.has(key(d))))
+const tickedTotal = computed(() => chosen.value.reduce((t, d) => t + d.outstandingAmount, 0))
+const source = computed(() => data.value?.sources.find((s) => s.repaymentSourceId === sourceId.value) ?? null)
+const round = (n: number) => Math.round(n * 100) / 100
+// the most it can pay: the ticked dues, at most what the source has
+const suggested = computed(() => (source.value ? round(Math.min(source.value.availableAmount, tickedTotal.value)) : null))
+// oldest first, each in full while the amount lasts
+const plan = computed(() => {
+  let left = Math.min(Number(amount.value) || 0, source.value?.availableAmount ?? 0, tickedTotal.value)
+  const out: { ref: string; pay: number; full: boolean }[] = []
+  for (const d of chosen.value) {
+    if (left <= 0) break
+    const pay = round(Math.min(left, d.outstandingAmount))
+    out.push({ ref: d.reference, pay, full: pay >= d.outstandingAmount })
+    left = round(left - pay)
+  }
+  return out
 })
+const planned = computed(() => round(plan.value.reduce((t, p) => t + p.pay, 0)))
 
-const SOURCE_LABELS: Record<string, string> = { CHEQUE: 'Collected Cheque', BANK_TRANSFER: 'Bank Transfer', CREDIT_BALANCE: 'Credit Balance' }
-const sourceLabel = (t: string) => SOURCE_LABELS[t] ?? t
-const CLAIM_LABELS: Record<string, string> = { OPEN: 'Unpaid', PARTIALLY_PAID: 'Partially Paid', PAID: 'Paid', CANCELLED: 'Cancelled' }
-const claimLabel = (s: string) => CLAIM_LABELS[s] ?? s
-const claimTone = (s: string) => (s === 'PAID' ? 'fx-chip--ok' : s === 'CANCELLED' ? 'fx-chip--bad' : 'fx-chip--warn')
+// days overdue against the business date
+function late(due: string) {
+  const today = businessDate.value
+  if (!today) return -1
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86400000)
+}
 
-async function guard(work: () => Promise<void>) {
+function toggle(d: Due) {
+  if (!canEdit || busy.value) return
+  const k = key(d)
+  const next = new Set(ticked.value)
+  if (next.has(k)) next.delete(k)
+  else next.add(k)
+  ticked.value = next
+  amount.value = suggested.value
+}
+function pick(id: number) {
+  if (!canEdit || busy.value) return
+  sourceId.value = id
+  amount.value = suggested.value
+}
+
+async function load() {
+  data.value = null
+  ticked.value = new Set()
+  sourceId.value = null
+  amount.value = null
+  if (clientId.value == null) return
   loading.value = true
   try {
-    await work()
+    data.value = await claimPaymentApi.dues(clientId.value)
   } catch (e) {
     showError(messageOf(e))
   } finally {
@@ -211,43 +188,14 @@ async function guard(work: () => Promise<void>) {
   }
 }
 
-async function loadClaim() {
-  sourceId.value = null
-  amount.value = null
-  if (claimKey.value == null || clientId.value == null) {
-    claim.value = null
-    return
-  }
-  const id = idOf(claimKey.value)
-  ;[claim.value, sources.value] = await Promise.all([
-    kind.value === 'CF' ? claimPaymentApi.cfClaim(id) : claimPaymentApi.claim(id), claimPaymentApi.sources(clientId.value)])
-}
-
-const customerChanged = () => guard(async () => {
-  claimKey.value = null
-  claim.value = null
-  claims.value = clientId.value == null ? [] : await listClaims(clientId.value)
-  // a customer with one open claim has it chosen
-  if (claims.value.length === 1) {
-    claimKey.value = keyOf(claims.value[0]!)
-    await loadClaim()
-  }
-})
-
-const claimChanged = () => guard(loadClaim)
-
 async function pay() {
-  if (claimKey.value == null || sourceId.value == null) return
+  if (clientId.value == null || sourceId.value == null) return
   busy.value = true
   try {
-    const id = idOf(claimKey.value)
-    const r = kind.value === 'CF'
-      ? await claimPaymentApi.cfPay(id, sourceId.value, Number(amount.value) || null)
-      : await claimPaymentApi.pay(id, sourceId.value, Number(amount.value) || null)
-    showSuccess(tr(r.message))
-    claims.value = clientId.value == null ? [] : await listClaims(clientId.value)
-    claim.value = r.claim
-    sources.value = await claimPaymentApi.sources(r.claim.claim.clientId)
+    const r = await claimPaymentApi.payDues(clientId.value, sourceId.value, planned.value, chosen.value.map((d) => ({ kind: d.kind, id: d.id })))
+    showSuccess(r.message)
+    data.value = r.dues
+    ticked.value = new Set()
     sourceId.value = null
     amount.value = null
   } catch (e) {
@@ -257,32 +205,56 @@ async function pay() {
   }
 }
 
-onMounted(() => guard(async () => {
-  customers.value = await claimPaymentApi.customers()
+onMounted(async () => {
+  try {
+    const [c, d] = await Promise.all([claimPaymentApi.customers(), eodApi.businessDate()])
+    customers.value = c
+    businessDate.value = d.businessDate
+  } catch (e) {
+    showError(messageOf(e))
+  }
   if (clientId.value == null) return
-  // the customer passed in is listed even when its claims are all paid
+  // the customer passed in is listed even when nothing is due
   if (!customers.value.some((c) => Number(c.value) === clientId.value))
     customers.value = [...customers.value, { value: String(clientId.value), label: String(clientId.value) }]
-  claims.value = await listClaims(clientId.value)
-  await loadClaim()
-}))
+  await load()
+  // the due it was opened for is ticked
+  const want = route.query.cfLoanId ? `CF:${route.query.cfLoanId}` : route.query.claimId ? `FCT:${route.query.claimId}` : null
+  const d = data.value?.dues.find((x) => key(x) === want)
+  if (d) toggle(d)
+})
 </script>
 
 <style scoped>
-.cp-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
-.cp-totals > div { padding: 10px 14px; border: 1px solid var(--fin-line); border-radius: 10px; background: var(--fin-surface); }
-.cp-totals small { display: block; font-size: 11px; color: var(--fin-muted); }
-.cp-totals b { font-size: 16px; }
-.cp-ok { color: #00636D; }
-.cp-due { color: #c25a0a; }
-.cp-code { color: var(--fin-muted); }
-.cp-sub { margin: 16px 0 8px; font-size: 14px; }
-.cp-pick { width: 44px; }
-.cp-pay { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 14px; align-items: flex-end; justify-content: flex-end; gap: 12px; }
-.fc .cp-pay .fc-field { flex: 0 0 220px; }
-tr.is-chosen td { background: #E6F3F4; }
-.ie-hint { margin-top: 10px; font-size: 13px; color: var(--fin-muted); }
-.ie-hint .fa { margin-inline-end: 6px; }
+.cp-top { display: flex; align-items: flex-end; gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
+.cp-f { display: flex; flex-direction: column; gap: 3px; }
+.cp-f small { font-size: 12px; font-weight: 600; color: #2b3d4f; }
+.cp-f small b { color: #b4231a; }
+.cp-f .fx-search, .cp-f .fx-select { flex: none; height: 36px; width: 100%; min-width: 0; }
+.cp-top .cp-f { width: min(340px, 100%); }
+.cp-kp { display: flex; gap: 26px; margin-inline-start: auto; }
+.cp-kp small { display: block; font-size: 12px; color: #2b3d4f; }
+.cp-kp b { font-size: 18px; }
+.cp-due { color: #b4570e; }
+.cp-acc { color: #0f6e6e; }
+.cp-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
+@media (max-width: 1100px) { .cp-grid { grid-template-columns: 1fr; } }
+.cp-h { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--fin-line, #e3e8ec); }
+.cp-h h2 { margin: 0; font-size: 17px; }
+.cp-sub { color: #2b3d4f; font-size: 12.5px; }
+.cp-nw { white-space: nowrap; }
+.cp-late { color: #b4231a; font-weight: 700; font-size: 12px; }
+.cp-tick { width: 40px; }
+.cp-tick input { width: 17px; height: 17px; accent-color: #0f6e6e; }
+.cp-type { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.cp-type.t-fct { background: #e6f3f3; color: #0f6e6e; }
+.cp-type.t-cf { background: #efe9fb; color: #5b3cc4; }
+tbody tr { cursor: pointer; }
+tr.is-on td { background: #eef7f6; }
+.cp-src { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.cp-src input { accent-color: #0f6e6e; }
+.cp-pay { padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.cp-row { display: flex; justify-content: space-between; gap: 12px; }
+.cp-go { justify-content: center; margin-top: 6px; }
 .fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-@media (max-width: 760px) { .cp-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

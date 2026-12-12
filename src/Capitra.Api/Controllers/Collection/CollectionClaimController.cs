@@ -9,8 +9,18 @@ namespace Capitra.Api.Controllers.Collection;
 /// <summary>Customer Payments: customer claims paid from the customer's payment sources. Reading needs COLLECTION.VIEW; paying needs COLLECTION.EDIT.</summary>
 [ApiController]
 [Route("api/collection/claims")]
-public sealed class CollectionClaimController(FctCustomerClaimService claims, LndCfClaimService cfClaims) : ControllerBase
+public sealed class CollectionClaimController(FctCustomerClaimService claims, LndCfClaimService cfClaims, ColCustomerDuesService dues) : ControllerBase
 {
+    /// <summary>Customer Payments: every open due of the customer, oldest first, the customer account and the payment sources.</summary>
+    [HttpGet("dues/{clientId:long}")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<ColDuesDto> Dues(long clientId, CancellationToken cancellationToken) => dues.GetAsync(clientId, cancellationToken);
+
+    /// <summary>Pay the ticked dues from one payment source, oldest first.</summary>
+    [HttpPost("dues/pay")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public Task<ColDuesPaidDto> PayDues(ColPayDuesDto dto, CancellationToken cancellationToken) => dues.PayAsync(dto, cancellationToken);
+
     [HttpGet]
     [HasPermission(Permissions.Collection.View)]
     public Task<IReadOnlyList<FctClaimRowDto>> List(long? clientId, bool openOnly, CancellationToken cancellationToken) =>
