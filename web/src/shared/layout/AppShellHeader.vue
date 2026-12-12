@@ -122,6 +122,8 @@ async function loadDates() {
   if (isCompanyUser()) return
   try {
     dates.value = await eodApi.businessDate()
+    // the business date for the Cheques Wallet pages, which count days due against it
+    ;(window as unknown as { CAPITRA_BUSINESS_DATE?: string }).CAPITRA_BUSINESS_DATE = dates.value.businessDate
   } catch {
     dates.value = null
   }

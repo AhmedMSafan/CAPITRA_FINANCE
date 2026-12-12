@@ -77,7 +77,7 @@ export type DepositAccount = {
   accountNo: string; accountName: string | null; glCode: string | null; purpose: string | null
 }
 /** The Collection Settings in force and the accounts a customer can pay into. */
-export type BankTransferOptions = { isApprovalRequired: boolean; isProofRequired: boolean; accounts: DepositAccount[] }
+export type BankTransferOptions = { isApprovalRequired: boolean; isProofRequired: boolean; accounts: DepositAccount[]; businessDate: string }
 export type BankTransferGlLine = { journalNo: number; account: string; accountName: string | null; dr: number; cr: number; description: string | null }
 /** A bank transfer as its second user sees it (bank-transfer-preview). */
 export type BankTransferView = {

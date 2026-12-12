@@ -45,7 +45,9 @@ function run(proc,data,title,sub,steps,done){BUSY=true;close('cqRes');var t0=Dat
 function pageItem(name){var v='';try{v=$v(name)||'';}catch(e){}if(!v){var el=document.getElementById(name);if(el)v=el.value||'';}
   if(!/^\d+$/.test(String(v))){var m=new RegExp('[?&]'+name+'=(\\d+)','i').exec(location.search)||new RegExp(name+':(\\d+)','i').exec(location.href);v=m?m[1]:'';}return v;}
 
-function due(iso){if(!iso)return {d:null};var p=iso.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]),t=new Date();t.setHours(0,0,0,0);return {d:Math.round((d-t)/86400000)};}
+// due against CAPITRA's business date (set by the top bar), not the computer's (12 Dec 2026)
+function bizToday(){var b=window.CAPITRA_BUSINESS_DATE,t;if(b){var q=String(b).split('-');t=new Date(+q[0],+q[1]-1,+q[2]);}else{t=new Date();}t.setHours(0,0,0,0);return t;}
+function due(iso){if(!iso)return {d:null};var p=iso.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]),t=bizToday();return {d:Math.round((d-t)/86400000)};}
 function dueBadge(r){if(!r.dueIso||r.terminal==='Y')return '';var n=due(r.dueIso).d;
   if(n<0)return '<span class="cw-due over">'+(-n)+' day'+(n===-1?'':'s')+' overdue</span>';
   if(n===0)return '<span class="cw-due soon">due today</span>';
