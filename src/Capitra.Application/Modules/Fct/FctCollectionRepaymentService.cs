@@ -56,7 +56,8 @@ public sealed record FctCollectionAppliedDto(string Message, long CollectionBatc
 /// <summary>A collection batch: one run of Apply Bank Results.</summary>
 public sealed record FctCollectionBatchDto(
     long CollectionBatchId, string BatchNo, DateOnly BatchDate, int CollectedCount, decimal CollectedAmount, int BouncedCount, decimal BouncedAmount,
-    int RejectedCount, decimal RejectedAmount, int RepaymentsCount, string? GlTranSetId, string? CreatedBy, DateTime? CreatedAt);
+    int RejectedCount, decimal RejectedAmount, int RepaymentsCount, string? GlTranSetId, string? CreatedBy, DateTime? CreatedAt,
+    string? DepositedInto = null);
 
 /// <summary>A cheque of a collection batch.</summary>
 public sealed record FctCollectionBatchLineDto(
@@ -369,11 +370,27 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
 
     // ---- collection batches ----
 
-    public async Task<IReadOnlyList<FctCollectionBatchDto>> BatchesAsync(CancellationToken cancellationToken) =>
-        await db.Set<ColCollectionBatch>().AsNoTracking().OrderByDescending(x => x.CollectionBatchId)
+    public async Task<IReadOnlyList<FctCollectionBatchDto>> BatchesAsync(CancellationToken cancellationToken)
+    {
+        var batches = await db.Set<ColCollectionBatch>().AsNoTracking().OrderByDescending(x => x.CollectionBatchId)
             .Select(x => new FctCollectionBatchDto(x.CollectionBatchId, x.BatchNo, x.BatchDate, x.CollectedCount, x.CollectedAmount, x.BouncedCount,
                 x.BouncedAmount, x.RejectedCount, x.RejectedAmount, x.RepaymentsCount, x.GlTranSetId, x.CreatedBy, x.CreatedAt))
             .ToListAsync(cancellationToken);
+        var into = await DepositedIntoAsync(null, cancellationToken);
+        return [.. batches.Select(b => b with { DepositedInto = into.GetValueOrDefault(b.CollectionBatchId) })];
+    }
+
+    /// <summary>The account(s) each batch's cheques were deposited into, as "bank · No. account" (12 Dec 2026).</summary>
+    private async Task<Dictionary<long, string>> DepositedIntoAsync(long? batchId, CancellationToken cancellationToken)
+    {
+        var rows = await (from l in db.Set<ColCollectionBatchLine>().AsNoTracking()
+                          where batchId == null || l.CollectionBatchId == batchId
+                          join a in db.Set<TrsBankAccount>().AsNoTracking() on l.DepositBankAccountId equals (long?)a.AccountId
+                          join k in db.Set<TrsBank>().AsNoTracking() on a.BankId equals k.BankId
+                          select new { l.CollectionBatchId, k.BankCode, a.AccountNo }).Distinct().ToListAsync(cancellationToken);
+        return rows.GroupBy(x => x.CollectionBatchId)
+            .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => $"{x.BankCode} · No. {x.AccountNo}").Order(StringComparer.Ordinal)));
+    }
 
     public async Task<FctCollectionBatchViewDto> BatchAsync(long collectionBatchId, CancellationToken cancellationToken)
     {
@@ -382,6 +399,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
                 x.BouncedAmount, x.RejectedCount, x.RejectedAmount, x.RepaymentsCount, x.GlTranSetId, x.CreatedBy, x.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException($"Collection batch {collectionBatchId} was not found.");
+        b = b with { DepositedInto = (await DepositedIntoAsync(collectionBatchId, cancellationToken)).GetValueOrDefault(collectionBatchId) };
         var lines = await (from l in db.Set<ColCollectionBatchLine>().AsNoTracking()
                            where l.CollectionBatchId == collectionBatchId
                            join c in db.Set<CrmClient>().AsNoTracking() on l.CustomerId equals c.ClientId.ToString() into cs

@@ -804,6 +804,8 @@ export const AR: Record<string, string> = {
   "No payment source with balance. Record the customer's payment (bank transfer or collected cheques) first.": 'لا يوجد مصدر سداد له رصيد. سجّل دفعة العميل (تحويل بنكي أو شيكات محصلة) أولًا.',
   'due ticked': 'مستحق محدد', 'dues ticked': 'مستحقات محددة', 'Amount to pay': 'المبلغ المراد سداده', 'paid': 'مسدد', 'part paid': 'مسدد جزئيًا',
   'Source left after': 'المتبقي في المصدر بعد السداد', 'Factoring claim': 'مطالبة تخصيم', 'Consumer finance claim': 'مطالبة تمويل استهلاكي', 'Collected cheques': 'شيكات محصلة',
+  // Collection Batches (12 Dec 2026)
+  'Batch': 'الدفعة', 'customer': 'عميل', 'customers': 'عملاء', 'cheque': 'شيك', 'cheques': 'شيكات',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
