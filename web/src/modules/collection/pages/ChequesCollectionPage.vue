@@ -1,6 +1,7 @@
 <template>
-  <!-- APEX App 136 page 712 "Cheques Collection": the due factoring cheques (FNV_DUE_CHEQUES_V) for a deposit account and a
-       due-date range; each needs a Bank Result before Apply Bank Results runs apply_cheque_status. -->
+  <!-- Cheques Collection (agreed with Ahmed, 12 Dec 2026, chq-proposed): the factoring cheques deposited into one of our accounts and
+       not collected yet. The statement date and reference are entered once for all; each cheque gets Collected, Bounced or Rejected
+       (a reason for the last two). Apply Bank Results posts the collected ones and raises the account's and the customers' balances. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
@@ -9,100 +10,84 @@
             <rect x="2" y="5" width="20" height="14" rx="2" /><line x1="6" y1="9" x2="16" y2="9" /><line x1="6" y1="13" x2="14" y2="13" /><path d="M16 14l2 2 4-4" />
           </svg>
         </span>
-        <div>
-          <h1>{{ tr('Cheques Collection') }}</h1>
-          <p>{{ tr('Reconcile due factoring cheques against bank statements and record collected, bounced, or rejected results.') }}</p>
-        </div>
+        <div><h1>{{ tr('Cheques Collection') }}</h1></div>
       </div>
       <RouterLink class="fx-btn" :to="{ name: 'collection-batches' }">
         <span class="fa fa-list" aria-hidden="true"></span>{{ tr('Collection Batches') }}
       </RouterLink>
     </div>
 
-    <div class="col-stack">
-      <section class="fx-card fx-card-pad fc-filters" :aria-label="tr('Bank Statement Filters')">
-        <label class="fc-field">
-          <span>{{ tr('Deposited Bank Account') }}</span>
-          <select v-model="filter.depositBankAccountId" class="fx-select">
+    <section class="fx-card">
+      <div class="cc-bar">
+        <label class="cc-f cc-acc">
+          <small>{{ tr('Deposited into') }} <b>*</b></small>
+          <select v-model="filter.depositBankAccountId" class="fx-select" @change="load">
             <option value="">{{ tr('- Select -') }}</option>
             <option v-for="a in accounts" :key="a.value" :value="a.value">{{ a.label }}</option>
           </select>
         </label>
-        <label class="fc-field">
-          <span>{{ tr('Due From') }}</span>
-          <input v-model="filter.dueFrom" class="fx-search" type="date">
-        </label>
-        <label class="fc-field">
-          <span>{{ tr('To') }}</span>
-          <input v-model="filter.dueTo" class="fx-search" type="date">
-        </label>
-        <div class="fc-filter-actions">
-          <button type="button" class="fx-btn fx-btn--teal" :disabled="loading" @click="load"><span class="fa fa-refresh" aria-hidden="true"></span>{{ tr('Refresh') }}</button>
-        </div>
-      </section>
+        <label class="cc-f"><small>{{ tr('Due from') }}</small><input v-model="filter.dueFrom" class="fx-search" type="date"></label>
+        <label class="cc-f"><small>{{ tr('To') }}</small><input v-model="filter.dueTo" class="fx-search" type="date"></label>
+        <button type="button" class="fx-btn" :disabled="loading || !filter.depositBankAccountId" @click="load"><span class="fa fa-refresh" aria-hidden="true"></span>{{ tr('Refresh') }}</button>
+        <span class="cc-sep" aria-hidden="true"></span>
+        <label class="cc-f"><small>{{ tr('Statement date (all)') }}</small><input v-model="statementDate" class="fx-search" type="date" :disabled="!canEdit"></label>
+        <label class="cc-f cc-ref"><small>{{ tr('Statement reference (all)') }}</small><input v-model="statementRef" class="fx-search" type="text" maxlength="100" :disabled="!canEdit"></label>
+        <button v-if="canEdit" type="button" class="fx-btn cc-all" :disabled="!rows.length" @click="markAll"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Mark all collected') }}</button>
+      </div>
 
-      <section class="fx-card">
-        <div class="fc-card-head">
-          <h2>{{ tr('Due Cheques') }} ({{ rows.length }})</h2>
-          <button v-if="canEdit" type="button" class="fx-btn fx-btn--primary" :disabled="applying || !rows.length" @click="apply">
-            <span class="fa" :class="applying ? 'fa-spinner fa-spin' : 'fa-check-square-o'" aria-hidden="true"></span>{{ tr('Apply Bank Results') }}
-          </button>
-        </div>
-        <div class="fx-table-wrap">
-          <table class="fx-table col-due">
-            <thead>
+      <div class="fx-table-wrap">
+        <table class="fx-table cc-table">
+          <thead>
+            <tr>
+              <th>{{ tr('Cheque') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Drawer') }}</th><th>{{ tr('Due date') }}</th>
+              <th class="fx-r">{{ tr('Amount') }}</th><th class="cc-res">{{ tr('Bank result') }}</th><th class="cc-why">{{ tr('Reason') }}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="row in rows" :key="row.chequeId">
               <tr>
-                <th>{{ tr('Cheque Reference') }}</th>
-                <th>{{ tr('Cheque Number') }}</th>
-                <th>{{ tr('Due Date') }}</th>
-                <th>{{ tr('Issuer Bank') }}</th>
-                <th>{{ tr('Drawer') }}</th>
-                <th>{{ tr('Customer Id') }}</th>
-                <th>{{ tr('Client Name') }}</th>
-                <th>{{ tr('Bank Name En') }}</th>
-                <th class="fx-r">{{ tr('Cheque Amount') }}</th>
-                <th>{{ tr('Currency') }}</th>
-                <th>{{ tr('Current Status') }}</th>
-                <th>{{ tr('Bank Result') }}</th>
-                <th>{{ tr('Statement Date') }}</th>
-                <th>{{ tr('Statement Reference') }}</th>
-                <th>{{ tr('New Reason Code') }}</th>
-                <th>{{ tr('Notes') }}</th>
-                <th>{{ tr('Rejection Reason Code') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in rows" :key="row.chequeId">
-                <td class="col-nowrap">{{ row.chequeRef }}</td>
-                <td class="col-nowrap">{{ row.chequeNo }}</td>
-                <td class="col-nowrap">{{ formatDate(row.dueDate) }}</td>
-                <td>{{ row.issuerBankName }}</td>
-                <td>{{ row.drawerNameEn }}</td>
-                <td>{{ row.customerId }}</td>
+                <td><b>{{ row.chequeNo }}</b><div class="cc-sub">{{ row.issuerBankName }}</div></td>
                 <td>{{ row.clientName }}</td>
-                <td>{{ row.bankNameEn }}</td>
-                <td class="fx-r col-nowrap">{{ formatAmount(row.chequeAmount) }}</td>
-                <td>{{ row.currencyCode }}</td>
-                <td><span class="fx-chip" :class="statusChip(row.statusCode)">{{ row.statusCode }}</span></td>
+                <td>{{ row.drawerNameEn }}</td>
+                <td class="cc-nw">{{ formatDate(row.dueDate) }}</td>
+                <td class="fx-r cc-nw">{{ formatAmount(row.chequeAmount) }}</td>
                 <td>
-                  <select v-model="row.edit.newStatusCode" class="fx-select col-cell" :class="{ 'col-missing': missing && !row.edit.newStatusCode }" :aria-label="tr('Bank Result') + ' ' + row.chequeNo" :disabled="!canEdit">
-                    <option value="">{{ tr('- Select -') }}</option>
-                    <option v-for="o in BANK_RESULTS" :key="o.value" :value="o.value">{{ tr(o.label) }}</option>
-                  </select>
+                  <span class="cc-seg" :class="{ 'cc-missing': missing && !row.edit.newStatusCode }" role="radiogroup" :aria-label="tr('Bank result') + ' ' + row.chequeNo">
+                    <button v-for="o in BANK_RESULTS" :key="o.value" type="button" role="radio" :aria-checked="row.edit.newStatusCode === o.value"
+                      :class="row.edit.newStatusCode === o.value ? 'on-' + o.value.toLowerCase() : ''" :disabled="!canEdit" @click="pick(row, o.value)">{{ tr(o.label) }}</button>
+                  </span>
                 </td>
-                <td><input v-model="row.edit.statusDate" class="fx-search col-cell" type="date" :aria-label="tr('Statement Date') + ' ' + row.chequeNo" :disabled="!canEdit"></td>
-                <td><input v-model="row.edit.bankStatementReference" class="fx-search col-cell" type="text" maxlength="100" :aria-label="tr('Statement Reference') + ' ' + row.chequeNo" :disabled="!canEdit"></td>
-                <td><input v-model="row.edit.reasonCode" class="fx-search col-cell" type="text" maxlength="50" :aria-label="tr('New Reason Code') + ' ' + row.chequeNo" :disabled="!canEdit"></td>
-                <td><textarea v-model="row.edit.notes" class="fx-search col-cell col-notes" rows="1" maxlength="2000" :aria-label="tr('Notes') + ' ' + row.chequeNo" :disabled="!canEdit" /></td>
-                <td>{{ row.rejectionReasonCode ?? '' }}</td>
+                <td>
+                  <input v-if="row.edit.newStatusCode === 'BOUNCED' || row.edit.newStatusCode === 'REJECTED'" v-model="row.edit.reasonCode" class="fx-search cc-reason"
+                    type="text" maxlength="50" :aria-label="tr('Reason') + ' ' + row.chequeNo" :disabled="!canEdit">
+                  <span v-else class="cc-sub">—</span>
+                </td>
+                <td class="fx-r">
+                  <button type="button" class="cc-note" :class="{ 'cc-note-on': !!row.edit.notes }" :title="tr('Notes')" :aria-label="tr('Notes') + ' ' + row.chequeNo"
+                    @click="row.open = !row.open"><span class="fa fa-pencil" aria-hidden="true"></span></button>
+                </td>
               </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
-        <div v-else-if="!rows.length" class="fx-empty"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('No data found') }}</div>
-      </section>
-    </div>
+              <tr v-if="row.open" class="cc-noterow">
+                <td colspan="8"><textarea v-model="row.edit.notes" class="fx-search" rows="2" maxlength="2000" :placeholder="tr('Notes')" :disabled="!canEdit"></textarea></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
+      <div v-else-if="!filter.depositBankAccountId" class="fx-empty"><span class="fa fa-university" aria-hidden="true"></span>{{ tr('Choose the account the cheques were deposited into.') }}</div>
+      <div v-else-if="!rows.length" class="fx-empty"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('No data found') }}</div>
+
+      <div v-if="rows.length" class="cc-foot">
+        <span><i class="cc-dot cc-ok"></i>{{ tr('Collected') }} <b>{{ count('COLLECTED') }} · {{ formatAmount(sum('COLLECTED')) }}</b></span>
+        <span><i class="cc-dot cc-bo"></i>{{ tr('Bounced') }} <b>{{ count('BOUNCED') }}<template v-if="count('BOUNCED')"> · {{ formatAmount(sum('BOUNCED')) }}</template></b></span>
+        <span><i class="cc-dot cc-rj"></i>{{ tr('Rejected') }} <b>{{ count('REJECTED') }}<template v-if="count('REJECTED')"> · {{ formatAmount(sum('REJECTED')) }}</template></b></span>
+        <span v-if="count('')" class="cc-left">{{ count('') }} {{ tr('without a result') }}</span>
+        <button v-if="canEdit" type="button" class="fx-btn fx-btn--primary cc-go" :disabled="applying" @click="apply">
+          <span class="fa" :class="applying ? 'fa-spinner fa-spin' : 'fa-check-square-o'" aria-hidden="true"></span>{{ tr('Apply bank results') }}
+        </button>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -118,7 +103,7 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, todayInCairo } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { collectionApi, type ChequeResult, type DueCheque, type Option } from '../api/collection.api'
-import { messageOf, statusChip } from './collection'
+import { messageOf } from './collection'
 
 // the page's static Bank Result list
 const BANK_RESULTS = [
@@ -127,17 +112,21 @@ const BANK_RESULTS = [
   { value: 'REJECTED', label: 'Rejected' }
 ]
 
-type Edit = { newStatusCode: string; statusDate: string; bankStatementReference: string; reasonCode: string; notes: string }
+type Edit = { newStatusCode: string; reasonCode: string; notes: string }
+type Row = DueCheque & { edit: Edit; open: boolean }
 
 const canEdit = hasPermission('COLLECTION.EDIT')
 const accounts = ref<Option[]>([])
-// each due cheque with the five Bank Result cells the user fills (empty in FNV_DUE_CHEQUES_V)
-const rows = ref<(DueCheque & { edit: Edit })[]>([])
+// each due cheque with what the user fills: its result, a reason when bounced or rejected, notes
+const rows = ref<Row[]>([])
+// entered once for all the cheques of the statement
+const statementDate = ref('')
+const statementRef = ref('')
 const loading = ref(false)
 const applying = ref(false)
 const missing = ref(false)
 
-// Due From defaults to a week ago, To to today (P712_DUE_FROM = trunc(sysdate)-7, P712_DUE_TO = trunc(sysdate))
+// Due from defaults to a week ago, To to today
 const today = todayInCairo()
 const weekAgo = (() => {
   const d = new Date(`${today}T00:00:00Z`)
@@ -147,11 +136,15 @@ const weekAgo = (() => {
 const filter = reactive({ depositBankAccountId: '', dueFrom: weekAgo, dueTo: today })
 
 async function load() {
-  loading.value = true
   missing.value = false
+  if (!filter.depositBankAccountId) {
+    rows.value = []
+    return
+  }
+  loading.value = true
   try {
     rows.value = (await collectionApi.dueCheques(filter))
-      .map((c) => ({ ...c, edit: { newStatusCode: '', statusDate: '', bankStatementReference: '', reasonCode: '', notes: '' } }))
+      .map((c) => ({ ...c, edit: { newStatusCode: '', reasonCode: '', notes: '' }, open: false }))
   } catch (err) {
     showError(messageOf(err))
   } finally {
@@ -160,6 +153,19 @@ async function load() {
 }
 
 const blank = (v: string) => (v.trim() === '' ? null : v.trim())
+
+function pick(row: Row, value: string) {
+  row.edit.newStatusCode = row.edit.newStatusCode === value ? '' : value
+  if (value === 'COLLECTED') row.edit.reasonCode = ''
+}
+function markAll() {
+  for (const r of rows.value) {
+    r.edit.newStatusCode = 'COLLECTED'
+    r.edit.reasonCode = ''
+  }
+}
+const count = (code: string) => rows.value.filter((r) => r.edit.newStatusCode === code).length
+const sum = (code: string) => rows.value.filter((r) => r.edit.newStatusCode === code).reduce((t, r) => t + r.chequeAmount, 0)
 
 // applyBankResults(): every cheque on the grid needs a result; customer and amount must be present
 async function apply() {
@@ -180,9 +186,9 @@ async function apply() {
       customerId: row.customerId.trim(),
       chequeAmount: row.chequeAmount,
       newStatusCode: e.newStatusCode,
-      statusDate: e.statusDate || null,
-      bankStatementReference: blank(e.bankStatementReference),
-      reasonCode: blank(e.reasonCode),
+      statusDate: statementDate.value || null,
+      bankStatementReference: blank(statementRef.value),
+      reasonCode: e.newStatusCode === 'COLLECTED' ? null : blank(e.reasonCode),
       notes: blank(e.notes)
     })
   }
@@ -202,6 +208,8 @@ async function apply() {
 onMounted(async () => {
   try {
     accounts.value = await collectionApi.depositAccounts()
+    // one account only: it is the one
+    if (accounts.value.length === 1) filter.depositBankAccountId = accounts.value[0]!.value
   } catch (err) {
     showError(messageOf(err))
   }
@@ -210,9 +218,37 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.col-due td { vertical-align: middle; }
-.col-nowrap { white-space: nowrap; }
-.col-cell { min-width: 140px; height: 32px; }
-.col-notes { min-width: 180px; height: auto; min-height: 32px; padding-block: 6px; resize: vertical; }
-.col-missing { border-color: var(--fin-bad); }
+.cc-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 12px 16px; border-bottom: 1px solid var(--fin-line, #e3e8ec); }
+.cc-f { display: flex; flex-direction: column; gap: 3px; }
+.cc-f small { font-size: 12px; font-weight: 600; color: #2b3d4f; }
+.cc-f small b { color: #b4231a; }
+.cc-f .fx-search, .cc-f .fx-select { height: 36px; flex: none; }
+.cc-acc { width: 240px; }
+.cc-ref { width: 170px; }
+.cc-f input[type='date'] { width: 150px; }
+.cc-sep { width: 1px; align-self: stretch; background: var(--fin-line, #e3e8ec); }
+.cc-all { margin-inline-start: auto; }
+.cc-table td { vertical-align: middle; }
+.cc-nw { white-space: nowrap; }
+.cc-sub { color: #2b3d4f; font-size: 12.5px; }
+.cc-res { width: 270px; }
+.cc-why { width: 220px; }
+.cc-seg { display: inline-flex; border: 1px solid var(--fin-line, #e3e8ec); border-radius: 8px; overflow: hidden; }
+.cc-seg.cc-missing { border-color: #b4231a; }
+.cc-seg button { border: 0; border-inline-end: 1px solid var(--fin-line, #e3e8ec); background: #fff; color: #2b3d4f; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 10px; cursor: pointer; }
+.cc-seg button:last-child { border-inline-end: 0; }
+.cc-seg button.on-collected { background: #146b43; color: #fff; }
+.cc-seg button.on-bounced { background: #b4570e; color: #fff; }
+.cc-seg button.on-rejected { background: #b4231a; color: #fff; }
+.cc-reason { height: 32px; width: 100%; border-color: #e6b3ae; }
+.cc-note { border: 0; background: none; color: #0f6e6e; font-size: 16px; cursor: pointer; padding: 4px 6px; }
+.cc-note-on { color: #e8772e; }
+.cc-noterow td { background: #fafbfc; }
+.cc-noterow textarea { width: 100%; resize: vertical; }
+.cc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; }
+.cc-foot b { font-size: 15px; color: #10223a; }
+.cc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; }
+.cc-ok { background: #146b43; } .cc-bo { background: #b4570e; } .cc-rj { background: #b4231a; }
+.cc-left { color: #b4231a; font-weight: 700; }
+.cc-go { margin-inline-start: auto; }
 </style>
