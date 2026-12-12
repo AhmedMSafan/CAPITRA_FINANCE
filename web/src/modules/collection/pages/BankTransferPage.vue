@@ -221,6 +221,9 @@ onMounted(async () => {
     const [c, o] = await Promise.all([collectionApi.customers(), collectionApi.bankTransferOptions()])
     customers.value = c
     options.value = o
+    // the dates start on the business date, not the computer's (12 Dec 2026)
+    if (form.transactionDate === today) form.transactionDate = o.businessDate
+    if (form.valueDate === today) form.valueDate = o.businessDate
   } catch (err) {
     showError(messageOf(err))
   }

@@ -105,6 +105,7 @@ import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, todayInCairo } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
+import { eodApi } from '@/modules/eod/api/eod.api'
 import { collectionApi, type ChequeResult, type DueCheque, type Option } from '../api/collection.api'
 import { messageOf } from './collection'
 
@@ -216,7 +217,9 @@ async function apply() {
 
 onMounted(async () => {
   try {
-    const [a, r] = await Promise.all([collectionApi.depositAccounts(), collectionApi.rejectionReasons()])
+    const [a, r, d] = await Promise.all([collectionApi.depositAccounts(), collectionApi.rejectionReasons(), eodApi.businessDate()])
+    // due up to the business date, not the computer's (12 Dec 2026)
+    if (filter.dueTo === today) filter.dueTo = d.businessDate
     accounts.value = a
     reasons.value = r
     // one account only: it is the one

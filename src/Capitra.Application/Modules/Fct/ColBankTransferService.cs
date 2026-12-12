@@ -22,7 +22,8 @@ public sealed record ColDepositAccountDto(long AccountId, long BankId, string Ba
     string AccountNo = "", string? AccountName = null, string? GlCode = null, string? Purpose = null);
 
 /// <summary>What the New Bank Transfer page needs: the Collection Settings in force and the accounts.</summary>
-public sealed record ColBankTransferOptionsDto(bool IsApprovalRequired, bool IsProofRequired, IReadOnlyList<ColDepositAccountDto> Accounts);
+public sealed record ColBankTransferOptionsDto(bool IsApprovalRequired, bool IsProofRequired, IReadOnlyList<ColDepositAccountDto> Accounts,
+    DateOnly BusinessDate);
 
 /// <summary>A proof of payment file.</summary>
 public sealed record ColUploadFile(string FileName, string MimeType, byte[] Content);
@@ -54,7 +55,7 @@ public sealed record ColBankTransferDecisionDto(string Action, string? Comment);
 /// </summary>
 public sealed class ColBankTransferService(
     ICapitraDbContext db, ICurrentUser currentUser, IModuleSettings settings, ProductActionPosting posting,
-    FctCollectionRepaymentService repayments, ColBankTransferPosting poster, IClock clock)
+    FctCollectionRepaymentService repayments, ColBankTransferPosting poster, IClock clock, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     public const string PendingApproval = "PENDING_APPROVAL";
     public const string ReversalPending = "REVERSAL_PENDING";
@@ -79,7 +80,8 @@ public sealed class ColBankTransferService(
             await settings.BoolAsync(ModuleSettingCatalog.Codes.ColProofOfPayment, ct),
             [.. accounts.Select(a => new ColDepositAccountDto(a.AccountId, a.BankId, a.BankNameEn,
                 (a.ErpAccountCode is { } c && names.TryGetValue(c, out var n) ? n + " · " : "") + "No. " + a.AccountNo, a.CurrencyCode, a.CurrentBalance,
-                a.AccountNo, a.ErpAccountCode is { } c2 ? names.GetValueOrDefault(c2) : null, a.ErpAccountCode, a.PurposeEn))]);
+                a.AccountNo, a.ErpAccountCode is { } c2 ? names.GetValueOrDefault(c2) : null, a.ErpAccountCode, a.PurposeEn))],
+            await businessDay.TodayAsync(ct));
     }
 
     /// <summary>Save: the transfer, its source and its proof; posted at once when no second user is asked for.</summary>
