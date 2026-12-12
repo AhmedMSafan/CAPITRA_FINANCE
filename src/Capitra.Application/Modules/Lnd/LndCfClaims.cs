@@ -32,7 +32,7 @@ public sealed record LndCfClaimDetailDto(long LoanId, string LoanNumber, long Cl
 /// Customer Payments from the customer's payment sources; Unpaid (OPEN), Partially Paid, Paid, or Cancelled when the finance is rejected
 /// before anything is paid. Schedule and contract waits until it is paid.
 /// </summary>
-public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner planner, ProductActionPosting posting, IClock clock, ICurrentUser currentUser)
+public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner planner, ProductActionPosting posting, IClock clock, ICurrentUser currentUser, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -45,7 +45,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         if (loan.ClaimStatusCode is not null) throw new BusinessRuleException("The claim is already created.");
         var saved = await db.Set<LndLoanCharge>().AsNoTracking().Where(x => x.LoanId == loan.LoanId).ToListAsync(ct);
         var (charges, down) = LndCfFinanceRules.ClaimAmounts(saved, loan.DownPaymentCollectorCode, loan.DownPaymentAmount);
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(ct);
         loan.ClaimChargesAmount = charges;
         loan.ClaimDownPaymentAmount = down;
         loan.ClaimPaidAmount = 0;
@@ -190,7 +190,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         // the charges first, then the down payment
         var chargesPart = Math.Min(pay, Math.Max(0m, charges - paidBefore));
         var downPart = pay - chargesPart;
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(ct);
         var reference = source.SourceReference ?? txn.BankStatementReference ?? txn.ExternalReference;
         var doc = new ProductActionDocument("LND_CF_CLAIM", loan.LoanId.ToString(CultureInfo.InvariantCulture), loan.LoanNumber, today, loan.CurrencyCode,
             $"Finance {loan.LoanNumber}: claim payment {pay:#,0.00} from {txn.RepaymentNumber}");
@@ -261,7 +261,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         if (loan.ClaimStatusCode is not (LndCfFinanceRules.Claim.Open or LndCfFinanceRules.Claim.PartiallyPaid or LndCfFinanceRules.Claim.Paid)) return null;
         if ((loan.ClaimPaidAmount ?? (loan.ClaimStatusCode == LndCfFinanceRules.Claim.Paid ? (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0) : 0)) is > 0 and var paid)
             return $"The customer paid {paid:#,0.00} of the claim; refund it.";
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(ct);
         if (loan.ClaimGlTranSetId is not null && (loan.ClaimChargesAmount ?? 0) > 0)
         {
             var (_, businessLine, module, plan, ruleCode) = await planner.PlanAsync(loan, ct);

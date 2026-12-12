@@ -116,7 +116,7 @@ public abstract class GlJournalPageProcess : IApexProcess
 }
 
 /// <summary>J50_LOAD: everything page 50 needs to enter a journal, and the journal itself when x01 holds its id.</summary>
-public sealed class P50Load(ICapitraDbContext db, GlPostingApi api, IClock clock) : GlJournalPageProcess
+public sealed class P50Load(ICapitraDbContext db, GlPostingApi api, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay) : GlJournalPageProcess
 {
     public override int Page => 50;
 
@@ -135,7 +135,7 @@ public sealed class P50Load(ICapitraDbContext db, GlPostingApi api, IClock clock
                 return new { ok = false, message = $"Journal {id} does not exist." };
         }
 
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(ct);
         var me = api.CurrentUserName;
         var res = new Dictionary<string, object?>
         {

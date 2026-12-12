@@ -64,6 +64,8 @@ public sealed partial class GlPostingApi
             var since = clock.UtcNow.AddHours(-1);
             if (await db.Set<EodDayJob>().AsNoTracking().AnyAsync(j => j.StatusCode == EodService.Statuses.Running && j.StartedAt > since, ct))
                 throw new BusinessRuleException("The night batch is running. Try again when it has finished.");
+            // and none on a weekend or holiday while End of Day settings stop postings then (Ahmed, 12 Dec 2026)
+            await businessDay.EnsurePostingAllowedAsync(ct);
         }
         var tx = db.CurrentTransaction ?? throw new InvalidOperationException("The journal API needs an open transaction.");
         await db.SaveChangesAsync(ct);

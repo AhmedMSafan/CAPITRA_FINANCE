@@ -115,16 +115,7 @@ public sealed class EodService(ICapitraDbContext db, IClock clock, ICurrentUser 
     }
 
     /// <summary>The business date: the open day, else the business day after the last one closed, else today.</summary>
-    private async Task<DateOnly> BusinessDateAsync(BusinessCalendar calendar, CancellationToken ct)
-    {
-        var open = await db.Set<EodDay>().AsNoTracking().Where(d => d.StatusCode == Statuses.Open).OrderBy(d => d.BusinessDate)
-            .Select(d => (DateOnly?)d.BusinessDate).FirstOrDefaultAsync(ct);
-        if (open is { } o) return o;
-        var lastDone = await db.Set<EodDay>().AsNoTracking().MaxAsync(d => (DateOnly?)d.BusinessDate, ct);
-        // with no day closed yet (a new system, or after reset-all-portfolios.sql) the business date is the computer's date, even on a
-        // weekend or holiday (Ahmed, 11 Dec 2026); from the first close on it moves from business day to business day
-        return lastDone is { } l ? calendar.Next(l) : GlTime.Today(clock);
-    }
+    private Task<DateOnly> BusinessDateAsync(BusinessCalendar calendar, CancellationToken ct) => new BusinessDay(db, clock, settings).TodayAsync(calendar, ct);
 
     /// <summary>Every job, in the order it runs, with its settings.</summary>
     public async Task<IReadOnlyList<EodJobDto>> JobsAsync(CancellationToken ct)

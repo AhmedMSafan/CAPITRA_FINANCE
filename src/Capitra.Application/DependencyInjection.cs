@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Adm.Currencies.AdmCurrencyService>();
         services.AddScoped<Modules.Adm.Rates.AdmRateIndexService>();
         services.AddScoped<Modules.Adm.Calendar.AdmCalendarService>();
+        services.AddScoped<Modules.Adm.Calendar.BusinessDay>();
         services.AddScoped<Modules.Adm.Settings.IModuleSettings, Modules.Adm.Settings.ModuleSettings>();
         services.AddScoped<Modules.Adm.Settings.AdmModuleSettingService>();
         services.AddScoped<Modules.Lnd.LndParameterService>();

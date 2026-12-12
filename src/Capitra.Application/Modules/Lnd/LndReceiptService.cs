@@ -50,7 +50,7 @@ public sealed record LndReceiptsPageDto(
 /// </para>
 /// </summary>
 public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock, AdmProductEventRuleService rules,
-    ProductActionPosting posting, LndLoanService loans)
+    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     public const string RuleCode = "LND_RECEIPT";
 
@@ -66,7 +66,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
     {
         var loan = await db.Set<LndLoan>().AsNoTracking().SingleOrDefaultAsync(x => x.LoanId == loanId, cancellationToken)
             ?? throw new NotFoundException($"Loan {loanId} was not found.");
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(cancellationToken);
         var owed = await OwedAsync(loanId, false, cancellationToken);
         var accounts = await (from a in db.Set<TrsBankAccount>().AsNoTracking()
                               join b in db.Set<TrsBank>().AsNoTracking() on a.BankId equals b.BankId
@@ -112,7 +112,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
     {
         var loan = await db.Set<LndLoan>().AsNoTracking().SingleOrDefaultAsync(x => x.LoanId == loanId, cancellationToken)
             ?? throw new NotFoundException($"Loan {loanId} was not found.");
-        var day = valueDate ?? GlTime.Today(clock);
+        var day = valueDate ?? await businessDay.TodayAsync(cancellationToken);
         if (loan.StatusCode == St.WrittenOff)
         {
             var (wo, before) = await RecoveryAsync(loanId, cancellationToken);
@@ -132,7 +132,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
             ?? throw new NotFoundException($"Loan {loanId} was not found.");
         var recovery = loan.StatusCode == St.WrittenOff;
         if (loan.StatusCode != St.Active && !recovery) throw new BusinessRuleException("Payments are received only on an active or written-off loan.");
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var valueDate = dto.ValueDate ?? today;
         if (valueDate > today) throw BusinessValidationException.For("valueDate", "The value date cannot be after today.");
         if (valueDate < loan.DisbursementDate) throw BusinessValidationException.For("valueDate", "The value date cannot be before the loan was paid out.");

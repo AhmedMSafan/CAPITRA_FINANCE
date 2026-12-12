@@ -50,7 +50,7 @@ public sealed record FctClaimPaidDto(FctClaimDto Claim, string Message);
 /// </summary>
 public sealed class FctCustomerClaimService(
     ICapitraDbContext db, ICurrentUser currentUser, IClock clock, CrmInvoiceEntryService entry, CrmDisbursementProcessService process,
-    ProductActionPosting posting, AdmProductEventRuleService rules)
+    ProductActionPosting posting, AdmProductEventRuleService rules, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     public const string TargetClaimLine = "CLAIM_LINE";
 
@@ -97,7 +97,7 @@ public sealed class FctCustomerClaimService(
             .ToListAsync(cancellationToken)).Where(Owed).ToList();
         if (charges.Count == 0) throw new BusinessRuleException("This request has no charges to claim. It can be completed as it is.");
 
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(cancellationToken);
         var claim = new FctCustomerClaim
         {
             ClaimNumber = "PENDING-" + Guid.NewGuid().ToString("N").ToUpperInvariant(),
@@ -247,7 +247,7 @@ public sealed class FctCustomerClaimService(
         pay = Math.Round(pay, 2, MidpointRounding.AwayFromZero);
         if (pay <= 0) throw new BusinessRuleException($"Claim {claim.ClaimNumber} has nothing left to pay.");
 
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var payment = new FctCustomerClaimPayment
         {
             ClaimId = claim.ClaimId,

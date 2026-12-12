@@ -57,6 +57,7 @@ public static class ModuleSettingCatalog
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
 
         public const string EodHolidayInterest = "EOD.HOLIDAY_INTEREST";
+        public const string EodHolidayPosting = "EOD.HOLIDAY_POSTING";
 
         public const string ColBankTransferApproval = "COL.BANK_TRANSFER_APPROVAL";
         public const string ColProofOfPayment = "COL.PROOF_OF_PAYMENT";
@@ -86,6 +87,10 @@ public static class ModuleSettingCatalog
             ModuleSettingType.Choice, "BEFORE",
             Choices: [new("BEFORE", "On the last business day before (Thursday accrues Thu, Fri and Sat)"),
                 new("AFTER", "On the first business day after (Sunday accrues Fri, Sat and Sun)")]),
+        new("EOD", Codes.EodHolidayPosting, "Weekends and holidays", "Postings on weekends and holidays",
+            "Stopped: on a weekend or holiday nobody can save, approve or post anything that posts to the GL. Allowed: postings go through, dated with the business date (the next business day), as T24.",
+            ModuleSettingType.Choice, "BLOCKED",
+            Choices: [new("BLOCKED", "Stopped"), new("ALLOWED", "Allowed, dated the next business day")]),
         new("GL", Codes.GlAutoOpenPeriod, "Accounting periods", "The current month opens by itself",
             "Yes: a month not opened yet opens by itself with the first payment, receipt or journal dated in it while it is the current month. Closing stays manual. No: someone must open each month on the Accounting periods page.",
             ModuleSettingType.YesNo, "true"),
