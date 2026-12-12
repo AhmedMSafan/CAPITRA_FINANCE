@@ -31,6 +31,8 @@ public sealed class ColRepaymentTransactionConfiguration : IEntityTypeConfigurat
         builder.Property(x => x.Notes).HasMaxLength(2000);
         builder.Property(x => x.GlTranSetId).HasMaxLength(40);
         builder.Property(x => x.ApprovedBy).HasMaxLength(100);
+        builder.Property(x => x.ReversalRequestedBy).HasMaxLength(100);
+        builder.Property(x => x.ReversalGlTranSetId).HasMaxLength(40);
 
         builder.HasOne<TrsBankAccount>().WithMany().HasForeignKey(x => x.DepositAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();

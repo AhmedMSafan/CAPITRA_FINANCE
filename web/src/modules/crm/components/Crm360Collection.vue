@@ -78,8 +78,8 @@ import type { CrmCustomerCollection } from '../api/crm.api'
 defineProps<{ data: CrmCustomerCollection; view: 'sources' | 'payments' | 'account' }>()
 
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not allocated', PARTIALLY_ALLOCATED: 'Partly allocated',
-  ALLOCATED: 'Allocated', CANCELLED: 'Rejected', REVERSED: 'Reversed' }
-const chip = (code: string) => ({ ALLOCATED: 'fx-chip--ok', PARTIALLY_ALLOCATED: 'fx-chip--teal', UNALLOCATED: 'fx-chip--teal', PENDING_APPROVAL: 'fx-chip--warn',
+  ALLOCATED: 'Allocated', CANCELLED: 'Rejected', REVERSAL_PENDING: 'Reversal pending', REVERSED: 'Reversed' }
+const chip = (code: string) => ({ ALLOCATED: 'fx-chip--ok', PARTIALLY_ALLOCATED: 'fx-chip--teal', UNALLOCATED: 'fx-chip--teal', PENDING_APPROVAL: 'fx-chip--warn', REVERSAL_PENDING: 'fx-chip--warn',
   CANCELLED: 'fx-chip--bad', REVERSED: 'fx-chip--bad' } as Record<string, string>)[code] ?? 'fx-chip--plain'
 </script>
 

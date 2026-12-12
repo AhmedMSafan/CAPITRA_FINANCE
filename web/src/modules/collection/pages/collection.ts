@@ -17,6 +17,9 @@ export function statusChip(status: string | null | undefined): string {
     case 'DRAFT':
     case 'RECEIVED':
       return 'fx-chip--brand'
+    case 'PENDING_APPROVAL':
+    case 'REVERSAL_PENDING':
+      return 'fx-chip--warn'
     case 'BOUNCED':
     case 'REJECTED':
     case 'REVERSED':

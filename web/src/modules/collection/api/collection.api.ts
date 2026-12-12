@@ -88,6 +88,9 @@ export type BankTransferView = {
   glLines: BankTransferGlLine[]; glProblem: string | null
   bankName: string | null; accountNo: string | null; accountName: string | null; usedAmount: number
   payments: { paymentDate: string; paidFor: string; amount: number; glTranSetId: string | null }[]
+  isApprovalRequired: boolean; reversalRequestedBy: string | null; reversalRequestedAt: string | null; reversalReason: string | null
+  reversedBy: string | null; reversedAt: string | null; reversalGlTranSetId: string | null; reversalGlLines: BankTransferGlLine[]
+  accountBalance: number | null; customerBalance: number | null
 }
 
 export type RepaymentSaved = { repaymentTxnId: number; repaymentNumber: string; message: string }
@@ -182,6 +185,7 @@ export const collectionApi = {
   bankTransferProof: (id: number) => http.blob(`${base}/bank-transfers/${id}/proof`),
   decideBankTransfer: (id: number, action: 'ACCEPT' | 'REJECT', comment: string | null) =>
     http.post<BankTransferView>(`${base}/bank-transfers/${id}/decision`, { action, comment }),
+  reverseBankTransfer: (id: number, reason: string) => http.post<BankTransferView>(`${base}/bank-transfers/${id}/reverse`, { reason }),
   depositAccounts: () => http.get<Option[]>(`${base}/deposit-accounts`),
   dueCheques: (filter: { depositBankAccountId: string; dueFrom: string; dueTo: string }) => {
     const q = new URLSearchParams()
