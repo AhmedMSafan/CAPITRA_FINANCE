@@ -98,6 +98,33 @@
         <dl class="trs-facts">
           <div v-for="f in sel.facts" :key="f.k"><dt>{{ tr(f.k) }}</dt><dd>{{ f.v }}</dd></div>
         </dl>
+        <!-- the facility's tranches and their sublimits, always listed here (Ahmed, 10 Dec 2026) -->
+        <div v-if="sel.facility && !sel.tranche" class="fx-table-wrap trs-tlist">
+          <table class="fx-table">
+            <thead><tr><th>{{ tr('Tranche') }} › {{ tr('Sublimit') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Released') }}</th><th>{{ tr('Matures') }}</th>
+              <th class="fx-r">{{ tr('Limit') }}</th><th class="fx-r">{{ tr('Used') }}</th><th class="fx-r">{{ tr('Available') }}</th><th v-if="canEdit"></th></tr></thead>
+            <tbody>
+              <template v-for="t in sel.facility.tranches" :key="t.trancheId">
+                <tr class="trs-trow">
+                  <td><b>{{ t.trancheName }}</b></td><td>{{ tr(label(t.statusCode)) }}</td>
+                  <td class="trs-nw">{{ t.releasedDate ? formatDate(t.releasedDate) : '—' }}</td><td class="trs-nw">{{ t.maturityDate ? formatDate(t.maturityDate) : '—' }}</td>
+                  <td class="fx-r trs-nw">{{ formatAmount(t.trancheAmount) }}</td><td class="fx-r trs-nw">{{ formatAmount(t.outstanding) }}</td>
+                  <td class="fx-r trs-nw"><b>{{ t.statusCode === 'DRAFT' ? tr('Not released') : formatAmount(t.available) }}</b></td>
+                  <td v-if="canEdit" class="fx-r trs-nw">
+                    <button type="button" class="fx-btn fx-btn--sm" @click="openTranche(sel.facility!, t)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
+                    <button type="button" class="fx-btn fx-btn--sm" @click="openSublimit(t, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Sublimit') }}</button></td>
+                </tr>
+                <tr v-for="sl in t.sublimits" :key="sl.sublimitId">
+                  <td class="trs-subname">› {{ sl.sublimitName }}<small>{{ lineNames(sl) }}</small></td><td>{{ tr(label(sl.statusCode)) }}</td><td></td><td></td>
+                  <td class="fx-r trs-nw">{{ formatAmount(sl.limitAmount) }}</td><td class="fx-r trs-nw">{{ formatAmount(sl.outstanding) }}</td>
+                  <td class="fx-r trs-nw">{{ formatAmount(sl.available) }}</td>
+                  <td v-if="canEdit" class="fx-r"><button type="button" class="fx-btn fx-btn--sm" @click="openSublimit(t, sl)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button></td>
+                </tr>
+              </template>
+              <tr v-if="!sel.facility.tranches.length"><td :colspan="canEdit ? 8 : 7" class="trs-muted">{{ tr('No tranche yet: add one with + Tranche.') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
         <div v-if="canEdit" class="trs-side-btns">
           <button v-if="!sel.tranche" type="button" class="fx-btn" @click="openFacility(sel.facility)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit facility') }}</button>
           <button v-if="sel.tranche && sel.tranche.statusCode === 'DRAFT'" type="button" class="fx-btn" @click="openTranche(sel.facility!, sel.tranche)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit tranche') }}</button>
@@ -468,6 +495,10 @@ const drawerTabs = computed(() => [
 .trs-facts dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
 .trs-moves { margin-top: 14px; }
 .trs-mtable td { vertical-align: top; }
+.trs-tlist { margin-block: 12px; }
+.trs-trow td { background: #f6f9fa; }
+.trs-subname { padding-inline-start: 22px !important; }
+.trs-subname small { display: block; color: #34495a; font-size: 12px; }
 .trs-mnote { display: block; color: #34495a; font-size: 12.5px; }
 .trs-nw { white-space: nowrap; }
 .trs-mhelp { margin: 10px 0 0; color: #34495a; font-size: 13px; }
