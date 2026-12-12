@@ -111,7 +111,7 @@ public sealed record TrsDisburseFormDto(IReadOnlyList<TrsDisburseLineFormDto> Li
 /// against the lines it covers: BLOCK refuses, OVERRIDE needs a second user's approval, WARN only warns. Our own concentration
 /// (agreement limit and debtor or supplier share) was checked before this step.
 /// </summary>
-public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, IModuleSettings moduleSettings)
+public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, IModuleSettings moduleSettings, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     private Task<bool> OverrideNeedsSecondUserAsync(CancellationToken cancellationToken) =>
         moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsOverrideSecondUser, cancellationToken);
@@ -175,7 +175,7 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
         if (missing.Count > 0)
             return new TrsGlPreviewDto("NONE", null, "A paying bank account has no GL account code (see Payment). Set it in Treasury (setup-bank-gl-accounts.sql).", postsWhen, []);
 
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(cancellationToken);
         string? tranSet;
         List<ProductEventPostingLine> posting1;
         try
@@ -359,7 +359,7 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
             string Gl(long id) => gl.TryGetValue(id, out var a) && !string.IsNullOrWhiteSpace(a.ErpAccountCode) ? a.ErpAccountCode.Trim()
                 : throw new BusinessRuleException($"Bank account {(gl.TryGetValue(id, out var b) ? b.AccountRef : id.ToString(CultureInfo.InvariantCulture))} has no GL account code. Set it in Treasury (setup-bank-gl-accounts.sql).");
             var bank = fundings.Where(x => x.SourceTypeCode == "BANK" && x.PaidFromAccountId is not null).ToList();
-            var today = GlTime.Today(clock);
+            var today = await businessDay.PostingDateAsync(cancellationToken);
             var doc = new ProductActionDocument("DISBURSEMENT", disbursementId.ToString(CultureInfo.InvariantCulture), d.DisbursementNumber, today,
                 all[0].CurrencyCode, $"Reverse factoring {d.DisbursementNumber}: drawdown and transfers to {all.Select(x => x.SupplierName).Distinct().Count()} suppliers");
             string ts;
@@ -993,7 +993,7 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
             paid.Add((f, a));
         }
 
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var doc = new ProductActionDocument("DISBURSEMENT", h.DisbursementId.ToString(CultureInfo.InvariantCulture), h.DisbursementNumber, today,
             h.CurrencyCode, $"Treasury disbursement {h.DisbursementNumber} to {h.ClientName}");
         string ts;
@@ -1028,7 +1028,7 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
     private async Task DisbursedAsync(TrsDisburseHeaderDto h, List<(TrsDisbursementFunding Funding, TrsPayingAccount Account)> paid, string paymentStatus,
         DateTime now, CancellationToken cancellationToken)
     {
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         // the account that pays most is the remitting account
         var d = await db.Set<FctDisbursement>().SingleAsync(x => x.DisbursementId == h.DisbursementId, cancellationToken);
         var main = paid.OrderByDescending(x => x.Funding.FundedAmount).Select(x => x.Account).FirstOrDefault();
@@ -1091,7 +1091,7 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
         {
             var split = Split([.. paid.Select(p => p.Funding.FundedAmount)], [.. sellers.Select(p => p.Weight)]);
             await ReverseLinesAsync([.. paid.Where(x => x.Funding.SourceTypeCode == "BANK").Select(x => (x.Account.ErpAccountCode!.Trim(), x.Funding.FundedAmount))],
-                [.. split.Select(x => (sellers[x.Supplier].Name, paid[x.Line].Account.ErpAccountCode!.Trim(), x.Amount))], GlTime.Today(clock), cancellationToken);
+                [.. split.Select(x => (sellers[x.Supplier].Name, paid[x.Line].Account.ErpAccountCode!.Trim(), x.Amount))], await businessDay.PostingDateAsync(cancellationToken), cancellationToken);
         }
         catch (ApexProcessException ex)
         {

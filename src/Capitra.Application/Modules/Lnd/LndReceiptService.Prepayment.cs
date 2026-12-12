@@ -41,7 +41,7 @@ public sealed partial class LndReceiptService
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var loan = await db.Set<LndLoan>().SingleOrDefaultAsync(x => x.LoanId == loanId, cancellationToken)
             ?? throw new NotFoundException($"Loan {loanId} was not found.");
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var schedule = await db.Set<LndInstallment>().Where(x => x.LoanId == loanId).OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken);
         var kind = (dto.Kind ?? "").Trim().ToUpperInvariant();
         var q = LndPrepayment.Make(loan, schedule, kind, dto.PrincipalAmount, today);

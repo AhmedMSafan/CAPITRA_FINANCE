@@ -260,7 +260,7 @@ public sealed class ColBankTransferService(
 /// <summary>
 /// A bank transfer's posting and the second user's decision.
 /// </summary>
-public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, ProductActionPosting posting)
+public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, ProductActionPosting posting, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     /// <summary>Approve posts, Reject cancels. Never by the user who saved it. The caller's transaction holds it.</summary>
     public async Task DecideAsync(ColRepaymentTransaction t, string action, string user, string? reason, CancellationToken ct)
@@ -310,7 +310,7 @@ public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, P
         var account = await db.Set<TrsBankAccount>().AsNoTracking().SingleAsync(x => x.AccountId == t.DepositAccountId, ct);
         var gl = account.ErpAccountCode?.Trim() ?? throw new BusinessRuleException("The account has no GL account. Set it on the Banks page first.");
         var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == t.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
-        var date = GlTime.Today(clock);
+        var date = await businessDay.PostingDateAsync(ct);
         string ts;
         try
         {
@@ -340,7 +340,7 @@ public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, P
         var account = await db.Set<TrsBankAccount>().AsNoTracking().SingleAsync(x => x.AccountId == t.DepositAccountId, ct);
         var gl = account.ErpAccountCode?.Trim() ?? throw new BusinessRuleException("The account has no GL account. Set it on the Banks page first.");
         var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == t.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
-        var date = GlTime.Today(clock);
+        var date = await businessDay.PostingDateAsync(ct);
         string ts;
         try
         {

@@ -75,7 +75,7 @@ public sealed record FctChequeResultDto(
 /// (page 712). The rules are FNV_COLLECTION_REPAYMENT_PKG's save_repayment, update_cheque_status, apply_cheque_status and
 /// create_cheque_payment_sources.
 /// </summary>
-public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting)
+public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     // App 136 passes these fixed values to save_repayment (pages 7 and 712): legal entity 1, currency 1 / EGP. Its GL account (15)
     // is left empty: GL is built later (Ahmed, 29 Oct).
@@ -185,7 +185,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
         if (rows.Count == 0) throw new BusinessRuleException("Select at least one cheque result.");
 
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var batch = new ColCollectionBatch { BatchNo = "PENDING-" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant(), BatchDate = today };
         db.Add(batch);
         await db.SaveChangesAsync(cancellationToken);

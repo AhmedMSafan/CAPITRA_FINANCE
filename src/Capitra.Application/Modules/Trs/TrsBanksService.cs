@@ -71,7 +71,7 @@ public sealed record TrsCreateBankGlDto(string NameInGl);
 /// expense, fees payable), whose balances are read from the GL, and our current accounts at it, each with its own balance kept on it. The bank's default rate is an
 /// Admin rate index + margin % (or a fixed rate); a facility uses it unless it overrides it.
 /// </summary>
-public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSetup coaSetup, GlTranSetIds tranSetIds, GlPostingApi gl)
+public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSetup coaSetup, GlTranSetIds tranSetIds, GlPostingApi gl, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     public static readonly string[] RateTypes = ["FLOATING", "FIXED"];
     public static readonly string[] DayBases = ["ACTUAL_365", "ACTUAL_360", "THIRTY_360"];
@@ -255,9 +255,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         if (account is null || string.IsNullOrWhiteSpace(account.ErpAccountCode)) throw new BusinessRuleException("The tranche's current account has no GL account.");
         if (string.IsNullOrWhiteSpace(bank.PrincipalGlCode)) throw new BusinessRuleException("The bank has no principal GL account.");
 
-        var ts = await PostTrancheAsync(t, f, bank.PrincipalGlCode.Trim(), account.ErpAccountCode.Trim(), GlTime.Today(clock), "Tranche reversed",
+        var ts = await PostTrancheAsync(t, f, bank.PrincipalGlCode.Trim(), account.ErpAccountCode.Trim(), await businessDay.PostingDateAsync(cancellationToken), "Tranche reversed",
             $"Tranche {t.TrancheName} reversed ({t.GlTranSetId}) - {f.FacilityRef} - {bank.BankNameEn}", "reversed", cancellationToken);
-        await TrsAccountBook.MoveAsync(db, account.AccountId, GlTime.Today(clock), -t.TrancheAmount, TrsAccountBook.TrancheReversed,
+        await TrsAccountBook.MoveAsync(db, account.AccountId, await businessDay.PostingDateAsync(cancellationToken), -t.TrancheAmount, TrsAccountBook.TrancheReversed,
             $"{f.FacilityRef} / {t.TrancheName}", $"{t.TrancheName} reversed - {f.FacilityRef}", ts, cancellationToken);
         t.StatusCode = "DRAFT";
         t.ReleasedDate = null;

@@ -67,7 +67,7 @@ public sealed record CrmInvoiceUploadResultDto(CrmInvoiceEntryDto Page, string M
 /// header, invoice and cheque uploads (IMPORT_INV_DATA_NEW, FNV_DISBURSEMENT_PROCESS_PKG.sync_invoice_advances / import_cheques) and
 /// the two grids. Process Disbursement Request (charges, repayment schedule, GL claim) is not part of this step yet.
 /// </summary>
-public sealed class CrmInvoiceEntryService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IWorkbookReader workbooks)
+public sealed class CrmInvoiceEntryService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IWorkbookReader workbooks, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     /// <summary>The bank of the cheques made from the schedule until the user enters the real one; Complete refuses it (Ahmed, 2 Nov 2026).</summary>
     public const string BankNamePlaceholder = "Enter Bank Name";
@@ -83,7 +83,7 @@ public sealed class CrmInvoiceEntryService(ICapitraDbContext db, ICurrentUser cu
         var d = await db.Set<FctDisbursement>().AsNoTracking().FirstOrDefaultAsync(x => x.DisbursementId == disbursementId, cancellationToken)
             ?? throw new NotFoundException($"Disbursement request {disbursementId} was not found.");
         var batch = await BatchOfAsync(disbursementId, true, cancellationToken);
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(cancellationToken);
 
         // INITIALIZE_PAGE_VALUES: the index rate of rate index 1 (its period that holds today), the business date and the method defaults
         // (here only where none is saved)

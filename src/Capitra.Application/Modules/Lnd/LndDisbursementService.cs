@@ -41,7 +41,7 @@ public sealed record LndDisbursementDecisionDto(string? Notes);
 /// moves the loan from APPROVED to ACTIVE, all in one transaction. A payout on another day than planned rebuilds the schedule from it.
 /// </summary>
 public sealed class LndDisbursementService(
-    ICapitraDbContext db, ICurrentUser currentUser, IClock clock, AdmProductEventRuleService rules, ProductActionPosting posting, LndLoanService loans)
+    ICapitraDbContext db, ICurrentUser currentUser, IClock clock, AdmProductEventRuleService rules, ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     public const string RuleCode = "LND_DISBURSE";
 
@@ -67,7 +67,7 @@ public sealed class LndDisbursementService(
         var rows = await db.Set<LndDisbursement>().AsNoTracking().Where(x => x.LoanId == loanId).OrderByDescending(x => x.DisbursementId).ToListAsync(cancellationToken);
         var ids = rows.Select(x => x.DisbursementId).ToList();
         var charges = await db.Set<LndDisbursementCharge>().AsNoTracking().Where(x => ids.Contains(x.DisbursementId)).ToListAsync(cancellationToken);
-        var preview = await PreviewAsync(loan, GlTime.Today(clock), cancellationToken);
+        var preview = await PreviewAsync(loan, await businessDay.TodayAsync(cancellationToken), cancellationToken);
         return new LndDisbursementPageDto(loanId, loan.StatusCode, canRequest, canPay, accounts, preview,
             [.. rows.Select(d =>
             {
@@ -102,7 +102,7 @@ public sealed class LndDisbursementService(
         if (method is "BANK_TRANSFER" or "WALLET" && string.IsNullOrWhiteSpace(dto.PayeeAccount)) e["payeeAccount"] = ["Enter the account or wallet number paid to."];
         if (e.Count > 0) throw new BusinessValidationException(e);
 
-        var preview = await PreviewAsync(loan, GlTime.Today(clock), cancellationToken);
+        var preview = await PreviewAsync(loan, await businessDay.TodayAsync(cancellationToken), cancellationToken);
         if (preview.Problem is not null) throw new BusinessRuleException(preview.Problem);
         db.Set<LndDisbursement>().Add(new LndDisbursement
         {
@@ -127,7 +127,7 @@ public sealed class LndDisbursementService(
         if (!account.IsActive || string.IsNullOrWhiteSpace(account.ErpAccountCode))
             throw new BusinessRuleException($"Bank account {account.AccountRef} is inactive or has no GL account code. Reject this payout and ask again.");
 
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var (plan, amounts, problem) = await CalculateAsync(product.ProductCode, loan.PrincipalAmount, today, cancellationToken);
         if (problem is not null) throw new BusinessRuleException(problem);
         var chargesTotal = amounts.Sum(x => x.Amount.Amount);

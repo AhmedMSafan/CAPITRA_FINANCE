@@ -37,7 +37,7 @@ public sealed record LndWriteOffDecisionDto(string? Notes);
 /// is not written off.
 /// </summary>
 public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurrentUser currentUser, AdmProductEventRuleService rules,
-    ProductActionPosting posting, LndLoanService loans)
+    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     public const string RuleCode = "LND_WRITE_OFF";
 
@@ -89,7 +89,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
     {
         var loan = await db.Set<LndLoan>().AsNoTracking().SingleOrDefaultAsync(x => x.LoanId == loanId, cancellationToken)
             ?? throw new NotFoundException($"Loan {loanId} was not found.");
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(cancellationToken);
         var schedule = await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == loanId).OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken);
         var requests = await db.Set<LndWriteOff>().AsNoTracking().Where(x => x.LoanId == loanId).OrderByDescending(x => x.WriteOffId).ToListAsync(cancellationToken);
         var pending = requests.Any(x => x.StatusCode == Statuses.Pending);
@@ -134,7 +134,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         if (loan.StatusCode != St.Active) throw new BusinessRuleException("The loan is no longer active. Reject the request.");
         var product = await db.Set<AdmProduct>().AsNoTracking().SingleAsync(x => x.ProductId == loan.ProductId, cancellationToken);
         var schedule = await db.Set<LndInstallment>().Where(x => x.LoanId == loanId).OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken);
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var figures = Figures(loan, schedule, today);
 
         string? glId = null;

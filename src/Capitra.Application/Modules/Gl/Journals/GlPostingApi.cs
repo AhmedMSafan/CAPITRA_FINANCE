@@ -18,7 +18,7 @@ namespace Capitra.Application.Modules.Gl.Journals;
 /// </summary>
 public sealed partial class GlPostingApi(
     ICapitraDbContext db, GlJournalProcessing processing, GlPostingEngine engine, GlCoaCombination combinations, ICurrentUser currentUser, IClock clock,
-    GlPeriodControl periodControl, IModuleSettings settings)
+    GlPeriodControl periodControl, IModuleSettings settings, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     /// <summary>c_require_different_approver: the user who submitted a journal cannot approve it.</summary>
     public const bool RequireDifferentApprover = true;
@@ -167,7 +167,7 @@ public sealed partial class GlPostingApi(
                        where lp.LedgerPeriodId == ledgerPeriodId
                        select new { lp.PeriodStatus, ap.StartDate, ap.EndDate, ap.IsAdjustmentPeriod }).FirstOrDefaultAsync(ct);
         if (p is null || p.IsAdjustmentPeriod || p.PeriodStatus is not ("NEVER_OPENED" or "FUTURE_ENTRY")) return;
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(ct);
         if (today < p.StartDate || today > p.EndDate) return;
         if (!await settings.BoolAsync(ModuleSettingCatalog.Codes.GlAutoOpenPeriod, ct)) return;
         await periodControl.OpenPeriodAsync(ledgerPeriodId, "Opened automatically: the current month, with its first journal.",
@@ -526,7 +526,7 @@ public sealed partial class GlPostingApi(
         long newId = 0;
         await InSavepointAsync("gl_api_reverse", async () =>
         {
-            var date = reversalDate ?? GlTime.Today(clock);
+            var date = reversalDate ?? await businessDay.PostingDateAsync(ct);
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ApexProcessException("Enter the reason for the reversal.");
             var h = await HeaderAsync(id, ct) ?? throw new ApexProcessException($"Journal {id} does not exist.");

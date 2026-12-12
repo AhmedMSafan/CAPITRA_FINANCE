@@ -24,7 +24,7 @@ namespace Capitra.Application.Modules.Crm;
 /// </summary>
 public sealed class CrmDisbursementCompletionService(
     ICapitraDbContext db, ICurrentUser currentUser, IClock clock, CrmInvoiceEntryService entry, CrmDisbursementProcessService process,
-    ProductActionPosting posting, AdmProductEventRuleService rules, ChqEventPackage events)
+    ProductActionPosting posting, AdmProductEventRuleService rules, ChqEventPackage events, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     private const long LegalEntityId = 1;
 
@@ -78,7 +78,7 @@ public sealed class CrmDisbursementCompletionService(
         var product = await db.Set<AdmProduct>().AsNoTracking().FirstAsync(x => x.ProductId == d.ProductId, cancellationToken);
         if (string.IsNullOrWhiteSpace(product.GlTranSetCode))
             throw new BusinessRuleException($"Product {product.ProductCode} has no GL Tran Set Code.");
-        var date = GlTime.Today(clock);
+        var date = await businessDay.PostingDateAsync(cancellationToken);
         var ruleId = owed.FirstOrDefault()?.ProductEventRuleId ?? claim?.ProductEventRuleId;
         var plan = ruleId is { } id
             ? await rules.PlanOfRuleAsync(id, date, cancellationToken)

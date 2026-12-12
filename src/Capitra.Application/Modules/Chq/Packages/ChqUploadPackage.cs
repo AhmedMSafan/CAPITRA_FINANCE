@@ -43,7 +43,7 @@ public sealed record ChqNewBatch
 /// lines into cheques of the wallet, each with its first RECEIVED event.
 /// </summary>
 public sealed partial class ChqUploadPackage(
-    ICapitraDbContext db, ICurrentUser user, IClock clock, IWorkbookReader workbook, ChqEventPackage events, ProductActionPosting posting)
+    ICapitraDbContext db, ICurrentUser user, IClock clock, IWorkbookReader workbook, ChqEventPackage events, ProductActionPosting posting, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     private const int MaxIssues = 15;
 
@@ -329,7 +329,7 @@ public sealed partial class ChqUploadPackage(
         // when it cannot post, the submission is rolled back with it
         var total = lines.Sum(l => l.ChequeAmount ?? 0);
         var ts = await posting.PostAsync(ProductActions.ChequeBatchSubmit,
-            new ProductActionDocument("CHEQUE_UPLOAD_BATCH", batch.BatchId.ToString(CultureInfo.InvariantCulture), batch.BatchNo, GlTime.Today(clock),
+            new ProductActionDocument("CHEQUE_UPLOAD_BATCH", batch.BatchId.ToString(CultureInfo.InvariantCulture), batch.BatchNo, await businessDay.PostingDateAsync(ct),
                 batch.CurrencyCode, $"Cheque batch {batch.BatchNo}: {count} cheque(s) received in the wallet for {batch.CustomerNameEn ?? batch.CustomerId}"),
             code => code == "CHEQUE_AMOUNT" ? total : null, ct);
         batch.GlTranSetId = ts;

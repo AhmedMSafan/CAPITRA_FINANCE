@@ -48,7 +48,7 @@ public sealed record CrmDisbursementRequestSavedDto(long DisbursementId, string 
 /// invoice batch; Initialize Workflow Cycle starts DISBURSEMENT_REQUEST_WF (FCT_DISBURSEMENT_REQUEST), after which the request is
 /// read-only.
 /// </summary>
-public sealed class CrmDisbursementRequestService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, WfeRuntime runtime)
+public sealed class CrmDisbursementRequestService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, WfeRuntime runtime, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     public const string WorkflowCode = "DISBURSEMENT_REQUEST_WF";
 
@@ -240,7 +240,7 @@ public sealed class CrmDisbursementRequestService(ICapitraDbContext db, ICurrent
     {
         Validate(dto);
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(cancellationToken);
         var d = new FctDisbursement
         {
             DisbursementNumber = "TMP-" + clock.UtcNow.ToString("HHmmss", CultureInfo.InvariantCulture),

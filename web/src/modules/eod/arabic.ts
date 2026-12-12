@@ -130,4 +130,7 @@ export const EOD_AR: Record<string, string> = {
   'On the last business day before (Thursday accrues Thu, Fri and Sat)': 'في آخر يوم عمل قبلها (الخميس يستحق الخميس والجمعة والسبت)',
   'On the first business day after (Sunday accrues Fri, Sat and Sun)': 'في أول يوم عمل بعدها (الأحد يستحق الجمعة والسبت والأحد)',
   'The night batch is running. Try again when it has finished.': 'الإقفال الليلي قيد التشغيل. حاول مرة أخرى بعد انتهائه.',
+  'Postings on weekends and holidays': 'الترحيل في العطلات الأسبوعية والرسمية',
+  'Stopped: on a weekend or holiday nobody can save, approve or post anything that posts to the GL. Allowed: postings go through, dated with the business date (the next business day), as T24.': 'متوقف: في العطلات لا يمكن حفظ أو اعتماد أو ترحيل أي عملية تُرحّل إلى دفتر الأستاذ. مسموح: تتم العمليات بتاريخ يوم العمل (يوم العمل التالي) كما في T24.',
+  'Stopped': 'متوقف', 'Allowed, dated the next business day': 'مسموح، بتاريخ يوم العمل التالي',
 }

@@ -37,7 +37,7 @@ public sealed record LndReversalPreviewDto(long RepaymentTxnId, string Repayment
 /// and days late of end of day are not worked out again for past days; the next end of day takes the loan as it now stands.
 /// </summary>
 public sealed class LndReceiptReversalService(ICapitraDbContext db, IClock clock, ICurrentUser currentUser, AdmProductEventRuleService rules,
-    ProductActionPosting posting, GlPostingApi gl, LndLoanService loans)
+    ProductActionPosting posting, GlPostingApi gl, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -62,7 +62,7 @@ public sealed class LndReceiptReversalService(ICapitraDbContext db, IClock clock
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var p = await PlanAsync(loanId, txnId, cancellationToken);
         if (p.Blocked is not null) throw new BusinessRuleException(p.Blocked);
-        var today = GlTime.Today(clock);
+        var today = await businessDay.PostingDateAsync(cancellationToken);
         var product = await db.Set<AdmProduct>().AsNoTracking().SingleAsync(x => x.ProductId == p.Loan.ProductId, cancellationToken);
 
         // ---- 1. the receipt itself
