@@ -1,0 +1,204 @@
+using System.Globalization;
+using Capitra.Application.Common;
+using Capitra.Application.Modules.Crm;
+
+namespace Capitra.Application.Modules.Adm.Settings;
+
+/// <summary>The kind of value: yes / no, a whole number, a number with decimals, or one of a list.</summary>
+public enum ModuleSettingType
+{
+    YesNo,
+    WholeNumber,
+    Number,
+    Choice,
+}
+
+/// <summary>
+/// One setting of Administration > Module Settings. ShownWhen names a yes/no setting of the same module: the setting is shown, and
+/// used, only while that one is Yes (the waiting days only matter when there is a waiting period).
+/// </summary>
+public sealed record ModuleSettingDefinition(
+    string ModuleCode, string Code, string Group, string Label, string Help, ModuleSettingType Type, string Default,
+    decimal? Min = null, decimal? Max = null, string? Unit = null, IReadOnlyList<CrmOptionDto>? Choices = null, string? ShownWhen = null);
+
+public sealed record ModuleDefinition(string Code, string Title, string Description, string Icon);
+
+/// <summary>
+/// The module settings (Ahmed, 7 Nov 2026: the fixed rules of CRM, Treasury and Factoring become settings an administrator can change;
+/// each change needs a second user's approval). Defaults are the rules as they were before, so nothing changes until a setting is changed.
+/// </summary>
+public static class ModuleSettingCatalog
+{
+    public static class Codes
+    {
+        public const string CrmComplianceMakerChecker = "CRM.COMPLIANCE_MAKER_CHECKER";
+        public const string CrmBankAccountMakerChecker = "CRM.BANK_ACCOUNT_MAKER_CHECKER";
+        public const string CrmBankAccountWaiting = "CRM.BANK_ACCOUNT_WAITING";
+        public const string CrmBankAccountWaitingDays = "CRM.BANK_ACCOUNT_WAITING_DAYS";
+        public const string CrmKycExpiryWarningDays = "CRM.KYC_EXPIRY_WARNING_DAYS";
+        public const string CrmReviewMonthsLow = "CRM.REVIEW_MONTHS_LOW";
+        public const string CrmReviewMonthsMedium = "CRM.REVIEW_MONTHS_MEDIUM";
+        public const string CrmReviewMonthsHigh = "CRM.REVIEW_MONTHS_HIGH";
+
+        public const string TrsBankRuleMakerChecker = "TRS.BANK_RULE_MAKER_CHECKER";
+        public const string TrsOverrideSecondUser = "TRS.OVERRIDE_SECOND_USER";
+        public const string TrsSuggestOrder = "TRS.SUGGEST_ORDER";
+        public const string TrsAllowEscrowPayment = "TRS.ALLOW_ESCROW_PAYMENT";
+
+        public const string FctMinAdvancePct = "FCT.MIN_ADVANCE_PCT";
+        public const string FctMultipleOpenOffers = "FCT.MULTIPLE_OPEN_OFFERS";
+
+        public const string LndCfSegregation = "LND.CF_SEGREGATION";
+        public const string LndCfDownPaymentProof = "LND.CF_DOWN_PAYMENT_PROOF";
+        public const string LndCfMinAge = "LND.CF_MIN_AGE";
+        public const string LndCfMaxAgeAtEnd = "LND.CF_MAX_AGE_AT_END";
+        public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
+
+        public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
+
+        public const string EodHolidayInterest = "EOD.HOLIDAY_INTEREST";
+        public const string EodHolidayPosting = "EOD.HOLIDAY_POSTING";
+
+        public const string ColBankTransferApproval = "COL.BANK_TRANSFER_APPROVAL";
+        public const string ColProofOfPayment = "COL.PROOF_OF_PAYMENT";
+    }
+
+    public static readonly IReadOnlyList<ModuleDefinition> Modules =
+    [
+        new("CRM", "CRM", "Customer compliance, bank accounts and reviews.", "fa-users"),
+        new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
+        new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
+        new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
+        new("COL", "Collection", "Bank transfer approval and proof of payment.", "fa-money"),
+        new("GL", "General ledger", "How accounting periods open.", "fa-book"),
+        new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
+    ];
+
+    public static readonly IReadOnlyList<ModuleSettingDefinition> All =
+    [
+        new("COL", Codes.ColBankTransferApproval, "Bank transfers", "Bank transfer needs a second user's approval",
+            "Yes: Save sends the transfer to the approver's Inbox; Approve posts the GL and updates the account. No: Save posts at once.",
+            ModuleSettingType.YesNo, "true"),
+        new("COL", Codes.ColProofOfPayment, "Bank transfers", "Proof of payment is required",
+            "Yes: a transfer cannot be saved without the deposit slip or bank advice.",
+            ModuleSettingType.YesNo, "true"),
+        new("EOD", Codes.EodHolidayInterest, "Weekends and holidays", "Interest of weekends and holidays",
+            "The business day that accrues the interest and fees of the days the business is closed. Days of the next month are always accrued in that month.",
+            ModuleSettingType.Choice, "BEFORE",
+            Choices: [new("BEFORE", "On the last business day before (Thursday accrues Thu, Fri and Sat)"),
+                new("AFTER", "On the first business day after (Sunday accrues Fri, Sat and Sun)")]),
+        new("EOD", Codes.EodHolidayPosting, "Weekends and holidays", "Postings on weekends and holidays",
+            "Stopped: on a weekend or holiday nobody can save, approve or post anything that posts to the GL. Allowed: postings go through, dated with the business date (the next business day), as T24.",
+            ModuleSettingType.Choice, "BLOCKED",
+            Choices: [new("BLOCKED", "Stopped"), new("ALLOWED", "Allowed, dated the next business day")]),
+        new("GL", Codes.GlAutoOpenPeriod, "Accounting periods", "The current month opens by itself",
+            "Yes: a month not opened yet opens by itself with the first payment, receipt or journal dated in it while it is the current month. Closing stays manual. No: someone must open each month on the Accounting periods page.",
+            ModuleSettingType.YesNo, "true"),
+
+        new("CRM", Codes.CrmComplianceMakerChecker, "Compliance", "Compliance profile needs a maker and a checker",
+            "Yes: a second user must verify every change to a customer's KYC, AML, sanctions and risk grade. No: the user who made the change can verify it.",
+            ModuleSettingType.YesNo, "true"),
+        new("CRM", Codes.CrmKycExpiryWarningDays, "Compliance", "Warn before KYC expires",
+            "A customer whose KYC expires within this many days shows Due for review.",
+            ModuleSettingType.WholeNumber, "30", 0, 365, "days"),
+        new("CRM", Codes.CrmReviewMonthsLow, "Compliance", "Review cycle, low risk",
+            "When a compliance profile is verified without a next review date, the next review is set this many months ahead.",
+            ModuleSettingType.WholeNumber, "36", 1, 120, "months"),
+        new("CRM", Codes.CrmReviewMonthsMedium, "Compliance", "Review cycle, medium risk",
+            "Also used when the customer has no risk grade.",
+            ModuleSettingType.WholeNumber, "24", 1, 120, "months"),
+        new("CRM", Codes.CrmReviewMonthsHigh, "Compliance", "Review cycle, high risk", "",
+            ModuleSettingType.WholeNumber, "12", 1, 120, "months"),
+        new("CRM", Codes.CrmBankAccountMakerChecker, "Bank accounts", "Bank account needs a maker and a checker",
+            "Yes: a second user must verify a new or changed bank account before it can be paid. No: the user who made the change can verify it. We recommend Yes.",
+            ModuleSettingType.YesNo, "true"),
+        new("CRM", Codes.CrmBankAccountWaiting, "Bank accounts", "Wait after a bank account change",
+            "Yes: a new or changed bank account cannot be paid until the waiting days have passed, even once verified.",
+            ModuleSettingType.YesNo, "true"),
+        new("CRM", Codes.CrmBankAccountWaitingDays, "Bank accounts", "Waiting days",
+            "How many days after the last change the account can be paid.",
+            ModuleSettingType.WholeNumber, "2", 1, 90, "days", ShownWhen: Codes.CrmBankAccountWaiting),
+
+        new("TRS", Codes.TrsBankRuleMakerChecker, "Bank rules", "Bank rule needs a maker and a checker",
+            "Yes: a new or changed bank rule is checked only after a second user verifies it. No: the user who saved it can verify it.",
+            ModuleSettingType.YesNo, "true"),
+        new("TRS", Codes.TrsOverrideSecondUser, "Bank rules", "Override needs a second user",
+            "Yes: when a disbursement breaks a bank rule marked Needs override, another user must approve the override. No: the user who chose the sources can approve it.",
+            ModuleSettingType.YesNo, "true"),
+        new("TRS", Codes.TrsSuggestOrder, "Source of funds", "Suggest fills first",
+            "The order the Suggest button on Treasury Disburse uses to share the net amount.",
+            ModuleSettingType.Choice, "BANK_FIRST",
+            Choices: [new("BANK_FIRST", "Bank lines first, then own funds"), new("OWN_FIRST", "Own funds first, then bank lines")]),
+        new("TRS", Codes.TrsAllowEscrowPayment, "Source of funds", "Escrow accounts may pay",
+            "Yes: when we have no other account at a bank, its escrow account pays the client. No: an escrow account never pays a disbursement.",
+            ModuleSettingType.YesNo, "true"),
+
+        new("FCT", Codes.FctMinAdvancePct, "Pricing", "Minimum advance rate",
+            "The pricing calculator never gives an advance rate below this, whatever the dilution and risk buffer.",
+            ModuleSettingType.Number, "50", 0, 100, "%"),
+        new("FCT", Codes.FctMultipleOpenOffers, "Offers", "A client can have several open offers",
+            "Yes: Use In Offer always creates a new offer. No: a client has one open offer at a time (draft, submitted or accepted); Use In Offer loads the open draft.",
+            ModuleSettingType.YesNo, "false"),
+
+        new("LND", Codes.LndCfSegregation, "Segregation of duties", "The person who entered a finance cannot approve or pay it",
+            "Yes: the person who entered a finance cannot do its Credit approval or its Supplier payment, and the person who approved its credit cannot pay the supplier. No: anyone holding a step's role does it.",
+            ModuleSettingType.YesNo, "false"),
+        new("LND", Codes.LndCfDownPaymentProof, "Down payment", "Down payment taken by the supplier needs its receipt",
+            "Yes: when the supplier takes the down payment, Delivery needs the receipt uploaded and confirmed before the finance is booked, and the supplier is paid only after that. No: no receipt is asked for.",
+            ModuleSettingType.YesNo, "true"),
+        new("LND", Codes.LndCfMinAge, "Eligibility", "Minimum age",
+            "A customer younger than this today cannot take a consumer finance. The age comes from the national ID.",
+            ModuleSettingType.WholeNumber, "21", 18, 99, "years"),
+        new("LND", Codes.LndCfMaxAgeAtEnd, "Eligibility", "Maximum age at the last instalment",
+            "A customer older than this on the finance's last instalment cannot take it.",
+            ModuleSettingType.WholeNumber, "65", 18, 99, "years"),
+        new("LND", Codes.LndCfBlockOverdue, "Eligibility", "No new finance while one is overdue",
+            "Yes: a customer with an active finance that is overdue with us cannot take a new one. No: allowed.",
+            ModuleSettingType.YesNo, "true"),
+    ];
+
+    public static ModuleSettingDefinition? Find(string code) => All.FirstOrDefault(x => x.Code == code);
+
+    /// <summary>The value in its stored form, or the reason it is not valid.</summary>
+    public static (string? Value, string? Error) Normalize(ModuleSettingDefinition d, string? raw)
+    {
+        var s = raw?.Trim() ?? "";
+        switch (d.Type)
+        {
+            case ModuleSettingType.YesNo:
+                return s.ToLowerInvariant() switch { "true" or "yes" => ("true", null), "false" or "no" => ("false", null), _ => (null, "Choose Yes or No.") };
+            case ModuleSettingType.WholeNumber:
+                if (!int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i)) return (null, "Enter a whole number.");
+                return InRange(d, i) ?? (i.ToString(CultureInfo.InvariantCulture), null);
+            case ModuleSettingType.Number:
+                if (!decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var m)) return (null, "Enter a number.");
+                m = Money.Round(m, 4);
+                return InRange(d, m) ?? (m.ToString("0.####", CultureInfo.InvariantCulture), null);
+            default:
+                var c = s.ToUpperInvariant();
+                return d.Choices?.Any(x => x.Value == c) == true ? (c, null) : (null, "Choose from the list.");
+        }
+    }
+
+    private static (string?, string?)? InRange(ModuleSettingDefinition d, decimal v) =>
+        (d.Min is { } min && v < min) || (d.Max is { } max && v > max)
+            ? (null, $"Enter a value from {d.Min:0.##} to {d.Max:0.##}.")
+            : null;
+
+    /// <summary>The kind as the page knows it: BOOL, INT, DECIMAL or CHOICE.</summary>
+    public static string TypeCode(ModuleSettingType t) => t switch
+    {
+        ModuleSettingType.YesNo => "BOOL",
+        ModuleSettingType.WholeNumber => "INT",
+        ModuleSettingType.Number => "DECIMAL",
+        _ => "CHOICE",
+    };
+
+    /// <summary>The value in words, as the page and the history show it.</summary>
+    public static string Display(ModuleSettingDefinition d, string? value) => value is null ? "" : d.Type switch
+    {
+        ModuleSettingType.YesNo => value == "true" ? "Yes" : "No",
+        ModuleSettingType.Choice => d.Choices?.FirstOrDefault(x => x.Value == value)?.Label ?? value,
+        _ => d.Unit is null ? value : d.Unit == "%" ? $"{value}%" : $"{value} {d.Unit}",
+    };
+}
