@@ -38,6 +38,9 @@ public sealed record FctClaimSourceDto(
 
 public sealed record FctClaimPayDto(long RepaymentSourceId, decimal? Amount);
 
+/// <summary>What one payment source gives to a payment (null: all it can).</summary>
+public sealed record ColSourcePartDto(long RepaymentSourceId, decimal? Amount);
+
 public sealed record FctClaimPaidDto(FctClaimDto Claim, string Message);
 
 /// <summary>
@@ -223,84 +226,102 @@ public sealed class FctCustomerClaimService(
     // ---------------------------------------------------------------- Pay
 
     /// <summary>
-    /// Pay a claim from one payment source: the requested amount (else all it can), at most the source's balance and the claim's outstanding,
-    /// paid line by line in order, under one GL transaction set.
+    /// Pay a claim from one payment source: the requested amount (else all it can), at most the source's balance and the claim's outstanding.
     /// </summary>
-    public async Task<FctClaimPaidDto> PayAsync(long claimId, FctClaimPayDto dto, CancellationToken cancellationToken)
+    public Task<FctClaimPaidDto> PayAsync(long claimId, FctClaimPayDto dto, CancellationToken cancellationToken) =>
+        PayAsync(claimId, [new ColSourcePartDto(dto.RepaymentSourceId, dto.Amount)], cancellationToken);
+
+    /// <summary>
+    /// Pay a claim from one or more payment sources (Customer Payments, 13 Dec 2026): a payment row per source, the lines paid in order,
+    /// and one GL transaction set for the whole payment. An amount is at most the source's balance; together at most the claim's outstanding.
+    /// </summary>
+    public async Task<FctClaimPaidDto> PayAsync(long claimId, IReadOnlyList<ColSourcePartDto> parts, CancellationToken cancellationToken)
     {
-        // inside Customer Payments' several dues it joins their transaction
+        if (parts.Count == 0) throw new BusinessRuleException("Choose at least one payment source.");
+        if (parts.Select(p => p.RepaymentSourceId).Distinct().Count() != parts.Count) throw new BusinessRuleException("A payment source is used twice.");
+        if (parts.Any(p => p.Amount is <= 0)) throw new BusinessRuleException("The amount to pay must be more than zero.");
         await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
         var claim = await db.Set<FctCustomerClaim>().FirstOrDefaultAsync(x => x.ClaimId == claimId, cancellationToken)
             ?? throw new NotFoundException($"Claim {claimId} was not found.");
         if (claim.StatusCode is not (FctCustomerClaim.Open or FctCustomerClaim.PartiallyPaid))
             throw new BusinessRuleException($"Claim {claim.ClaimNumber} is {claim.StatusCode.ToLowerInvariant().Replace('_', ' ')}; it cannot be paid.");
-        var source = await db.Set<ColRepaymentSource>().FirstOrDefaultAsync(x => x.RepaymentSourceId == dto.RepaymentSourceId, cancellationToken)
-            ?? throw new NotFoundException($"Payment source {dto.RepaymentSourceId} was not found.");
-        var txn = await db.Set<ColRepaymentTransaction>().FirstAsync(x => x.RepaymentTxnId == source.RepaymentTxnId, cancellationToken);
-        if (txn.ClientId != claim.ClientId) throw new BusinessRuleException("The payment source belongs to another customer.");
-        if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
-            throw new BusinessRuleException("The payment source is not active.");
-        var available = source.SourceAmount - source.AllocatedAmount;
-        if (available <= 0) throw new BusinessRuleException("The payment source has no balance left.");
-        if (dto.Amount is <= 0) throw new BusinessRuleException("The amount to pay must be more than zero.");
         var outstanding = claim.TotalAmount - claim.PaidAmount;
-        var pay = Math.Min(Math.Min(available, outstanding), dto.Amount ?? decimal.MaxValue);
-        pay = Math.Round(pay, 2, MidpointRounding.AwayFromZero);
-        if (pay <= 0) throw new BusinessRuleException($"Claim {claim.ClaimNumber} has nothing left to pay.");
+        if (parts.Sum(p => p.Amount ?? 0) > outstanding)
+            throw new BusinessRuleException($"The amounts are more than claim {claim.ClaimNumber}'s outstanding {outstanding:#,##0.00}.");
 
         var today = await businessDay.PostingDateAsync(cancellationToken);
-        var payment = new FctCustomerClaimPayment
-        {
-            ClaimId = claim.ClaimId,
-            RepaymentTxnId = txn.RepaymentTxnId,
-            RepaymentSourceId = source.RepaymentSourceId,
-            PaymentDate = today,
-            PaymentAmount = pay,
-        };
-        db.Add(payment);
-
         // the lines in order, and the request's charges of each line with it
         var lines = await db.Set<FctCustomerClaimLine>().Where(x => x.ClaimId == claimId).OrderBy(x => x.LineNo).ToListAsync(cancellationToken);
         var charges = await db.Set<FctDisbursementCharge>().Where(x => x.DisbursementId == claim.DisbursementId).OrderBy(x => x.DisbursementChargeId)
             .ToListAsync(cancellationToken);
         var paidByCode = new Dictionary<string, decimal>();
-        var left = pay;
-        foreach (var l in lines)
+        var paid = new List<(FctCustomerClaimPayment Payment, ColRepaymentTransaction Txn)>();
+        var total = 0m;
+        foreach (var part in parts)
         {
-            if (left <= 0) break;
-            var amount = Math.Min(left, l.TotalAmount - l.PaidAmount);
-            if (amount <= 0) continue;
-            l.PaidAmount += amount;
-            left -= amount;
-            paidByCode[l.ChargeCode] = amount;
-            db.Add(new FctRepaymentAllocation
+            var source = await db.Set<ColRepaymentSource>().FirstOrDefaultAsync(x => x.RepaymentSourceId == part.RepaymentSourceId, cancellationToken)
+                ?? throw new NotFoundException($"Payment source {part.RepaymentSourceId} was not found.");
+            var txn = await db.Set<ColRepaymentTransaction>().FirstAsync(x => x.RepaymentTxnId == source.RepaymentTxnId, cancellationToken);
+            if (txn.ClientId != claim.ClientId) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} belongs to another customer.");
+            if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
+                throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} is not active.");
+            var available = source.SourceAmount - source.AllocatedAmount;
+            if (available <= 0) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has no balance left.");
+            if (part.Amount > available)
+                throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has only {available:#,##0.00} available.");
+            var pay = Math.Round(Math.Min(part.Amount ?? available, outstanding - total), 2, MidpointRounding.AwayFromZero);
+            if (pay <= 0) throw new BusinessRuleException($"Claim {claim.ClaimNumber} has nothing left to pay.");
+
+            var payment = new FctCustomerClaimPayment
             {
+                ClaimId = claim.ClaimId,
                 RepaymentTxnId = txn.RepaymentTxnId,
                 RepaymentSourceId = source.RepaymentSourceId,
-                TargetType = TargetClaimLine,
-                TargetId = l.ClaimLineId,
-                DisbursementId = claim.DisbursementId,
-                ComponentCode = "CHARGE",
-                AllocationMode = "AMOUNT",
-                RequestedValue = amount,
-                AllocationAmount = amount,
-                AllocationDate = today,
-                StatusCode = "ACTIVE",
-            });
-            var rest = amount;
-            foreach (var c in charges.Where(x => x.RuleCode == l.ChargeCode && Owed(x) && Outstanding(x) > 0))
+                PaymentDate = today,
+                PaymentAmount = pay,
+            };
+            db.Add(payment);
+            paid.Add((payment, txn));
+
+            var left = pay;
+            foreach (var l in lines)
             {
-                if (rest <= 0) break;
-                var part = Math.Min(rest, Outstanding(c));
-                c.CollectedAmount += part;
-                c.StatusCode = c.CollectedAmount + c.WaivedAmount >= c.TotalAmount ? "COLLECTED" : "PARTIALLY_COLLECTED";
-                rest -= part;
+                if (left <= 0) break;
+                var amount = Math.Min(left, l.TotalAmount - l.PaidAmount);
+                if (amount <= 0) continue;
+                l.PaidAmount += amount;
+                left -= amount;
+                paidByCode[l.ChargeCode] = paidByCode.GetValueOrDefault(l.ChargeCode) + amount;
+                db.Add(new FctRepaymentAllocation
+                {
+                    RepaymentTxnId = txn.RepaymentTxnId,
+                    RepaymentSourceId = source.RepaymentSourceId,
+                    TargetType = TargetClaimLine,
+                    TargetId = l.ClaimLineId,
+                    DisbursementId = claim.DisbursementId,
+                    ComponentCode = "CHARGE",
+                    AllocationMode = "AMOUNT",
+                    RequestedValue = amount,
+                    AllocationAmount = amount,
+                    AllocationDate = today,
+                    StatusCode = "ACTIVE",
+                });
+                var rest = amount;
+                foreach (var c in charges.Where(x => x.RuleCode == l.ChargeCode && Owed(x) && Outstanding(x) > 0))
+                {
+                    if (rest <= 0) break;
+                    var piece = Math.Min(rest, Outstanding(c));
+                    c.CollectedAmount += piece;
+                    c.StatusCode = c.CollectedAmount + c.WaivedAmount >= c.TotalAmount ? "COLLECTED" : "PARTIALLY_COLLECTED";
+                    rest -= piece;
+                }
             }
+            source.AllocatedAmount += pay;
+            txn.AllocatedAmount += pay;
+            total += pay;
         }
 
-        source.AllocatedAmount += pay;
-        txn.AllocatedAmount += pay;
-        claim.PaidAmount += pay;
+        claim.PaidAmount += total;
         var d = await db.Set<FctDisbursement>().FirstAsync(x => x.DisbursementId == claim.DisbursementId, cancellationToken);
         if (claim.PaidAmount >= claim.TotalAmount)
         {
@@ -315,25 +336,33 @@ public sealed class FctCustomerClaimService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")
-            .SumAsync(x => (decimal?)x.SourceAmount, cancellationToken) ?? 0;
-        txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
+        foreach (var txn in paid.Select(p => p.Txn).Distinct())
+        {
+            var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")
+                .SumAsync(x => (decimal?)x.SourceAmount, cancellationToken) ?? 0;
+            txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
+        }
 
-        payment.GlTranSetId = await PostAsync(claim, d, payment, paidByCode, cancellationToken);
-        await ColCustomerAccountBook.MoveAsync(db, txn.ClientId, today, -pay, ColCustomerAccountBook.FactoringClaimPayment, txn.RepaymentTxnId,
-            txn.RepaymentNumber, $"Claim paid · {claim.ClaimNumber}", payment.GlTranSetId, cancellationToken);
+        var gl = await PostAsync(claim, d, paid[0].Payment, total, paidByCode, cancellationToken);
+        foreach (var (payment, txn) in paid)
+        {
+            payment.GlTranSetId = gl;
+            await ColCustomerAccountBook.MoveAsync(db, txn.ClientId, today, -payment.PaymentAmount, ColCustomerAccountBook.FactoringClaimPayment,
+                txn.RepaymentTxnId, txn.RepaymentNumber, $"Claim paid · {claim.ClaimNumber}", gl, cancellationToken);
+        }
         await db.SaveChangesAsync(cancellationToken);
         if (tx is not null) await tx.CommitAsync(cancellationToken);
 
         var message = claim.StatusCode == FctCustomerClaim.Paid
-            ? $"Claim {claim.ClaimNumber} is fully paid ({payment.GlTranSetId}). The disbursement request can now be completed."
-            : $"{pay:#,##0.00} paid on claim {claim.ClaimNumber} ({payment.GlTranSetId}); {claim.TotalAmount - claim.PaidAmount:#,##0.00} is still to be paid.";
+            ? $"Claim {claim.ClaimNumber} is fully paid ({gl}). The disbursement request can now be completed."
+            : $"{total:#,##0.00} paid on claim {claim.ClaimNumber} ({gl}); {claim.TotalAmount - claim.PaidAmount:#,##0.00} is still to be paid.";
         return new FctClaimPaidDto(await GetAsync(claimId, cancellationToken), message);
     }
 
     /// <summary>The charges' journals of the rule with the amounts paid now: net DR customer liability / CR each charge's income.</summary>
     private async Task<string> PostAsync(
-        FctCustomerClaim claim, FctDisbursement d, FctCustomerClaimPayment payment, Dictionary<string, decimal> paidByCode, CancellationToken cancellationToken)
+        FctCustomerClaim claim, FctDisbursement d, FctCustomerClaimPayment payment, decimal amount, Dictionary<string, decimal> paidByCode,
+        CancellationToken cancellationToken)
     {
         var product = await db.Set<AdmProduct>().AsNoTracking().FirstOrDefaultAsync(x => x.ProductId == claim.ProductId, cancellationToken)
             ?? throw new BusinessRuleException("The claim's product was not found.");
@@ -357,7 +386,7 @@ public sealed class FctCustomerClaimService(
             return await posting.PostLinesAsync(plan, lines, product.GlTranSetCode.Trim().ToUpperInvariant(), "Customer claim payment", "3100",
                 "FACTORING", new ProductActionDocument("FCT_CLAIM_PAYMENT", payment.ClaimPaymentId.ToString(CultureInfo.InvariantCulture),
                     claim.ClaimNumber, date, null,
-                    $"Claim {claim.ClaimNumber} of disbursement request {d.DisbursementNumber}: payment of {payment.PaymentAmount:#,##0.00}"),
+                    $"Claim {claim.ClaimNumber} of disbursement request {d.DisbursementNumber}: payment of {amount:#,##0.00}"),
                 cancellationToken);
         }
         catch (ApexProcessException ex)

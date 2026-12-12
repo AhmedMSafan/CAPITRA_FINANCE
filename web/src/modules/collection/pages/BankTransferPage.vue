@@ -150,7 +150,7 @@ import { proofText, readProof, type ProofFinding } from './proofReader'
 
 const router = useRouter()
 const route = useRoute()
-// opened from Settle Customer Dues: its customer, and back there after Save
+// opened from Customer Payments: its customer, and back there after Save
 const back = route.query.back === 'dues' ? { name: 'collection-customer-payments', query: { clientId: String(route.query.clientId ?? '') } } : null
 const customers = ref<Option[]>([])
 const saving = ref(false)

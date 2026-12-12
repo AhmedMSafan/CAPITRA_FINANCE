@@ -1,17 +1,15 @@
 <template>
-  <!-- Settle Customer Dues (renamed 12 Dec 2026: the money is already received; this uses it for the dues). Customer Payments by dues (agreed with Ahmed, 12 Dec 2026, dues-preview): every open due of the customer, oldest first, whatever it
-       is (a factoring claim, a consumer finance claim; instalments later). Tick the dues, pick one payment source, pay: oldest first, in
-       full while the amount lasts. Each due posts its own GL; the customer account goes down by the total. Pay on the Factoring Workspace's
-       Claims tab or on a consumer finance claim opens it with the customer and that due ticked. -->
+  <!-- Customer Payments (agreed with Ahmed, 13 Dec 2026, alloc-preview): the customer's open dues, oldest first, and the customer's payment
+       sources (money already received). One due at a time is paid from one or more sources, an amount from each: at most what is left on
+       the source, together at most the due's outstanding; part payment allowed. Allocate full amount fills the boxes, oldest source first.
+       One GL entry per payment. Pay on the Factoring Workspace's Claims tab or on a consumer finance claim opens it with that due chosen. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>
-        <div><h1>{{ tr('Settle Customer Dues') }}</h1></div>
+        <div><h1>{{ tr('Customer Payments') }}</h1></div>
       </div>
       <div class="col-actions">
-        <RouterLink v-if="canEdit && clientId != null" class="fx-btn" :to="{ name: 'collection-bank-transfer', query: { clientId: String(clientId), back: 'dues' } }">
-          <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Record payment received') }}</RouterLink>
         <RouterLink v-if="fromLending" class="fx-btn" :to="{ name: 'lnd-loan', params: { loanId: Number(route.query.cfLoanId) } }">
           <span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to the finance') }}</RouterLink>
         <RouterLink v-else-if="fromWorkspace" class="fx-btn" :to="{ name: 'FactoringCustomerWorkspace', params: { clientId: clientId }, query: { tab: 'claims', from: 'customer' } }">
@@ -30,64 +28,63 @@
       </label>
       <div v-if="data" class="cp-kp">
         <div><small>{{ tr('Dues outstanding') }}</small><b class="cp-due">{{ formatAmount(totalDue) }}</b></div>
-        <div><small>{{ tr('Customer account') }}</small><b class="cp-acc">{{ formatAmount(data.customerBalance) }}</b></div>
+        <div><small>{{ tr('Payment sources available') }}</small><b class="cp-acc">{{ formatAmount(totalAvailable) }}</b></div>
       </div>
     </section>
 
     <div v-if="data" class="cp-grid">
       <section class="fx-card">
-        <div class="cp-h"><h2>{{ tr('Dues') }} ({{ data.dues.length }})</h2><span class="cp-sub">{{ tr('oldest first') }}</span></div>
+        <div class="cp-h"><h2>{{ tr('Dues') }}</h2><span class="cp-sub">{{ tr('choose one') }}</span></div>
         <div class="fx-table-wrap">
           <table class="fx-table">
             <thead>
               <tr>
                 <th class="cp-tick"><span class="fx-sr">{{ tr('Pay') }}</span></th><th>{{ tr('Type') }}</th><th>{{ tr('Reference') }}</th><th>{{ tr('Due date') }}</th>
-                <th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Paid') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th>
+                <th class="fx-r">{{ tr('Outstanding') }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="d in data.dues" :key="key(d)" :class="{ 'is-on': ticked.has(key(d)) }" @click="toggle(d)">
-                <td class="cp-tick"><input type="checkbox" :checked="ticked.has(key(d))" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + d.reference" @click.stop="toggle(d)"></td>
+              <tr v-for="d in data.dues" :key="key(d)" :class="{ 'is-on': dueKey === key(d) }" @click="choose(d)">
+                <td class="cp-tick"><input type="radio" name="due" :checked="dueKey === key(d)" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + d.reference" @click.stop="choose(d)"></td>
                 <td><span class="cp-type" :class="'t-' + d.kind.toLowerCase()">{{ tr(TYPES[d.kind]) }}</span></td>
                 <td><b>{{ d.reference }}</b><div v-if="d.detail" class="cp-sub">{{ d.detail }}</div></td>
-                <td class="cp-nw">{{ formatDate(d.dueDate) }}<div v-if="late(d.dueDate) > 0" class="cp-late">{{ late(d.dueDate) }} {{ tr(late(d.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
+                <td>{{ formatDate(d.dueDate) }}<div v-if="late(d.dueDate) > 0" class="cp-late">{{ late(d.dueDate) }} {{ tr(late(d.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
                   <div v-else-if="late(d.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div></td>
-                <td class="fx-r">{{ formatAmount(d.amount) }}</td>
-                <td class="fx-r">{{ formatAmount(d.paidAmount) }}</td>
                 <td class="fx-r"><b>{{ formatAmount(d.outstandingAmount) }}</b></td>
               </tr>
-              <tr v-if="!data.dues.length"><td colspan="7" class="fx-empty">{{ tr('This customer has nothing due.') }}</td></tr>
+              <tr v-if="!data.dues.length"><td colspan="5" class="fx-empty">{{ tr('This customer has nothing due.') }}</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
       <section class="fx-card">
-        <div class="cp-h"><h2>{{ tr('Customer money received') }}</h2></div>
+        <div class="cp-h"><h2>{{ tr('Payment sources') }}</h2>
+          <button v-if="canEdit" type="button" class="fx-btn cp-auto" :disabled="busy || !due || !data.sources.length" @click="allocateFull">
+            <span class="fa fa-bolt" aria-hidden="true"></span>{{ tr('Allocate full amount') }}</button>
+        </div>
         <div class="fx-table-wrap">
           <table class="fx-table">
-            <thead><tr><th>{{ tr('Received as') }}</th><th class="fx-r">{{ tr('Available') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Source') }}</th><th class="fx-r">{{ tr('Available') }}</th><th class="fx-r">{{ tr('Use') }}</th></tr></thead>
             <tbody>
-              <tr v-for="s in data.sources" :key="s.repaymentSourceId" :class="{ 'is-on': sourceId === s.repaymentSourceId }" @click="pick(s.repaymentSourceId)">
-                <td>
-                  <label class="cp-src"><input v-model="sourceId" type="radio" name="source" :value="s.repaymentSourceId" :disabled="!canEdit || busy" @change="amount = suggested">
-                    <b>{{ s.repaymentNumber }}</b></label>
-                  <div class="cp-sub">{{ tr(SOURCES[s.sourceType] ?? s.sourceType) }}<template v-if="s.reference"> · {{ s.reference }}</template> · {{ formatDate(s.valueDate) }}</div>
-                </td>
-                <td class="fx-r"><b>{{ formatAmount(s.availableAmount) }}</b></td>
+              <tr v-for="s in data.sources" :key="s.repaymentSourceId" class="cp-nohand">
+                <td><b>{{ s.repaymentNumber }}</b>
+                  <div class="cp-sub">{{ tr(SOURCES[s.sourceType] ?? s.sourceType) }} · {{ formatDate(s.valueDate) }}</div></td>
+                <td class="fx-r">{{ formatAmount(s.availableAmount) }}</td>
+                <td class="fx-r"><input v-model.number="use[s.repaymentSourceId]" class="fx-search cp-amt" :class="{ 'is-bad': over(s) }" type="number" min="0" step="0.01"
+                  inputmode="decimal" :max="s.availableAmount" :disabled="!canEdit || !due || busy" :aria-label="tr('Use') + ' ' + s.repaymentNumber"></td>
               </tr>
-              <tr v-if="!data.sources.length"><td colspan="2" class="fx-empty">{{ tr('No money received from this customer is left. Record the payment received first.') }}</td></tr>
+              <tr v-if="!data.sources.length"><td colspan="3" class="fx-empty">{{ tr('This customer has no payment source with balance.') }}</td></tr>
             </tbody>
           </table>
         </div>
-        <div v-if="canEdit" class="cp-pay">
-          <div class="cp-row"><span>{{ ticked.size }} {{ tr(ticked.size === 1 ? 'due ticked' : 'dues ticked') }}</span><b>{{ formatAmount(tickedTotal) }}</b></div>
-          <label class="cp-f"><small>{{ tr('Amount to pay') }}</small>
-            <input v-model.number="amount" class="fx-search" type="number" min="0" step="0.01" inputmode="decimal" :disabled="sourceId == null || !ticked.size || busy"></label>
-          <div v-for="p in plan" :key="p.ref" class="cp-row cp-sub"><span>{{ p.ref }}</span><span>{{ formatAmount(p.pay) }} → {{ tr(p.full ? 'paid' : 'part paid') }}</span></div>
-          <div v-if="source" class="cp-row cp-sub"><span>{{ tr('Source left after') }}</span><b>{{ formatAmount(source.availableAmount - planned) }}</b></div>
-          <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="busy || sourceId == null || !ticked.size || !(planned > 0)" @click="pay">
-            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Settle') }} {{ formatAmount(planned) }}</button>
+        <div v-if="canEdit && due" class="cp-pay">
+          <div class="cp-row"><span>{{ tr('Due') }} {{ due.reference }} {{ tr('outstanding') }}</span><b>{{ formatAmount(due.outstandingAmount) }}</b></div>
+          <div class="cp-row"><span>{{ tr('Allocated from') }} {{ parts.length }} {{ tr(parts.length === 1 ? 'source' : 'sources') }}</span><b :class="{ 'cp-late': tooMuch }">{{ formatAmount(allocated) }}</b></div>
+          <div class="cp-row cp-sub"><span>{{ tr('Left on the due after') }}</span><b>{{ formatAmount(round(due.outstandingAmount - allocated)) }}</b></div>
+          <div class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr('one entry · Dr 230104 Customer receipts / Cr the claim') }}</span></div>
+          <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPay" @click="pay">
+            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}</button>
         </div>
       </section>
     </div>
@@ -108,7 +105,7 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { eodApi } from '@/modules/eod/api/eod.api'
-import { claimPaymentApi, type Due, type Dues, type Option } from '../api/collection.api'
+import { claimPaymentApi, type ClaimSource, type Due, type Dues, type Option } from '../api/collection.api'
 import { messageOf } from './collection'
 
 const route = useRoute()
@@ -123,62 +120,56 @@ const SOURCES: Record<string, string> = { CHEQUE: 'Collected cheques', BANK_TRAN
 const customers = ref<Option[]>([])
 const clientId = ref<number | null>(route.query.clientId ? Number(route.query.clientId) : null)
 const data = ref<Dues | null>(null)
-const ticked = ref(new Set<string>())
-const sourceId = ref<number | null>(null)
-const amount = ref<number | null>(null)
+const dueKey = ref<string | null>(null)
+// the amount used from each source, by source id
+const use = ref<Record<number, number | null>>({})
 const loading = ref(false)
 const busy = ref(false)
 const businessDate = ref<string | null>(null)
 
 const key = (d: Due) => `${d.kind}:${d.id}`
-const totalDue = computed(() => (data.value?.dues ?? []).reduce((t, d) => t + d.outstandingAmount, 0))
-const chosen = computed(() => (data.value?.dues ?? []).filter((d) => ticked.value.has(key(d))))
-const tickedTotal = computed(() => chosen.value.reduce((t, d) => t + d.outstandingAmount, 0))
-const source = computed(() => data.value?.sources.find((s) => s.repaymentSourceId === sourceId.value) ?? null)
 const round = (n: number) => Math.round(n * 100) / 100
-// the most it can pay: the ticked dues, at most what the source has
-const suggested = computed(() => (source.value ? round(Math.min(source.value.availableAmount, tickedTotal.value)) : null))
-// oldest first, each in full while the amount lasts
-const plan = computed(() => {
-  let left = Math.min(Number(amount.value) || 0, source.value?.availableAmount ?? 0, tickedTotal.value)
-  const out: { ref: string; pay: number; full: boolean }[] = []
-  for (const d of chosen.value) {
-    if (left <= 0) break
-    const pay = round(Math.min(left, d.outstandingAmount))
-    out.push({ ref: d.reference, pay, full: pay >= d.outstandingAmount })
-    left = round(left - pay)
-  }
-  return out
-})
-const planned = computed(() => round(plan.value.reduce((t, p) => t + p.pay, 0)))
+const totalDue = computed(() => (data.value?.dues ?? []).reduce((t, d) => t + d.outstandingAmount, 0))
+const totalAvailable = computed(() => (data.value?.sources ?? []).reduce((t, s) => t + s.availableAmount, 0))
+const due = computed(() => data.value?.dues.find((d) => key(d) === dueKey.value) ?? null)
+const parts = computed(() => (data.value?.sources ?? [])
+  .map((s) => ({ repaymentSourceId: s.repaymentSourceId, amount: round(Number(use.value[s.repaymentSourceId]) || 0) }))
+  .filter((p) => p.amount > 0))
+const allocated = computed(() => round(parts.value.reduce((t, p) => t + p.amount, 0)))
+const over = (s: ClaimSource) => (Number(use.value[s.repaymentSourceId]) || 0) > s.availableAmount || (Number(use.value[s.repaymentSourceId]) || 0) < 0
+const tooMuch = computed(() => !!due.value && allocated.value > due.value.outstandingAmount)
+const canPay = computed(() => !busy.value && !!due.value && allocated.value > 0 && !tooMuch.value && !(data.value?.sources ?? []).some(over))
 
 // days overdue against the business date
-function late(due: string) {
+function late(d: string) {
   const today = businessDate.value
   if (!today) return -1
-  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86400000)
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86400000)
 }
 
-function toggle(d: Due) {
+function choose(d: Due) {
   if (!canEdit || busy.value) return
-  const k = key(d)
-  const next = new Set(ticked.value)
-  if (next.has(k)) next.delete(k)
-  else next.add(k)
-  ticked.value = next
-  amount.value = suggested.value
+  dueKey.value = key(d)
+  use.value = {}
 }
-function pick(id: number) {
-  if (!canEdit || busy.value) return
-  sourceId.value = id
-  amount.value = suggested.value
+
+// the due's outstanding, oldest source first
+function allocateFull() {
+  if (!due.value || !data.value) return
+  let left = due.value.outstandingAmount
+  const next: Record<number, number | null> = {}
+  for (const s of data.value.sources) {
+    const take = round(Math.min(left, s.availableAmount))
+    next[s.repaymentSourceId] = take > 0 ? take : null
+    left = round(left - Math.max(take, 0))
+  }
+  use.value = next
 }
 
 async function load() {
   data.value = null
-  ticked.value = new Set()
-  sourceId.value = null
-  amount.value = null
+  dueKey.value = null
+  use.value = {}
   if (clientId.value == null) return
   loading.value = true
   try {
@@ -191,15 +182,14 @@ async function load() {
 }
 
 async function pay() {
-  if (clientId.value == null || sourceId.value == null) return
+  if (clientId.value == null || !due.value || !canPay.value) return
   busy.value = true
   try {
-    const r = await claimPaymentApi.payDues(clientId.value, sourceId.value, planned.value, chosen.value.map((d) => ({ kind: d.kind, id: d.id })))
+    const r = await claimPaymentApi.payDue(clientId.value, due.value.kind, due.value.id, parts.value)
     showSuccess(r.message)
     data.value = r.dues
-    ticked.value = new Set()
-    sourceId.value = null
-    amount.value = null
+    dueKey.value = null
+    use.value = {}
   } catch (e) {
     showError(messageOf(e))
   } finally {
@@ -223,7 +213,7 @@ onMounted(async () => {
   // the due it was opened for is ticked
   const want = route.query.cfLoanId ? `CF:${route.query.cfLoanId}` : route.query.claimId ? `FCT:${route.query.claimId}` : null
   const d = data.value?.dues.find((x) => key(x) === want)
-  if (d) toggle(d)
+  if (d) choose(d)
 })
 </script>
 
@@ -239,12 +229,11 @@ onMounted(async () => {
 .cp-kp b { font-size: 18px; }
 .cp-due { color: #b4570e; }
 .cp-acc { color: #0f6e6e; }
-.cp-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
+.cp-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
 @media (max-width: 1100px) { .cp-grid { grid-template-columns: 1fr; } }
 .cp-h { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--fin-line, #e3e8ec); }
 .cp-h h2 { margin: 0; font-size: 17px; }
 .cp-sub { color: #2b3d4f; font-size: 12.5px; }
-.cp-nw { white-space: nowrap; }
 .cp-late { color: #b4231a; font-weight: 700; font-size: 12px; }
 .cp-tick { width: 40px; }
 .cp-tick input { width: 17px; height: 17px; accent-color: #0f6e6e; }
@@ -253,10 +242,12 @@ onMounted(async () => {
 .cp-type.t-cf { background: #efe9fb; color: #5b3cc4; }
 tbody tr { cursor: pointer; }
 tr.is-on td { background: #eef7f6; }
-.cp-src { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.cp-src input { accent-color: #0f6e6e; }
+.cp-h .cp-auto { margin-inline-start: auto; }
+tr.cp-nohand { cursor: default; }
+.cp-amt { flex: none; width: 130px; height: 34px; text-align: right; }
+.cp-amt.is-bad { border-color: #b4231a; }
 .cp-pay { padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; display: flex; flex-direction: column; gap: 6px; }
 .cp-row { display: flex; justify-content: space-between; gap: 12px; }
-.cp-go { justify-content: center; margin-top: 6px; }
+.cp-go { justify-content: center; margin-top: 6px; width: 100%; }
 .fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

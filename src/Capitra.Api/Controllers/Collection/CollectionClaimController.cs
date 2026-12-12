@@ -16,10 +16,10 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     [HasPermission(Permissions.Collection.View)]
     public Task<ColDuesDto> Dues(long clientId, CancellationToken cancellationToken) => dues.GetAsync(clientId, cancellationToken);
 
-    /// <summary>Pay the ticked dues from one payment source, oldest first.</summary>
+    /// <summary>Pay one due from one or more payment sources, one GL entry.</summary>
     [HttpPost("dues/pay")]
     [HasPermission(Permissions.Collection.Edit)]
-    public Task<ColDuesPaidDto> PayDues(ColPayDuesDto dto, CancellationToken cancellationToken) => dues.PayAsync(dto, cancellationToken);
+    public Task<ColDuesPaidDto> PayDues(ColPayDueDto dto, CancellationToken cancellationToken) => dues.PayAsync(dto, cancellationToken);
 
     [HttpGet]
     [HasPermission(Permissions.Collection.View)]

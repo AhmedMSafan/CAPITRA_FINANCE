@@ -15,16 +15,15 @@ public sealed record ColDueDto(string Kind, long Id, string Reference, string? D
 
 public sealed record ColDuesDto(decimal CustomerBalance, IReadOnlyList<ColDueDto> Dues, IReadOnlyList<FctClaimSourceDto> Sources);
 
-public sealed record ColDueRefDto(string Kind, long Id);
-
-public sealed record ColPayDuesDto(long ClientId, long RepaymentSourceId, decimal? Amount, IReadOnlyList<ColDueRefDto>? Dues);
+/// <summary>Pay one due (Kind FCT or CF, Id) from one or more of the customer's payment sources, an amount from each.</summary>
+public sealed record ColPayDueDto(long ClientId, string Kind, long Id, IReadOnlyList<ColSourcePartDto>? Sources);
 
 public sealed record ColDuesPaidDto(string Message, ColDuesDto Dues);
 
 /// <summary>
-/// Collection › Customer Payments by dues (Ahmed, 12 Dec 2026): every open due of the customer, oldest first; the ticked ones are paid from
-/// one payment source, oldest first, each in full while the amount lasts (the last one partly), all in one database transaction. Each due
-/// posts its own GL as before.
+/// Collection › Customer Payments (Ahmed, 13 Dec 2026, alloc-preview): every open due of the customer, oldest first, and the customer's
+/// payment sources. One due is paid at a time from one or more sources, an amount from each (at most what is left on it; together at most
+/// the due's outstanding; part payment allowed), under one GL transaction set.
 /// </summary>
 public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClaimService claims, LndCfClaimService cfClaims)
 {
@@ -54,30 +53,18 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         claim.Lines.Count == 0 ? fallback
             : string.Join(" · ", claim.Lines.Where(l => l.OutstandingAmount > 0).Select(l => $"{l.ChargeName ?? l.ChargeCode} {l.OutstandingAmount:#,0.00}"));
 
-    public async Task<ColDuesPaidDto> PayAsync(ColPayDuesDto dto, CancellationToken ct)
+    public async Task<ColDuesPaidDto> PayAsync(ColPayDueDto dto, CancellationToken ct)
     {
-        var picked = (dto.Dues ?? []).Select(x => (Kind: (x.Kind ?? "").Trim().ToUpperInvariant(), x.Id)).Distinct().ToList();
-        if (picked.Count == 0) throw new BusinessRuleException("Tick at least one due to pay.");
-        if (dto.Amount is <= 0) throw new BusinessRuleException("The amount to pay must be more than zero.");
+        var parts = (dto.Sources ?? []).Where(x => x.Amount is not null and not 0).ToList();
+        if (parts.Count == 0) throw new BusinessRuleException("Enter the amount to use from at least one payment source.");
+        if (parts.Any(x => x.Amount < 0)) throw new BusinessRuleException("An amount cannot be negative.");
+        var kind = (dto.Kind ?? "").Trim().ToUpperInvariant();
         var now = await GetAsync(dto.ClientId, ct);
-        var dues = now.Dues.Where(d => picked.Contains((d.Kind, d.Id))).ToList();
-        if (dues.Count != picked.Count) throw new BusinessRuleException("A ticked due is no longer open. Refresh the page.");
-        var source = now.Sources.FirstOrDefault(x => x.RepaymentSourceId == dto.RepaymentSourceId)
-            ?? throw new BusinessRuleException("Choose one of the customer's payment sources with balance.");
-        var left = Math.Min(Math.Min(dto.Amount ?? decimal.MaxValue, source.AvailableAmount), dues.Sum(d => d.OutstandingAmount));
-
-        await using var tx = await db.BeginTransactionAsync(ct);
-        var paid = new List<string>();
-        foreach (var d in dues)
-        {
-            if (left <= 0) break;
-            var pay = Math.Min(left, d.OutstandingAmount);
-            if (d.Kind == "CF") await cfClaims.PayFromSourceAsync(d.Id, new FctClaimPayDto(dto.RepaymentSourceId, pay), ct);
-            else await claims.PayAsync(d.Id, new FctClaimPayDto(dto.RepaymentSourceId, pay), ct);
-            left -= pay;
-            paid.Add($"{d.Reference} {pay:#,0.00}" + (pay < d.OutstandingAmount ? " (part)" : ""));
-        }
-        await tx.CommitAsync(ct);
-        return new ColDuesPaidDto($"Paid from {source.RepaymentNumber}: " + string.Join(", ", paid) + ".", await GetAsync(dto.ClientId, ct));
+        var due = now.Dues.FirstOrDefault(d => d.Kind == kind && d.Id == dto.Id)
+            ?? throw new BusinessRuleException("The due is no longer open. Refresh the page.");
+        if (parts.Any(p => now.Sources.All(s => s.RepaymentSourceId != p.RepaymentSourceId)))
+            throw new BusinessRuleException("A payment source is not one of the customer's sources with balance. Refresh the page.");
+        var r = kind == "CF" ? await cfClaims.PayFromSourcesAsync(due.Id, parts, ct) : await claims.PayAsync(due.Id, parts, ct);
+        return new ColDuesPaidDto(r.Message, await GetAsync(dto.ClientId, ct));
     }
 }

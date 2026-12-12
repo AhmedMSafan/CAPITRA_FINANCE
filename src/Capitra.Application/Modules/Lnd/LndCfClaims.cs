@@ -167,39 +167,67 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
     /// payment. Posts the product action CF_CLAIM_PAYMENT (DR 230104 Customer Unallocated Receipts / CR 120802 charges, CR 230802 down
     /// payment; DR 120803 / CR 410801 the charges earned). The claim becomes Partially Paid or Paid.
     /// </summary>
-    public async Task<FctClaimPaidDto> PayFromSourceAsync(long loanId, FctClaimPayDto dto, CancellationToken ct)
+    public Task<FctClaimPaidDto> PayFromSourceAsync(long loanId, FctClaimPayDto dto, CancellationToken ct) =>
+        PayFromSourcesAsync(loanId, [new ColSourcePartDto(dto.RepaymentSourceId, dto.Amount)], ct);
+
+    /// <summary>
+    /// Pays the claim from one or more payment sources (Customer Payments, 13 Dec 2026): a payment row per source and one GL transaction set
+    /// for the whole payment. An amount is at most the source's balance; together at most the claim's outstanding.
+    /// </summary>
+    public async Task<FctClaimPaidDto> PayFromSourcesAsync(long loanId, IReadOnlyList<ColSourcePartDto> parts, CancellationToken ct)
     {
-        // inside Customer Payments' several dues it joins their transaction
+        if (parts.Count == 0) throw new BusinessRuleException("Choose at least one payment source.");
+        if (parts.Select(p => p.RepaymentSourceId).Distinct().Count() != parts.Count) throw new BusinessRuleException("A payment source is used twice.");
+        if (parts.Any(p => p.Amount is <= 0)) throw new BusinessRuleException("The amount to pay must be more than zero.");
         await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
         var loan = await db.Set<LndLoan>().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
         if (!IsOpen(loan.ClaimStatusCode)) throw new BusinessRuleException($"The claim of finance {loan.LoanNumber} is not waiting for payment.");
-        var source = await db.Set<ColRepaymentSource>().FirstOrDefaultAsync(x => x.RepaymentSourceId == dto.RepaymentSourceId, ct)
-            ?? throw new NotFoundException($"Payment source {dto.RepaymentSourceId} was not found.");
-        var txn = await db.Set<ColRepaymentTransaction>().FirstAsync(x => x.RepaymentTxnId == source.RepaymentTxnId, ct);
-        if (txn.ClientId != loan.ClientId) throw new BusinessRuleException("The payment source belongs to another customer.");
-        if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED") throw new BusinessRuleException("The payment source is not active.");
-        var available = source.SourceAmount - source.AllocatedAmount;
-        if (available <= 0) throw new BusinessRuleException("The payment source has no balance left.");
-        if (dto.Amount is <= 0) throw new BusinessRuleException("The amount to pay must be more than zero.");
         var charges = loan.ClaimChargesAmount ?? 0;
         var down = loan.ClaimDownPaymentAmount ?? 0;
         var paidBefore = Paid(loan);
         var outstanding = charges + down - paidBefore;
-        var pay = Math.Min(Math.Min(available, outstanding), dto.Amount ?? decimal.MaxValue);
-        if (pay <= 0) throw new BusinessRuleException($"The claim of finance {loan.LoanNumber} has nothing left to pay.");
+        if (parts.Sum(p => p.Amount ?? 0) > outstanding)
+            throw new BusinessRuleException($"The amounts are more than the claim's outstanding {outstanding:#,0.00}.");
 
-        // the charges first, then the down payment
-        var chargesPart = Math.Min(pay, Math.Max(0m, charges - paidBefore));
-        var downPart = pay - chargesPart;
         var today = await businessDay.PostingDateAsync(ct);
-        var reference = source.SourceReference ?? txn.BankStatementReference ?? txn.ExternalReference;
+        var payments = new List<(LndCfClaimPayment Payment, ColRepaymentSource Source, ColRepaymentTransaction Txn)>();
+        var total = 0m;
+        foreach (var part in parts)
+        {
+            var source = await db.Set<ColRepaymentSource>().FirstOrDefaultAsync(x => x.RepaymentSourceId == part.RepaymentSourceId, ct)
+                ?? throw new NotFoundException($"Payment source {part.RepaymentSourceId} was not found.");
+            var txn = await db.Set<ColRepaymentTransaction>().FirstAsync(x => x.RepaymentTxnId == source.RepaymentTxnId, ct);
+            if (txn.ClientId != loan.ClientId) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} belongs to another customer.");
+            if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
+                throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} is not active.");
+            var available = source.SourceAmount - source.AllocatedAmount;
+            if (available <= 0) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has no balance left.");
+            if (part.Amount > available) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has only {available:#,0.00} available.");
+            var pay = Math.Round(Math.Min(part.Amount ?? available, outstanding - total), 2, MidpointRounding.AwayFromZero);
+            if (pay <= 0) throw new BusinessRuleException($"The claim of finance {loan.LoanNumber} has nothing left to pay.");
+
+            // the charges first, then the down payment
+            var chargesPart = Math.Min(pay, Math.Max(0m, charges - paidBefore - total));
+            var payment = new LndCfClaimPayment
+            {
+                LoanId = loan.LoanId, PaymentDate = today, PaymentAmount = pay, ChargesAmount = chargesPart, DownPaymentAmount = pay - chargesPart,
+                PaymentMethodCode = source.SourceType, PaymentReference = source.SourceReference ?? txn.BankStatementReference ?? txn.ExternalReference,
+                RepaymentTxnId = txn.RepaymentTxnId, RepaymentSourceId = source.RepaymentSourceId,
+            };
+            payments.Add((payment, source, txn));
+            total += pay;
+        }
+
+        var totalCharges = payments.Sum(p => p.Payment.ChargesAmount);
+        var totalDown = total - totalCharges;
+        var from = string.Join(", ", payments.Select(p => p.Txn.RepaymentNumber));
         var doc = new ProductActionDocument("LND_CF_CLAIM", loan.LoanId.ToString(CultureInfo.InvariantCulture), loan.LoanNumber, today, loan.CurrencyCode,
-            $"Finance {loan.LoanNumber}: claim payment {pay:#,0.00} from {txn.RepaymentNumber}");
+            $"Finance {loan.LoanNumber}: claim payment {total:#,0.00} from {from}");
         Func<string, decimal?> amountOf = code => code switch
         {
-            "PAYMENT_AMOUNT" => pay,
-            "CHARGES_PAID_AMOUNT" => chargesPart,
-            "DOWN_PAYMENT_AMOUNT" => downPart,
+            "PAYMENT_AMOUNT" => total,
+            "CHARGES_PAID_AMOUNT" => totalCharges,
+            "DOWN_PAYMENT_AMOUNT" => totalDown,
             _ => null,
         };
         string gl;
@@ -212,17 +240,19 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
             throw new BusinessRuleException($"GL posting failed, nothing was paid: {GlPostingApi.CleanMessage(ex.Message)}");
         }
 
-        db.Set<LndCfClaimPayment>().Add(new LndCfClaimPayment
+        foreach (var (payment, source, txn) in payments)
         {
-            LoanId = loan.LoanId, PaymentDate = today, PaymentAmount = pay, ChargesAmount = chargesPart, DownPaymentAmount = downPart,
-            PaymentMethodCode = source.SourceType, PaymentReference = reference, GlTranSetId = gl,
-            RepaymentTxnId = txn.RepaymentTxnId, RepaymentSourceId = source.RepaymentSourceId,
-        });
-        source.AllocatedAmount += pay;
-        txn.AllocatedAmount += pay;
-        loan.ClaimPaidAmount = paidBefore + pay;
-        loan.ClaimPaymentMethodCode = source.SourceType;
-        loan.ClaimPaymentReference = reference;
+            payment.GlTranSetId = gl;
+            db.Set<LndCfClaimPayment>().Add(payment);
+            source.AllocatedAmount += payment.PaymentAmount;
+            txn.AllocatedAmount += payment.PaymentAmount;
+            await ColCustomerAccountBook.MoveAsync(db, txn.ClientId, today, -payment.PaymentAmount, ColCustomerAccountBook.CfClaimPayment, txn.RepaymentTxnId,
+                txn.RepaymentNumber, $"Claim paid · {loan.LoanNumber}", gl, ct);
+        }
+        var last = payments[^1];
+        loan.ClaimPaidAmount = paidBefore + total;
+        loan.ClaimPaymentMethodCode = last.Source.SourceType;
+        loan.ClaimPaymentReference = last.Payment.PaymentReference;
         loan.ClaimPaymentGlTranSetId = gl;
         var full = loan.ClaimPaidAmount >= charges + down;
         loan.ClaimStatusCode = full ? LndCfFinanceRules.Claim.Paid : LndCfFinanceRules.Claim.PartiallyPaid;
@@ -233,23 +263,24 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         }
         db.Set<LndLoanEvent>().Add(new LndLoanEvent
         {
-            LoanId = loan.LoanId, EventCode = "CF_CLAIM_PAID", EventDate = today, EventAmount = pay, GlTranSetId = gl,
+            LoanId = loan.LoanId, EventCode = "CF_CLAIM_PAID", EventDate = today, EventAmount = total, GlTranSetId = gl,
             SourceDocumentType = "LND_CF_CLAIM", SourceDocumentId = loan.LoanId,
-            Notes = $"Claim payment {pay:#,0.00} from {txn.RepaymentNumber} (charges {chargesPart:#,0.00}, down payment {downPart:#,0.00}); "
+            Notes = $"Claim payment {total:#,0.00} from {from} (charges {totalCharges:#,0.00}, down payment {totalDown:#,0.00}); "
                 + (full ? "claim paid." : $"outstanding {charges + down - loan.ClaimPaidAmount:#,0.00}."),
         });
-        await ColCustomerAccountBook.MoveAsync(db, txn.ClientId, today, -pay, ColCustomerAccountBook.CfClaimPayment, txn.RepaymentTxnId, txn.RepaymentNumber,
-            $"Claim paid · {loan.LoanNumber}", gl, ct);
         await db.SaveChangesAsync(ct);
-        var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")
-            .SumAsync(x => (decimal?)x.SourceAmount, ct) ?? 0;
-        txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
+        foreach (var txn in payments.Select(p => p.Txn).Distinct())
+        {
+            var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")
+                .SumAsync(x => (decimal?)x.SourceAmount, ct) ?? 0;
+            txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
+        }
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
 
         var message = full
             ? $"The claim of finance {loan.LoanNumber} is fully paid ({gl}). Its Schedule and contract step can now be accepted."
-            : $"{pay:#,0.00} paid on the claim of finance {loan.LoanNumber} ({gl}); {charges + down - loan.ClaimPaidAmount:#,0.00} is still to be paid.";
+            : $"{total:#,0.00} paid on the claim of finance {loan.LoanNumber} ({gl}); {charges + down - loan.ClaimPaidAmount:#,0.00} is still to be paid.";
         return new FctClaimPaidDto(await CollectionClaimAsync(loanId, ct), message);
     }
 
