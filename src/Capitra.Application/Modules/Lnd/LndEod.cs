@@ -5,8 +5,12 @@ namespace Capitra.Application.Modules.Lnd;
 /// <summary>
 /// The day's rules of Retail Lending end of day (design deck; Ahmed, 4 Nov 2026), worked out for one loan and one business day.
 /// <list type="bullet">
-/// <item>Accrual: each instalment's interest is earned evenly over its period (from the previous due date, or the payout, to its due
-/// date); the due date takes the rounding, so the interest accrued always equals the schedule's.</item>
+/// <item>Accrual on the amortized balance (Ahmed, 13 Dec 2026): a period runs from the payout or a due date (that day included) to the next
+/// due date (not included), so on a due date the amortized balance first drops by that instalment's principal, paid or not, early or
+/// late, and the day's interest is on the new balance. Declining balance: the day's interest is the amortized balance (the period's
+/// opening principal) × the rate ÷ the day basis (360 or 365); flat: the instalment's interest spread evenly. The period's last day
+/// takes the rounding, so the interest accrued always equals the schedule's; an instalment whose period is over and is not fully
+/// accrued (a day missed) gets the rest.</item>
 /// <item>Days late: the days since the due date of the oldest instalment not paid in full.</item>
 /// <item>Late fee: none while an instalment is paid in full within the grace days; once they pass, it is charged from day 1 (a daily
 /// fee for every day so far, then each day; a fixed or one-off fee once). No cap.</item>
@@ -76,12 +80,14 @@ public static class LndEod
             loan.LateFeeSuspenseAmount += feeToSusp;
         }
 
-        var (inst, interest) = DailyInterest(ordered, loan.DisbursementDate, day);
-        if (inst is not null && interest > 0)
+        var (inst, interest) = DailyInterest(ordered, loan, day);
+        var parts = CatchUp(ordered, day).ToList();
+        if (inst is not null && interest > 0) parts.Add((inst, interest));
+        foreach (var (i, amount) in parts)
         {
-            inst.InterestAccruedAmount += interest;
-            if (na) { suspended = interest; loan.InterestSuspenseAmount += interest; }
-            else accrued = interest;
+            i.InterestAccruedAmount += amount;
+            if (na) { suspended += amount; loan.InterestSuspenseAmount += amount; }
+            else accrued += amount;
         }
 
         foreach (var i in ordered)
@@ -128,24 +134,37 @@ public static class LndEod
 
     public static decimal UnpaidLateFee(IEnumerable<LndInstallment> schedule) => schedule.Sum(i => i.LateFeeDueAmount - i.LateFeePaidAmount);
 
-    /// <summary>The interest earned on the day, and the instalment it belongs to; nothing before the payout or after maturity.</summary>
-    public static (LndInstallment? Installment, decimal Amount) DailyInterest(IReadOnlyList<LndInstallment> schedule, DateOnly disbursementDate, DateOnly day)
+    /// <summary>
+    /// The interest earned on the day, and the instalment it belongs to: the period [previous due date or payout, due date). Nothing before
+    /// the payout or from maturity on.
+    /// </summary>
+    public static (LndInstallment? Installment, decimal Amount) DailyInterest(IReadOnlyList<LndInstallment> schedule, LndLoan loan, DateOnly day)
     {
-        var previous = disbursementDate;
+        var previous = loan.DisbursementDate;
         foreach (var i in schedule.OrderBy(x => x.InstallmentNo))
         {
-            if (day > previous && day <= i.DueDate)
+            if (day >= previous && day < i.DueDate)
             {
                 var rest = i.InterestDueAmount - i.InterestAccruedAmount;
                 if (rest <= 0) return (i, 0);
-                if (day == i.DueDate) return (i, rest);
+                if (day == i.DueDate.AddDays(-1)) return (i, rest);
                 var days = i.DueDate.DayNumber - previous.DayNumber;
-                return (i, Math.Min(rest, Math.Round(i.InterestDueAmount / days, 2, MidpointRounding.AwayFromZero)));
+                var daily = loan.InterestMethodCode == "DECLINING" && loan.AnnualRatePct > 0 && i.OpeningPrincipalAmount > 0
+                    ? i.OpeningPrincipalAmount * loan.AnnualRatePct / 100m / DayBasis(loan.DayCountCode)
+                    : i.InterestDueAmount / days;
+                return (i, Math.Min(rest, Math.Round(daily, 2, MidpointRounding.AwayFromZero)));
             }
             previous = i.DueDate;
         }
         return (null, 0);
     }
+
+    /// <summary>The days of a year in the finance's day count: 360 for the 360-day conventions, else 365.</summary>
+    public static decimal DayBasis(string? dayCountCode) => (dayCountCode ?? "").Trim().ToUpperInvariant() is "ACT_360" or "30_360" or "THIRTY_360" ? 360m : 365m;
+
+    /// <summary>The instalments whose period is over (due date reached) but not fully accrued: a day was missed; they take the rest.</summary>
+    public static IEnumerable<(LndInstallment Installment, decimal Amount)> CatchUp(IEnumerable<LndInstallment> schedule, DateOnly day) =>
+        schedule.Where(i => i.DueDate <= day && i.InterestAccruedAmount < i.InterestDueAmount).Select(i => (i, i.InterestDueAmount - i.InterestAccruedAmount));
 
     public static decimal Owed(LndInstallment i, bool withLateFee = true) =>
         i.PrincipalDueAmount - i.PrincipalPaidAmount + i.InterestDueAmount - i.InterestPaidAmount + i.ChargesDueAmount - i.ChargesPaidAmount
