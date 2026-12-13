@@ -873,6 +873,10 @@ export const AR: Record<string, string> = {
   'results filled below; check, then Apply': 'تم ملء النتائج أدناه؛ راجعها ثم طبّق', 'statement': 'الكشف', 'credit': 'دائن',
   'statement amount': 'مبلغ الكشف', 'The statement is not for account': 'الكشف ليس للحساب', 'The statement could not be read': 'تعذرت قراءة الكشف',
   'Reading the bank statement': 'قراءة كشف الحساب', 'Reading the bank statement...': 'جارٍ قراءة كشف الحساب...',
+  // Pay Customer Dues: a finance paid in order
+  'instalment': 'قسط',
+  'paid first': 'يُسدد أولاً',
+  'choose one · instalments are paid in order': 'اختر واحداً · الأقساط تُسدد بالترتيب',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
