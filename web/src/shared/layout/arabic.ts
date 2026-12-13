@@ -842,6 +842,17 @@ export const AR: Record<string, string> = {
   'Next business day (same month)': 'يوم العمل التالي (نفس الشهر)', 'Next business day': 'يوم العمل التالي', 'Business day before': 'يوم العمل السابق',
   'Keep the date': 'الإبقاء على التاريخ', 'Schedule created.': 'تم إنشاء الجدول.',
   'Moved off a weekend or holiday; interest runs to this date': 'نُقل من عطلة؛ تُحسب الفائدة حتى هذا التاريخ', 'interest to': 'الفائدة حتى',
+  // Finance summary (13 Dec 2026)
+  'Finance summary': 'ملخص التمويل', 'Overview': 'نظرة عامة', 'Current balance (principal owed)': 'الرصيد الحالي (الأصل المستحق)',
+  'Amortized balance (as of today)': 'الرصيد المستهلك (حتى اليوم)', 'Payoff today': 'مبلغ السداد المبكر اليوم', 'Method · day basis': 'الطريقة · أساس الأيام',
+  'Accrued to date': 'المستحق حتى تاريخه', 'Accrued, not billed yet': 'مستحق ولم يُفوتر بعد', 'In suspense': 'في الحساب المعلق', 'Last night batch': 'آخر إقفال يومي',
+  'Delinquency': 'التعثر', 'Bucket': 'الشريحة', 'Overdue instalments': 'الأقساط المتأخرة', 'Late fees charged / paid': 'غرامات التأخير المحتسبة / المسددة',
+  'Worst days late ever': 'أقصى أيام تأخير', 'Instalments paid / total': 'الأقساط المسددة / الإجمالي', 'First due · maturity': 'أول استحقاق · الاستحقاق النهائي',
+  'Finance amount · term': 'مبلغ التمويل · المدة', 'Total interest (schedule)': 'إجمالي الفائدة (الجدول)', 'Payments · total paid': 'المدفوعات · إجمالي المسدد',
+  'Principal · interest · fees paid': 'الأصل · الفائدة · الرسوم المسددة', 'Paid early · on time · late': 'مبكر · في الموعد · متأخر', 'Last payment': 'آخر دفعة',
+  'Booking': 'القيد', 'Delivered · booked': 'التسليم · القيد', 'Supplier paid': 'المدفوع للمورد', 'Holiday rule': 'قاعدة العطلات', 'Interest date': 'تاريخ الفائدة',
+  'Totals': 'الإجماليات', 'Declining': 'متناقص', 'Paid early': 'مسدد مبكرًا', 'Paid on time': 'مسدد في الموعد', 'Paid late': 'مسدد متأخرًا', 'Not due': 'غير مستحق',
+  'as of': 'حتى', 'early': 'مبكر', 'times an instalment reached each delay': 'عدد مرات بلوغ قسط لكل تأخير', 'Delinquent': 'متعثر',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
