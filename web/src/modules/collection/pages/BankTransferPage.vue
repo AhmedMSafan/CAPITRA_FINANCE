@@ -56,7 +56,7 @@
             </label>
             <div v-if="account" class="bt-acct bt-full">
               <span class="bt-bk" aria-hidden="true"><span class="fa fa-university"></span></span>
-              <span class="bt-an"><b>{{ account.accountName ?? account.bankName }}</b><small>{{ tr('No.') }} {{ account.accountNo }}<template v-if="account.glCode"> · GL {{ account.glCode }}</template></small></span>
+              <span class="bt-an" :title="account.purpose ?? undefined"><b>{{ account.accountName ?? account.bankName }}</b><small>{{ tr('No.') }} {{ account.accountNo }}<template v-if="account.glCode"> · GL {{ account.glCode }}</template></small></span>
               <span class="bt-bal"><small>{{ tr('Balance now') }}</small> <b>{{ formatAmount(account.balance) }}</b>
                 <small v-if="amount > 0"> · {{ tr('after this') }} <b>{{ formatAmount(account.balance + amount) }}</b></small></span>
             </div>
