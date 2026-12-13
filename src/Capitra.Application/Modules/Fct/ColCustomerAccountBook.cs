@@ -16,6 +16,10 @@ public static class ColCustomerAccountBook
     public const string ChequesCollected = "COL_CHEQUES";
     public const string FactoringClaimPayment = "FCT_CLAIM_PAYMENT";
     public const string CfClaimPayment = "CF_CLAIM_PAYMENT";
+    public const string FinancePayment = "LND_INSTALMENT_PAYMENT";
+
+    /// <summary>The GL account where the customers' money received sits until it is used (230104 Customer Unallocated Receipts).</summary>
+    public const string ReceiptsGlAccount = "230104";
 
     public static async Task MoveAsync(ICapitraDbContext db, long clientId, DateOnly date, decimal amount, string sourceCode, long? repaymentTxnId,
         string? sourceRef, string? description, string? glTranSetId, CancellationToken ct)

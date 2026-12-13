@@ -14,7 +14,7 @@ namespace Capitra.Application.Modules.Fct;
 /// later. Id is the claim's (FCT) or the finance's (CF).
 /// </summary>
 public sealed record ColDueDto(string Kind, long Id, string Reference, string? Detail, DateOnly DueDate, decimal Amount, decimal PaidAmount,
-    decimal OutstandingAmount, string StatusCode);
+    decimal OutstandingAmount, string StatusCode, long? LoanId = null, DateOnly? InterestDate = null);
 
 public sealed record ColDuesDto(decimal CustomerBalance, IReadOnlyList<ColDueDto> Dues, IReadOnlyList<FctClaimSourceDto> Sources);
 
@@ -35,11 +35,32 @@ public sealed record ColPaymentHistoryDto(DateOnly PaymentDate, long ClientId, s
 /// payment sources. One due is paid at a time from one or more sources, an amount from each (at most what is left on it; together at most
 /// the due's outstanding; part payment allowed), under one GL transaction set.
 /// </summary>
-public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClaimService claims, LndCfClaimService cfClaims)
+public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClaimService claims, LndCfClaimService cfClaims,
+    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
-    public async Task<ColDuesDto> GetAsync(long clientId, CancellationToken ct)
+    public async Task<ColDuesDto> GetAsync(long clientId, CancellationToken ct, DateOnly? from = null, DateOnly? to = null)
     {
         var dues = new List<ColDueDto>();
+        // instalments of the customer's active finances (13 Dec 2026): overdue always, else due between the dates (from: today)
+        var today = await businessDay.TodayAsync(ct);
+        var start = from ?? today;
+        var loans = await db.Set<LndLoan>().AsNoTracking().Where(x => x.ClientId == clientId && x.StatusCode == LndLoanService.Statuses.Active)
+            .Select(x => new { x.LoanId, x.LoanNumber, x.InstallmentCount }).ToListAsync(ct);
+        var ids = loans.Select(x => x.LoanId).ToList();
+        var bills = await db.Set<LndInstallment>().AsNoTracking()
+            .Where(i => ids.Contains(i.LoanId) && i.StatusCode != "PAID" && (i.DueDate < today || (i.DueDate >= start && (to == null || i.DueDate <= to))))
+            .ToListAsync(ct);
+        foreach (var i in bills)
+        {
+            var l = loans.First(x => x.LoanId == i.LoanId);
+            var owed = LndReceiptService.Owed(i);
+            var total = i.PrincipalDueAmount + i.InterestDueAmount + i.ChargesDueAmount + i.InsuranceDueAmount + i.LateFeeDueAmount;
+            var outstanding = owed.Values.Sum();
+            var detail = $"Principal {owed["PRINCIPAL"]:#,0.00} · Interest {owed["INTEREST"]:#,0.00}"
+                + (owed["LATE_FEE"] > 0 ? $" · Late fee {owed["LATE_FEE"]:#,0.00}" : "");
+            dues.Add(new ColDueDto("INST", i.InstallmentId, $"{l.LoanNumber} · {i.InstallmentNo}/{l.InstallmentCount}", detail, i.DueDate, total,
+                total - outstanding, outstanding, i.StatusCode, i.LoanId, LndEod.Ends(i)));
+        }
         foreach (var c in await claims.ListAsync(clientId, true, ct))
         {
             var detail = await claims.GetAsync(c.ClaimId, ct);
@@ -58,6 +79,14 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
             await claims.SourcesAsync(clientId, ct));
     }
 
+    /// <summary>The customers with an active finance that still owes instalments, for the customer list of Pay Customer Dues.</summary>
+    public async Task<IReadOnlyList<FctOptionDto>> CustomersWithInstalmentsAsync(CancellationToken ct) =>
+        (await (from l in db.Set<LndLoan>().AsNoTracking()
+               join c in db.Set<CrmClient>() on l.ClientId equals c.ClientId
+               where l.StatusCode == LndLoanService.Statuses.Active && db.Set<LndInstallment>().Any(i => i.LoanId == l.LoanId && i.StatusCode != "PAID")
+               select new { c.ClientId, c.ClientName }).Distinct().ToListAsync(ct))
+            .Select(x => new FctOptionDto(x.ClientId.ToString(System.Globalization.CultureInfo.InvariantCulture), x.ClientName)).ToList();
+
     /// <summary>"Admin fee 2,280.00 · Down payment 4,220.00": what the due is made of.</summary>
     private static string? Lines(FctClaimDto claim, string? fallback) =>
         claim.Lines.Count == 0 ? fallback
@@ -69,7 +98,7 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         if (parts.Count == 0) throw new BusinessRuleException("Enter the amount to use from at least one payment source.");
         if (parts.Any(x => x.Amount < 0)) throw new BusinessRuleException("An amount cannot be negative.");
         var kind = (dto.Kind ?? "").Trim().ToUpperInvariant();
-        var now = await GetAsync(dto.ClientId, ct);
+        var now = await GetAsync(dto.ClientId, ct, DateOnly.MinValue);
         var due = now.Dues.FirstOrDefault(d => d.Kind == kind && d.Id == dto.Id)
             ?? throw new BusinessRuleException("The due is no longer open. Refresh the page.");
         if (parts.Any(p => now.Sources.All(s => s.RepaymentSourceId != p.RepaymentSourceId)))
