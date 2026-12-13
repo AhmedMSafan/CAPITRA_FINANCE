@@ -90,7 +90,7 @@
                 <thead><tr><th>{{ tr('Account') }}</th><th>{{ tr('Currency') }}</th><th>GL</th><th class="fx-r">{{ tr('Balance') }}</th><th></th></tr></thead>
                 <tbody>
                   <tr v-for="a in bank.accounts" :key="a.accountId" :class="{ 'tb-off': !a.isActive }">
-                    <td>
+                    <td :title="a.purposeEn ?? undefined">
                       <button v-if="canEdit" type="button" class="tb-link" @click="openAccount(a)">{{ a.glName ?? a.accountNo }}</button>
                       <template v-else>{{ a.glName ?? a.accountNo }}</template>
                       <br><small class="tb-muted">{{ tr('No.') }} {{ a.accountNo }} · {{ tr(label(a.accountTypeCode)) }}<template v-if="!a.isActive"> · {{ tr('Inactive') }}</template></small>
@@ -230,7 +230,7 @@
         <label class="fc-field"><span>{{ tr('Received on') }}<b> *</b></span><input v-model="act.receivedDate" type="date" class="fx-search"></label>
         <label class="fc-field c3-wide"><span>{{ tr('Paid into current account') }}<b> *</b></span>
           <select v-model.number="act.accountId" class="fx-select"><option :value="null">—</option>
-            <option v-for="a in activeAccounts" :key="a.accountId" :value="a.accountId">{{ a.glName ?? '' }} · {{ tr('No.') }} {{ a.accountNo }}{{ a.glCode ? ' · GL ' + a.glCode : '' }}</option></select></label>
+            <option v-for="a in activeAccounts" :key="a.accountId" :value="a.accountId" :title="a.purposeEn ?? undefined">{{ a.glName ?? '' }} · {{ tr('No.') }} {{ a.accountNo }}{{ a.glCode ? ' · GL ' + a.glCode : '' }}</option></select></label>
       </div>
       <div class="tb-je fx-table-wrap">
         <table class="fx-table">

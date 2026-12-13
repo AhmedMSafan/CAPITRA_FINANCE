@@ -27,7 +27,7 @@
                 <tr>
                   <td><b class="tx-nw">{{ r.transactionNo }}</b><div class="tx-sub">{{ formatDate(r.valueDate) }} · {{ tr('by') }} {{ r.createdBy }}</div></td>
                   <td>{{ tr(r.typeName) }}</td>
-                  <td>{{ r.bankName }} · {{ r.accountNo }}<div v-if="r.purpose" class="tx-sub">{{ r.purpose }}</div></td>
+                  <td :title="r.purpose ?? undefined">{{ r.bankName }} · {{ r.accountNo }}<div v-if="r.purpose" class="tx-sub">{{ r.purpose }}</div></td>
                   <td class="fx-r"><b class="tx-nw">{{ formatAmount(r.amount) }}</b></td>
                   <td>
                     <span class="fx-chip" :class="r.statusCode === 'POSTED' ? 'fx-chip--ok' : statusChip(r.statusCode)">{{ tr(STATUS[r.statusCode] ?? r.statusCode) }}</span>
@@ -70,7 +70,7 @@
             <label class="tx-f"><small>{{ tr('Current account') }} <b>*</b></small>
               <select v-model="form.accountId" class="fx-select" :disabled="bankId == null">
                 <option :value="null">{{ tr('- Select -') }}</option>
-                <option v-for="a in bankAccounts" :key="a.accountId" :value="a.accountId">{{ a.accountNo }}</option>
+                <option v-for="a in bankAccounts" :key="a.accountId" :value="a.accountId" :title="a.purpose ?? undefined">{{ a.accountNo }}</option>
               </select>
               <span v-if="account" class="tx-bal">{{ account.purpose ? account.purpose + ' · ' : '' }}{{ tr('balance') }} {{ formatAmount(account.balance) }}</span></label>
           </div>
