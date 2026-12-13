@@ -37,7 +37,7 @@
 
     <div v-if="data" class="cp-grid">
       <section class="fx-card">
-        <div class="cp-h"><h2>{{ tr('Dues') }}</h2><span class="cp-sub">{{ tr('choose one · overdue always shown') }}</span></div>
+        <div class="cp-h"><h2>{{ tr('Dues') }}</h2><span class="cp-sub">{{ tr('choose one · instalments are paid in order') }}</span></div>
         <div class="fx-table-wrap">
           <table class="fx-table">
             <thead>
@@ -47,15 +47,36 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="d in data.dues" :key="key(d)" :class="{ 'is-on': dueKey === key(d) }" @click="choose(d)">
-                <td class="cp-tick"><input type="radio" name="due" :checked="dueKey === key(d)" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + d.reference" @click.stop="choose(d)"></td>
-                <td><span class="cp-type" :class="'t-' + d.kind.toLowerCase()">{{ tr(TYPES[d.kind]) }}</span></td>
-                <td><b>{{ d.reference }}</b><div v-if="d.detail" class="cp-sub">{{ d.detail }}</div></td>
-                <td>{{ formatDate(d.dueDate) }}<div v-if="late(d.dueDate) > 0" class="cp-late">{{ late(d.dueDate) }} {{ tr(late(d.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
-                  <div v-else-if="late(d.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div>
-                  <div v-if="d.interestDate && d.interestDate !== d.dueDate" class="cp-sub">{{ tr('interest to') }} {{ formatDate(d.interestDate) }}</div></td>
-                <td class="fx-r"><b>{{ formatAmount(d.outstandingAmount) }}</b></td>
-              </tr>
+              <template v-for="r in rows" :key="r.key">
+                <!-- a claim: chosen on its own -->
+                <tr v-if="r.claim" :class="{ 'is-on': dueKey === r.key }" @click="choose(r.claim)">
+                  <td class="cp-tick"><input type="radio" name="due" :checked="dueKey === r.key" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + r.claim.reference" @click.stop="choose(r.claim)"></td>
+                  <td><span class="cp-type" :class="'t-' + r.claim.kind.toLowerCase()">{{ tr(TYPES[r.claim.kind]) }}</span></td>
+                  <td><b>{{ r.claim.reference }}</b><div v-if="r.claim.detail" class="cp-sub">{{ r.claim.detail }}</div></td>
+                  <td>{{ formatDate(r.claim.dueDate) }}<div v-if="late(r.claim.dueDate) > 0" class="cp-late">{{ late(r.claim.dueDate) }} {{ tr(late(r.claim.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
+                    <div v-else-if="late(r.claim.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div></td>
+                  <td class="fx-r"><b>{{ formatAmount(r.claim.outstandingAmount) }}</b></td>
+                </tr>
+                <!-- a finance: chosen as a whole; its instalments are paid in order -->
+                <template v-else>
+                  <tr class="cp-fin" :class="{ 'is-on': dueKey === r.key }" @click="choose(r.first)">
+                    <td class="cp-tick"><input type="radio" name="due" :checked="dueKey === r.key" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + r.loanNo" @click.stop="choose(r.first)"></td>
+                    <td><span class="cp-type t-inst">{{ tr('Finance') }}</span></td>
+                    <td><b>{{ r.loanNo }}</b> · {{ r.items.length }} {{ tr(r.items.length === 1 ? 'instalment' : 'instalments') }}</td>
+                    <td>{{ tr('from') }} {{ formatDate(r.first.dueDate) }}</td>
+                    <td class="fx-r"><b>{{ formatAmount(r.total) }}</b></td>
+                  </tr>
+                  <tr v-for="(d, i) in r.items" :key="key(d)" class="cp-inst">
+                    <td></td><td></td>
+                    <td>{{ d.reference.split(' · ')[1] ?? d.reference }}<span v-if="i === 0" class="cp-first">{{ tr('paid first') }}</span>
+                      <div v-if="d.detail" class="cp-sub">{{ d.detail }}</div></td>
+                    <td>{{ formatDate(d.dueDate) }}<div v-if="late(d.dueDate) > 0" class="cp-late">{{ late(d.dueDate) }} {{ tr(late(d.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
+                      <div v-else-if="late(d.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div>
+                      <div v-if="d.interestDate && d.interestDate !== d.dueDate" class="cp-sub">{{ tr('interest to') }} {{ formatDate(d.interestDate) }}</div></td>
+                    <td class="fx-r">{{ formatAmount(d.outstandingAmount) }}</td>
+                  </tr>
+                </template>
+              </template>
               <tr v-if="!data.dues.length"><td colspan="5" class="fx-empty">{{ tr('This customer has nothing due.') }}</td></tr>
             </tbody>
           </table>
@@ -194,11 +215,30 @@ const recalc = ref('REDUCE_INSTALMENT')
 const plan = ref<FinancePlan | null>(null)
 const planBusy = ref(false)
 
-const key = (d: Due) => `${d.kind}:${d.id}`
+const key = (d: Due) => (d.kind === 'INST' && d.loanId != null ? `FIN:${d.loanId}` : `${d.kind}:${d.id}`)
+// claims one row each; a finance one row with its instalments under it, in date order (paid in that order)
+type Row = { key: string; first: Due; claim?: Due; loanNo: string; items: Due[]; total: number }
+const rows = computed<Row[]>(() => {
+  const out: Row[] = []
+  for (const d of data.value?.dues ?? []) {
+    if (d.kind !== 'INST' || d.loanId == null) { out.push({ key: key(d), first: d, claim: d, loanNo: '', items: [], total: 0 }); continue }
+    const k = key(d)
+    let g = out.find((r) => r.key === k)
+    if (!g) { g = { key: k, first: d, loanNo: d.reference.split(' · ')[0] ?? d.reference, items: [], total: 0 }; out.push(g) }
+    g.items.push(d)
+    g.total = round(g.total + d.outstandingAmount)
+  }
+  for (const r of out) {
+    r.items.sort((x, y) => x.dueDate.localeCompare(y.dueDate))
+    r.first = r.items[0] ?? r.first
+  }
+  return out
+})
 const round = (n: number) => Math.round(n * 100) / 100
 const totalDue = computed(() => (data.value?.dues ?? []).reduce((t, d) => t + d.outstandingAmount, 0))
 const totalAvailable = computed(() => (data.value?.sources ?? []).reduce((t, s) => t + s.availableAmount, 0))
-const due = computed(() => data.value?.dues.find((d) => key(d) === dueKey.value) ?? null)
+const due = computed(() => { const r = rows.value.find((x) => x.key === dueKey.value); return r?.first ?? null })
+const dueTotal = computed(() => { const r = rows.value.find((x) => x.key === dueKey.value); return r ? (r.claim?.outstandingAmount ?? r.total) : 0 })
 const isFinance = computed(() => due.value?.kind === 'INST' && due.value.loanId != null)
 const financeNo = computed(() => due.value?.reference.split(' · ')[0] ?? '')
 const overdueTotal = computed(() => (data.value?.dues ?? []).filter((d) => late(d.dueDate) > 0).reduce((t, d) => t + d.outstandingAmount, 0))
@@ -263,7 +303,7 @@ function choose(d: Due) {
 // the due's outstanding, oldest source first
 function allocateFull() {
   if (!due.value || !data.value) return
-  let left = due.value.outstandingAmount
+  let left = dueTotal.value
   const next: Record<number, number | null> = {}
   for (const s of data.value.sources) {
     const take = round(Math.min(left, s.availableAmount))
@@ -281,6 +321,9 @@ async function load() {
   loading.value = true
   try {
     data.value = await claimPaymentApi.dues(clientId.value, from.value || null, to.value || null)
+    // only one finance and nothing else: it is opened
+    const only = rows.value.length === 1 ? rows.value[0] : undefined
+    if (only && !only.claim) choose(only.first)
   } catch (e) {
     showError(messageOf(e))
   } finally {
@@ -371,6 +414,9 @@ onMounted(async () => {
 .cp-type.t-inst { background: #e6f3f3; color: #0f6e6e; }
 tbody tr { cursor: pointer; }
 tr.is-on td { background: #eef7f6; }
+tr.cp-fin td { border-top: 2px solid #0f6e6e; font-weight: 600; cursor: pointer; }
+tr.cp-inst td { font-size: 13.5px; color: #10223a; cursor: default; }
+.cp-first { margin-inline-start: 8px; background: #0f6e6e; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
 .cp-h .cp-auto { margin-inline-start: auto; }
 tr.cp-nohand { cursor: default; }
 .cp-amt { flex: none; width: 130px; height: 34px; text-align: right; }
