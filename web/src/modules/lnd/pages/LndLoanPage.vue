@@ -16,8 +16,8 @@
         <!-- customer documents (9 Dec 2026) -->
         <template v-if="loan">
           <!-- the finance summary (13 Dec 2026): everything about the finance, once it has its schedule -->
-          <button v-if="loan.installments.length && ['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(loan.statusCode)" type="button" class="fx-btn fx-btn--teal" @click="summaryShown = true">
-            <span class="fa fa-bar-chart" aria-hidden="true"></span>{{ tr('Finance summary') }}</button>
+          <RouterLink v-if="loan.installments.length && ['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(loan.statusCode)" :to="{ name: 'lnd-finance-summary', params: { loanId: loan.loanId } }" class="fx-btn fx-btn--teal">
+            <span class="fa fa-bar-chart" aria-hidden="true"></span>{{ tr('Finance summary') }}</RouterLink>
           <RouterLink :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'key-facts' } }" class="fx-btn"><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Key facts') }}</RouterLink>
           <RouterLink v-if="loan.installments.length" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'statement' } }" class="fx-btn"><span class="fa fa-list-alt" aria-hidden="true"></span>{{ tr('Statement') }}</RouterLink>
           <RouterLink v-if="loan.statusCode === 'ACTIVE' && loan.isPrepaymentAllowed" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'payoff' } }" class="fx-btn"><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Early settlement quote') }}</RouterLink>
@@ -386,7 +386,6 @@
         <button type="button" class="fx-btn fx-btn--primary" :disabled="busy" @click="cancel"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-ban'" aria-hidden="true"></span>{{ tr('Cancel finance') }}</button>
       </template>
     </Crm360Dialog>
-    <LndFinanceSummary v-if="summaryShown && loan" :loan-id="loan.loanId" @close="summaryShown = false" />
   </div>
 </template>
 
@@ -407,7 +406,6 @@ import CfFinanceStep from '../components/CfFinanceStep.vue'
 import CfStepsStrip from '../components/CfStepsStrip.vue'
 import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
-import LndFinanceSummary from '../components/LndFinanceSummary.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
 import { getUser } from '@/shared/auth/session'
 import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote } from '../api/loans.api'
@@ -436,7 +434,6 @@ const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFr
 const money = (n: number) => egp.format(n)
 
 const canEdit = hasPermission('LND.LOAN.EDIT')
-const summaryShown = ref(false)
 const loan = ref<Loan | null>(null)
 // the workflow step box reads again after the loan changed
 const stepVersion = ref(0)
