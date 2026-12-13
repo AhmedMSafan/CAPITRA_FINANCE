@@ -87,7 +87,7 @@ export type BankTransferView = {
   glTranSetId: string | null; approvedBy: string | null; approvedAt: string | null; rejectedBy: string | null; rejectReason: string | null
   glLines: BankTransferGlLine[]; glProblem: string | null
   bankName: string | null; accountNo: string | null; accountName: string | null; usedAmount: number
-  payments: { paymentDate: string; paidFor: string; amount: number; glTranSetId: string | null }[]
+  payments: { paymentDate: string; paidFor: string; amount: number; glTranSetId: string | null; kind: string }[]
   isApprovalRequired: boolean; reversalRequestedBy: string | null; reversalRequestedAt: string | null; reversalReason: string | null
   reversedBy: string | null; reversedAt: string | null; reversalGlTranSetId: string | null; reversalGlLines: BankTransferGlLine[]
   accountBalance: number | null; customerBalance: number | null
