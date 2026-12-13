@@ -54,10 +54,14 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         return Plan(loan, schedule, Mode(r.Mode), Recalc(r.RecalcCode, loan), r.Amount, await businessDay.TodayAsync(ct)).Dto;
     }
 
-    private static string Mode(string? mode) => (mode ?? "").Trim().ToUpperInvariant() == Principal ? Principal : Bills;
+    private static string Mode(string? mode) => string.Equals((mode ?? "").Trim(), Principal, StringComparison.OrdinalIgnoreCase) ? Principal : Bills;
 
-    private static string Recalc(string? code, LndLoan loan) =>
-        (code ?? "").Trim().ToUpperInvariant() is "REDUCE_TERM" or "REDUCE_INSTALMENT" and var c ? c : loan.PrepaymentRecalcCode;
+    private static string Recalc(string? code, LndLoan loan)
+    {
+        var c = (code ?? "").Trim();
+        return string.Equals(c, "REDUCE_TERM", StringComparison.OrdinalIgnoreCase) ? "REDUCE_TERM"
+            : string.Equals(c, "REDUCE_INSTALMENT", StringComparison.OrdinalIgnoreCase) ? "REDUCE_INSTALMENT" : loan.PrepaymentRecalcCode;
+    }
 
     /// <summary>The plan, worked out on the schedule given (changed in place): the lines paid and the prepayment quote, if any.</summary>
     private static (LndFinancePlanDto Dto, List<LndAllocationLine> Lines, LndPrepayment.Quote? Quote) Plan(
@@ -112,8 +116,8 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             var lines = dueLines.Concat(LndReceiptService.Prepay(schedule, q, today)).ToList();
             var after = q.PrincipalNotDue - q.PrincipalAmount;
             var dto = new LndFinancePlanDto(mode, amount, overdue + q.TotalAmount, [], overdue, q.InterestToDate, loan.PrepaymentFeePct, q.FeeAmount,
-                q.PrincipalAmount, after, recalc, q.NewSchedule.Count, q.NewSchedule.Count > 1 ? q.NewSchedule[1].Total : q.NewSchedule.FirstOrDefault()?.Total,
-                q.NewSchedule.FirstOrDefault()?.DueDate, null);
+                q.PrincipalAmount, after, recalc, q.NewSchedule.Count, q.NewSchedule.Count > 1 ? q.NewSchedule[1].Total : q.NewSchedule.Count == 1 ? q.NewSchedule[0].Total : null,
+                q.NewSchedule.Count > 0 ? q.NewSchedule[0].DueDate : null, null);
             return (dto, lines, q);
         }
         finally
@@ -145,7 +149,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var parts = (dto.Sources ?? []).Where(x => x.Amount is > 0).ToList();
         if (parts.Count == 0) throw new BusinessRuleException("Enter the amount to use from at least one payment source.");
         if (parts.Select(x => x.RepaymentSourceId).Distinct().Count() != parts.Count) throw new BusinessRuleException("A payment source is used twice.");
-        if ((dto.InterestOption ?? InterestFirst).Trim().ToUpperInvariant() != InterestFirst)
+        if (!string.Equals((dto.InterestOption ?? InterestFirst).Trim(), InterestFirst, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("Only \"Pay interest first\" is available for now.");
         await using var tx = await db.BeginTransactionAsync(ct);
         var loan = await db.Set<LndLoan>().FirstOrDefaultAsync(x => x.LoanId == dto.LoanId, ct) ?? throw new NotFoundException($"Finance {dto.LoanId} was not found.");

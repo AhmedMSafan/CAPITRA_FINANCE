@@ -853,6 +853,20 @@ export const AR: Record<string, string> = {
   'Booking': 'القيد', 'Delivered · booked': 'التسليم · القيد', 'Supplier paid': 'المدفوع للمورد', 'Holiday rule': 'قاعدة العطلات', 'Interest date': 'تاريخ الفائدة',
   'Totals': 'الإجماليات', 'Declining': 'متناقص', 'Paid early': 'مسدد مبكرًا', 'Paid on time': 'مسدد في الموعد', 'Paid late': 'مسدد متأخرًا', 'Not due': 'غير مستحق',
   'as of': 'حتى', 'early': 'مبكر', 'times an instalment reached each delay': 'عدد مرات بلوغ قسط لكل تأخير', 'Delinquent': 'متعثر',
+  // Pay Customer Dues: instalments, Pay bills and Pay principal (13 Dec 2026)
+  'Due to': 'مستحق حتى', 'Due in the period': 'المستحق في الفترة', 'choose one · overdue always shown': 'اختر واحدًا · المتأخر يظهر دائمًا',
+  'Pay finance': 'سداد التمويل', 'How the finance is paid': 'طريقة سداد التمويل', 'Pay bills': 'سداد الأقساط', 'Pay principal': 'سداد من الأصل',
+  'Bills in date order, exact amounts; the last one may be part paid (late fee → interest → principal)': 'الأقساط بترتيب التاريخ وبقيمها؛ وقد يُسدد آخرها جزئيًا (الغرامة ← الفائدة ← الأصل)',
+  'Interest to date first, the rest reduces the principal; the finance is rescheduled': 'الفائدة حتى اليوم أولًا، والباقي يخفض الأصل؛ ويُعاد جدولة التمويل',
+  'Pay interest first': 'سداد الفائدة أولًا', 'Add to the first new bill': 'إضافتها إلى أول قسط جديد', 'Separate claim': 'مطالبة منفصلة',
+  'Capitalize on principal': 'رسملتها على الأصل', 'default': 'الافتراضي', 'coming next': 'قريبًا', 'Reschedule': 'إعادة الجدولة',
+  'Same term, lower instalment': 'نفس المدة، قسط أقل', 'Same instalment, shorter term': 'نفس القسط، مدة أقصر', 'Working out...': 'جارٍ الحساب...',
+  'Bill': 'قسط', 'unchanged · accrual follows the schedule': 'بلا تغيير · الاستحقاق يتبع الجدول', 'Overdue bills (paid first)': 'الأقساط المتأخرة (تُسدد أولًا)',
+  'Interest to date (last due date → today)': 'الفائدة حتى اليوم (من آخر استحقاق إلى اليوم)', 'Prepayment fee': 'رسوم السداد المبكر',
+  'Principal reduced': 'الأصل المخفض', 'Principal after': 'الأصل بعد السداد', 'New schedule': 'الجدول الجديد',
+  'one entry · fee income, interest receivable, principal': 'قيد واحد · إيراد الرسوم، الفائدة المستحقة، الأصل',
+  "one entry · Dr 230104 Customer receipts / Cr the finance's receivables": 'قيد واحد · مدين 230104 متحصلات العملاء / دائن مستحقات التمويل',
+  'and reschedule': 'وإعادة الجدولة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -26,15 +26,18 @@
           <option v-for="c in customers" :key="c.value" :value="Number(c.value)">{{ c.label }}</option>
         </select>
       </label>
+      <label class="cp-f cp-d"><small>{{ tr('Due from') }}</small><input v-model="from" class="fx-search" type="date" :disabled="busy" @change="load"></label>
+      <label class="cp-f cp-d"><small>{{ tr('Due to') }}</small><input v-model="to" class="fx-search" type="date" :disabled="busy" @change="load"></label>
       <div v-if="data" class="cp-kp">
-        <div><small>{{ tr('Dues outstanding') }}</small><b class="cp-due">{{ formatAmount(totalDue) }}</b></div>
+        <div><small>{{ tr('Overdue') }}</small><b class="cp-od">{{ formatAmount(overdueTotal) }}</b></div>
+        <div><small>{{ tr('Due in the period') }}</small><b class="cp-due">{{ formatAmount(totalDue - overdueTotal) }}</b></div>
         <div><small>{{ tr('Payment sources available') }}</small><b class="cp-acc">{{ formatAmount(totalAvailable) }}</b></div>
       </div>
     </section>
 
     <div v-if="data" class="cp-grid">
       <section class="fx-card">
-        <div class="cp-h"><h2>{{ tr('Dues') }}</h2><span class="cp-sub">{{ tr('choose one') }}</span></div>
+        <div class="cp-h"><h2>{{ tr('Dues') }}</h2><span class="cp-sub">{{ tr('choose one · overdue always shown') }}</span></div>
         <div class="fx-table-wrap">
           <table class="fx-table">
             <thead>
@@ -49,7 +52,8 @@
                 <td><span class="cp-type" :class="'t-' + d.kind.toLowerCase()">{{ tr(TYPES[d.kind]) }}</span></td>
                 <td><b>{{ d.reference }}</b><div v-if="d.detail" class="cp-sub">{{ d.detail }}</div></td>
                 <td>{{ formatDate(d.dueDate) }}<div v-if="late(d.dueDate) > 0" class="cp-late">{{ late(d.dueDate) }} {{ tr(late(d.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
-                  <div v-else-if="late(d.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div></td>
+                  <div v-else-if="late(d.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div>
+                  <div v-if="d.interestDate && d.interestDate !== d.dueDate" class="cp-sub">{{ tr('interest to') }} {{ formatDate(d.interestDate) }}</div></td>
                 <td class="fx-r"><b>{{ formatAmount(d.outstandingAmount) }}</b></td>
               </tr>
               <tr v-if="!data.dues.length"><td colspan="5" class="fx-empty">{{ tr('This customer has nothing due.') }}</td></tr>
@@ -59,7 +63,13 @@
       </section>
 
       <section class="fx-card">
-        <div class="cp-h"><h2>{{ tr('Payment sources') }}</h2>
+        <div v-if="isFinance" class="cp-h"><h2>{{ tr('Pay finance') }} {{ financeNo }}</h2></div>
+        <div v-if="isFinance" class="cp-modes" role="radiogroup" :aria-label="tr('How the finance is paid')">
+          <button v-for="m in MODES" :key="m.key" type="button" role="radio" class="cp-mode" :class="{ on: mode === m.key }" :aria-checked="mode === m.key"
+                  :disabled="busy" @click="mode = m.key">
+            <span class="cp-rad" aria-hidden="true"></span><span><b>{{ tr(m.label) }}</b><small>{{ tr(m.hint) }}</small></span></button>
+        </div>
+        <div v-else class="cp-h"><h2>{{ tr('Payment sources') }}</h2>
           <button v-if="canEdit" type="button" class="fx-btn cp-auto" :disabled="busy || !due || !data.sources.length" @click="allocateFull">
             <span class="fa fa-bolt" aria-hidden="true"></span>{{ tr('Allocate full amount') }}</button>
         </div>
@@ -78,7 +88,50 @@
             </tbody>
           </table>
         </div>
-        <div v-if="canEdit && due" class="cp-pay">
+        <!-- a finance: the plan worked out by the server for the amounts entered (13 Dec 2026, pay-preview) -->
+        <div v-if="canEdit && due && isFinance" class="cp-pay">
+          <template v-if="mode === 'PRINCIPAL'">
+            <b>{{ tr('Interest to date') }}</b>
+            <div class="cp-opts">
+              <label v-for="o in INTEREST" :key="o[0]" class="cp-o" :class="{ on: o[0] === 'INTEREST_FIRST', off: o[0] !== 'INTEREST_FIRST' }"
+                     :title="o[0] === 'INTEREST_FIRST' ? undefined : tr('coming next')">
+                <input type="radio" name="interest" :checked="o[0] === 'INTEREST_FIRST'" :disabled="o[0] !== 'INTEREST_FIRST'">{{ tr(o[1]) }}
+                <small v-if="o[0] === 'INTEREST_FIRST'">({{ tr('default') }})</small><small v-else>({{ tr('coming next') }})</small></label>
+            </div>
+            <b>{{ tr('Reschedule') }}</b>
+            <div class="cp-opts">
+              <label v-for="o in RECALC" :key="o[0]" class="cp-o" :class="{ on: recalc === o[0] }">
+                <input v-model="recalc" type="radio" name="recalc" :value="o[0]" :disabled="busy">{{ tr(o[1]) }}</label>
+            </div>
+          </template>
+          <div v-if="planBusy" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Working out...') }}</div>
+          <template v-else-if="plan">
+            <p v-if="plan.problem" class="cp-late">{{ tr(plan.problem) }}</p>
+            <template v-else-if="plan.mode === 'BILLS'">
+              <table class="cp-plan"><tbody>
+                <tr v-for="b in plan.bills" :key="b.installmentNo">
+                  <td>{{ tr('Bill') }} {{ b.installmentNo }}/{{ b.count }} · {{ formatDate(b.dueDate) }}</td>
+                  <td class="fx-r cp-sub">{{ tr('interest') }} {{ formatAmount(b.interest) }} · {{ tr('principal') }} {{ formatAmount(b.principal) }}<template v-if="b.other"> · {{ tr('fees') }} {{ formatAmount(b.other) }}</template></td>
+                  <td class="fx-r"><b>{{ formatAmount(b.total) }}</b> {{ tr(b.full ? 'paid' : 'part') }}</td>
+                </tr>
+              </tbody></table>
+              <div class="cp-row"><span>{{ tr('Schedule') }}</span><b>{{ tr('unchanged · accrual follows the schedule') }}</b></div>
+            </template>
+            <template v-else>
+              <div class="cp-row"><span>{{ tr('Overdue bills (paid first)') }}</span><b>{{ formatAmount(plan.overdueAmount) }}</b></div>
+              <div class="cp-row"><span>{{ tr('Interest to date (last due date → today)') }}</span><b>{{ formatAmount(plan.interestToDate) }}</b></div>
+              <div class="cp-row"><span>{{ tr('Prepayment fee') }} {{ plan.feePct }}%</span><b>{{ formatAmount(plan.feeAmount) }}</b></div>
+              <div class="cp-row"><span>{{ tr('Principal reduced') }}</span><b>{{ formatAmount(plan.principalReduced) }}</b></div>
+              <div class="cp-row"><span>{{ tr('Principal after') }}</span><b>{{ formatAmount(plan.principalAfter) }}</b></div>
+              <div class="cp-row"><span>{{ tr('New schedule') }} ({{ tr(RECALC.find((r) => r[0] === plan!.recalcCode)?.[1] ?? '') }})</span>
+                <b>{{ plan.newCount }} × {{ formatAmount(plan.newInstalment ?? 0) }}{{ plan.newFirstDue ? ` ${tr('from')} ${formatDate(plan.newFirstDue)}` : '' }}</b></div>
+            </template>
+          </template>
+          <div class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr(mode === 'PRINCIPAL' ? 'one entry · fee income, interest receivable, principal' : "one entry · Dr 230104 Customer receipts / Cr the finance's receivables") }}</span></div>
+          <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPayFinance" @click="payFinance">
+            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}{{ mode === 'PRINCIPAL' ? ' ' + tr('and reschedule') : '' }}</button>
+        </div>
+        <div v-else-if="canEdit && due" class="cp-pay">
           <div class="cp-row"><span>{{ tr('Due') }} {{ due.reference }} {{ tr('outstanding') }}</span><b>{{ formatAmount(due.outstandingAmount) }}</b></div>
           <div class="cp-row"><span>{{ tr('Allocated from') }} {{ parts.length }} {{ tr(parts.length === 1 ? 'source' : 'sources') }}</span><b :class="{ 'cp-late': tooMuch }">{{ formatAmount(allocated) }}</b></div>
           <div class="cp-row cp-sub"><span>{{ tr('Left on the due after') }}</span><b>{{ formatAmount(round(due.outstandingAmount - allocated)) }}</b></div>
@@ -97,7 +150,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { tr } from '@/shared/layout/language'
 import { hasPermission } from '@/shared/auth/session'
@@ -105,7 +158,7 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { eodApi } from '@/modules/eod/api/eod.api'
-import { claimPaymentApi, type ClaimSource, type Due, type Dues, type Option } from '../api/collection.api'
+import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinancePlan, type Option } from '../api/collection.api'
 import { messageOf } from './collection'
 
 const route = useRoute()
@@ -114,7 +167,14 @@ const canEdit = hasPermission('COLLECTION.EDIT')
 const fromWorkspace = route.query.clientId != null && route.query.cfLoanId == null
 const fromLending = route.query.cfLoanId != null
 
-const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim' }
+const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment' }
+const MODES: { key: 'BILLS' | 'PRINCIPAL'; label: string; hint: string }[] = [
+  { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the last one may be part paid (late fee → interest → principal)' },
+  { key: 'PRINCIPAL', label: 'Pay principal', hint: 'Interest to date first, the rest reduces the principal; the finance is rescheduled' },
+]
+const INTEREST: [string, string][] = [['INTEREST_FIRST', 'Pay interest first'], ['FIRST_BILL', 'Add to the first new bill'], ['CLAIM', 'Separate claim'],
+  ['CAPITALIZE', 'Capitalize on principal']]
+const RECALC: [string, string][] = [['REDUCE_INSTALMENT', 'Same term, lower instalment'], ['REDUCE_TERM', 'Same instalment, shorter term']]
 const SOURCES: Record<string, string> = { CHEQUE: 'Collected cheques', BANK_TRANSFER: 'Bank transfer', CREDIT_BALANCE: 'Credit balance' }
 
 const customers = ref<Option[]>([])
@@ -126,12 +186,22 @@ const use = ref<Record<number, number | null>>({})
 const loading = ref(false)
 const busy = ref(false)
 const businessDate = ref<string | null>(null)
+const from = ref('')
+const to = ref('')
+// a finance (13 Dec 2026): Pay bills or Pay principal, the reschedule shape, and the server's plan for the amounts entered
+const mode = ref<'BILLS' | 'PRINCIPAL'>('BILLS')
+const recalc = ref('REDUCE_INSTALMENT')
+const plan = ref<FinancePlan | null>(null)
+const planBusy = ref(false)
 
 const key = (d: Due) => `${d.kind}:${d.id}`
 const round = (n: number) => Math.round(n * 100) / 100
 const totalDue = computed(() => (data.value?.dues ?? []).reduce((t, d) => t + d.outstandingAmount, 0))
 const totalAvailable = computed(() => (data.value?.sources ?? []).reduce((t, s) => t + s.availableAmount, 0))
 const due = computed(() => data.value?.dues.find((d) => key(d) === dueKey.value) ?? null)
+const isFinance = computed(() => due.value?.kind === 'INST' && due.value.loanId != null)
+const financeNo = computed(() => due.value?.reference.split(' · ')[0] ?? '')
+const overdueTotal = computed(() => (data.value?.dues ?? []).filter((d) => late(d.dueDate) > 0).reduce((t, d) => t + d.outstandingAmount, 0))
 const parts = computed(() => (data.value?.sources ?? [])
   .map((s) => ({ repaymentSourceId: s.repaymentSourceId, amount: round(Number(use.value[s.repaymentSourceId]) || 0) }))
   .filter((p) => p.amount > 0))
@@ -139,6 +209,42 @@ const allocated = computed(() => round(parts.value.reduce((t, p) => t + p.amount
 const over = (s: ClaimSource) => (Number(use.value[s.repaymentSourceId]) || 0) > s.availableAmount || (Number(use.value[s.repaymentSourceId]) || 0) < 0
 const tooMuch = computed(() => !!due.value && allocated.value > due.value.outstandingAmount)
 const canPay = computed(() => !busy.value && !!due.value && allocated.value > 0 && !tooMuch.value && !(data.value?.sources ?? []).some(over))
+const canPayFinance = computed(() => !busy.value && !planBusy.value && isFinance.value && allocated.value > 0 && !!plan.value && !plan.value.problem
+  && Math.abs(plan.value.used - allocated.value) < 0.01 && !(data.value?.sources ?? []).some(over))
+
+// the plan follows the finance, the mode, the reschedule shape and the amounts (a short pause after typing)
+let planTimer: ReturnType<typeof setTimeout> | undefined
+watch([dueKey, mode, recalc, allocated], () => {
+  clearTimeout(planTimer)
+  plan.value = null
+  if (!isFinance.value || allocated.value <= 0) return
+  planBusy.value = true
+  planTimer = setTimeout(async () => {
+    try {
+      plan.value = await claimPaymentApi.financePlan(due.value!.loanId!, mode.value, recalc.value, allocated.value)
+    } catch (e) {
+      showError(messageOf(e))
+    } finally {
+      planBusy.value = false
+    }
+  }, 350)
+})
+
+async function payFinance() {
+  if (clientId.value == null || !due.value?.loanId || !canPayFinance.value) return
+  busy.value = true
+  try {
+    const r = await claimPaymentApi.payFinance(clientId.value, due.value.loanId, mode.value, recalc.value, parts.value)
+    showSuccess(r.message)
+    dueKey.value = null
+    use.value = {}
+    await load()
+  } catch (e) {
+    showError(messageOf(e))
+  } finally {
+    busy.value = false
+  }
+}
 
 // days overdue against the business date
 function late(d: string) {
@@ -151,6 +257,7 @@ function choose(d: Due) {
   if (!canEdit || busy.value) return
   dueKey.value = key(d)
   use.value = {}
+  mode.value = 'BILLS'
 }
 
 // the due's outstanding, oldest source first
@@ -173,7 +280,7 @@ async function load() {
   if (clientId.value == null) return
   loading.value = true
   try {
-    data.value = await claimPaymentApi.dues(clientId.value)
+    data.value = await claimPaymentApi.dues(clientId.value, from.value || null, to.value || null)
   } catch (e) {
     showError(messageOf(e))
   } finally {
@@ -202,6 +309,11 @@ onMounted(async () => {
     const [c, d] = await Promise.all([claimPaymentApi.customers(), eodApi.businessDate()])
     customers.value = c
     businessDate.value = d.businessDate
+    // due from the business date to three months later
+    from.value = d.businessDate
+    const t = new Date(`${d.businessDate}T00:00:00Z`)
+    t.setUTCMonth(t.getUTCMonth() + 3)
+    to.value = t.toISOString().slice(0, 10)
   } catch (e) {
     showError(messageOf(e))
   }
@@ -228,6 +340,22 @@ onMounted(async () => {
 .cp-kp small { display: block; font-size: 12px; color: #2b3d4f; }
 .cp-kp b { font-size: 18px; }
 .cp-due { color: #b4570e; }
+.cp-od { color: #b42318; }
+.cp-top .cp-d { width: 150px; }
+.cp-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px 4px; }
+.cp-mode { display: flex; gap: 9px; align-items: flex-start; padding: 9px 12px; border: 2px solid #e3e8ec; border-radius: 10px; background: #fff; text-align: start; font: inherit; color: #10223a; cursor: pointer; }
+.cp-mode.on { border-color: #0f6e6e; background: #E6F3F4; }
+.cp-mode small { display: block; color: #2b3d4f; font-size: 12.5px; }
+.cp-rad { flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid #8796a2; }
+.cp-mode.on .cp-rad { border: 5px solid #0f6e6e; }
+.cp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 8px; }
+.cp-o { display: flex; align-items: center; gap: 8px; border: 1px solid #e3e8ec; border-radius: 8px; padding: 6px 10px; background: #fff; font-size: 13.5px; }
+.cp-o.on { border-color: #0f6e6e; background: #E6F3F4; font-weight: 600; }
+.cp-o.off { color: #5d6b78; }
+.cp-o small { color: #2b3d4f; font-weight: 400; }
+.cp-o input { accent-color: #0f6e6e; }
+.cp-plan { width: 100%; border-collapse: collapse; }
+.cp-plan td { padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #e3e8ec; }
 .cp-acc { color: #0f6e6e; }
 .cp-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
 @media (max-width: 1100px) { .cp-grid { grid-template-columns: 1fr; } }
@@ -240,6 +368,7 @@ onMounted(async () => {
 .cp-type { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .cp-type.t-fct { background: #e6f3f3; color: #0f6e6e; }
 .cp-type.t-cf { background: #efe9fb; color: #5b3cc4; }
+.cp-type.t-inst { background: #e6f3f3; color: #0f6e6e; }
 tbody tr { cursor: pointer; }
 tr.is-on td { background: #eef7f6; }
 .cp-h .cp-auto { margin-inline-start: auto; }
