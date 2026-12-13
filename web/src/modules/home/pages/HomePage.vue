@@ -192,6 +192,8 @@ const apps: App[] = [
   { tier: 2, name: 'Treasury', short: 'Treasury', descr: 'Banks, their current accounts, facilities and tranches, and the bank rules.',
     to: '/trs/banks', color: '#00636D', tint: '#E6F3F4',
     icon: '<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l9 5H3z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>', feats: [] },
+  { tier: 2, name: 'Transactions', short: 'Transactions', descr: 'Built-in transactions with their GL entry, like a capital increase, approved by a second user.',
+    to: '/transactions', color: '#00636D', tint: '#E6F3F4', icon: '<path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>', feats: [] },
   { tier: 2, name: 'Workflow Engine', short: 'Workflow', descr: 'Design approval workflows and follow every task, SLA and decision.', to: '/workflowengine', color: '#00636D', tint: '#E6F3F4',
     icon: '<rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v3a3 3 0 0 0 3 3h4.5"/><circle cx="18" cy="6" r="3"/>', feats: [], inbox: true },
   { tier: 2, name: 'Cheques Wallet', short: 'Wallet', descr: 'Client cheque batches from upload to custody, deposit and collection.', to: '/cheque-wallet', color: '#B4570E', tint: '#FFF1E6',
