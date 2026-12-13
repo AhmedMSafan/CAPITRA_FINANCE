@@ -92,13 +92,18 @@
                 <span class="bt-ext">{{ ext(proof.name) }}</span>
                 <span><b>{{ proof.name }}</b><small>{{ Math.max(1, Math.round(proof.size / 1024)) }} KB</small></span>
                 <button type="button" class="fx-btn fx-btn--sm" @click="view"><span class="fa fa-eye" aria-hidden="true"></span>{{ tr('View') }}</button>
-                <button type="button" class="fx-btn fx-btn--sm" :aria-label="tr('Remove')" @click="proof = null; finding = null"><span class="fa fa-times" aria-hidden="true"></span></button>
+                <button type="button" class="fx-btn fx-btn--sm" :aria-label="tr('Remove')" @click="proof = null; finding = null; picture = null"><span class="fa fa-times" aria-hidden="true"></span></button>
               </div>
               <label v-else class="bt-drop" :class="{ over: dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
                 <span class="fa fa-upload bt-up" aria-hidden="true"></span>
                 <span>{{ tr('Drop the file here or') }} <b>{{ tr('choose a file') }}</b> <small>· {{ tr('PDF, JPG or PNG · up to 10 MB') }}</small></span>
                 <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" @change="pick">
               </label>
+              <!-- the proof itself, with the green line scanning it while it is read (13 Dec 2026, like the ID card in CRM) -->
+              <div v-if="proof && picture" class="bt-pic" :class="{ 'is-reading': reading }">
+                <img :src="picture" :alt="tr('Proof of payment')">
+                <span v-if="reading" class="bt-beam" aria-hidden="true"></span>
+              </div>
               <!-- what was read on the proof (12 Dec 2026): our account found, or not -->
               <small v-if="reading" class="bt-read"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Reading the proof...') }}</small>
               <small v-else-if="finding && finding.accountNo" class="bt-read bt-read-ok"><span class="fa fa-check-circle" aria-hidden="true"></span>
@@ -146,7 +151,7 @@ import { formatDate, todayInCairo } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { collectionApi, type BankTransfer, type BankTransferOptions, type Option } from '../api/collection.api'
 import { fieldErrors, messageOf } from './collection'
-import { proofText, readProof, type ProofFinding } from './proofReader'
+import { proofPicture, proofText, readProof, type ProofFinding } from './proofReader'
 
 const router = useRouter()
 const route = useRoute()
@@ -183,12 +188,17 @@ const ext = (name: string) => (name.split('.').pop() ?? '').toUpperCase().slice(
 // what the proof says, read when it is attached; it fills only what is still empty (and the account), the user checks before Save
 const reading = ref(false)
 const finding = ref<ProofFinding | null>(null)
+const picture = ref<string | null>(null)
 const amountDiffers = computed(() => !!finding.value?.amount && amount.value > 0 && Math.abs(finding.value.amount - amount.value) >= 0.01)
 async function readIt(f: File) {
   reading.value = true
   finding.value = null
+  picture.value = null
+  proofPicture(f).then((url) => { if (proof.value === f) picture.value = url }).catch(() => { picture.value = null })
   try {
-    const found = readProof(await proofText(f), (options.value?.accounts ?? []).map((a) => ({ accountId: a.accountId, accountNo: a.accountNo })))
+    // at least one full sweep of the green line, so the scan is seen even when the reading is quick
+    const [text] = await Promise.all([proofText(f), new Promise((r) => setTimeout(r, 1600))])
+    const found = readProof(text, (options.value?.accounts ?? []).map((a) => ({ accountId: a.accountId, accountNo: a.accountNo })))
     if (proof.value !== f) return
     finding.value = found
     const acc = options.value?.accounts.find((a) => a.accountId === found.accountId)
@@ -312,6 +322,13 @@ onMounted(async () => {
 .bt-row b { text-align: end; color: #10223a; }
 .bt-ok { color: #146b43 !important; }
 .bt-miss { color: #b4570e !important; }
+.bt-pic { position: relative; margin-top: 8px; height: 230px; border: 1px solid #c9dbe3; border-radius: 10px; background: #fff; overflow: hidden; }
+.bt-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.bt-pic.is-reading img { filter: saturate(.85); }
+.bt-beam { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #0f9d6e; box-shadow: 0 0 14px 3px rgba(15, 157, 110, .65);
+  animation: bt-scan 1.4s ease-in-out infinite alternate; }
+@keyframes bt-scan { from { top: 0; } to { top: calc(100% - 3px); } }
+@media (prefers-reduced-motion: reduce) { .bt-beam { animation: none; top: 50%; } }
 .bt-read { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 600; color: #2b3d4f; }
 .bt-read-ok { color: #146b43; }
 .bt-read-bad { color: #b4570e; }
