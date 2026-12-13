@@ -835,6 +835,13 @@ export const AR: Record<string, string> = {
   'Our own money in one of our current accounts': 'أموالنا الذاتية في أحد حساباتنا الجارية',
   'Money already received from a bank tranche into our current account': 'أموال استُلمت من شريحة بنكية في حسابنا الجاري',
   'Paid now': 'المدفوع الآن', 'supplier payable': 'مستحق المورد', "one entry; the account's balance goes down.": 'قيد واحد؛ ويقل رصيد الحساب.',
+  // Schedule: due dates off weekends and holidays (13 Dec 2026)
+  'Due date on a holiday': 'تاريخ الاستحقاق في عطلة', 'interest stays on the schedule date': 'تبقى الفائدة على تاريخ الجدول', 'instalments of': 'أقساط بقيمة',
+  'date moved off a holiday': 'تاريخ نُقل من عطلة', 'dates moved off a holiday': 'تواريخ نُقلت من عطلات', 'Not created yet': 'لم يُنشأ بعد',
+  'Create schedule again': 'إنشاء الجدول مجددًا', 'Create schedule': 'إنشاء الجدول', 'Create the schedule first.': 'أنشئ الجدول أولًا.',
+  'Next business day (same month)': 'يوم العمل التالي (نفس الشهر)', 'Next business day': 'يوم العمل التالي', 'Business day before': 'يوم العمل السابق',
+  'Keep the date': 'الإبقاء على التاريخ', 'Schedule created.': 'تم إنشاء الجدول.',
+  'Moved off a weekend or holiday; interest runs to this date': 'نُقل من عطلة؛ تُحسب الفائدة حتى هذا التاريخ', 'interest to': 'الفائدة حتى',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

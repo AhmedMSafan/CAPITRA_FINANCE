@@ -116,6 +116,8 @@ export type LoanListItem = {
 export type Installment = {
   installmentNo: number; dueDate: string; openingPrincipal: number; principalDue: number; interestDue: number; chargesDue: number; insuranceDue: number
   lateFeeDue: number; totalDue: number; totalPaid: number; closingPrincipal: number; statusCode: string
+  /** the schedule's own date, where interest runs to; the due date is it moved off a weekend or holiday (13 Dec 2026) */
+  interestDate: string
 }
 
 export type Loan = {
@@ -138,6 +140,8 @@ export type Loan = {
   charges?: CfCharge[] | null
   claim?: CfClaim | null
   rateMarginPct?: number
+  /** what happens to a due date on a weekend or holiday: MODIFIED_FORWARD, FORWARD, BACKWARD or NONE */
+  holidayRuleCode?: string
   /** Consumer finance: its delivery (step 5), once recorded. */
   delivery?: { deliveryDate: string; deliveryNoteNo: string | null; serialNo: string | null; glTranSetId: string | null; supplierPaymentDueDate: string | null } | null
   /** Consumer finance: the payment to the supplier (step 6), once made. */
@@ -285,6 +289,7 @@ export const loansApi = {
   /** The finance's upfront claim (null when it has none). */
   cfClaim: (id: number) => http.get<CfClaimDetail | null>(`${API}/${id}/claim`),
   createCfClaim: (id: number, inboxId: number) => http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/claim`, {}),
+  createCfSchedule: (id: number, inboxId: number, holidayRuleCode: string) => http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/schedule`, { holidayRuleCode }),
   payouts: (id: number) => http.get<DisbursementPage>(`${API}/${id}/disbursements`),
   requestPayout: (id: number, body: PayoutRequest) => http.post<DisbursementPage>(`${API}/${id}/disbursements`, body),
   pay: (id: number, d: number, notes: string | null) => http.post<DisbursementPage>(`${API}/${id}/disbursements/${d}/pay`, { notes }),

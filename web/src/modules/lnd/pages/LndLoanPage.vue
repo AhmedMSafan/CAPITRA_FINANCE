@@ -195,7 +195,7 @@
             </thead>
             <tbody>
               <tr v-for="i in loan.installments" :key="i.installmentNo">
-                <td>{{ i.installmentNo }}</td><td>{{ formatDate(i.dueDate) }}</td>
+                <td>{{ i.installmentNo }}</td><td>{{ formatDate(i.dueDate) }}<small v-if="i.interestDate && i.interestDate !== i.dueDate" class="lp-idate" :title="tr('Moved off a weekend or holiday; interest runs to this date')"><br>{{ tr('interest to') }} {{ formatDate(i.interestDate) }}</small></td>
                 <td class="ln-num">{{ money(i.principalDue) }}</td><td class="ln-num">{{ money(i.interestDue) }}</td><td class="ln-num">{{ money(i.chargesDue) }}</td>
                 <td class="ln-num">{{ money(i.insuranceDue) }}</td><td class="ln-num">{{ money(i.lateFeeDue) }}</td><td class="ln-num"><b>{{ money(i.totalDue) }}</b></td>
                 <td class="ln-num">{{ money(i.totalPaid) }}</td><td class="ln-num">{{ money(i.closingPrincipal) }}</td>
@@ -723,4 +723,5 @@ h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .ln-tg .fa-chevron-down, .ln-tg .fa-chevron-right { width: 12px; font-size: 12px; color: #34495a; }
 .lp-step { color: var(--fin-teal-700, #0b5c64); }
 .lp-sep { margin: 0 10px; color: #34495a; font-weight: 400; }
+.lp-idate { color: #9a4a08; font-size: 12px; }
 </style>

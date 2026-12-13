@@ -261,7 +261,7 @@ public sealed class LndDisbursementService(
         db.Set<LndInstallment>().RemoveRange(old);
         db.Set<LndInstallment>().AddRange(lines.Select(x => new LndInstallment
         {
-            LoanId = loan.LoanId, InstallmentNo = x.InstallmentNo, DueDate = x.DueDate, OpeningPrincipalAmount = x.OpeningPrincipal,
+            LoanId = loan.LoanId, InstallmentNo = x.InstallmentNo, DueDate = x.DueDate, InterestDate = x.DueDate, OpeningPrincipalAmount = x.OpeningPrincipal,
             PrincipalDueAmount = x.Principal, InterestDueAmount = x.Interest, ClosingPrincipalAmount = x.ClosingPrincipal,
         }));
         loan.DisbursementDate = paidOn;

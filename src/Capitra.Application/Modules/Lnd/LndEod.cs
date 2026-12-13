@@ -143,28 +143,32 @@ public static class LndEod
         var previous = loan.DisbursementDate;
         foreach (var i in schedule.OrderBy(x => x.InstallmentNo))
         {
-            if (day >= previous && day < i.DueDate)
+            var end = Ends(i);
+            if (day >= previous && day < end)
             {
                 var rest = i.InterestDueAmount - i.InterestAccruedAmount;
                 if (rest <= 0) return (i, 0);
-                if (day == i.DueDate.AddDays(-1)) return (i, rest);
-                var days = i.DueDate.DayNumber - previous.DayNumber;
+                if (day == end.AddDays(-1)) return (i, rest);
+                var days = end.DayNumber - previous.DayNumber;
                 var daily = loan.InterestMethodCode == "DECLINING" && loan.AnnualRatePct > 0 && i.OpeningPrincipalAmount > 0
                     ? i.OpeningPrincipalAmount * loan.AnnualRatePct / 100m / DayBasis(loan.DayCountCode)
                     : i.InterestDueAmount / days;
                 return (i, Math.Min(rest, Math.Round(daily, 2, MidpointRounding.AwayFromZero)));
             }
-            previous = i.DueDate;
+            previous = end;
         }
         return (null, 0);
     }
+
+    /// <summary>Where the instalment's interest period ends: its interest date (the schedule's own date), the due date when none is set.</summary>
+    public static DateOnly Ends(LndInstallment i) => i.InterestDate == default ? i.DueDate : i.InterestDate;
 
     /// <summary>The days of a year in the finance's day count: 360 for the 360-day conventions, else 365.</summary>
     public static decimal DayBasis(string? dayCountCode) => (dayCountCode ?? "").Trim().ToUpperInvariant() is "ACT_360" or "30_360" or "THIRTY_360" ? 360m : 365m;
 
     /// <summary>The instalments whose period is over (due date reached) but not fully accrued: a day was missed; they take the rest.</summary>
     public static IEnumerable<(LndInstallment Installment, decimal Amount)> CatchUp(IEnumerable<LndInstallment> schedule, DateOnly day) =>
-        schedule.Where(i => i.DueDate <= day && i.InterestAccruedAmount < i.InterestDueAmount).Select(i => (i, i.InterestDueAmount - i.InterestAccruedAmount));
+        schedule.Where(i => Ends(i) <= day && i.InterestAccruedAmount < i.InterestDueAmount).Select(i => (i, i.InterestDueAmount - i.InterestAccruedAmount));
 
     public static decimal Owed(LndInstallment i, bool withLateFee = true) =>
         i.PrincipalDueAmount - i.PrincipalPaidAmount + i.InterestDueAmount - i.InterestPaidAmount + i.ChargesDueAmount - i.ChargesPaidAmount

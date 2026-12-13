@@ -27,6 +27,7 @@ public sealed class LndLoanConfiguration : IEntityTypeConfiguration<LndLoan>
         builder.Property(x => x.LateFeeTypeCode).HasMaxLength(20);
         builder.Property(x => x.LateFeeBaseCode).HasMaxLength(30);
         builder.Property(x => x.PaymentOrder).HasMaxLength(200);
+        builder.Property(x => x.HolidayRuleCode).HasMaxLength(20).HasDefaultValue("MODIFIED_FORWARD");
         builder.Property(x => x.PrepaymentRecalcCode).HasMaxLength(20);
         builder.Property(x => x.GoodsCategoryCode).HasMaxLength(30);
         builder.Property(x => x.GoodsDescription).HasMaxLength(300);

@@ -29167,6 +29167,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("CREATED_BY");
 
+                    b.Property<DateOnly>("InterestDate")
+                        .HasColumnType("date")
+                        .HasColumnName("INTEREST_DATE");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("DUE_DATE");
@@ -29597,6 +29601,14 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("NOTES");
+
+                    b.Property<string>("HolidayRuleCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("MODIFIED_FORWARD")
+                        .HasColumnName("HOLIDAY_RULE_CODE");
 
                     b.Property<string>("PaymentOrder")
                         .IsRequired()

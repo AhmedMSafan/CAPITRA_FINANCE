@@ -14,6 +14,21 @@ public sealed record LndScheduleLine(int InstallmentNo, DateOnly DueDate, decima
 /// </summary>
 public static class LndSchedule
 {
+    /// <summary>What happens to a due date on a weekend or holiday (13 Dec 2026, T24's date convention); interest still runs to the schedule's date.</summary>
+    public static readonly string[] HolidayRules = ["MODIFIED_FORWARD", "FORWARD", "BACKWARD", "NONE"];
+
+    /// <summary>
+    /// The day to pay for a schedule date: the date itself on a business day; else the next business day (FORWARD), the one before
+    /// (BACKWARD), or the next one unless it falls in the next month, then the one before (MODIFIED_FORWARD); NONE keeps the date.
+    /// </summary>
+    public static DateOnly PayDate(DateOnly date, string? rule, Func<DateOnly, bool> isBusinessDay, Func<DateOnly, DateOnly> onOrAfter, Func<DateOnly, DateOnly> onOrBefore)
+    {
+        if (rule == "NONE" || isBusinessDay(date)) return date;
+        if (rule == "BACKWARD") return onOrBefore(date);
+        var forward = onOrAfter(date);
+        return rule == "FORWARD" || forward.Month == date.Month ? forward : onOrBefore(date);
+    }
+
     public static int PeriodsPerYear(string frequency) => frequency switch
     {
         "WEEKLY" => 52,
