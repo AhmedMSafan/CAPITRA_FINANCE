@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Domain.Modules.Chq;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Fct;
@@ -14,7 +14,8 @@ public sealed record ColCustomerMovementDto(long MovementId, DateOnly MovementDa
 public sealed record ColCustomerSourceDto(long RepaymentTxnId, string RepaymentNumber, string RepaymentMethod, string? Reference, DateOnly ValueDate,
     decimal Amount, decimal UsedAmount, decimal? RemainingAmount, string StatusCode);
 
-public sealed record ColCustomerPaymentDto(DateOnly PaymentDate, string PaidFor, string? FromSource, decimal Amount, string? GlTranSetId);
+/// <summary>A payment from a source: Kind CLAIM (a factoring or consumer finance claim) or INSTALMENT (a finance's instalments).</summary>
+public sealed record ColCustomerPaymentDto(DateOnly PaymentDate, string PaidFor, string? FromSource, decimal Amount, string? GlTranSetId, string Kind = "CLAIM");
 
 /// <summary>Customer 360's Customer account box and its Payment Sources, Payments and Account history tabs (display only).</summary>
 public sealed record ColCustomerCollectionDto(decimal Balance, string CurrencyCode, DateOnly? LastMovementDate, decimal TotalIn, decimal TotalOut,
@@ -73,9 +74,39 @@ public sealed class ColCustomerAccountService(ICapitraDbContext db)
                         where l.ClientId == clientId
                         select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", t.RepaymentNumber, p.PaymentAmount, p.GlTranSetId))
             .ToListAsync(ct);
-        var payments = fct.Concat(cf).OrderByDescending(x => x.PaymentDate).ToList();
+        var inst = await InstalmentPaymentsAsync(db, clientId, null, ct);
+        var payments = fct.Concat(cf).Concat(inst).OrderByDescending(x => x.PaymentDate).ToList();
 
         return new ColCustomerCollectionDto(account?.BalanceAmount ?? 0, account?.CurrencyCode ?? FctCollectionRepaymentService.CurrencyCode, account?.LastMovementDate,
             movements.Where(x => x.Amount > 0).Sum(x => x.Amount), -movements.Where(x => x.Amount < 0).Sum(x => x.Amount), movements, rows, payments);
+    }
+
+    /// <summary>
+    /// The instalment payments made from a customer's sources, or from one source (14 Dec 2026): the allocations to a finance's
+    /// instalments, one row per source, finance and day, with the GL of the payment.
+    /// </summary>
+    public static async Task<List<ColCustomerPaymentDto>> InstalmentPaymentsAsync(ICapitraDbContext db, long? clientId, long? repaymentTxnId, CancellationToken ct)
+    {
+        var rows = await (from a in db.Set<LndAllocation>().AsNoTracking()
+                          join l in db.Set<LndLoan>() on a.LoanId equals l.LoanId
+                          join i in db.Set<LndInstallment>() on a.InstallmentId equals i.InstallmentId
+                          join t in db.Set<ColRepaymentTransaction>() on a.RepaymentTxnId equals t.RepaymentTxnId
+                          where a.StatusCode == "ACTIVE" && (clientId == null || l.ClientId == clientId) && (repaymentTxnId == null || a.RepaymentTxnId == repaymentTxnId)
+                          select new { a.RepaymentTxnId, a.ValueDate, a.AllocatedAmount, l.LoanNumber, l.InstallmentCount, i.InstallmentNo, t.RepaymentNumber, t.GlTranSetId })
+            .ToListAsync(ct);
+        if (rows.Count == 0) return [];
+        var txnIds = rows.Select(x => x.RepaymentTxnId).Distinct().ToList();
+        var moves = await db.Set<ColCustomerAccountMovement>().AsNoTracking()
+            .Where(x => x.SourceCode == ColCustomerAccountBook.FinancePayment && x.RepaymentTxnId != null && txnIds.Contains(x.RepaymentTxnId.Value))
+            .Select(x => new { x.RepaymentTxnId, x.MovementDate, x.Description, x.GlTranSetId }).ToListAsync(ct);
+        return [.. rows.GroupBy(x => (x.RepaymentTxnId, x.LoanNumber, x.ValueDate)).Select(g =>
+        {
+            var first = g.First();
+            var nos = string.Join(", ", g.Select(x => x.InstallmentNo).Distinct().Order());
+            var gl = moves.FirstOrDefault(m => m.RepaymentTxnId == g.Key.RepaymentTxnId && m.MovementDate == g.Key.ValueDate
+                && (m.Description ?? "").Contains(g.Key.LoanNumber, StringComparison.Ordinal))?.GlTranSetId ?? first.GlTranSetId;
+            return new ColCustomerPaymentDto(g.Key.ValueDate, $"Finance {g.Key.LoanNumber} · {nos}/{first.InstallmentCount}", first.RepaymentNumber,
+                g.Sum(x => x.AllocatedAmount), gl, "INSTALMENT");
+        })];
     }
 }

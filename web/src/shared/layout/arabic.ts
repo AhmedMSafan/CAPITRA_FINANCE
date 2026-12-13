@@ -877,6 +877,11 @@ export const AR: Record<string, string> = {
   'instalment': 'قسط',
   'paid first': 'يُسدد أولاً',
   'choose one · instalments are paid in order': 'اختر واحداً · الأقساط تُسدد بالترتيب',
+  // Customer Payment Sources (redesign)
+  'Not used': 'غير مستخدم',
+  'Fully used': 'مستخدم بالكامل',
+  'Partly used': 'مستخدم جزئياً',
+  'Search number, customer, reference...': 'ابحث بالرقم أو العميل أو المرجع...',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

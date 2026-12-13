@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
@@ -166,6 +166,7 @@ public sealed class ColBankTransferService(
                         join l in db.Set<LndLoan>() on p.LoanId equals l.LoanId
                         where p.RepaymentTxnId == repaymentTxnId
                         select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", null, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
+        var inst = await ColCustomerAccountService.InstalmentPaymentsAsync(db, null, repaymentTxnId, ct);
         var accountBalance = t.DepositAccountId is long dep
             ? await db.Set<TrsBankAccount>().AsNoTracking().Where(x => x.AccountId == dep).Select(x => (decimal?)x.CurrentBalance).FirstOrDefaultAsync(ct)
             : null;
@@ -180,7 +181,7 @@ public sealed class ColBankTransferService(
             t.DepositAccountId, account is null ? null : $"{account.BankCode} · No. {account.AccountNo}", t.TransactionDate, t.ValueDate,
             t.BankStatementReference, t.ExternalReference, t.Notes, t.CreatedBy, t.CreatedAt, proof?.FileName, proof?.FileSizeBytes, t.GlTranSetId,
             t.ApprovedBy, t.ApprovedAt, t.StatusCode == "CANCELLED" ? t.ReversedBy : null, t.StatusCode == "CANCELLED" ? t.ReversalReason : null,
-            lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used, [.. fct.Concat(cf).OrderBy(x => x.PaymentDate)],
+            lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used, [.. fct.Concat(cf).Concat(inst).OrderBy(x => x.PaymentDate)],
             approval, t.ReversalRequestedBy, t.ReversalRequestedAt, t.ReversalRequestedBy is null ? null : t.ReversalReason,
             t.StatusCode == Reversed ? t.ReversedBy : null, t.StatusCode == Reversed ? t.ReversedAt : null, t.ReversalGlTranSetId, reversalLines,
             accountBalance, customerBalance);

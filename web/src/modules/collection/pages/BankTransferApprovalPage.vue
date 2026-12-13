@@ -9,7 +9,7 @@
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-exchange"></span></span>
         <div>
           <h1>{{ tr('Bank Transfer') }} {{ view?.repaymentNumber ?? '' }}</h1>
-          <p v-if="view">{{ view.clientName }} · <span class="bta-st" :class="'s-' + view.statusCode.toLowerCase()">{{ tr(STATUS[view.statusCode] ?? view.statusCode) }}</span></p>
+          <p v-if="view"><span class="fa fa-user" aria-hidden="true"></span> {{ view.clientName }} <span class="bta-st" :class="'s-' + view.statusCode.toLowerCase()">{{ tr(STATUS[view.statusCode] ?? view.statusCode) }}</span></p>
         </div>
       </div>
       <div class="col-actions">
@@ -26,32 +26,40 @@
     </div>
 
     <div v-if="loading && !view" class="fx-card fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
-    <section v-else-if="view" class="col-sec">
-      <div class="bta-kv">
-        <div><small>{{ tr('Amount') }}</small><b>{{ formatAmount(view.amount) }} {{ view.currencyCode }}</b></div>
-        <div v-if="!['REVERSED', 'CANCELLED'].includes(view.statusCode)"><small>{{ tr('Used') }} · {{ tr('Remaining') }}</small><b>{{ formatAmount(view.usedAmount) }} · {{ formatAmount(view.amount - view.usedAmount) }}</b></div>
-        <div><small>{{ tr('Bank') }}</small><b>{{ view.bankName ?? '—' }}</b></div>
-        <div><small>{{ tr('Account') }}</small><b>{{ view.accountNo ? tr('No.') + ' ' + view.accountNo : '—' }}<template v-if="view.accountName"> · {{ view.accountName }}</template></b></div>
-        <div><small>{{ tr('Value date') }}</small><b>{{ formatDate(view.valueDate) }}</b></div>
-        <div><small>{{ tr('Transaction date') }}</small><b>{{ formatDate(view.transactionDate) }}</b></div>
-        <div><small>{{ tr('Bank statement ref.') }}</small><b>{{ view.bankStatementReference ?? '—' }}</b></div>
-        <div><small>{{ tr('Proof of payment') }}</small>
-          <b v-if="view.proofFileName"><button type="button" class="bta-link" @click="openProof"><span class="fa fa-file-o" aria-hidden="true"></span> {{ view.proofFileName }}</button></b>
-          <b v-else>—</b></div>
-        <div><small>{{ tr('Saved by') }}</small><b>{{ view.savedBy }} · {{ formatDateTime(view.savedAt) }}</b></div>
-        <div v-if="view.approvedBy"><small>{{ tr('Approved by') }}</small><b>{{ view.approvedBy }} · {{ formatDateTime(view.approvedAt) }}</b></div>
-        <div v-if="view.rejectedBy"><small>{{ tr('Rejected by') }}</small><b>{{ view.rejectedBy }} · {{ view.rejectReason }}</b></div>
-        <div v-if="view.externalReference"><small>{{ tr('External Reference') }}</small><b>{{ view.externalReference }}</b></div>
-        <div v-if="view.notes"><small>{{ tr('Notes') }}</small><b>{{ view.notes }}</b></div>
-        <div v-if="view.reversalRequestedBy"><small>{{ tr('Reversal requested by') }}</small><b>{{ view.reversalRequestedBy }} · {{ formatDateTime(view.reversalRequestedAt) }}</b></div>
-        <div v-if="view.reversedBy"><small>{{ tr('Reversal approved by') }}</small><b>{{ view.reversedBy }} · {{ formatDateTime(view.reversedAt) }}</b></div>
-        <div v-if="view.reversalReason" class="bta-wide"><small>{{ tr('Reason') }}</small><b>{{ view.reversalReason }}</b></div>
+    <template v-else-if="view">
+      <!-- the money: received, used and remaining (14 Dec 2026, bank-transfer-preview) -->
+      <div class="bta-tiles">
+        <div class="bta-tile"><i class="fa fa-money t1" aria-hidden="true"></i><div><small>{{ tr('Amount received') }}</small><b>{{ formatAmount(view.amount) }} {{ view.currencyCode }}</b></div></div>
+        <template v-if="!['REVERSED', 'CANCELLED'].includes(view.statusCode)">
+          <div class="bta-tile"><i class="fa fa-check-circle t2" aria-hidden="true"></i><div><small>{{ tr('Used') }}</small><b>{{ formatAmount(view.usedAmount) }}</b>
+            <div class="bta-bar"><i :style="{ width: usedPct + '%' }"></i></div></div></div>
+          <div class="bta-tile"><i class="fa fa-hourglass-half t3" aria-hidden="true"></i><div><small>{{ tr('Remaining') }}</small><b class="bta-left">{{ formatAmount(view.amount - view.usedAmount) }}</b></div></div>
+        </template>
       </div>
-    </section>
+      <section class="col-sec">
+        <h2 class="bta-h"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Details') }}</h2>
+        <div class="bta-kv">
+          <div><i class="fa fa-university" aria-hidden="true"></i><span><small>{{ tr('Bank') }}</small><b>{{ view.bankName ?? '—' }}</b></span></div>
+          <div><i class="fa fa-credit-card" aria-hidden="true"></i><span><small>{{ tr('Account') }}</small><b :title="view.accountName ?? ''">{{ view.accountNo ?? '—' }}</b></span></div>
+          <div><i class="fa fa-calendar" aria-hidden="true"></i><span><small>{{ tr('Value date') }} · {{ tr('Transaction date') }}</small><b>{{ formatDate(view.valueDate) }} · {{ formatDate(view.transactionDate) }}</b></span></div>
+          <div><i class="fa fa-hashtag" aria-hidden="true"></i><span><small>{{ tr('Bank statement ref.') }}</small><b>{{ view.bankStatementReference ?? '—' }}</b></span></div>
+          <div><i class="fa fa-paperclip" aria-hidden="true"></i><span><small>{{ tr('Proof of payment') }}</small>
+            <b v-if="view.proofFileName"><button type="button" class="bta-link" @click="openProof">{{ view.proofFileName }}</button></b><b v-else>—</b></span></div>
+          <div><i class="fa fa-pencil" aria-hidden="true"></i><span><small>{{ tr('Saved by') }}</small><b>{{ view.savedBy }} · {{ formatDateTime(view.savedAt) }}</b></span></div>
+          <div v-if="view.approvedBy"><i class="fa fa-check" aria-hidden="true"></i><span><small>{{ tr('Approved by') }}</small><b>{{ view.approvedBy }} · {{ formatDateTime(view.approvedAt) }}</b></span></div>
+          <div v-if="view.rejectedBy"><i class="fa fa-ban" aria-hidden="true"></i><span><small>{{ tr('Rejected by') }}</small><b>{{ view.rejectedBy }} · {{ view.rejectReason }}</b></span></div>
+          <div v-if="view.externalReference"><i class="fa fa-tag" aria-hidden="true"></i><span><small>{{ tr('External Reference') }}</small><b>{{ view.externalReference }}</b></span></div>
+          <div v-if="view.notes"><i class="fa fa-sticky-note-o" aria-hidden="true"></i><span><small>{{ tr('Notes') }}</small><b>{{ view.notes }}</b></span></div>
+          <div v-if="view.reversalRequestedBy"><i class="fa fa-undo" aria-hidden="true"></i><span><small>{{ tr('Reversal requested by') }}</small><b>{{ view.reversalRequestedBy }} · {{ formatDateTime(view.reversalRequestedAt) }}</b></span></div>
+          <div v-if="view.reversedBy"><i class="fa fa-undo" aria-hidden="true"></i><span><small>{{ tr('Reversal approved by') }}</small><b>{{ view.reversedBy }} · {{ formatDateTime(view.reversedAt) }}</b></span></div>
+          <div v-if="view.reversalReason" class="bta-wide"><i class="fa fa-comment-o" aria-hidden="true"></i><span><small>{{ tr('Reason') }}</small><b>{{ view.reversalReason }}</b></span></div>
+        </div>
+      </section>
+    </template>
 
     <div v-if="view" class="bta-two">
       <section class="col-sec">
-        <h2 class="bta-h">{{ tr(view.glTranSetId ? 'GL entry' : 'GL entry on approval') }} · {{ view.glTranSetId ?? 'CAP-COL-…' }}</h2>
+        <h2 class="bta-h"><span class="fa fa-book" aria-hidden="true"></span>{{ tr(view.glTranSetId ? 'GL entry' : 'GL entry on approval') }} · {{ view.glTranSetId ?? 'CAP-COL-…' }}</h2>
         <p v-if="view.glProblem" class="bta-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span> {{ view.glProblem }}</p>
         <div v-else class="fx-table-wrap">
           <table class="fx-table">
@@ -67,7 +75,7 @@
         </div>
       </section>
       <section v-if="view.reversalGlLines.length" class="col-sec">
-        <h2 class="bta-h">{{ tr(view.reversalGlTranSetId ? 'Reversal GL entry' : 'Reversal GL entry on approval') }} · {{ view.reversalGlTranSetId ?? 'CAP-COL-…' }}</h2>
+        <h2 class="bta-h"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr(view.reversalGlTranSetId ? 'Reversal GL entry' : 'Reversal GL entry on approval') }} · {{ view.reversalGlTranSetId ?? 'CAP-COL-…' }}</h2>
         <div class="fx-table-wrap">
           <table class="fx-table">
             <thead><tr><th>{{ tr('Account') }}</th><th class="fx-r">{{ tr('Debit') }}</th><th class="fx-r">{{ tr('Credit') }}</th></tr></thead>
@@ -82,13 +90,13 @@
         </div>
       </section>
       <section v-else class="col-sec">
-        <h2 class="bta-h">{{ tr('Payments from this transfer') }}</h2>
+        <h2 class="bta-h"><span class="fa fa-list-ul" aria-hidden="true"></span>{{ tr('Payments from this transfer') }}</h2>
         <div class="fx-table-wrap">
           <table class="fx-table">
-            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Paid for') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>{{ tr('GL tran set') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Paid for') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>GL</th></tr></thead>
             <tbody>
               <tr v-for="(x, i) in view.payments" :key="i">
-                <td>{{ formatDate(x.paymentDate) }}</td><td>{{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
+                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="bta-k" :class="x.kind === 'INSTALMENT' ? 'k-i' : 'k-c'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : 'Claim') }}</span> {{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
               </tr>
               <tr v-if="!view.payments.length"><td colspan="4" class="bta-none">{{ tr('No payments yet') }}</td></tr>
             </tbody>
@@ -148,7 +156,7 @@ const reason = ref('')
 const reversing = ref(false)
 const reverseReason = ref('')
 
-const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not allocated', ALLOCATED: 'Allocated', PARTIALLY_ALLOCATED: 'Partly allocated',
+const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not used', ALLOCATED: 'Fully used', PARTIALLY_ALLOCATED: 'Partly used',
   CANCELLED: 'Rejected', REVERSAL_PENDING: 'Reversal pending', REVERSED: 'Reversed' }
 // maker-checker: any user with Collection edit rights except the one who saved it
 const me = (getUser()?.userName ?? '').toLowerCase()
@@ -158,6 +166,7 @@ const canReverse = computed(() => view.value?.statusCode === 'UNALLOCATED' && !!
 const canDecideReversal = computed(() => view.value?.statusCode === 'REVERSAL_PENDING' && hasPermission('COLLECTION.EDIT')
   && (view.value.reversalRequestedBy ?? '').toLowerCase() !== me)
 // the reversal's GL in one line: the opposite of the transfer's entry
+const usedPct = computed(() => (view.value && view.value.amount > 0 ? Math.min(100, Math.round(view.value.usedAmount / view.value.amount * 100)) : 0))
 const debit = computed(() => view.value?.glLines.find((l) => l.cr)?.account)
 const credit = computed(() => view.value?.glLines.find((l) => l.dr)?.account)
 
@@ -225,16 +234,32 @@ onMounted(load)
 .bta-st.s-pending_approval { background: #fff1e6; color: #b4570e; }
 .bta-st.s-unallocated, .bta-st.s-allocated, .bta-st.s-partially_allocated { background: #e7f6ef; color: #146b43; }
 .bta-st.s-cancelled { background: #fdecea; color: #b4231a; }
-.bta-kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; }
+.bta-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.bta-tile { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 14px 16px; }
+.bta-tile > i { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; flex: none; }
+.bta-tile .t1 { background: #e6f3f3; color: #0f6e6e; }
+.bta-tile .t2 { background: #fff1e6; color: #b4570e; }
+.bta-tile .t3 { background: #e7f5ee; color: #146b43; }
+.bta-tile small { display: block; color: #2b3d4f; font-size: 13px; }
+.bta-tile b { font-size: 22px; color: #10223a; }
+.bta-tile b.bta-left { color: #146b43; }
+.bta-bar { height: 8px; width: min(260px, 100%); background: #e9eef1; border-radius: 6px; overflow: hidden; margin-top: 6px; }
+.bta-bar i { display: block; height: 100%; background: #0f6e6e; }
+.bta-kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; }
+.bta-kv > div { display: flex; gap: 10px; min-width: 0; }
+.bta-kv > div > i { color: #0f6e6e; width: 18px; margin-top: 3px; text-align: center; flex: none; }
 .bta-kv small { display: block; color: #2b3d4f; font-size: 12.5px; }
-.bta-kv b { font-size: 15px; color: #10223a; }
-@media (max-width: 900px) { .bta-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.bta-h { margin: 0 0 8px; font-size: 16px; color: #06404a; }
-.bta-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.bta-kv b { font-size: 14.5px; color: #10223a; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .bta-kv, .bta-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bta-h { margin: 0 0 10px; font-size: 15px; color: #0b5c5c; display: flex; gap: 8px; align-items: center; }
+.bta-k { border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; margin-inline-end: 4px; }
+.bta-k.k-c { background: #efe9fb; color: #5b3cc4; }
+.bta-k.k-i { background: #e6f3f3; color: #0f6e6e; }
+.bta-two { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; margin-top: 14px; }
 @media (max-width: 900px) { .bta-two { grid-template-columns: 1fr; } }
 .bta-none { color: #2b3d4f; }
 .bta-bad { color: #b4231a; font-weight: 700; }
-.bta-link { background: none; border: 0; padding: 0; color: #0f6e6e; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
+.bta-link { background: none; border: 0; padding: 0; color: #0f6e6e; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-align: start; }
 .bta-st.s-reversal_pending { background: #fff1e6; color: #b4570e; }
 .bta-st.s-reversed { background: #fdecea; color: #b4231a; }
 .bta-wide { grid-column: span 2; }

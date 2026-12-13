@@ -179,7 +179,7 @@ export type CrmCustomerMovement = { movementId: number; movementDate: string; so
   amount: number; balanceAfterAmount: number; glTranSetId: string | null }
 export type CrmCustomerSource = { repaymentTxnId: number; repaymentNumber: string; repaymentMethod: string; reference: string | null; valueDate: string
   amount: number; usedAmount: number; remainingAmount: number | null; statusCode: string }
-export type CrmCustomerPayment = { paymentDate: string; paidFor: string; fromSource: string | null; amount: number; glTranSetId: string | null }
+export type CrmCustomerPayment = { paymentDate: string; paidFor: string; fromSource: string | null; amount: number; glTranSetId: string | null; kind: string }
 export type CrmCustomerCollection = { balance: number; currencyCode: string; lastMovementDate: string | null; totalIn: number; totalOut: number
   movements: CrmCustomerMovement[]; sources: CrmCustomerSource[]; payments: CrmCustomerPayment[] }
 
