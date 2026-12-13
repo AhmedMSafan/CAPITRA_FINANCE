@@ -32,7 +32,22 @@
         <span class="cc-sep" aria-hidden="true"></span>
         <label class="cc-f"><small>{{ tr('Statement date (all)') }}</small><input v-model="statementDate" class="fx-search" type="date" :disabled="!canEdit"></label>
         <label class="cc-f cc-ref"><small>{{ tr('Statement reference (all)') }}</small><input v-model="statementRef" class="fx-search" type="text" maxlength="100" :disabled="!canEdit"></label>
-        <button v-if="canEdit" type="button" class="fx-btn cc-all" :disabled="!rows.length" @click="markAll"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Mark all collected') }}</button>
+        <!-- read the bank statement (13 Dec 2026): results filled from it, checked and applied as before -->
+        <label v-if="canEdit" class="fx-btn cc-stmt cc-all" :class="{ 'is-off': !rows.length || reading }">
+          <span class="fa" :class="reading ? 'fa-spinner fa-spin' : 'fa-upload'" aria-hidden="true"></span>{{ tr('Read bank statement') }}
+          <input type="file" accept=".xlsx,.csv,.pdf,text/csv,application/pdf" :disabled="!rows.length || reading" @change="readStatement">
+        </label>
+        <button v-if="canEdit" type="button" class="fx-btn" :disabled="!rows.length" @click="markAll"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Mark all collected') }}</button>
+      </div>
+      <div v-if="stmt" class="cc-stmt-note" :class="{ bad: !stmt.accountOk }">
+        <span><span class="fa fa-file-text-o" aria-hidden="true"></span> <b>{{ stmt.fileName }}</b> ·
+          {{ stmt.accountOk ? tr('account matches') : `${tr('the statement is not for account')} ${accountNo}` }} · {{ stmt.lines }} {{ tr('lines read') }}</span>
+        <template v-if="stmt.accountOk">
+          <span class="cc-n-ok">● {{ stmt.collected }} {{ tr('collected') }}</span><span class="cc-n-bo">● {{ stmt.returned }} {{ tr('returned') }}</span>
+          <span class="cc-n-nf">● {{ stmt.notFound }} {{ tr('not on the statement') }}</span>
+          <span class="cc-sub">{{ tr('results filled below; check, then Apply') }}</span>
+        </template>
+        <button type="button" class="fx-btn fx-btn--sm cc-clear" @click="clearStatement"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Clear') }}</button>
       </div>
 
       <div class="fx-table-wrap">
@@ -56,6 +71,7 @@
                     <button v-for="o in BANK_RESULTS" :key="o.value" type="button" role="radio" :aria-checked="row.edit.newStatusCode === o.value"
                       :class="row.edit.newStatusCode === o.value ? 'on-' + o.value.toLowerCase() : ''" :disabled="!canEdit" @click="pick(row, o.value)">{{ tr(o.label) }}</button>
                   </span>
+                  <div v-if="row.stmt"><span class="cc-tag" :class="{ warn: row.stmt.warn }">{{ row.stmt.text }}</span></div>
                 </td>
                 <td>
                   <select v-if="row.edit.newStatusCode === 'BOUNCED' || row.edit.newStatusCode === 'REJECTED'" v-model="row.edit.reasonCode" class="fx-select cc-reason"
@@ -99,7 +115,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { tr } from '@/shared/layout/language'
 import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -108,6 +124,7 @@ import { formatAmount } from '@/shared/format/money'
 import { eodApi } from '@/modules/eod/api/eod.api'
 import { collectionApi, type ChequeResult, type DueCheque, type Option } from '../api/collection.api'
 import { messageOf } from './collection'
+import { hasAccount, matchCheque, statementRows } from './statementReader'
 
 // the page's static Bank Result list
 const BANK_RESULTS = [
@@ -117,7 +134,7 @@ const BANK_RESULTS = [
 ]
 
 type Edit = { newStatusCode: string; reasonCode: string; notes: string }
-type Row = DueCheque & { edit: Edit; open: boolean }
+type Row = DueCheque & { edit: Edit; open: boolean; stmt?: { text: string; warn: boolean } | null }
 
 const canEdit = hasPermission('COLLECTION.EDIT')
 const accounts = ref<Option[]>([])
@@ -130,6 +147,72 @@ const statementRef = ref('')
 const loading = ref(false)
 const applying = ref(false)
 const missing = ref(false)
+// what the bank statement said (13 Dec 2026)
+const reading = ref(false)
+const stmt = ref<{ fileName: string; accountOk: boolean; lines: number; collected: number; returned: number; notFound: number } | null>(null)
+const accountNo = computed(() => (accounts.value.find((a) => a.value === filter.depositBankAccountId)?.label.match(/No\.\s*([\d-]+)/)?.[1] ?? ''))
+const dayMonth = (iso: string) => formatDate(iso).replace(/\s\d{4}$/, '')
+
+// the reason of a returned cheque from the statement's words, when one of ours says the same
+function reasonFor(text: string): string {
+  const words: [RegExp, RegExp][] = [[/insufficient|fund|رصيد/i, /insufficient|fund/i], [/signature|توقيع/i, /signature/i], [/stop|إيقاف/i, /stop/i],
+    [/closed|مغلق/i, /closed/i], [/date|stale|post.?dated|تاريخ/i, /date/i], [/amount|words|figures|مبلغ/i, /amount|words/i]]
+  for (const [inText, inReason] of words)
+    if (inText.test(text)) return reasons.value.find((r) => inReason.test(r.label))?.value ?? ''
+  return ''
+}
+
+async function readStatement(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  reading.value = true
+  try {
+    const lines = await statementRows(file)
+    const accountOk = hasAccount(lines, accountNo.value)
+    let collected = 0
+    let returned = 0
+    let notFound = 0
+    for (const r of rows.value) {
+      r.stmt = null
+      if (!accountOk) continue
+      const m = matchCheque(lines, r.chequeNo, r.chequeAmount)
+      if (!m) { notFound++; continue }
+      const when = m.date ? `${tr('statement')} ${dayMonth(m.date)} · ` : `${tr('statement')} · `
+      if (m.status === 'COLLECTED') {
+        collected++
+        r.edit.newStatusCode = 'COLLECTED'
+        r.edit.reasonCode = ''
+        r.stmt = { text: `${when}${tr('credit')} ${formatAmount(m.amount ?? 0)}`, warn: false }
+      } else if (m.status === 'BOUNCED') {
+        returned++
+        r.edit.newStatusCode = 'BOUNCED'
+        r.edit.reasonCode = reasonFor(m.reasonText ?? '')
+        r.stmt = { text: `${when}${tr('returned')}`, warn: false }
+      } else {
+        notFound++
+        r.stmt = { text: `${tr('statement amount')} ${formatAmount(m.amount ?? 0)} ≠ ${formatAmount(r.chequeAmount)}`, warn: true }
+      }
+    }
+    // the statement's date and period, when not entered yet
+    const dates = lines.map((l) => l.date).filter((d): d is string => !!d).sort()
+    if (accountOk && dates.length) {
+      if (!statementDate.value) statementDate.value = dates[dates.length - 1]!
+      if (!statementRef.value.trim()) statementRef.value = `${tr('Statement')} ${dayMonth(dates[0]!)} – ${formatDate(dates[dates.length - 1]!)}`
+    }
+    stmt.value = { fileName: file.name, accountOk, lines: lines.length, collected, returned, notFound }
+    if (!accountOk) showError(`${tr('The statement is not for account')} ${accountNo.value}.`)
+  } catch (err) {
+    showError(`${tr('The statement could not be read')}: ${messageOf(err)}`)
+  } finally {
+    reading.value = false
+  }
+}
+function clearStatement() {
+  stmt.value = null
+  for (const r of rows.value) r.stmt = null
+}
 
 // Due from defaults to a week ago, To to today
 const today = todayInCairo()
@@ -148,6 +231,7 @@ async function load() {
   }
   loading.value = true
   try {
+    stmt.value = null
     rows.value = (await collectionApi.dueCheques(filter))
       .map((c) => ({ ...c, edit: { newStatusCode: '', reasonCode: '', notes: '' }, open: false }))
   } catch (err) {
@@ -266,4 +350,13 @@ onMounted(async () => {
 .cc-ok { background: #146b43; } .cc-bo { background: #b4570e; } .cc-rj { background: #b4231a; }
 .cc-left { color: #b4231a; font-weight: 700; }
 .cc-go { margin-inline-start: auto; }
+.cc-stmt { position: relative; overflow: hidden; cursor: pointer; border: 2px solid #0f6e6e; color: #0f6e6e; background: #E6F3F4; }
+.cc-stmt.is-off { opacity: .55; cursor: not-allowed; }
+.cc-stmt input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.cc-stmt-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 16px; padding: 10px 14px; border-radius: 10px; background: #eef7f6; border: 1px solid #cfe7e2; }
+.cc-stmt-note.bad { background: #fdeceb; border-color: #f1c4bf; color: #8c1d13; }
+.cc-n-ok { color: #146b43; font-weight: 600; } .cc-n-bo { color: #b4570e; font-weight: 600; } .cc-n-nf { color: #b42318; font-weight: 600; }
+.cc-clear { margin-inline-start: auto; }
+.cc-tag { display: inline-block; margin-top: 3px; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: #e6f3f3; color: #0f6e6e; }
+.cc-tag.warn { background: #fdeceb; color: #b42318; }
 </style>
