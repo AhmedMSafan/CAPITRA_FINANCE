@@ -39,6 +39,23 @@
         </label>
         <button v-if="canEdit" type="button" class="fx-btn" :disabled="!rows.length" @click="markAll"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Mark all collected') }}</button>
       </div>
+      <!-- the statement opens on the screen while it is read, a green line scanning it (13 Dec 2026), at least 3.5 seconds -->
+      <Teleport to="body">
+        <div v-if="scan" class="cc-scan-back" role="dialog" aria-modal="true" :aria-label="tr('Reading the bank statement')">
+          <div class="cc-scan">
+            <div class="cc-scan-hd"><span class="fa fa-file-text-o" aria-hidden="true"></span><b>{{ scan.fileName }}</b>
+              <span class="cc-scan-st"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Reading the bank statement...') }}</span></div>
+            <div class="cc-scan-doc">
+              <img v-if="scan.picture" :src="scan.picture" alt="">
+              <table v-else-if="scan.rows.length" class="cc-scan-t"><tbody>
+                <tr v-for="(r, i) in scan.rows" :key="i"><td v-for="(c, j) in r" :key="j">{{ c }}</td></tr>
+              </tbody></table>
+              <div v-else class="cc-scan-wait"><span class="fa fa-file-text-o" aria-hidden="true"></span></div>
+              <span class="cc-beam" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+      </Teleport>
       <div v-if="stmt" class="cc-stmt-note" :class="{ bad: !stmt.accountOk }">
         <span><span class="fa fa-file-text-o" aria-hidden="true"></span> <b>{{ stmt.fileName }}</b> ·
           {{ stmt.accountOk ? tr('account matches') : `${tr('the statement is not for account')} ${accountNo}` }} · {{ stmt.lines }} {{ tr('lines read') }}</span>
@@ -125,6 +142,7 @@ import { eodApi } from '@/modules/eod/api/eod.api'
 import { collectionApi, type ChequeResult, type DueCheque, type Option } from '../api/collection.api'
 import { messageOf } from './collection'
 import { hasAccount, matchCheque, statementRows } from './statementReader'
+import { proofPicture } from './proofReader'
 
 // the page's static Bank Result list
 const BANK_RESULTS = [
@@ -149,6 +167,7 @@ const applying = ref(false)
 const missing = ref(false)
 // what the bank statement said (13 Dec 2026)
 const reading = ref(false)
+const scan = ref<{ fileName: string; picture: string | null; rows: string[][] } | null>(null)
 const stmt = ref<{ fileName: string; accountOk: boolean; lines: number; collected: number; returned: number; notFound: number } | null>(null)
 const accountNo = computed(() => (accounts.value.find((a) => a.value === filter.depositBankAccountId)?.label.match(/No\.\s*([\d-]+)/)?.[1] ?? ''))
 const dayMonth = (iso: string) => formatDate(iso).replace(/\s\d{4}$/, '')
@@ -168,8 +187,13 @@ async function readStatement(e: Event) {
   input.value = ''
   if (!file) return
   reading.value = true
+  scan.value = { fileName: file.name, picture: null, rows: [] }
   try {
-    const lines = await statementRows(file)
+    // the statement on the screen: a PDF's first page, else its first lines as a table
+    if (/\.pdf$/i.test(file.name)) void proofPicture(file).then((url) => { if (scan.value) scan.value.picture = url }).catch(() => undefined)
+    const read = statementRows(file)
+    void read.then((l) => { if (scan.value && !/\.pdf$/i.test(file.name)) scan.value.rows = l.slice(0, 18).map((x) => x.cells) }).catch(() => undefined)
+    const [lines] = await Promise.all([read, new Promise((r) => setTimeout(r, 3500))])
     const accountOk = hasAccount(lines, accountNo.value)
     let collected = 0
     let returned = 0
@@ -207,6 +231,7 @@ async function readStatement(e: Event) {
     showError(`${tr('The statement could not be read')}: ${messageOf(err)}`)
   } finally {
     reading.value = false
+    scan.value = null
   }
 }
 function clearStatement() {
@@ -358,5 +383,19 @@ onMounted(async () => {
 .cc-n-ok { color: #146b43; font-weight: 600; } .cc-n-bo { color: #b4570e; font-weight: 600; } .cc-n-nf { color: #b42318; font-weight: 600; }
 .cc-clear { margin-inline-start: auto; }
 .cc-tag { display: inline-block; margin-top: 3px; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: #e6f3f3; color: #0f6e6e; }
+.cc-scan-back { position: fixed; inset: 0; z-index: 3000; background: rgba(10, 18, 30, .62); display: grid; place-items: center; padding: 20px; }
+.cc-scan { width: min(980px, 100%); background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+.cc-scan-hd { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #06404a; color: #fff; font-size: 15px; }
+.cc-scan-st { margin-inline-start: auto; font-size: 13.5px; color: #c9f0e3; }
+.cc-scan-doc { position: relative; height: min(520px, 70vh); background: #fff; overflow: hidden; }
+.cc-scan-doc img { width: 100%; height: 100%; object-fit: contain; object-position: top; display: block; }
+.cc-scan-t { width: 100%; border-collapse: collapse; font-size: 12.5px; color: #10223a; }
+.cc-scan-t td { border: 1px solid #e3e8ec; padding: 5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
+.cc-scan-t tr:nth-child(-n + 9) td { color: #2b3d4f; }
+.cc-scan-wait { height: 100%; display: grid; place-items: center; font-size: 60px; color: #c9d6dd; }
+.cc-beam { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: #0f9d6e; box-shadow: 0 0 18px 5px rgba(15, 157, 110, .6);
+  animation: cc-scan 1.6s ease-in-out infinite alternate; }
+@keyframes cc-scan { from { top: 0; } to { top: calc(100% - 4px); } }
+@media (prefers-reduced-motion: reduce) { .cc-beam { animation: none; top: 50%; } }
 .cc-tag.warn { background: #fdeceb; color: #b42318; }
 </style>
