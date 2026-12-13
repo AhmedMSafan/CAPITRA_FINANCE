@@ -48,7 +48,7 @@ public sealed record LndLoanListDto(
 
 public sealed record LndInstallmentDto(
     int InstallmentNo, DateOnly DueDate, decimal OpeningPrincipal, decimal PrincipalDue, decimal InterestDue, decimal ChargesDue, decimal InsuranceDue,
-    decimal LateFeeDue, decimal TotalDue, decimal TotalPaid, decimal ClosingPrincipal, string StatusCode);
+    decimal LateFeeDue, decimal TotalDue, decimal TotalPaid, decimal ClosingPrincipal, string StatusCode, DateOnly InterestDate);
 
 public sealed record LndLoanStatusDto(string? FromStatusCode, string ToStatusCode, string? Reason, string By, DateTime At);
 
@@ -65,7 +65,7 @@ public sealed record LndLoanDto(
     string? Notes, string CreatedBy, DateTime CreatedAt, int RowVersion,
     IReadOnlyList<LndInstallmentDto> Installments, IReadOnlyList<LndLoanStatusDto> History, IReadOnlyList<LndLoanEventDto> Events,
     LndGoodsDto? Goods = null, IReadOnlyList<LndCfChargeDto>? Charges = null, LndCfClaimDto? Claim = null, decimal RateMarginPct = 0,
-    LndCfDeliveryDto? Delivery = null, LndCfSupplierPaidDto? SupplierPayment = null);
+    LndCfDeliveryDto? Delivery = null, LndCfSupplierPaidDto? SupplierPayment = null, string HolidayRuleCode = "MODIFIED_FORWARD");
 
 /// <summary>A consumer finance's supplier payment (step 6): commission (and why it changed), net paid, reference, who and when, GL.</summary>
 public sealed record LndCfSupplierPaidDto(decimal CommissionAmount, string? CommissionReason, decimal NetAmount, string? Reference, DateTime PaidAt, string? PaidBy, string? GlTranSetId);
@@ -295,7 +295,7 @@ public sealed class LndLoanService(
     /// <summary>The instalments of a schedule, as saved for a loan.</summary>
     public static IEnumerable<LndInstallment> Installments(long loanId, IReadOnlyList<LndScheduleLine> lines) => lines.Select(x => new LndInstallment
     {
-        LoanId = loanId, InstallmentNo = x.InstallmentNo, DueDate = x.DueDate, OpeningPrincipalAmount = x.OpeningPrincipal,
+        LoanId = loanId, InstallmentNo = x.InstallmentNo, DueDate = x.DueDate, InterestDate = x.DueDate, OpeningPrincipalAmount = x.OpeningPrincipal,
         PrincipalDueAmount = x.Principal, InterestDueAmount = x.Interest, ClosingPrincipalAmount = x.ClosingPrincipal,
     });
 
@@ -319,7 +319,7 @@ public sealed class LndLoanService(
                 var due = i.PrincipalDueAmount + i.InterestDueAmount + i.ChargesDueAmount + i.InsuranceDueAmount + i.LateFeeDueAmount;
                 var paid = i.PrincipalPaidAmount + i.InterestPaidAmount + i.ChargesPaidAmount + i.InsurancePaidAmount + i.LateFeePaidAmount;
                 return new LndInstallmentDto(i.InstallmentNo, i.DueDate, i.OpeningPrincipalAmount, i.PrincipalDueAmount, i.InterestDueAmount,
-                    i.ChargesDueAmount, i.InsuranceDueAmount, i.LateFeeDueAmount, due, paid, i.ClosingPrincipalAmount, i.StatusCode);
+                    i.ChargesDueAmount, i.InsuranceDueAmount, i.LateFeeDueAmount, due, paid, i.ClosingPrincipalAmount, i.StatusCode, LndEod.Ends(i));
             })],
             [.. history.Select(h => new LndLoanStatusDto(h.FromStatusCode, h.ToStatusCode, h.Reason, h.CreatedBy, h.CreatedAt))],
             [.. events.Select(v => new LndLoanEventDto(v.EventCode, v.EventDate, v.EventAmount, v.GlTranSetId, v.Notes, v.CreatedBy, v.CreatedAt))],
@@ -339,7 +339,8 @@ public sealed class LndLoanService(
             l.DeliveryDate is { } delivered ? new LndCfDeliveryDto(delivered, l.DeliveryNoteNo, l.DeliverySerialNo, l.DeliveryGlTranSetId, l.SupplierPaymentDueDate) : null,
             l.SupplierPaidAt is { } paidAt ? new LndCfSupplierPaidDto(l.SupplierCommissionAmount ?? 0, l.SupplierCommissionReason,
                 LndCfFinanceRules.SupplierDue(l).PayableAmount - (l.SupplierCommissionAmount ?? 0), l.SupplierPaymentReference, paidAt, l.SupplierPaidBy,
-                l.SupplierPaymentGlTranSetId) : null);
+                l.SupplierPaymentGlTranSetId) : null,
+            l.HolidayRuleCode);
     }
 
     /// <summary>Cancels a loan that has not been paid out. The schedule is kept as it was, for the record.</summary>

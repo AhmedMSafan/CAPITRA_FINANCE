@@ -2,6 +2,7 @@ using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
+using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Crm;
@@ -300,6 +301,9 @@ public sealed record LndCfCompleteRequest(string? Action, string? Comment, IRead
 public sealed record LndCfSupplierPaymentRequest(long? BankAccountId, string? Reference, decimal? CommissionAmount, string? CommissionReason,
     IReadOnlyList<LndCfFundingLineDto>? Sources = null);
 
+/// <summary>Schedule and contract's Create schedule: what happens to a due date on a weekend or holiday (LndSchedule.HolidayRules).</summary>
+public sealed record LndCfScheduleRequest(string? HolidayRuleCode);
+
 /// <summary>What the supplier is owed for a finance, its agreed commission, and the net paid.</summary>
 public sealed record LndCfSupplierDueDto(decimal PayableAmount, decimal CommissionPct, decimal CommissionAmount, decimal NetAmount, DateOnly? DueDate);
 
@@ -469,17 +473,11 @@ public sealed class LndCfFinanceWorkflowHandler(
             }
             case LndCfFinanceRules.Schedule:
             {
-                // the claim must be paid first (or nothing is paid upfront)
+                // the claim must be paid first (or nothing is paid upfront), and the schedule created with its own button (13 Dec 2026)
                 if (LndCfFinanceRules.CheckClaim(loan.ClaimStatusCode, (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0), LndCfClaimService.Paid(loan)) is { } unpaid)
                     throw new BusinessRuleException($"{name} cannot be accepted. {unpaid}");
-                // the schedule on the loan amount Credit approved (the financed amount plus the charges added to it), from today; the
-                // Delivery step moves its dates to the delivery day
-                var lines = await ScheduleAsync(loan, LndLoanService.CairoToday(clock), cancellationToken);
-                db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist
-                {
-                    LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = loan.StatusCode,
-                    Reason = $"Schedule built at {name} by {context.User}: {lines.Count} instalments of {lines[0].Total:#,0.00}.",
-                });
+                if (!await db.Set<LndInstallment>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))
+                    throw new BusinessRuleException($"{name} cannot be accepted. Create the schedule first.");
                 break;
             }
             case LndCfFinanceRules.Delivery:
@@ -502,7 +500,7 @@ public sealed class LndCfFinanceWorkflowHandler(
                 {
                     throw new BusinessRuleException($"GL posting failed, the finance was not booked: {GlPostingApi.CleanMessage(ex.Message)}");
                 }
-                var schedule = await ScheduleAsync(loan, delivered, cancellationToken);
+                var schedule = await ScheduleAsync(db, loan, delivered, cancellationToken);
                 loan.SupplierPaymentDueDate = delivered.AddDays(loan.SupplierPaymentDays ?? 0);
                 db.Set<LndLoanEvent>().Add(new LndLoanEvent
                 {
@@ -553,18 +551,23 @@ public sealed class LndCfFinanceWorkflowHandler(
     }
 
     /// <summary>The schedule on the finance amount from a start day (the Schedule step's day, then the delivery day); the header follows it.</summary>
-    private async Task<IReadOnlyList<LndScheduleLine>> ScheduleAsync(LndLoan loan, DateOnly start, CancellationToken ct)
+    internal static async Task<IReadOnlyList<LndScheduleLine>> ScheduleAsync(ICapitraDbContext db, LndLoan loan, DateOnly start, CancellationToken ct)
     {
         var first = LndSchedule.DefaultFirstDueDate(start, loan.RepaymentFrequencyCode);
         var lines = LndSchedule.Build(loan.PrincipalAmount, loan.TermMonths, loan.RepaymentFrequencyCode, loan.InterestMethodCode, loan.AnnualRatePct, first);
+        // a date on a weekend or holiday: only the day to pay moves (the finance's holiday rule); interest runs to the schedule's date
+        var calendar = await BusinessCalendar.LoadAsync(db, ct);
+        var installments = LndLoanService.Installments(loan.LoanId, lines).ToList();
+        foreach (var i in installments)
+            i.DueDate = LndSchedule.PayDate(i.InterestDate, loan.HolidayRuleCode, calendar.IsBusinessDay, calendar.OnOrAfter, calendar.OnOrBefore);
         db.Set<LndInstallment>().RemoveRange(await db.Set<LndInstallment>().Where(x => x.LoanId == loan.LoanId).ToListAsync(ct));
-        db.Set<LndInstallment>().AddRange(LndLoanService.Installments(loan.LoanId, lines));
+        db.Set<LndInstallment>().AddRange(installments);
         loan.DisbursementDate = start;
-        loan.FirstDueDate = first;
+        loan.FirstDueDate = installments[0].DueDate;
         loan.InstallmentCount = lines.Count;
         loan.InstallmentAmount = lines[0].Total;
         loan.TotalInterestAmount = lines.Sum(x => x.Interest);
-        loan.MaturityDate = lines[^1].DueDate;
+        loan.MaturityDate = installments[^1].DueDate;
         return lines;
     }
 
@@ -723,6 +726,29 @@ public sealed class LndCfFinanceService(
     /// <summary>
     /// Charges and claim, on finances that started with that step: creates the claim from Credit's decision (see LndCfClaimService).
     /// </summary>
+    /// <summary>
+    /// Schedule and contract (13 Dec 2026): creates the schedule with its own button, apart from Accept. The claim must be paid first; the
+    /// holiday rule chosen moves a due date off a weekend or holiday. Pressed again, it builds it again.
+    /// </summary>
+    public async Task CreateScheduleAsync(long loanId, long inboxId, string? holidayRuleCode, CancellationToken ct)
+    {
+        await using var tx = await db.BeginTransactionAsync(ct);
+        var (loan, _) = await TaskAsync(loanId, inboxId, LndCfFinanceRules.Schedule, ct);
+        var rule = (holidayRuleCode ?? "").Trim().ToUpperInvariant();
+        if (!LndSchedule.HolidayRules.Contains(rule)) throw BusinessValidationException.For("holidayRuleCode", "Choose what happens to a due date on a holiday.");
+        if (LndCfFinanceRules.CheckClaim(loan.ClaimStatusCode, (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0), LndCfClaimService.Paid(loan)) is { } unpaid)
+            throw new BusinessRuleException($"The schedule cannot be created yet. {unpaid}");
+        loan.HolidayRuleCode = rule;
+        var lines = await LndCfFinanceWorkflowHandler.ScheduleAsync(db, loan, LndLoanService.CairoToday(clock), ct);
+        db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist
+        {
+            LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = loan.StatusCode,
+            Reason = $"Schedule created by {User}: {lines.Count} instalments of {lines[0].Total:#,0.00}; due dates on a holiday: {rule.Replace('_', ' ').ToLowerInvariant()}.",
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
     public async Task CreateClaimAsync(long loanId, long inboxId, CancellationToken ct)
     {
         await using var tx = await db.BeginTransactionAsync(ct);

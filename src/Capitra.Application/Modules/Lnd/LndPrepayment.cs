@@ -33,8 +33,8 @@ public static class LndPrepayment
         var start = disbursement;
         foreach (var i in schedule.OrderBy(x => x.InstallmentNo))
         {
-            if (i.DueDate > day) return (i, start);
-            start = i.DueDate;
+            if (LndEod.Ends(i) > day) return (i, start);
+            start = LndEod.Ends(i);
         }
         return (null, start);
     }
@@ -42,7 +42,7 @@ public static class LndPrepayment
     /// <summary>The current period's interest earned by today and not paid: even over the period, at least what end of day accrued.</summary>
     public static decimal InterestToDate(LndInstallment current, DateOnly start, DateOnly day)
     {
-        var days = current.DueDate.DayNumber - start.DayNumber;
+        var days = LndEod.Ends(current).DayNumber - start.DayNumber;
         var share = day <= start || days <= 0 ? 0 : R(current.InterestDueAmount * (day.DayNumber - start.DayNumber) / days);
         return Math.Max(0, Math.Min(current.InterestDueAmount, Math.Max(share, current.InterestAccruedAmount)) - current.InterestPaidAmount);
     }

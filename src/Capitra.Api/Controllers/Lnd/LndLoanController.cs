@@ -103,6 +103,15 @@ public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService 
     [HasPermission(Permissions.Lnd.LoanView)]
     public Task<LndCfFundingDto> CfFunding(long loanId, CancellationToken cancellationToken) => cfFunding.GetAsync(loanId, cancellationToken);
 
+    /// <summary>Schedule and contract: creates the schedule (its own button, apart from Accept) with the holiday rule chosen.</summary>
+    [HttpPost("{loanId:long}/cf-step/{inboxId:long}/schedule")]
+    [HasPermission(Permissions.Lnd.LoanView)]
+    public async Task<LndLoanDto> CreateCfSchedule(long loanId, long inboxId, LndCfScheduleRequest dto, CancellationToken cancellationToken)
+    {
+        await workflow.CreateScheduleAsync(loanId, inboxId, dto.HolidayRuleCode, cancellationToken);
+        return await loans.GetAsync(loanId, cancellationToken);
+    }
+
     /// <summary>Charges and claim: creates the upfront claim (the rule's charge GL lines), or NONE when nothing is paid upfront.</summary>
     [HttpPost("{loanId:long}/cf-step/{inboxId:long}/claim")]
     [HasPermission(Permissions.Lnd.LoanView)]

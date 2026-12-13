@@ -90,6 +90,13 @@ public class LndLoan : AuditableEntity
 
     public string PaymentOrder { get; set; } = string.Empty;
 
+    /// <summary>
+    /// A due date on a weekend or holiday (13 Dec 2026, as T24's date convention with Value adjustment): MODIFIED_FORWARD (the next
+    /// business day, unless that is next month, then the one before), FORWARD, BACKWARD or NONE. Only the date to pay moves; interest
+    /// runs to the instalment's interest date.
+    /// </summary>
+    public string HolidayRuleCode { get; set; } = "MODIFIED_FORWARD";
+
     public bool IsInsuranceRequired { get; set; }
 
     /// <summary>Copied from the product version: the customer may pay principal before it falls due (part prepayment or full early settlement).</summary>
@@ -226,6 +233,9 @@ public class LndInstallment : AuditableEntity
     public int InstallmentNo { get; set; }
 
     public DateOnly DueDate { get; set; }
+
+    /// <summary>The schedule's own date, where the interest period ends; the due date is this date moved off a weekend or holiday.</summary>
+    public DateOnly InterestDate { get; set; }
 
     public decimal OpeningPrincipalAmount { get; set; }
 

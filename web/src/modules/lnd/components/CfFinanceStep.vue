@@ -206,6 +206,21 @@
           <tr><td class="cfl-l">{{ tr('Term') }}</td><td class="cfl-v">{{ loan.termMonths }} {{ tr('months') }}</td><td class="cfl-h"></td></tr>
           <tr><td class="cfl-l">{{ tr('Yearly rate') }}</td><td class="cfl-v">{{ loan.annualRatePct }}%</td><td class="cfl-h"></td></tr>
           <tr><td class="cfl-l">{{ tr('Starts') }}</td><td class="cfl-v">{{ tr('today') }}</td><td class="cfl-h">{{ tr('dates move to the delivery day') }}</td></tr>
+          <!-- a due date on a weekend or holiday (13 Dec 2026): only the day to pay moves; interest runs to the schedule's date -->
+          <tr><td class="cfl-l">{{ tr('Due date on a holiday') }}</td>
+            <td class="cfl-v"><select v-if="step.isMine" v-model="holidayRule" class="fx-select" :aria-label="tr('Due date on a holiday')">
+              <option v-for="h in HOLIDAY_RULES" :key="h[0]" :value="h[0]">{{ tr(h[1]) }}</option></select>
+              <template v-else>{{ tr(HOLIDAY_RULES.find((h) => h[0] === (loan.holidayRuleCode ?? 'MODIFIED_FORWARD'))?.[1] ?? '') }}</template></td>
+            <td class="cfl-h">{{ tr('interest stays on the schedule date') }}</td></tr>
+          <tr><td class="cfl-l">{{ tr('Schedule') }}</td>
+            <td class="cfl-v" colspan="2">
+              <template v-if="loan.installments.length">{{ loan.installments.length }} {{ tr('instalments of') }} {{ money(loan.installmentAmount) }} ·
+                {{ formatDate(loan.installments[0]!.dueDate) }} {{ tr('to') }} {{ formatDate(loan.installments[loan.installments.length - 1]!.dueDate) }}
+                <span v-if="moved" class="cfs-moved"> · {{ moved }} {{ tr(moved === 1 ? 'date moved off a holiday' : 'dates moved off a holiday') }}</span></template>
+              <span v-else class="cfl-note bad">{{ tr('Not created yet') }}</span>
+              <button v-if="step.isMine" type="button" class="fx-btn fx-btn--sm cfs-mk" :disabled="busy" @click="createSchedule">
+                <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-calendar'" aria-hidden="true"></span>{{ tr(loan.installments.length ? 'Create schedule again' : 'Create schedule') }}</button>
+            </td></tr>
         </tbody></table>
       </div>
       <div v-if="loan.claim && loan.claim.statusCode !== 'NONE'" class="cfl-key">
@@ -321,8 +336,9 @@
     <div v-if="step.isMine" class="cfs-actions">
       <input v-model="comment" class="fx-search cfs-comment" maxlength="2000" :placeholder="tr('Comment (required to reject)')" :aria-label="tr('Comment')">
         <button type="button" class="fx-btn fc-btn-reject" :disabled="busy" @click="complete('REJECT')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || (step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk)"
-                :title="step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk ? tr('Every line of the checklist must be met first.') : undefined" @click="complete('ACCEPT')">
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || (step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk) || (step.stepCode === 'CF_SCHEDULE' && !loan.installments.length)"
+                :title="step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk ? tr('Every line of the checklist must be met first.')
+                  : step.stepCode === 'CF_SCHEDULE' && !loan.installments.length ? tr('Create the schedule first.') : undefined" @click="complete('ACCEPT')">
           <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr(ACCEPT[step.stepCode] ?? 'Accept') }}
         </button>
     </div>
@@ -330,7 +346,7 @@
 </template>
 
 <script setup lang="ts">
-import { todayIso as localToday } from '@/shared/format/datetime'
+import { formatDate, todayIso as localToday } from '@/shared/format/datetime'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -356,7 +372,7 @@ const HINT: Record<string, string> = {
   CF_DELIVERY: "Record the delivery and the customer's receipt; accepting books the finance.",
   CF_SUPPLIER_PAYMENT: 'Check what the supplier is owed and its commission, choose where the money comes from (own capital or bank lines), then pay.',
 }
-const ACCEPT: Record<string, string> = { CF_CREDIT: 'Approve', CF_SCHEDULE: 'Build schedule and accept', CF_DELIVERY: 'Accept and book', CF_SUPPLIER_PAYMENT: 'Pay the supplier' }
+const ACCEPT: Record<string, string> = { CF_CREDIT: 'Approve', CF_SCHEDULE: 'Accept', CF_DELIVERY: 'Accept and book', CF_SUPPLIER_PAYMENT: 'Pay the supplier' }
 const ROLE: Record<string, string> = {
   CF_CREDIT: 'Credit (CREDIT_OFFICER)', CF_CHARGES: 'Operations (OPERATIONS_OFFICER)', CF_SCHEDULE: 'Operations (OPERATIONS_OFFICER)',
   CF_DELIVERY: 'Operations (OPERATIONS_OFFICER)', CF_SUPPLIER_PAYMENT: 'Treasury (TREASURY_OFFICER)',
@@ -494,6 +510,25 @@ async function load() {
     facts.value = step.value?.stepCode === 'CF_SCHEDULE' ? await loansApi.disclosure(props.loan.loanId).catch(() => null) : null
   } catch (err) {
     showError(message(err))
+  }
+}
+
+// Schedule and contract: the holiday rule and its own Create schedule button, apart from Accept (13 Dec 2026)
+const HOLIDAY_RULES: [string, string][] = [['MODIFIED_FORWARD', 'Next business day (same month)'], ['FORWARD', 'Next business day'],
+  ['BACKWARD', 'Business day before'], ['NONE', 'Keep the date']]
+const holidayRule = ref(props.loan.holidayRuleCode ?? 'MODIFIED_FORWARD')
+const moved = computed(() => props.loan.installments.filter((i) => i.interestDate && i.interestDate !== i.dueDate).length)
+async function createSchedule() {
+  if (!step.value?.inboxId) return
+  busy.value = true
+  try {
+    await loansApi.createCfSchedule(props.loan.loanId, step.value.inboxId, holidayRule.value)
+    showSuccess(tr('Schedule created.'))
+    emit('changed')
+  } catch (err) {
+    showError(message(err))
+  } finally {
+    busy.value = false
   }
 }
 
@@ -636,5 +671,7 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .fc-ref { color: var(--fin-teal-700, #0b5c64); }
 .cfs-fs { margin: 0; padding: 0; border: 0; min-width: 0; }
 .cfs-actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.cfs-mk { margin-inline-start: 10px; }
+.cfs-moved { color: #9a4a08; font-weight: 600; }
 .cfs-comment { flex: 1; min-width: 0; height: 36px; }
 </style>
