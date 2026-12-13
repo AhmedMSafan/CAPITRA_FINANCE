@@ -25,23 +25,51 @@ public sealed class LndEodTests
     ];
 
     [Fact]
-    public void Interest_accrues_evenly_and_the_due_date_takes_the_rounding()
+    public void Interest_accrues_evenly_from_the_payout_day_and_the_day_before_the_due_date_takes_the_rounding()
     {
         var loan = Loan();
         var s = Schedule();
         decimal total = 0;
-        for (var d = Paid.AddDays(1); d <= new DateOnly(2026, 2, 1); d = d.AddDays(1))
+        for (var d = Paid; d < new DateOnly(2026, 2, 1); d = d.AddDays(1))
             total += LndEod.Process(loan, s, d, 90, 180).InterestAccrued;
         Assert.Equal(100m, total);
         Assert.Equal(100m, s[0].InterestAccruedAmount);
         Assert.Equal(0m, s[1].InterestAccruedAmount);
-        Assert.Equal(3.23m, LndEod.DailyInterest(Schedule(), Paid, new(2026, 1, 2)).Amount);
+        Assert.Equal(3.23m, LndEod.DailyInterest(Schedule(), loan, Paid).Amount);
     }
 
     [Fact]
-    public void Nothing_accrues_on_the_payout_day()
+    public void On_the_due_date_the_day_belongs_to_the_next_period()
     {
-        Assert.Null(LndEod.DailyInterest(Schedule(), Paid, Paid).Installment);
+        var day = LndEod.DailyInterest(Schedule(), Loan(), new(2026, 2, 1));
+        Assert.Equal(12, day.Installment!.InstallmentId);
+        Assert.Null(LndEod.DailyInterest(Schedule(), Loan(), new(2026, 3, 1)).Installment);
+    }
+
+    [Fact]
+    public void Declining_balance_accrues_on_the_amortized_balance_times_the_rate()
+    {
+        var loan = Loan();
+        loan.InterestMethodCode = "DECLINING";
+        loan.AnnualRatePct = 12m;
+        loan.DayCountCode = "ACT_365";
+        // the second period starts on the first due date with the balance after its principal: 9,100 x 12% / 365 = 2.99
+        var s = Schedule();
+        s[0].OpeningPrincipalAmount = 10000;
+        s[1].OpeningPrincipalAmount = 9100;
+        Assert.Equal(3.29m, LndEod.DailyInterest(s, loan, Paid).Amount);
+        Assert.Equal(2.99m, LndEod.DailyInterest(s, loan, new(2026, 2, 1)).Amount);
+    }
+
+    [Fact]
+    public void A_period_over_but_not_fully_accrued_takes_the_rest()
+    {
+        var loan = Loan();
+        var s = Schedule();
+        s[0].InterestAccruedAmount = 96.77m;
+        var r = LndEod.Process(loan, s, new(2026, 2, 1), 90, 180);
+        Assert.Equal(100m, s[0].InterestAccruedAmount);
+        Assert.Equal(3.23m + 1.79m, r.InterestAccrued);
     }
 
     [Fact]
