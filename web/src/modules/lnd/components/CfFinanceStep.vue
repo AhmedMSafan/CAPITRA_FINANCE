@@ -293,7 +293,7 @@
       </div>
       <div class="cfl-key">
         <h3>{{ tr('On accept') }}<CfRulesButton :loan-id="loan.loanId" :step="step.stepCode" :title="`${loan.loanNumber} · ${tr(step.stepName)}`"
-          :choices="view ? null : { charges: [], down: null, bank: fundSplit.bank, commission: commissionNow }" /></h3>
+          :choices="view ? null : { charges: [], down: null, bank: 0, commission: commissionNow }" /></h3>
         <div class="cfl-tiles">
           <div class="cfl-tile"><small>{{ tr('Owed to the supplier') }} ({{ tr('Dr') }})</small><b>{{ money(step.supplierDue.payableAmount) }}</b></div>
           <div class="cfl-tile"><small>{{ tr('Commission income') }} ({{ tr('Cr') }})</small><b>{{ money(commissionNow) }}</b></div>
@@ -316,7 +316,7 @@
     </div>
     <CfFundingSources v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT' && step.funding && step.supplierDue && (step.isMine || view)" ref="fundingRef"
                       :loan-id="loan.loanId" :funding="step.funding" :net="step.supplierDue.payableAmount - commissionNow" :view="view"
-                      :error="fe.sources?.[0] ?? fe.overrideReason?.[0] ?? null" @changed="load" @split="(o, b) => { fundSplit.own = o; fundSplit.bank = b }" />
+                      :error="fe.sources?.[0] ?? null" />
 
     <div v-if="step.isMine" class="cfs-actions">
       <input v-model="comment" class="fx-search cfs-comment" maxlength="2000" :placeholder="tr('Comment (required to reject)')" :aria-label="tr('Comment')">
@@ -426,7 +426,6 @@ const view = computed(() => !!step.value?.viewOnly)
 const checklistOk = computed(() => (step.value?.checklist ?? []).every((c) => c.ok))
 const fundingRef = ref<InstanceType<typeof CfFundingSources> | null>(null)
 // the split chosen on the screen (own capital / bank lines), for the Rules and GL popup
-const fundSplit = reactive({ own: 0, bank: 0 })
 const timing = (c: CfCharge) => timings.value[c.chargeCode] ?? c.timingCode
 /** The amount Credit typed (an empty box counts as the rule's amount); the tax follows it. */
 const amountOf = (c: CfCharge) => {
@@ -482,7 +481,7 @@ const claimDown = computed(() => (props.loan.goods?.downPaymentCollectorCode ===
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 // a missing or wrong field shows in red under the field (29 Nov 2026); only an error with no field on the screen pops up
 const fe = ref<Record<string, string[]>>({})
-const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'downPaymentReceived', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources', 'overrideReason']
+const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'downPaymentReceived', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources']
 
 async function load() {
   try {
@@ -534,7 +533,7 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
       : undefined
     const paymentBody = step.value.stepCode === 'CF_SUPPLIER_PAYMENT' && action === 'ACCEPT'
       ? { bankAccountId: null, reference: sp.reference.trim() || null, commissionAmount: commissionNow.value, commissionReason: sp.commissionReason.trim() || null,
-          sources: fundingRef.value?.lines() ?? [], overrideReason: fundingRef.value?.reason() ?? null }
+          sources: fundingRef.value?.lines() ?? [] }
       : undefined
     await loansApi.completeCfStep(props.loan.loanId, step.value.inboxId, action, comment.value.trim() || null, decision, deliveryBody, paymentBody)
     showSuccess(tr(action === 'ACCEPT' ? 'Step accepted.' : 'Finance rejected.'))

@@ -21,6 +21,7 @@ public static class TrsAccountBook
     public const string BankTransferIn = "COL_BANK_TRANSFER";
     public const string BankTransferReversed = "COL_BANK_TRANSFER_REVERSE";
     public const string ChequesCollected = "COL_CHEQUES";
+    public const string CfSupplierPayment = "CF_SUPPLIER_PAYMENT";
 
     /// <summary>Money in (+) or out (-) of one current account: its balance moves and the movement is recorded.</summary>
     public static async Task MoveAsync(ICapitraDbContext db, long accountId, DateOnly date, decimal amount, string sourceCode, string? sourceRef,

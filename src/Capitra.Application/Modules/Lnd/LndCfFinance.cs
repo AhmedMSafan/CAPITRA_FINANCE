@@ -298,7 +298,7 @@ public sealed record LndCfCompleteRequest(string? Action, string? Comment, IRead
 /// </summary>
 /// <summary>Supplier payment: the reference, the commission and where the money comes from (Sources; BankAccountId is no longer used).</summary>
 public sealed record LndCfSupplierPaymentRequest(long? BankAccountId, string? Reference, decimal? CommissionAmount, string? CommissionReason,
-    IReadOnlyList<LndCfFundingLineDto>? Sources = null, string? OverrideReason = null);
+    IReadOnlyList<LndCfFundingLineDto>? Sources = null);
 
 /// <summary>What the supplier is owed for a finance, its agreed commission, and the net paid.</summary>
 public sealed record LndCfSupplierDueDto(decimal PayableAmount, decimal CommissionPct, decimal CommissionAmount, decimal NetAmount, DateOnly? DueDate);
@@ -517,7 +517,7 @@ public sealed class LndCfFinanceWorkflowHandler(
             case LndCfFinanceRules.SupplierPayment:
             {
                 // Supplier payment (27 Nov 2026): the step's rule CF_SUPPLIER_PAYMENT: the amount owed settled, the commission earned,
-                // the net paid from the sources Treasury chose (30 Nov 2026): own capital, or bank lines drawn into our account at that bank
+                // the net paid from the current account chosen (13 Dec 2026): own capital or from banks
                 if (loan.SupplierCommissionAmount is not { } commission)
                     throw new BusinessRuleException("Enter the payment on the finance page first: the sources of funds, the reference and the commission.");
                 // every line of the checklist must be met before money leaves (9 Dec 2026)
@@ -701,13 +701,8 @@ public sealed class LndCfFinanceService(
             loan.SupplierCommissionReason = commission == due.CommissionAmount ? null : p.CommissionReason!.Trim();
             loan.SupplierPaymentReference = p.Reference!.Trim();
             await db.SaveChangesAsync(ct);
-            // where the money comes from (30 Nov 2026): a bank rule override that needs a second user keeps the sources reserved and stops here
-            if (!await funding.SaveAsync(loan, p.Sources, p.OverrideReason, due.PayableAmount - commission, ct))
-            {
-                await tx.CommitAsync(ct);
-                throw new BusinessRuleException("A bank rule needs an override. The sources are saved and hold their limits; another user must approve the "
-                    + "override on this finance, then press Pay the supplier again.");
-            }
+            // where the money comes from (13 Dec 2026): own capital or from banks, one of our current accounts, within its balance
+            await funding.SaveAsync(loan, p.Sources, due.PayableAmount - commission, ct);
         }
         await inbox.CompleteAsync(inboxId, new CompleteInboxItemRequest(action, comment), ct);
         var note = string.Join(" ", new[] { changes.Count > 0 ? $"Changed: {string.Join("; ", changes)}." : null, comment }.OfType<string>());

@@ -98,22 +98,10 @@ public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService 
         return await loans.GetAsync(loanId, cancellationToken);
     }
 
-    /// <summary>
-    /// The source of funds of the finance's supplier payment (30 Nov 2026): own capital and the bank lines with the bank rules, what was
-    /// chosen and whether an override waits for approval.
-    /// </summary>
+    /// <summary>The source of funds of the finance's supplier payment (13 Dec 2026): our current accounts to choose from, and what was chosen.</summary>
     [HttpGet("{loanId:long}/cf-funding")]
     [HasPermission(Permissions.Lnd.LoanView)]
     public Task<LndCfFundingDto> CfFunding(long loanId, CancellationToken cancellationToken) => cfFunding.GetAsync(loanId, cancellationToken);
-
-    /// <summary>A second user approves the bank rule override on the supplier payment's sources (TRS.VERIFY, as in factoring).</summary>
-    [HttpPost("{loanId:long}/cf-funding/approve-override")]
-    [HasPermission(Permissions.Trs.Verify)]
-    public async Task<LndCfFundingDto> ApproveCfFundingOverride(long loanId, CancellationToken cancellationToken)
-    {
-        await cfFunding.ApproveOverrideAsync(loanId, cancellationToken);
-        return await cfFunding.GetAsync(loanId, cancellationToken);
-    }
 
     /// <summary>Charges and claim: creates the upfront claim (the rule's charge GL lines), or NONE when nothing is paid upfront.</summary>
     [HttpPost("{loanId:long}/cf-step/{inboxId:long}/claim")]

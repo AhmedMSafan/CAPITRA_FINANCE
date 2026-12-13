@@ -830,6 +830,11 @@ export const AR: Record<string, string> = {
   'Save · another user approves': 'حفظ · يعتمده مستخدم آخر', 'Capital increase': 'زيادة رأس المال',
   'saved; another user must approve it.': 'تم الحفظ؛ يجب أن يعتمدها مستخدم آخر.', 'posted': 'تم الترحيل', 'rejected': 'مرفوضة', 'Search...': 'بحث...',
   'Built-in transactions with their GL entry, like a capital increase, approved by a second user.': 'معاملات جاهزة بقيدها المحاسبي، مثل زيادة رأس المال، يعتمدها مستخدم ثانٍ.',
+  // Supplier payment source of funds: our current accounts (13 Dec 2026)
+  'Not enough balance': 'الرصيد غير كافٍ', 'Enough balance': 'الرصيد كافٍ', 'From banks': 'من البنوك',
+  'Our own money in one of our current accounts': 'أموالنا الذاتية في أحد حساباتنا الجارية',
+  'Money already received from a bank tranche into our current account': 'أموال استُلمت من شريحة بنكية في حسابنا الجاري',
+  'Paid now': 'المدفوع الآن', 'supplier payable': 'مستحق المورد', "one entry; the account's balance goes down.": 'قيد واحد؛ ويقل رصيد الحساب.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
