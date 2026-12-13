@@ -70,7 +70,8 @@ public sealed class TxnTransactionService(ICapitraDbContext db, ICurrentUser cur
 
     public async Task<TxnRowDto> CreateAsync(TxnSaveDto dto, CancellationToken ct)
     {
-        var i = Array.FindIndex(Types, t => t.Code == (dto.TypeCode ?? "").Trim().ToUpperInvariant());
+        var code = (dto.TypeCode ?? "").Trim();
+        var i = Array.FindIndex(Types, t => string.Equals(t.Code, code, StringComparison.OrdinalIgnoreCase));
         if (i < 0) throw new BusinessRuleException("Choose the transaction type.");
         var type = Types[i];
         if (dto.Amount <= 0) throw new BusinessRuleException("The amount must be more than zero.");
