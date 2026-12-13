@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Domain.Modules.Col;
@@ -55,7 +55,6 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
         var overdue = s.Where(i => i.DueDate < today && LndEod.Owed(i) > 0).ToList();
         var daysLate = LndEod.DaysLate(s, today);
         var delays = rows.Select(r => r.Days ?? 0).Where(d => d > 0).ToList();
-        var current = s.FirstOrDefault(i => LndEod.Ends(i) > today);
         var next = s.FirstOrDefault(i => i.StatusCode != "PAID" && i.DueDate >= today);
         decimal? payoff = null;
         if (loan.StatusCode == LndLoanService.Statuses.Active && s.Count > 0 && LndPrepayment.Make(loan, s, LndPrepayment.Settle, null, today) is { Problem: null } q)
@@ -89,7 +88,7 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
         };
 
         return new LndFinanceSummaryDto(loan.LoanId, loan.LoanNumber, client, loan.GoodsDescription, status.Item1, status.Item2, today,
-            s.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), current?.OpeningPrincipalAmount ?? 0, payoff, overdue.Sum(i => LndEod.Owed(i)),
+            s.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), s.Where(i => LndEod.Ends(i) > today).Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), payoff, overdue.Sum(i => LndEod.Owed(i)),
             loan.AnnualRatePct, loan.InterestMethodCode, loan.DayCountCode, s.Sum(i => i.InterestAccruedAmount),
             s.Where(i => i.DueDate > today).Sum(i => i.InterestAccruedAmount), s.Sum(i => i.InterestPaidAmount), loan.InterestSuspenseAmount, loan.LastEodDate,
             daysLate, Bucket(daysLate), overdue.Count, overdue.Sum(i => LndEod.Owed(i)), s.Sum(i => i.LateFeeDueAmount), s.Sum(i => i.LateFeePaidAmount),

@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Tls;
+﻿using Capitra.Application.Modules.Tls;
 using Capitra.Domain.Modules.Lnd;
 
 namespace Capitra.Application.Modules.Lnd;
@@ -40,12 +40,23 @@ public static class LndPrepayment
     }
 
     /// <summary>The current period's interest earned by today and not paid: even over the period, at least what end of day accrued.</summary>
-    public static decimal InterestToDate(LndInstallment current, DateOnly start, DateOnly day)
+    public static decimal InterestToDate(LndInstallment current, DateOnly start, DateOnly day) =>
+        Math.Max(0, Earned(current, start, day) - current.InterestPaidAmount);
+
+    /// <summary>The current period's interest earned by today: even over the period, at least what end of day accrued.</summary>
+    public static decimal Earned(LndInstallment current, DateOnly start, DateOnly day)
     {
         var days = LndEod.Ends(current).DayNumber - start.DayNumber;
         var share = day <= start || days <= 0 ? 0 : R(current.InterestDueAmount * (day.DayNumber - start.DayNumber) / days);
-        return Math.Max(0, Math.Min(current.InterestDueAmount, Math.Max(share, current.InterestAccruedAmount)) - current.InterestPaidAmount);
+        return Math.Min(current.InterestDueAmount, Math.Max(share, current.InterestAccruedAmount));
     }
+
+    /// <summary>
+    /// A settlement's interest to date (Ahmed, 14 Dec 2026): the current period's interest earned by today, less the interest already
+    /// paid on the current and later periods. Below zero when interest was paid in advance: it then lowers the payoff.
+    /// </summary>
+    public static decimal SettleInterest(IReadOnlyList<LndInstallment> schedule, LndInstallment? current, DateOnly start, DateOnly day) =>
+        current is null ? 0 : Earned(current, start, day) - schedule.Where(i => i.DueDate > day && LndEod.Ends(i) > day).Sum(i => i.InterestPaidAmount);
 
     public static decimal Dues(IEnumerable<LndInstallment> schedule, DateOnly day) =>
         schedule.Where(i => i.DueDate <= day).Sum(i => LndReceiptService.Owed(i).Values.Sum());
@@ -68,7 +79,8 @@ public static class LndPrepayment
         if (kind == Settle)
         {
             var fee = R(notDue * loan.EarlySettlementFeePct / 100m);
-            return new Quote(kind, day, dues, toDate, notDue, fee, dues + toDate + notDue + fee, notDue, current?.InstallmentNo, [], null);
+            var interest = SettleInterest(ordered, current, start, day);
+            return new Quote(kind, day, dues, interest, notDue, fee, dues + interest + notDue + fee, notDue, current?.InstallmentNo, [], null);
         }
         if (kind != Prepay) return Fail("Choose a part prepayment or an early settlement.");
         if (current is null) return Fail("No instalment is left to prepay. Use early settlement.");
