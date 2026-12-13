@@ -9,7 +9,8 @@ namespace Capitra.Api.Controllers.Lnd;
 [ApiController]
 [Route("api/lnd/loans")]
 public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService workflow, LndLoanDocumentService documents, LndCfRulesService cfRules,
-    LndCfClaimService claims, LndCfStepsService cfSteps, LndCfFundingService cfFunding, LndDisclosureService disclosure) : ControllerBase
+    LndCfClaimService claims, LndCfStepsService cfSteps, LndCfFundingService cfFunding, LndDisclosureService disclosure,
+    LndFinanceSummaryService summary) : ControllerBase
 {
     /// <summary>The cost of the finance as the customer is told it (key facts): from its schedule, or indicative before it is built.</summary>
     [HttpGet("{loanId:long}/disclosure")]
@@ -97,6 +98,11 @@ public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService 
         await workflow.CompleteAsync(loanId, inboxId, request, cancellationToken);
         return await loans.GetAsync(loanId, cancellationToken);
     }
+
+    /// <summary>The finance summary: balances, interest, delinquency, schedule, payments and every instalment (13 Dec 2026).</summary>
+    [HttpGet("{loanId:long}/summary")]
+    [HasPermission(Permissions.Lnd.LoanView)]
+    public Task<LndFinanceSummaryDto> Summary(long loanId, CancellationToken cancellationToken) => summary.GetAsync(loanId, cancellationToken);
 
     /// <summary>The source of funds of the finance's supplier payment (13 Dec 2026): our current accounts to choose from, and what was chosen.</summary>
     [HttpGet("{loanId:long}/cf-funding")]

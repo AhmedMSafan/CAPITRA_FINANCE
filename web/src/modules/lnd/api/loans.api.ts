@@ -182,6 +182,26 @@ export type CfFundingAccount = {
 /** The source of funds of a consumer finance's supplier payment (13 Dec 2026): our current accounts and what was chosen. */
 export type CfFunding = { currencyCode: string; accounts: CfFundingAccount[]; lines: CfFundingLine[]; status: 'NONE' | 'RESERVED' | 'EXECUTED' }
 
+/** The finance summary (13 Dec 2026): balances, interest, delinquency, schedule, payments, booking and every instalment. */
+export type FinanceSummaryInstallment = {
+  installmentNo: number; dueDate: string; interestDate: string; principal: number; interest: number; lateFee: number; totalDue: number; paid: number
+  paidDate: string | null; days: number | null; statusCode: 'PAID_EARLY' | 'PAID_ON_TIME' | 'PAID_LATE' | 'PART_PAID' | 'OVERDUE' | 'NOT_DUE'
+}
+export type FinanceSummary = {
+  loanId: number; loanNumber: string; clientName: string; goods: string | null; statusCode: string; statusLabel: string; asOf: string
+  currentBalance: number; amortizedBalance: number; payoffToday: number | null; overdueNow: number
+  annualRatePct: number; interestMethodCode: string; dayCountCode: string; interestAccrued: number; interestAccruedNotBilled: number; interestPaid: number
+  interestSuspense: number; lastEodDate: string | null
+  daysLate: number; bucket: string; overdueCount: number; overdueAmount: number; lateFeesCharged: number; lateFeesPaid: number; isNonAccrual: boolean
+  isWriteOffProposed: boolean; worstDaysLate: number; late1To29: number; late30: number; late60: number; late90: number; late120: number
+  installmentsPaid: number; installmentCount: number; installmentAmount: number; nextDueDate: string | null; nextDueAmount: number | null; firstDueDate: string
+  maturityDate: string; financeAmount: number; termMonths: number; totalInterest: number
+  paymentsCount: number; totalPaid: number; principalPaid: number; interestPaidTotal: number; feesPaid: number; paidEarly: number; paidOnTime: number; paidLate: number
+  lastPaymentDate: string | null; lastPaymentAmount: number | null; lastPaymentRef: string | null
+  deliveryDate: string | null; supplierPaid: number | null; supplierPaidFrom: string | null; claimStatusCode: string | null; claimAmount: number | null
+  holidayRuleCode: string; installments: FinanceSummaryInstallment[]
+}
+
 /** A finance's document (e.g. the signed delivery note). */
 export type LoanDocument = {
   documentId: number; documentTypeCode: string | null; documentTitle: string; fileName: string; mimeType: string; fileSizeBytes: number
@@ -256,6 +276,7 @@ export const loansApi = {
   },
   /** decision: at Credit approval, Credit's decision on the charges and the rate margin. */
   cfFunding: (id: number) => http.get<CfFunding>(`${API}/${id}/cf-funding`),
+  summary: (id: number) => http.get<FinanceSummary>(`${API}/${id}/summary`),
   completeCfStep: (id: number, inboxId: number, action: 'ACCEPT' | 'REJECT', comment: string | null, decision?: CfCreditDecision, delivery?: CfDelivery,
     supplierPayment?: CfSupplierPayment) =>
     http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/complete`, { action, comment, ...decision, delivery: delivery ?? null, supplierPayment: supplierPayment ?? null }),
