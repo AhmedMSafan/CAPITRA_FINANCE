@@ -38,6 +38,49 @@ async function ocr(image: File | HTMLCanvasElement): Promise<string> {
   }
 }
 
+/** A picture of the proof to show while it is read: the image itself, or the first page of the PDF. */
+export async function proofPicture(file: File): Promise<string> {
+  if (!(file.type === 'application/pdf' || /\.pdf$/i.test(file.name))) return URL.createObjectURL(file)
+  const pdfjs = await import('pdfjs-dist')
+  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
+  const page = await doc.getPage(1)
+  const viewport = page.getViewport({ scale: 1.5 })
+  const canvas = document.createElement('canvas')
+  canvas.width = viewport.width
+  canvas.height = viewport.height
+  await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise
+  return trimmed(canvas).toDataURL('image/png')
+}
+
+/** The page without its empty white margins, so the slip fills the picture. */
+function trimmed(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const ctx = canvas.getContext('2d')!
+  const { width, height } = canvas
+  const px = ctx.getImageData(0, 0, width, height).data
+  let top = height, left = width, right = -1, bottom = -1
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      if (px[i]! < 235 || px[i + 1]! < 235 || px[i + 2]! < 235) {
+        if (y < top) top = y
+        if (y > bottom) bottom = y
+        if (x < left) left = x
+        if (x > right) right = x
+      }
+    }
+  if (right < 0) return canvas
+  const pad = 12
+  const x0 = Math.max(0, left - pad), y0 = Math.max(0, top - pad)
+  const w = Math.min(width, right + pad) - x0, h = Math.min(height, bottom + pad) - y0
+  const out = document.createElement('canvas')
+  out.width = w
+  out.height = h
+  out.getContext('2d')!.drawImage(canvas, x0, y0, w, h, 0, 0, w, h)
+  return out
+}
+
 /** The text of the proof: the PDF's own text, else OCR of the image or of the PDF's first page. */
 export async function proofText(file: File): Promise<string> {
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
