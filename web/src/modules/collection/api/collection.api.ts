@@ -214,8 +214,15 @@ export type ClaimSource = {
 }
 
 /** Customer Payments by dues (12 Dec 2026): a factoring claim (FCT) or a consumer finance claim (CF, id = the finance); instalments later */
-export type Due = { kind: 'FCT' | 'CF'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
-  outstandingAmount: number; statusCode: string }
+export type Due = { kind: 'FCT' | 'CF' | 'INST'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
+  outstandingAmount: number; statusCode: string; loanId: number | null; interestDate: string | null }
+/** How an amount would pay a finance (13 Dec 2026): Pay bills (BILLS) or Pay principal (PRINCIPAL), nothing saved */
+export type FinancePlan = {
+  mode: 'BILLS' | 'PRINCIPAL'; amount: number; used: number
+  bills: { installmentNo: number; count: number; dueDate: string; interest: number; principal: number; other: number; total: number; full: boolean }[]
+  overdueAmount: number; interestToDate: number; feePct: number; feeAmount: number; principalReduced: number; principalAfter: number; recalcCode: string
+  newCount: number; newInstalment: number | null; newFirstDue: string | null; problem: string | null
+}
 /** Customer Payments History (13 Dec 2026): one payment of a due (one GL entry) with each payment source it used */
 export type PaymentHistory = {
   paymentDate: string; clientId: number; clientName: string | null; clientNumber: string | null; kind: string; dueId: number; dueReference: string
@@ -225,7 +232,12 @@ export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[
 
 /** Customer Payments: customer claims paid from the customer's payment sources */
 export const claimPaymentApi = {
-  dues: (clientId: number) => http.get<Dues>(`${base}/claims/dues/${clientId}`),
+  dues: (clientId: number, from?: string | null, to?: string | null) =>
+    http.get<Dues>(`${base}/claims/dues/${clientId}?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
+  financePlan: (loanId: number, mode: string, recalcCode: string, amount: number) =>
+    http.post<FinancePlan>(`${base}/claims/dues/finance-plan`, { loanId, mode, recalcCode, interestOption: 'INTEREST_FIRST', amount }),
+  payFinance: (clientId: number, loanId: number, mode: string, recalcCode: string, sources: { repaymentSourceId: number; amount: number }[]) =>
+    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay-finance`, { clientId, loanId, mode, recalcCode, interestOption: 'INTEREST_FIRST', sources }),
   payments: (from: string | null, to: string | null) =>
     http.get<PaymentHistory[]>(`${base}/claims/payments?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
   /** one due from one or more sources, an amount from each; one GL entry */

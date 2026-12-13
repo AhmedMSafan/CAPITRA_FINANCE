@@ -9,12 +9,28 @@ namespace Capitra.Api.Controllers.Collection;
 /// <summary>Customer Payments: customer claims paid from the customer's payment sources. Reading needs COLLECTION.VIEW; paying needs COLLECTION.EDIT.</summary>
 [ApiController]
 [Route("api/collection/claims")]
-public sealed class CollectionClaimController(FctCustomerClaimService claims, LndCfClaimService cfClaims, ColCustomerDuesService dues) : ControllerBase
+public sealed class CollectionClaimController(FctCustomerClaimService claims, LndCfClaimService cfClaims, ColCustomerDuesService dues,
+    LndDuesPaymentService finances) : ControllerBase
 {
     /// <summary>Customer Payments: every open due of the customer, oldest first, the customer account and the payment sources.</summary>
     [HttpGet("dues/{clientId:long}")]
     [HasPermission(Permissions.Collection.View)]
-    public Task<ColDuesDto> Dues(long clientId, CancellationToken cancellationToken) => dues.GetAsync(clientId, cancellationToken);
+    public Task<ColDuesDto> Dues(long clientId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        dues.GetAsync(clientId, cancellationToken, from, to);
+
+    /// <summary>How an amount would pay a finance: Pay bills (in date order) or Pay principal (reschedule), nothing saved.</summary>
+    [HttpPost("dues/finance-plan")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<LndFinancePlanDto> FinancePlan(LndFinancePlanRequest request, CancellationToken cancellationToken) => finances.PlanAsync(request, cancellationToken);
+
+    /// <summary>Pays a finance from the customer's payment sources: one GL entry.</summary>
+    [HttpPost("dues/pay-finance")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public async Task<ColDuesPaidDto> PayFinance(LndPayFinanceDto dto, CancellationToken cancellationToken)
+    {
+        var message = await finances.PayAsync(dto, cancellationToken);
+        return new ColDuesPaidDto(message, await dues.GetAsync(dto.ClientId, cancellationToken));
+    }
 
     /// <summary>Pay one due from one or more payment sources, one GL entry.</summary>
     [HttpPost("dues/pay")]
@@ -37,6 +53,7 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     [HasPermission(Permissions.Collection.View)]
     public async Task<IReadOnlyList<FctOptionDto>> Customers(CancellationToken cancellationToken) =>
         (await claims.CustomersWithOpenClaimsAsync(cancellationToken)).Concat(await cfClaims.CustomersWithOpenClaimsAsync(cancellationToken))
+            .Concat(await dues.CustomersWithInstalmentsAsync(cancellationToken))
             .DistinctBy(x => x.Value).OrderBy(x => x.Label, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>A customer's open consumer finance claims (Ahmed, 27 Nov 2026: paid here like the factoring claims).</summary>
