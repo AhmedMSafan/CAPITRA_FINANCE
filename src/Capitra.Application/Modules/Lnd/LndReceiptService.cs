@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
@@ -268,6 +268,8 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
         void Add(int journal, string account, bool debit, decimal amount, string description)
         {
             if (amount == 0) return;
+            // a negative part (interest paid in advance coming back on a settlement) goes to the other side
+            if (amount < 0) (debit, amount) = (!debit, -amount);
             var at = result.FindIndex(x => x.JournalNo == journal && x.Account == account && (x.Dr != 0) == debit);
             if (at >= 0) result[at] = result[at] with { Dr = result[at].Dr + (debit ? amount : 0), Cr = result[at].Cr + (debit ? 0 : amount) };
             else result.Add(new ProductEventPostingLine(journal, account, debit ? amount : 0, debit ? 0 : amount, description));

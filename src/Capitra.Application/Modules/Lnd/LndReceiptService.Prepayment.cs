@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Apex;
@@ -148,11 +148,15 @@ public sealed partial class LndReceiptService
         var result = lines.ToList();
         var byId = schedule.ToDictionary(x => x.InstallmentId);
         foreach (var l in lines) LndReplay.Pay(byId[l.InstallmentId], l.PartCode, l.Amount);
+        // the interest of the current period earned by today; interest paid in advance on the current and later periods comes back
+        // (a negative allocation), so the payoff is lower (14 Dec 2026)
+        var (current, start) = LndPrepayment.CurrentPeriod(schedule.OrderBy(x => x.InstallmentNo).ToList(), loan.DisbursementDate, day);
         foreach (var i in schedule.Where(i => i.DueDate > day))
         {
-            var interest = i.InstallmentNo == q.CurrentInstallmentNo ? q.InterestToDate : 0;
+            var interest = i == current ? LndPrepayment.Earned(i, start, day) - i.InterestPaidAmount
+                : LndEod.Ends(i) > day ? -i.InterestPaidAmount : 0;
             var principal = i.PrincipalDueAmount - i.PrincipalPaidAmount;
-            if (interest > 0) result.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "INTEREST", interest));
+            if (interest != 0) result.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "INTEREST", interest));
             if (principal > 0) result.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "PRINCIPAL", principal));
             i.InterestPaidAmount += interest;
             i.InterestDueAmount = i.InterestPaidAmount;

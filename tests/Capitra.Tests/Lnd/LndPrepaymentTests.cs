@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Lnd;
+﻿using Capitra.Application.Modules.Lnd;
 using Capitra.Domain.Modules.Lnd;
 using Xunit;
 
@@ -122,6 +122,27 @@ public sealed class LndPrepaymentTests
         Assert.Equal(10.77m, s[1].InterestDueAmount);
         Assert.Equal(0m, s[2].InterestDueAmount);
         Assert.Equal(3000m, s.Sum(x => x.PrincipalPaidAmount));
+    }
+
+    [Fact]
+    public void Interest_paid_in_advance_lowers_the_payoff_and_comes_back_on_settlement()
+    {
+        // instalment 2 (due 1 Mar) paid in full early, before its period ended: its 20.10 interest is paid in advance
+        var s = Schedule();
+        s[1].PrincipalPaidAmount = s[1].PrincipalDueAmount;
+        s[1].InterestPaidAmount = s[1].InterestDueAmount;
+        s[1].StatusCode = "PAID";
+        var loan = Loan();
+        var q = LndPrepayment.Make(loan, s, LndPrepayment.Settle, null, Day);
+        Assert.Null(q.Problem);
+        // earned 10.77 of the 20.10 paid: 9.33 comes off the payoff
+        Assert.Equal(10.77m - s[1].InterestDueAmount, q.InterestToDate);
+        Assert.Equal(s[2].PrincipalDueAmount + q.InterestToDate + q.FeeAmount, q.TotalAmount);
+        var lines = LndReceiptService.Settle(loan, s, q, Day);
+        Assert.Equal(q.TotalAmount - q.FeeAmount, lines.Sum(x => x.Amount));
+        Assert.Equal(10.77m, s[1].InterestPaidAmount);
+        Assert.Equal(10.77m, s[1].InterestDueAmount);
+        Assert.All(s, i => Assert.Equal("PAID", i.StatusCode));
     }
 
     // a Finance Calculator schedule with equal principal: the totals fall each month, so it is not level
