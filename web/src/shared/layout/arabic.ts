@@ -872,6 +872,7 @@ export const AR: Record<string, string> = {
   'lines read': 'سطر مقروء', 'collected': 'محصل', 'returned': 'مرتجع', 'not on the statement': 'غير موجود في الكشف',
   'results filled below; check, then Apply': 'تم ملء النتائج أدناه؛ راجعها ثم طبّق', 'statement': 'الكشف', 'credit': 'دائن',
   'statement amount': 'مبلغ الكشف', 'The statement is not for account': 'الكشف ليس للحساب', 'The statement could not be read': 'تعذرت قراءة الكشف',
+  'Reading the bank statement': 'قراءة كشف الحساب', 'Reading the bank statement...': 'جارٍ قراءة كشف الحساب...',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
