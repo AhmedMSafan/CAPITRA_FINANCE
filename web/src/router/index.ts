@@ -8,6 +8,7 @@ import { crmRoutes } from '@/modules/crm/routes'
 import { fctRoutes } from '@/modules/fct/routes'
 import { collectionRoutes } from '@/modules/collection/routes'
 import { trsRoutes } from '@/modules/trs/routes'
+import { txnRoutes } from '@/modules/txn/routes'
 import { lndRoutes } from '@/modules/lnd/routes'
 import { tlsRoutes } from '@/modules/tls/routes'
 import { scrRoutes } from '@/modules/scr/routes'
@@ -100,6 +101,7 @@ const router = createRouter({
         ...collectionRoutes,
         // Treasury: bank limits.
         ...trsRoutes,
+        ...txnRoutes,
         // Retail Lending: microfinance and consumer finance.
         ...lndRoutes,
         // Tools: the Loan Calculator.

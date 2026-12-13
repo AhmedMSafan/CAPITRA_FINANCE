@@ -20,11 +20,12 @@ public sealed record TrsGlJournal(string Name, string Description, string Docume
 public static class TrsGl
 {
     public static async Task<string> PostAsync(GlTranSetIds tranSetIds, GlPostingApi gl, string category, DateOnly date, string currency, string batchName,
-        string description, IReadOnlyList<TrsGlJournal> journals, string nothingWas, CancellationToken cancellationToken)
+        string description, IReadOnlyList<TrsGlJournal> journals, string nothingWas, CancellationToken cancellationToken,
+        string source = "TREASURY", string sequence = "TRS")
     {
         try
         {
-            var ts = await tranSetIds.NextAsync("TRS", date, cancellationToken);
+            var ts = await tranSetIds.NextAsync(sequence, date, cancellationToken);
             var day = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var js = new JsonArray();
             foreach (var j in journals)
@@ -44,7 +45,7 @@ public static class TrsGl
             }
             var payload = new JsonObject
             {
-                ["tran_set_id"] = ts, ["source"] = "TREASURY", ["category"] = category, ["accounting_date"] = day, ["currency"] = currency,
+                ["tran_set_id"] = ts, ["source"] = source, ["category"] = category, ["accounting_date"] = day, ["currency"] = currency,
                 ["batch_name"] = batchName, ["description"] = description, ["journals"] = js,
             };
             var res = JsonElement.Parse(await gl.PostTranSetAsync(payload.ToJsonString(), cancellationToken));

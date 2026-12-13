@@ -825,6 +825,11 @@ export const AR: Record<string, string> = {
   // Customer Payments History (13 Dec 2026)
   'Customer Payments History': 'سجل مدفوعات العملاء', 'Due or source reference': 'مرجع المستحق أو المصدر', 'part': 'جزئي', 'payment': 'دفعة',
   'payments': 'دفعات', 'No data found': 'لا توجد بيانات', 'Every payment of a due by every customer, with its sources and GL entry.': 'كل سداد لمستحق من كل العملاء، مع مصادره وقيد الأستاذ العام.',
+  // Transactions (13 Dec 2026)
+  'No. / Date': 'الرقم / التاريخ', 'Reason for rejecting': 'سبب الرفض', 'New transaction': 'معاملة جديدة', 'Note': 'ملاحظة',
+  'Save · another user approves': 'حفظ · يعتمده مستخدم آخر', 'Capital increase': 'زيادة رأس المال',
+  'saved; another user must approve it.': 'تم الحفظ؛ يجب أن يعتمدها مستخدم آخر.', 'posted': 'تم الترحيل', 'rejected': 'مرفوضة', 'Search...': 'بحث...',
+  'Built-in transactions with their GL entry, like a capital increase, approved by a second user.': 'معاملات جاهزة بقيدها المحاسبي، مثل زيادة رأس المال، يعتمدها مستخدم ثانٍ.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

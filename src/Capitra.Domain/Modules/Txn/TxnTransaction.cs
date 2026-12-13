@@ -1,0 +1,43 @@
+using Capitra.Domain.Common;
+
+namespace Capitra.Domain.Modules.Txn;
+
+/// <summary>
+/// TXN_TRANSACTIONS (agreed with Ahmed, 13 Dec 2026): a built-in transaction (like T24's Funds Transfer), each type with a fixed GL entry.
+/// The first type is CAPITAL_INCREASE: Dr the current account's GL / Cr 310101 Share Capital, and the account's own balance goes up.
+/// One user saves it (PENDING_APPROVAL); another user approves it (POSTED, GL and balance) or rejects it (REJECTED, with a reason).
+/// </summary>
+public class TxnTransaction : AuditableEntity
+{
+    public long TransactionId { get; set; }
+
+    /// <summary>TT-{year}-{number}.</summary>
+    public string TransactionNo { get; set; } = string.Empty;
+
+    /// <summary>CAPITAL_INCREASE.</summary>
+    public string TypeCode { get; set; } = string.Empty;
+
+    /// <summary>Our current account (TRS_BANK_ACCOUNTS) the money goes into or comes out of.</summary>
+    public long AccountId { get; set; }
+
+    public string CurrencyCode { get; set; } = "EGP";
+
+    public decimal Amount { get; set; }
+
+    public DateOnly ValueDate { get; set; }
+
+    public string Reference { get; set; } = string.Empty;
+
+    public string? Note { get; set; }
+
+    /// <summary>PENDING_APPROVAL, POSTED or REJECTED.</summary>
+    public string StatusCode { get; set; } = "PENDING_APPROVAL";
+
+    public string? DecidedBy { get; set; }
+
+    public DateTime? DecidedAt { get; set; }
+
+    public string? RejectReason { get; set; }
+
+    public string? GlTranSetId { get; set; }
+}
