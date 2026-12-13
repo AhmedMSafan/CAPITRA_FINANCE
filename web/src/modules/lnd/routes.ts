@@ -22,6 +22,11 @@ export const lndRoutes: RouteRecordRaw[] = [
     props: (r) => ({ loanId: Number(r.params.loanId) }), meta: meta('Loan')
   },
   {
+    // the finance summary (14 Dec 2026): a page of its own, Back returns to the page it was opened from
+    path: 'lnd/loans/:loanId(\\d+)/summary', name: 'lnd-finance-summary', component: () => import('./pages/LndFinanceSummaryPage.vue'),
+    props: (r) => ({ loanId: Number(r.params.loanId) }), meta: meta('Finance summary')
+  },
+  {
     // a finance's customer documents: key facts, early settlement quote, statement, clearance letter (9 Dec 2026)
     path: 'lnd/loans/:loanId(\\d+)/document/:kind(key-facts|payoff|statement|clearance)', name: 'lnd-document', component: () => import('./pages/LndDocumentPage.vue'),
     props: (r) => ({ loanId: Number(r.params.loanId), kind: String(r.params.kind) }), meta: meta('Finance documents')

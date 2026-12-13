@@ -1,17 +1,24 @@
 <template>
-  <!-- Finance summary (agreed with Ahmed, 13 Dec 2026, fs-preview2): everything about a finance as of the business date, read only.
+  <!-- Finance summary page (14 Dec 2026: a page, not a popup; Back returns to the calling page). Agreed with Ahmed, 13 Dec 2026, fs-preview2): everything about a finance as of the business date, read only.
        Overview: balances, interest, delinquency with the times past due, schedule, payments, booking. Schedule: every instalment with its
        due and interest dates, what was due and paid, when, and how early or late. -->
-  <Teleport to="body">
-    <div class="fs-back" role="dialog" aria-modal="true" :aria-label="tr('Finance summary')" @click.self="emit('close')" @keydown.esc="emit('close')">
+  <div class="fx fs">
+    <div class="fx-head">
+      <div>
+        <nav class="fs-crumbs" :aria-label="tr('Breadcrumb')">
+          <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="{ name: 'lnd-loan', params: { loanId } }">{{ s?.loanNumber ?? tr('Finance') }}</RouterLink><span aria-hidden="true">›</span>
+          <b>{{ tr('Finance summary') }}</b>
+        </nav>
+        <h1>{{ tr('Finance summary') }} · {{ s?.loanNumber ?? '' }}
+          <span v-if="s" class="fs-chip" :class="'st-' + s.statusCode.toLowerCase()">{{ s.statusCode === 'DELINQUENT' ? `${tr('Delinquent')} · ${s.daysLate} ${tr('days')}` : tr(s.statusLabel) }}</span></h1>
+        <small v-if="s" class="fs-sub">{{ s.clientName }}<template v-if="s.goods"> · {{ s.goods }}</template> · {{ tr('as of') }} {{ formatDate(s.asOf) }}</small>
+      </div>
+      <div class="fx-actions">
+        <button type="button" class="fx-btn" @click="back"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</button>
+      </div>
+    </div>
       <div class="fs-dlg">
-        <header class="fs-hd">
-          <span class="fa fa-bar-chart fs-ic" aria-hidden="true"></span>
-          <div class="fs-t"><h2>{{ tr('Finance summary') }} · {{ s?.loanNumber ?? '' }}</h2>
-            <small v-if="s">{{ s.clientName }}<template v-if="s.goods"> · {{ s.goods }}</template> · {{ tr('as of') }} {{ formatDate(s.asOf) }}</small></div>
-          <span v-if="s" class="fs-chip" :class="'st-' + s.statusCode.toLowerCase()">{{ s.statusCode === 'DELINQUENT' ? `${tr('Delinquent')} · ${s.daysLate} ${tr('days')}` : tr(s.statusLabel) }}</span>
-          <button type="button" class="fs-x" @click="emit('close')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Close') }}</button>
-        </header>
         <div v-if="!s" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
         <template v-else>
           <div class="fs-tabs" role="tablist">
@@ -92,12 +99,15 @@
           </div>
         </template>
       </div>
-    </div>
-  </Teleport>
+  </div>
 </template>
 
 <script setup lang="ts">
+import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/apex-fx-inbox.css'
+import '@/modules/fct/pages/factoring.css'
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
@@ -105,7 +115,12 @@ import { tr } from '@/shared/layout/language'
 import { CLAIM_LABELS, loansApi, type FinanceSummary, type FinanceSummaryInstallment } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number }>()
-const emit = defineEmits<{ close: [] }>()
+const router = useRouter()
+// back to the page it was opened from; opened directly, the finance
+function back() {
+  if (window.history.state?.back) router.back()
+  else void router.push({ name: 'lnd-loan', params: { loanId: props.loanId } })
+}
 
 const METHOD: Record<string, string> = { DECLINING: 'Declining', FLAT: 'Flat' }
 const BASIS: Record<string, string> = { ACT_365: 'Actual/365', ACT_360: 'Actual/360', ACT_ACT: 'Actual/Actual', '30_360': '30/360', '30_365': '30/365', '30_ACT': '30/Actual' }
@@ -124,23 +139,20 @@ onMounted(async () => {
     s.value = await loansApi.summary(props.loanId)
   } catch (e) {
     showError(e instanceof Error ? e.message : String(e))
-    emit('close')
   }
 })
 </script>
 
 <style scoped>
-.fs-back { position: fixed; inset: 0; z-index: 3000; background: rgba(10, 18, 30, .55); display: grid; place-items: start center; padding: 24px 16px; overflow: auto; }
-.fs-dlg { width: min(1180px, 100%); background: #f6f8f9; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); color: #10223a; font-size: 14px; }
-.fs-hd { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: #06404a; color: #fff; flex-wrap: wrap; }
-.fs-ic { font-size: 20px; }
-.fs-t h2 { margin: 0; font-size: 19px; }
-.fs-t small { opacity: .92; }
-.fs-chip { border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; background: #d9f2e6; color: #146b43; }
+.fs-dlg { background: #f6f8f9; border: 1px solid #e3e8ec; border-radius: 14px; color: #10223a; font-size: 14px; }
+.fs-crumbs { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #2b3d4f; }
+.fs-crumbs a { color: #0f6e6e; text-decoration: none; }
+.fs-sub { color: #2b3d4f; }
+.fs h1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fs-chip { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; background: #d9f2e6; color: #146b43; }
 .fs-chip.st-delinquent { background: #fff1e6; color: #9a4a08; }
 .fs-chip.st-non_accrual, .fs-chip.st-written_off { background: #fdeceb; color: #b42318; }
 .fs-chip.st-closed { background: #eef1f3; color: #34495a; }
-.fs-x { margin-inline-start: auto; display: inline-flex; gap: 6px; align-items: center; border: 0; border-radius: 8px; padding: 6px 12px; background: #fff; color: #10223a; font: 700 14px inherit; cursor: pointer; }
 .fs-tabs { display: flex; gap: 6px; padding: 12px 20px 0; }
 .fs-tab { padding: 8px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: #e9eef1; color: #2b3d4f; font: 700 14px inherit; cursor: pointer; }
 .fs-tab.on { background: #fff; color: #0f6e6e; border-color: #e3e8ec; }
