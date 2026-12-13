@@ -53,7 +53,7 @@ async function xlsxRows(file: File): Promise<StatementRow[]> {
   const col = (ref: string) => [...(ref.match(/^[A-Z]+/)?.[0] ?? 'A')].reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0) - 1
   return [...sheet.getElementsByTagName('row')].map((r) => {
     const cells: string[] = []
-    for (const c of [...r.getElementsByTagName('c')]) {
+    for (const c of r.getElementsByTagName('c')) {
       const type = c.getAttribute('t')
       const v = c.getElementsByTagName('v')[0]?.textContent ?? ''
       const value = type === 's' ? (shared[Number(v)] ?? '')
