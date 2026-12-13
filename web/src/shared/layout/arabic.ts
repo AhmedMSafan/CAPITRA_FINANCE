@@ -867,6 +867,11 @@ export const AR: Record<string, string> = {
   'one entry · fee income, interest receivable, principal': 'قيد واحد · إيراد الرسوم، الفائدة المستحقة، الأصل',
   "one entry · Dr 230104 Customer receipts / Cr the finance's receivables": 'قيد واحد · مدين 230104 متحصلات العملاء / دائن مستحقات التمويل',
   'and reschedule': 'وإعادة الجدولة',
+  // Cheques Collection: reading the bank statement (13 Dec 2026)
+  'Read bank statement': 'قراءة كشف الحساب', 'account matches': 'الحساب مطابق', 'the statement is not for account': 'الكشف ليس للحساب',
+  'lines read': 'سطر مقروء', 'collected': 'محصل', 'returned': 'مرتجع', 'not on the statement': 'غير موجود في الكشف',
+  'results filled below; check, then Apply': 'تم ملء النتائج أدناه؛ راجعها ثم طبّق', 'statement': 'الكشف', 'credit': 'دائن',
+  'statement amount': 'مبلغ الكشف', 'The statement is not for account': 'الكشف ليس للحساب', 'The statement could not be read': 'تعذرت قراءة الكشف',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
