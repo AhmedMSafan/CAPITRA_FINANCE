@@ -200,6 +200,7 @@ export type FinanceSummary = {
   lastPaymentDate: string | null; lastPaymentAmount: number | null; lastPaymentRef: string | null
   deliveryDate: string | null; supplierPaid: number | null; supplierPaidFrom: string | null; claimStatusCode: string | null; claimAmount: number | null
   holidayRuleCode: string; installments: FinanceSummaryInstallment[]
+  payoffPrincipal: number | null; payoffInterest: number | null; payoffFees: number | null
 }
 
 /** A finance's document (e.g. the signed delivery note). */

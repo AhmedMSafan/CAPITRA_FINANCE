@@ -28,7 +28,8 @@ public sealed record LndFinanceSummaryDto(
     int PaymentsCount, decimal TotalPaid, decimal PrincipalPaid, decimal InterestPaidTotal, decimal FeesPaid, int PaidEarly, int PaidOnTime, int PaidLate,
     DateOnly? LastPaymentDate, decimal? LastPaymentAmount, string? LastPaymentRef,
     DateOnly? DeliveryDate, decimal? SupplierPaid, string? SupplierPaidFrom, string? ClaimStatusCode, decimal? ClaimAmount, string HolidayRuleCode,
-    IReadOnlyList<LndSummaryInstallmentDto> Installments);
+    IReadOnlyList<LndSummaryInstallmentDto> Installments,
+    decimal? PayoffPrincipal = null, decimal? PayoffInterest = null, decimal? PayoffFees = null);
 
 public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay businessDay)
 {
@@ -56,9 +57,17 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
         var daysLate = LndEod.DaysLate(s, today);
         var delays = rows.Select(r => r.Days ?? 0).Where(d => d > 0).ToList();
         var next = s.FirstOrDefault(i => i.StatusCode != "PAID" && i.DueDate >= today);
-        decimal? payoff = null;
+        // the payoff and its parts (Financing Balances, 14 Dec 2026): principal owed; interest overdue plus interest to date (below zero when
+        // paid in advance); the fees overdue (charges, insurance, late fees) plus the settlement fee
+        decimal? payoff = null, payoffP = null, payoffI = null, payoffF = null;
         if (loan.StatusCode == LndLoanService.Statuses.Active && s.Count > 0 && LndPrepayment.Make(loan, s, LndPrepayment.Settle, null, today) is { Problem: null } q)
+        {
+            var due = s.Where(i => i.DueDate <= today).ToList();
             payoff = q.TotalAmount;
+            payoffP = due.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount) + q.PrincipalNotDue;
+            payoffI = due.Sum(i => i.InterestDueAmount - i.InterestPaidAmount) + q.InterestToDate;
+            payoffF = payoff - payoffP - payoffI;
+        }
 
         // payments: the receipts allocated to the finance's instalments
         var allocations = await (from a in db.Set<LndAllocation>().AsNoTracking()
@@ -102,7 +111,7 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
             last?.Date, last?.Amount, last?.Ref,
             loan.DeliveryDate, funding?.FundedAmount, funding is null ? null : funding.SourceTypeCode == "BANK" ? "From banks" : "Own capital",
             loan.ClaimStatusCode, loan.ClaimStatusCode is null ? null : (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0), loan.HolidayRuleCode,
-            rows);
+            rows, payoffP, payoffI, payoffF);
     }
 
     /// <summary>The days-late bucket: Current, 1-30, 31-60, 61-90 or 90+.</summary>
