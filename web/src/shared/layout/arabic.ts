@@ -978,6 +978,11 @@ export const AR: Record<string, string> = {
   'The products of this business line.': 'منتجات خط الأعمال هذا.',
   'The rules of the product and their GL entries': 'قواعد المنتج وقيودها المحاسبية',
   'products': 'المنتجات',
+  // Lending Terms: edit mode (15 Dec 2026)
+  'New version (waiting for approval)': 'إصدار جديد (بانتظار الاعتماد)',
+  'New version (needs approval)': 'إصدار جديد (يحتاج اعتماد)',
+  'Editing · not in force yet': 'قيد التعديل · غير سارٍ بعد',
+  'Edit terms': 'تعديل الشروط',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
