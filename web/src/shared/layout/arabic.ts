@@ -894,6 +894,9 @@ export const AR: Record<string, string> = {
   'Fees paid': 'الرسوم المسددة',
   'Last payment date': 'تاريخ آخر سداد',
   'Last payment amount': 'مبلغ آخر سداد',
+  // Finance labels (14 Dec 2026)
+  'Financed amount': 'مبلغ التمويل',
+  'Current balance (principal due)': 'الرصيد الحالي (الأصل المستحق)',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

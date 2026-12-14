@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Wfe;
@@ -19,7 +19,8 @@ public sealed record LndWsCustomerDto(
 public sealed record LndWsLoanDto(
     long LoanId, string LoanNumber, string ProductCode, string ProductName, string LicenceCode, string StatusCode, decimal PrincipalAmount,
     decimal PrincipalOutstanding, decimal OverdueAmount, int DaysLate, bool IsNonAccrual, DateOnly? NextDueDate, decimal NextDueAmount,
-    DateOnly DisbursementDate, DateOnly MaturityDate, string? StepName = null, IReadOnlyList<LndCfStepViewDto>? CompletedSteps = null);
+    DateOnly DisbursementDate, DateOnly MaturityDate, string? StepName = null, IReadOnlyList<LndCfStepViewDto>? CompletedSteps = null,
+    decimal? NetPaidAmount = null);
 
 /// <summary>
 /// A consumer finance's upfront claim, like a factoring claim (created when Credit approves): OPEN (unpaid), PARTIALLY_PAID, PAID or
@@ -88,6 +89,10 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, IClock clock, LndR
                 .Select(st => new { st.WorkflowInstanceId, st.StepInstanceId, st.StepCode }).ToListAsync(cancellationToken))
             .GroupBy(st => st.WorkflowInstanceId).ToDictionary(g => g.Key, g => LndCfFinanceRules.StepName(g.OrderByDescending(st => st.StepInstanceId).First().StepCode));
 
+        // net paid to the supplier (consumer finance): the payment executed
+        var netPaid = await db.Set<LndCfFunding>().AsNoTracking().Where(f => ids.Contains(f.LoanId) && f.StatusCode == "EXECUTED")
+            .ToDictionaryAsync(f => f.LoanId, f => f.FundedAmount, cancellationToken);
+
         var rows = loans.Select(x =>
         {
             var s = schedules[x.l.LoanId].OrderBy(i => i.InstallmentNo).ToList();
@@ -98,7 +103,8 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, IClock clock, LndR
                 open ? LndPrepayment.Dues(s, today) : 0,
                 open ? LndEod.DaysLate(s, today) : 0, x.l.IsNonAccrual, next?.DueDate,
                 next is null ? 0 : LndReceiptService.Owed(next).Values.Sum(), x.l.DisbursementDate, x.l.MaturityDate,
-                x.l.WorkflowInstanceId is { } run ? openSteps.GetValueOrDefault(run) : null);
+                x.l.WorkflowInstanceId is { } run ? openSteps.GetValueOrDefault(run) : null, null,
+                netPaid.TryGetValue(x.l.LoanId, out var paid) ? paid : null);
         }).ToList();
         // the completed steps of each consumer finance, each opens view only with its GL tran sets (28 Nov 2026, the factoring standard)
         for (var i = 0; i < rows.Count; i++)

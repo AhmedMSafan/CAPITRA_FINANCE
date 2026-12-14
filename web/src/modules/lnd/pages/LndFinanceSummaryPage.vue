@@ -29,7 +29,7 @@
 
           <div v-if="tab === 'o'" class="fs-body">
             <div class="fs-big">
-              <div class="fs-k"><i class="fa fa-balance-scale k1" aria-hidden="true"></i><span><small>{{ tr('Current balance (principal owed)') }}</small><b>{{ m(s.currentBalance) }}</b></span></div>
+              <div class="fs-k"><i class="fa fa-balance-scale k1" aria-hidden="true"></i><span><small>{{ tr('Current balance (principal due)') }}</small><b>{{ m(s.currentBalance) }}</b></span></div>
               <div class="fs-k"><i class="fa fa-line-chart k2" aria-hidden="true"></i><span><small>{{ tr('Amortized balance (as of today)') }}</small><b>{{ m(s.amortizedBalance) }}</b></span></div>
               <div class="fs-k o"><i class="fa fa-exclamation-circle k3" aria-hidden="true"></i><span><small>{{ tr('Overdue now') }}</small><b>{{ m(s.overdueNow) }}</b></span></div>
             </div>

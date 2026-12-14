@@ -60,8 +60,8 @@
         <table v-if="ws?.loans.length" class="fx-table">
           <thead>
             <tr>
-              <th>{{ tr('Finance') }}</th><th>{{ tr('Product') }}</th><th>{{ tr('Status') }}</th><th class="fx-r">{{ tr('Principal') }}</th>
-              <th class="fx-r">{{ tr('Outstanding') }}</th><th class="fx-r">{{ tr('Overdue') }}</th><th class="fx-r">{{ tr('Days late') }}</th>
+              <th>{{ tr('Finance') }}</th><th>{{ tr('Product') }}</th><th>{{ tr('Status') }}</th><th class="fx-r">{{ tr('Financed amount') }}</th>
+              <th class="fx-r">{{ tr('Net paid') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th><th class="fx-r">{{ tr('Overdue') }}</th><th class="fx-r">{{ tr('Days late') }}</th>
               <th>{{ tr('Next due') }}</th><th>{{ tr('Paid out') }}</th><th>{{ tr('Maturity') }}</th><th class="fx-r">{{ tr('Actions') }}</th>
             </tr>
           </thead>
@@ -80,6 +80,7 @@
                 <span v-if="l.isNonAccrual" class="fx-chip fx-chip--bad">{{ tr('Non-accrual') }}</span>
               </td>
               <td class="fx-r">{{ money(l.principalAmount) }}</td>
+              <td class="fx-r">{{ l.netPaidAmount == null ? '—' : money(l.netPaidAmount) }}</td>
               <td class="fx-r">{{ money(l.principalOutstanding) }}</td>
               <td class="fx-r" :class="{ 'lw-bad': l.overdueAmount > 0 }">{{ money(l.overdueAmount) }}</td>
               <td class="fx-r" :class="{ 'lw-bad': l.daysLate > 0 }">{{ l.daysLate }}</td>
