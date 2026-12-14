@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Adm;
 
@@ -38,6 +38,12 @@ public class AdmProduct : AuditableEntity
     public DateOnly? EffectiveToDate { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// IS_CORE_MODULE (Ahmed, 14 Dec 2026): a record of a core module (Cheques Wallet, Treasury Funding) kept only for its GL rules; it is
+    /// no business product and Products by Business Line does not show it.
+    /// </summary>
+    public bool IsCoreModule { get; set; }
 
     /// <summary>Mortgage Portfolio Purchasing: PV rate, in percent.</summary>
     public decimal MppPvRate { get; set; }

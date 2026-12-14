@@ -37,6 +37,10 @@ export type Product = {
   effectiveFromDate: string
   effectiveToDate: string | null
   isActive: boolean
+  /** A core module's record (Cheques Wallet, Treasury Funding): not a business product. */
+  isCoreModule: boolean
+  /** Nothing refers to it: it can be deleted; otherwise only deactivated. */
+  canDelete: boolean
   mppPvRate: number
   mppLateFeeRate: number
   mppReservedAmountPct: number

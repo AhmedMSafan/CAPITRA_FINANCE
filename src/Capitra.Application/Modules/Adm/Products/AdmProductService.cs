@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Gl;
@@ -10,7 +10,8 @@ namespace Capitra.Application.Modules.Adm.Products;
 public sealed record ProductDto(
     long ProductId, string ProductCode, string ProductNameEn, string? ProductNameAr, string BusinessLineCode, string ProductTypeCode,
     string? FactoringModeCode, bool? IsRecourse, string? GlTranSetCode, string? DefaultCurrencyCode, DateOnly EffectiveFromDate, DateOnly? EffectiveToDate,
-    bool IsActive, decimal MppPvRate, decimal MppLateFeeRate, decimal MppReservedAmountPct, decimal MppInvestorPaymentPct, int RowVersion);
+    bool IsActive, decimal MppPvRate, decimal MppLateFeeRate, decimal MppReservedAmountPct, decimal MppInvestorPaymentPct, int RowVersion,
+    bool IsCoreModule = false, bool CanDelete = false);
 
 public sealed record SaveProductRequest(
     string? ProductCode, string? ProductNameEn, string? ProductNameAr, string? BusinessLineCode, string? ProductTypeCode,
@@ -26,8 +27,18 @@ public sealed record SaveMppParametersRequest(
 /// </summary>
 public sealed class AdmProductService(ICapitraDbContext db)
 {
-    public async Task<IReadOnlyList<ProductDto>> ListAsync(CancellationToken cancellationToken) =>
-        [.. (await db.Set<AdmProduct>().AsNoTracking().OrderBy(x => x.ProductNameEn).ToListAsync(cancellationToken)).Select(ToDto)];
+    public async Task<IReadOnlyList<ProductDto>> ListAsync(CancellationToken cancellationToken)
+    {
+        // a product can be deleted only when nothing refers to it: no finance, deal or claim, and none of its own setup (Products by
+        // Business Line, 14 Dec 2026); otherwise it is deactivated
+        var used = (await db.Set<LndLoan>().Select(x => x.ProductId).Distinct().ToListAsync(cancellationToken))
+            .Concat(await db.Set<LndProductVersion>().Select(x => x.ProductId).Distinct().ToListAsync(cancellationToken))
+            .Concat(await db.Set<AdmProductEventRule>().Select(x => x.ProductId).Distinct().ToListAsync(cancellationToken))
+            .Concat(await db.Set<AdmProductAction>().Select(x => x.ProductId).Distinct().ToListAsync(cancellationToken))
+            .ToHashSet();
+        return [.. (await db.Set<AdmProduct>().AsNoTracking().OrderBy(x => x.ProductNameEn).ToListAsync(cancellationToken))
+            .Select(x => ToDto(x) with { CanDelete = !used.Contains(x.ProductId) })];
+    }
 
     public async Task<ProductDto> CreateAsync(SaveProductRequest request, CancellationToken cancellationToken)
     {
@@ -55,7 +66,9 @@ public sealed class AdmProductService(ICapitraDbContext db)
         if (rowVersion != entity.RowVersion)
             throw ChangedByAnotherUser();
         if (await db.Set<AdmProductEventRule>().AnyAsync(x => x.ProductId == id, cancellationToken)
-            || await db.Set<LndProductVersion>().AnyAsync(x => x.ProductId == id, cancellationToken))
+            || await db.Set<LndProductVersion>().AnyAsync(x => x.ProductId == id, cancellationToken)
+            || await db.Set<LndLoan>().AnyAsync(x => x.ProductId == id, cancellationToken)
+            || await db.Set<AdmProductAction>().AnyAsync(x => x.ProductId == id, cancellationToken))
             throw new ConflictException("This product is referenced by other records and cannot be deleted. Deactivate it instead.");
 
         db.Remove(entity);
@@ -186,5 +199,5 @@ public sealed class AdmProductService(ICapitraDbContext db)
     private static ProductDto ToDto(AdmProduct x) =>
         new(x.ProductId, x.ProductCode, x.ProductNameEn, x.ProductNameAr, x.BusinessLineCode, x.ProductTypeCode, x.FactoringModeCode, x.IsRecourse, x.GlTranSetCode,
             x.DefaultCurrencyCode, x.EffectiveFromDate, x.EffectiveToDate, x.IsActive, x.MppPvRate, x.MppLateFeeRate, x.MppReservedAmountPct,
-            x.MppInvestorPaymentPct, x.RowVersion);
+            x.MppInvestorPaymentPct, x.RowVersion, x.IsCoreModule);
 }

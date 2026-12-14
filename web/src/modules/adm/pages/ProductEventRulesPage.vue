@@ -4,6 +4,7 @@
 // Charge Components, and Component GL Entries (the posting of one charge). A rule belongs to a product and posts under its own
 // journal source and category; a workflow step or a product action points at the rule directly (no business event in between).
 import { computed, nextTick, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import CrudPage from '@/shared/crud/CrudPage.vue'
 import type { CrudApi, CrudColumn, CrudField, FieldOption, FormValues } from '@/shared/crud/types'
 import { formatCell } from '@/shared/crud/format'
@@ -28,7 +29,8 @@ const productLines = ref(new Map<number, string>())
 // ---- rule list
 type RuleRow = ProductEventRule
 
-const productFilter = ref('')
+// opened from a product's row (Products by Business Line): that product's rules
+const productFilter = ref(String(useRoute().query.productId ?? ''))
 
 const ruleColumns: CrudColumn<RuleRow>[] = [
   { field: 'productCode', label: 'Product', type: 'code' },

@@ -9,13 +9,13 @@
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
-          <RouterLink :to="{ name: 'adm-products' }">{{ tr('Product Catalog') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="{ name: 'adm-products' }">{{ tr('Products by Business Line') }}</RouterLink><span aria-hidden="true">›</span>
           <b>{{ product?.productCode ?? tr('Lending Terms') }}</b>
         </nav>
         <h1>{{ tr('Lending Terms') }}<template v-if="product"> · {{ product.productNameEn }}</template></h1>
       </div>
       <div class="fx-actions">
-        <RouterLink :to="{ name: 'adm-products' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Product Catalog') }}</RouterLink>
+        <RouterLink :to="{ name: 'adm-products' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
       </div>
     </div>
 
@@ -25,7 +25,7 @@
       <span class="fa fa-cube" aria-hidden="true"></span>
       <b>{{ tr('This product has no lending terms.') }}</b>
       <p>{{ tr('Lending terms are set for products of business line Microfinance or Consumer Finance.') }}</p>
-      <RouterLink :to="{ name: 'adm-products' }" class="fx-btn fx-btn--teal"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Product Catalog') }}</RouterLink>
+      <RouterLink :to="{ name: 'adm-products' }" class="fx-btn fx-btn--teal"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
     </section>
 
     <div v-else-if="data" class="lt-layout">

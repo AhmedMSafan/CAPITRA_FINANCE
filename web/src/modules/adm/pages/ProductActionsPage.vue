@@ -94,7 +94,7 @@ useFeedback({ errors: [pageError] })
       <div class="fx-actions">
         <span v-if="product" class="fx-chip" :class="{ 'fx-chip--ok': product.isActive }">{{ tr(product.isActive ? 'Active' : 'Inactive') }}</span>
         <RouterLink to="/admin/product-event-rules" class="fx-btn"><i class="pi pi-sitemap"></i><span>{{ tr('Product Event Rules') }}</span></RouterLink>
-        <RouterLink to="/admin/products" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Product Catalog') }}</span></RouterLink>
+        <RouterLink to="/admin/products" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Products by Business Line') }}</span></RouterLink>
       </div>
     </div>
 
