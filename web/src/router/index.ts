@@ -248,9 +248,17 @@ const router = createRouter({
         },
         // Product and charge setup (FINOVA_FINANCEING Admin Setup)
         {
+          // Products by Business Line (14 Dec 2026): the business lines, then one line's products
           path: 'admin/products',
           name: 'adm-products',
+          component: () => import('@/modules/adm/pages/ProductLinesPage.vue'),
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Product Catalog' }
+        },
+        {
+          path: 'admin/products/line/:line',
+          name: 'adm-products-line',
           component: () => import('@/modules/adm/pages/ProductsPage.vue'),
+          props: true,
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Product Catalog' }
         },
         {

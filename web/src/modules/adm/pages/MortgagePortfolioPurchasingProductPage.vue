@@ -107,7 +107,7 @@ useFeedback({ errors: [pageError] })
       </div>
       <div class="fx-actions">
         <span v-if="product" class="fx-chip" :class="{ 'fx-chip--ok': product.isActive }">{{ tr(product.isActive ? 'Active' : 'Inactive') }}</span>
-        <RouterLink to="/admin/products" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Product Catalog') }}</span></RouterLink>
+        <RouterLink to="/admin/products" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Products by Business Line') }}</span></RouterLink>
       </div>
     </div>
 
@@ -116,7 +116,7 @@ useFeedback({ errors: [pageError] })
     <div v-else-if="!product" class="fx-card fx-card-pad mpp-state">
       <i class="pi pi-info-circle"></i>
       {{ tr('Product MTG_PORTFOLIO_PURCHASING is not in the product catalog yet. Add it there first.') }}
-      <RouterLink to="/admin/products" class="fx-btn fx-btn--sm">{{ tr('Product Catalog') }}</RouterLink>
+      <RouterLink to="/admin/products" class="fx-btn fx-btn--sm">{{ tr('Products by Business Line') }}</RouterLink>
     </div>
 
     <template v-else>

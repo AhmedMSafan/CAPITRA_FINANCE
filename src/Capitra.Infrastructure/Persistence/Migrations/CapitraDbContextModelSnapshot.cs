@@ -1341,6 +1341,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("IS_ACTIVE");
 
+                    b.Property<bool>("IsCoreModule")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_CORE_MODULE");
+
                     b.Property<bool?>("IsRecourse")
                         .HasColumnType("boolean")
                         .HasColumnName("IS_RECOURSE");

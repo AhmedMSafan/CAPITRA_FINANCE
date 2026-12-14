@@ -71,10 +71,8 @@ const sections: SetupSection[] = [
   {
     title: 'Product Setup', description: 'Configure products and their processing rules.', icon: 'pi pi-box', color: '#1D5BBF', tint: '#E8F1FF',
     items: [
-      { title: 'Product Catalog', description: 'Maintain product catalog and product definitions.', icon: 'pi pi-box', route: '/admin/products', perm: 'ADM.PRODUCT.VIEW' },
+      { title: 'Products by Business Line', description: 'The products of each business line, their terms and accounting rules.', icon: 'pi pi-box', route: '/admin/products', perm: 'ADM.PRODUCT.VIEW' },
       { title: 'Product Event Rules', description: 'Define each product\'s rules, charges and GL entries.', icon: 'pi pi-sitemap', route: '/admin/product-event-rules', perm: 'ADM.PRODUCT.VIEW' },
-      { title: 'Product Parameters', description: 'Maintain product-level configuration and defaults.', icon: 'pi pi-sliders-h', route: '/admin/products/mortgage-portfolio-purchasing', perm: 'ADM.PRODUCT.VIEW' },
-      { title: 'Consumer Finance Goods Categories', description: 'What consumer finance finances: electronics, mobile phones, appliances, furniture and more.', icon: 'pi pi-shopping-cart', route: '/admin/reference-data/goods-category' }
     ]
   },
   {

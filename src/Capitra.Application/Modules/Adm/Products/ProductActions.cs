@@ -1,4 +1,4 @@
-namespace Capitra.Application.Modules.Adm.Products;
+﻿namespace Capitra.Application.Modules.Adm.Products;
 
 /// <summary>
 /// An action of a product that posts GL outside the workflow, e.g. a button. The code knows where each action happens,
@@ -84,7 +84,7 @@ public static class ProductActions
             "Collection › Customer Payments: Pay Claim on a consumer finance's upfront claim, from the customer's payment source (27 Nov 2026). "
             + "PAYMENT_AMOUNT is the amount paid from the customer's unallocated receipts (230104); CHARGES_PAID_AMOUNT the upfront charges in it "
             + "(receivable paid, and earned); DOWN_PAYMENT_AMOUNT the down payment we take, held for the supplier.",
-            "LND", ["PAYMENT_AMOUNT", "CHARGES_PAID_AMOUNT", "DOWN_PAYMENT_AMOUNT"], "3100", "CONSUMER_FINANCE",
+            "CFL", ["PAYMENT_AMOUNT", "CHARGES_PAID_AMOUNT", "DOWN_PAYMENT_AMOUNT"], "3100", "CONSUMER_FINANCE",
             "Collection › Customer Payments › Pay Claim (a consumer finance claim)"),
     ];
 
