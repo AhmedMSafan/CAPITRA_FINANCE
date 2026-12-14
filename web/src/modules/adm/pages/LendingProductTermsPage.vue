@@ -41,7 +41,7 @@
               <span class="fa fa-history" aria-hidden="true"></span>{{ tr('Audit trail') }} <span class="lt-cnt">{{ audit.length }}</span>
             </button>
             <button v-if="data.canEdit && !openVersion" type="button" class="fx-btn" :disabled="busy" @click="createDraft">
-              <span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Change terms') }}
+              <span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit terms') }}
             </button>
           </div>
         </header>
@@ -49,7 +49,7 @@
         <!-- a change in preparation or waiting for approval: what it changes, and its actions -->
         <div v-if="openVersion" class="lt-ban" :class="{ 'lt-ban--wait': openVersion.statusCode === 'PENDING' }">
           <span class="fx-chip" :class="openVersion.statusCode === 'PENDING' ? 'fx-chip--warn' : 'fx-chip--teal'">
-            {{ tr(openVersion.statusCode === 'PENDING' ? 'Change waiting for approval' : 'Change being prepared') }}</span>
+            {{ tr(openVersion.statusCode === 'PENDING' ? 'Waiting for approval' : 'Editing · not in force yet') }}</span>
           <span class="lt-ban-txt">
             <template v-for="(c, i) in openVersion.changes" :key="c.field"><template v-if="i"> · </template>{{ tr(c.field) }} <b>{{ c.oldValue }} → {{ c.newValue }}</b></template>
             <template v-if="!openVersion.changes.length">{{ tr('Nothing changed yet.') }}</template>
@@ -67,7 +67,7 @@
 
         <article v-if="version" class="lt-version">
           <header class="lt-version-head">
-            <h3>{{ tr(version.statusCode === 'APPROVED' ? 'Lending terms' : 'The change') }}
+            <h3><span v-if="version.statusCode !== 'APPROVED'" class="fa fa-pencil-square-o lt-edit-ic" aria-hidden="true"></span>{{ tr(version.statusCode === 'APPROVED' ? 'Lending terms' : version.statusCode === 'PENDING' ? 'New version (waiting for approval)' : 'New version (needs approval)') }}
               <span v-if="version.isInForce" class="fx-chip fx-chip--ok">{{ tr('In force') }}</span></h3>
             <small v-if="!editable && version.decidedBy" class="c3-muted">{{ tr('Last change approved by') }} {{ version.decidedBy }} {{ formatDateTime(version.decidedAt) }}</small>
           </header>
@@ -353,6 +353,7 @@ onMounted(load)
 .lt-order li { display: list-item; }
 .lt-order li > span:first-child { display: inline-block; min-width: 180px; }
 .lt-move { display: inline-flex; gap: 4px; margin-inline-start: 8px; }
+.lt-edit-ic { color: #b4570e; margin-inline-end: 8px; }
 .lt-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .lt-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px; text-align: center; }
 .lt-none > .fa { font-size: 28px; color: var(--fin-muted); }
