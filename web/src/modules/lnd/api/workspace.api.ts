@@ -10,6 +10,8 @@ export type LwLoan = {
   loanId: number; loanNumber: string; productCode: string; productName: string; licenceCode: string; statusCode: string; principalAmount: number
   principalOutstanding: number; overdueAmount: number; daysLate: number; isNonAccrual: boolean; nextDueDate: string | null; nextDueAmount: number
   disbursementDate: string; maturityDate: string
+  /** Net paid to the supplier (consumer finance), once paid. */
+  netPaidAmount?: number | null
   /** The workflow step a consumer finance is waiting at, if any. */
   stepName: string | null
   /** Completed workflow steps, each opens view only with its GL tran sets (28 Nov 2026). */

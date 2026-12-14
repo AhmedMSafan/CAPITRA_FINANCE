@@ -63,12 +63,25 @@
               </template>
             </tbody></table>
           </div>
-          <div v-if="loan.charges?.length" class="cfl-box">
-            <h3>{{ tr('Charges') }}<small>{{ tr('decided by Credit') }}</small></h3>
-            <table class="cfl-rows"><tbody>
-              <tr v-for="c in loan.charges" :key="c.chargeCode"><td class="cfl-l">{{ tr(c.chargeName) }}</td><td class="cfl-v">{{ money(c.amount + c.taxAmount) }}</td>
-                <td class="cfl-h">{{ tr(c.timingCode === 'PAID_UPFRONT' ? 'Upfront' : 'Added to schedule') }}<template v-if="c.isOverridden"> · {{ tr('changed by Credit') }}</template></td></tr>
-            </tbody></table>
+          <!-- the supplier payment first, the charges under it (Ahmed, 14 Dec 2026) -->
+          <div v-if="loan.supplierPayment || loan.charges?.length" class="ln-stack">
+            <div v-if="loan.supplierPayment" class="cfl-box">
+              <h3>{{ tr('Supplier payment') }}</h3>
+              <table class="cfl-rows"><tbody>
+                <tr><td class="cfl-l">{{ tr('Net paid') }}</td><td class="cfl-v">{{ money(loan.supplierPayment.netAmount) }}</td></tr>
+                <tr><td class="cfl-l">{{ tr('Commission') }}</td><td class="cfl-v">{{ money(loan.supplierPayment.commissionAmount) }}<template v-if="loan.supplierPayment.commissionReason"> · {{ loan.supplierPayment.commissionReason }}</template></td></tr>
+                <tr><td class="cfl-l">{{ tr('Reference') }}</td><td class="cfl-v">{{ loan.supplierPayment.reference }}</td></tr>
+                <tr><td class="cfl-l">{{ tr('Paid') }}</td><td class="cfl-v">{{ formatDateTime(loan.supplierPayment.paidAt) }} · {{ loan.supplierPayment.paidBy }}</td></tr>
+                <tr v-if="loan.supplierPayment.glTranSetId"><td class="cfl-l">GL</td><td class="cfl-v">{{ loan.supplierPayment.glTranSetId }}</td></tr>
+              </tbody></table>
+            </div>
+            <div v-if="loan.charges?.length" class="cfl-box">
+              <h3>{{ tr('Charges') }}<small>{{ tr('decided by Credit') }}</small></h3>
+              <table class="cfl-rows"><tbody>
+                <tr v-for="c in loan.charges" :key="c.chargeCode"><td class="cfl-l">{{ tr(c.chargeName) }}</td><td class="cfl-v">{{ money(c.amount + c.taxAmount) }}</td>
+                  <td class="cfl-h">{{ tr(c.timingCode === 'PAID_UPFRONT' ? 'Upfront' : 'Added to schedule') }}<template v-if="c.isOverridden"> · {{ tr('changed by Credit') }}</template></td></tr>
+              </tbody></table>
+            </div>
           </div>
           <div v-if="loan.claim" class="cfl-box">
             <h3>{{ tr('Upfront claim') }}<button v-if="loan.claim.statusCode !== 'NONE'" type="button" class="fx-btn fx-btn--sm" @click="claimShown = true"><span class="fa fa-flag-o" aria-hidden="true"></span>{{ tr('Open claim') }}</button></h3>
@@ -90,16 +103,6 @@
               <tr v-if="loan.delivery.serialNo"><td class="cfl-l">{{ tr('Serial / IMEI') }}</td><td class="cfl-v">{{ loan.delivery.serialNo }}</td></tr>
               <tr v-if="loan.delivery.supplierPaymentDueDate"><td class="cfl-l">{{ tr('Supplier paid by') }}</td><td class="cfl-v">{{ formatDate(loan.delivery.supplierPaymentDueDate) }}</td></tr>
               <tr v-if="loan.delivery.glTranSetId"><td class="cfl-l">GL</td><td class="cfl-v">{{ loan.delivery.glTranSetId }}</td></tr>
-            </tbody></table>
-          </div>
-          <div v-if="loan.supplierPayment" class="cfl-box">
-            <h3>{{ tr('Supplier payment') }}</h3>
-            <table class="cfl-rows"><tbody>
-              <tr><td class="cfl-l">{{ tr('Net paid') }}</td><td class="cfl-v">{{ money(loan.supplierPayment.netAmount) }}</td></tr>
-              <tr><td class="cfl-l">{{ tr('Commission') }}</td><td class="cfl-v">{{ money(loan.supplierPayment.commissionAmount) }}<template v-if="loan.supplierPayment.commissionReason"> · {{ loan.supplierPayment.commissionReason }}</template></td></tr>
-              <tr><td class="cfl-l">{{ tr('Reference') }}</td><td class="cfl-v">{{ loan.supplierPayment.reference }}</td></tr>
-              <tr><td class="cfl-l">{{ tr('Paid') }}</td><td class="cfl-v">{{ formatDateTime(loan.supplierPayment.paidAt) }} · {{ loan.supplierPayment.paidBy }}</td></tr>
-              <tr v-if="loan.supplierPayment.glTranSetId"><td class="cfl-l">GL</td><td class="cfl-v">{{ loan.supplierPayment.glTranSetId }}</td></tr>
             </tbody></table>
           </div>
         </div>
@@ -466,7 +469,7 @@ const facts = computed<[string, string][]>(() => {
     ['Licence', tr(l.licenceCode === 'MF' ? 'Microfinance' : 'Consumer Finance')],
     // when the finance was requested (entered), and before the schedule the maturity it would have from today (Ahmed, 10 Dec 2026)
     ['Requested on', formatDate(l.createdAt)],
-    ['Amount', `${tr('EGP')} ${money(l.principalAmount)}`],
+    ['Financed amount', `${tr('EGP')} ${money(l.principalAmount)}`],
     ['Term', `${l.termMonths} ${tr('months')}${scheduled ? ` · ${l.installmentCount} × ${money(l.installmentAmount)}` : ''}`],
     ['Repayment', tr(FREQ[l.repaymentFrequencyCode] ?? l.repaymentFrequencyCode)],
     ['Yearly rate', `${l.annualRatePct}%${margin} · ${tr(l.interestMethodCode === 'FLAT' ? 'Flat' : 'Declining balance')}`],
@@ -727,4 +730,5 @@ h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .lp-step { color: var(--fin-teal-700, #0b5c64); }
 .lp-sep { margin: 0 10px; color: #34495a; font-weight: 400; }
 .lp-idate { color: #9a4a08; font-size: 12px; }
+.ln-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 </style>
