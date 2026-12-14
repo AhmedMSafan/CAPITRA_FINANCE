@@ -29,7 +29,8 @@ public sealed record LndFinanceSummaryDto(
     DateOnly? LastPaymentDate, decimal? LastPaymentAmount, string? LastPaymentRef,
     DateOnly? DeliveryDate, decimal? SupplierPaid, string? SupplierPaidFrom, string? ClaimStatusCode, decimal? ClaimAmount, string HolidayRuleCode,
     IReadOnlyList<LndSummaryInstallmentDto> Installments,
-    decimal? PayoffPrincipal = null, decimal? PayoffInterest = null, decimal? PayoffFees = null);
+    decimal? PayoffPrincipal = null, decimal? PayoffInterest = null, decimal? PayoffFees = null,
+    decimal DelinquentPrincipal = 0, decimal DelinquentInterest = 0, decimal DelinquentLateFees = 0, decimal DelinquentOther = 0);
 
 public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay businessDay)
 {
@@ -111,7 +112,11 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
             last?.Date, last?.Amount, last?.Ref,
             loan.DeliveryDate, funding?.FundedAmount, funding is null ? null : funding.SourceTypeCode == "BANK" ? "From banks" : "Own capital",
             loan.ClaimStatusCode, loan.ClaimStatusCode is null ? null : (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0), loan.HolidayRuleCode,
-            rows, payoffP, payoffI, payoffF);
+            rows, payoffP, payoffI, payoffF,
+            // the delinquent amount split (14 Dec 2026): what is unpaid on the overdue instalments
+            overdue.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), overdue.Sum(i => i.InterestDueAmount - i.InterestPaidAmount),
+            overdue.Sum(i => i.LateFeeDueAmount - i.LateFeePaidAmount),
+            overdue.Sum(i => i.ChargesDueAmount - i.ChargesPaidAmount + i.InsuranceDueAmount - i.InsurancePaidAmount));
     }
 
     /// <summary>The days-late bucket: Current, 1-30, 31-60, 61-90 or 90+.</summary>

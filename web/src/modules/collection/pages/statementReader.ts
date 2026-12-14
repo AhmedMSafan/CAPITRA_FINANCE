@@ -127,11 +127,16 @@ export function hasAccount(rows: StatementRow[], accountNo: string): boolean {
 export function matchCheque(rows: StatementRow[], chequeNo: string, amount: number): ChequeMatch | null {
   const no = chequeNo.replace(/\D/g, '').replace(/^0+/, '')
   if (!no) return null
-  const mine = rows.filter((r) => r.cells.some((c) => (c.match(/\d+/g) ?? []).some((d) => d.replace(/^0+/, '') === no)) && !CHARGE.test(r.text))
+  // a cheque number with letters or dashes (CHQ-2026-300011, 14 Dec 2026): the statement may show it whole, or only its last part
+  // (the serial, 300011) as banks often print
+  const serial = (chequeNo.match(/\d+/g) ?? []).at(-1)?.replace(/^0+/, '') ?? ''
+  const isMine = (c: string) => c.replace(/\D/g, '').replace(/^0+/, '') === no
+    || (c.match(/\d+/g) ?? []).some((d) => { const x = d.replace(/^0+/, ''); return x === no || (serial.length >= 4 && x === serial) })
+  const mine = rows.filter((r) => r.cells.some(isMine) && !CHARGE.test(r.text))
   const back = mine.find((r) => RETURNED.test(r.text))
   if (back) return { status: 'BOUNCED', date: back.date, amount: null, reasonText: back.text }
   for (const r of mine) {
-    const amounts = r.cells.filter((c) => c.replace(/\D/g, '').replace(/^0+/, '') !== no).map(amountOf).filter((a): a is number => a != null && a > 0)
+    const amounts = r.cells.filter((c) => !isMine(c)).map(amountOf).filter((a): a is number => a != null && a > 0)
     if (amounts.some((a) => Math.abs(a - amount) < 0.005)) return { status: 'COLLECTED', date: r.date, amount, reasonText: null }
     const other = amounts.find((a) => a !== Math.trunc(a) || a >= 1)
     if (other != null) return { status: 'MISMATCH', date: r.date, amount: other, reasonText: null }

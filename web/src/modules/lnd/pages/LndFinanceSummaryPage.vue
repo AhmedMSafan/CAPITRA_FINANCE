@@ -29,39 +29,44 @@
 
           <div v-if="tab === 'o'" class="fs-body">
             <div class="fs-big">
-              <div class="fs-k"><i class="fa fa-balance-scale k1" aria-hidden="true"></i><span><small>{{ tr('Current balance (principal due)') }}</small><b>{{ m(s.currentBalance) }}</b></span></div>
-              <div class="fs-k"><i class="fa fa-line-chart k2" aria-hidden="true"></i><span><small>{{ tr('Amortized balance (as of today)') }}</small><b>{{ m(s.amortizedBalance) }}</b></span></div>
-              <div class="fs-k o"><i class="fa fa-exclamation-circle k3" aria-hidden="true"></i><span><small>{{ tr('Overdue now') }}</small><b>{{ m(s.overdueNow) }}</b></span></div>
+              <div class="fs-k"><i class="fa fa-balance-scale k1" aria-hidden="true"></i><span><small :title="help('Current balance (principal due)')">{{ tr('Current balance (principal due)') }}</small><b>{{ m(s.currentBalance) }}</b></span></div>
+              <div class="fs-k"><i class="fa fa-line-chart k2" aria-hidden="true"></i><span><small :title="help('Amortized balance (as of today)')">{{ tr('Amortized balance (as of today)') }}</small><b>{{ m(s.amortizedBalance) }}</b></span></div>
+              <div class="fs-k o"><i class="fa fa-exclamation-circle k3" aria-hidden="true"></i><span><small :title="help('Overdue now')">{{ tr('Overdue now') }}</small><b>{{ m(s.overdueNow) }}</b></span></div>
             </div>
             <!-- Financing Balances (Ahmed, 14 Dec 2026): what the customer owes today, its parts adding up to the payoff -->
             <section class="fs-card fs-hl"><h3><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Financing Balances') }}</h3>
-              <div class="fs-row"><span>{{ tr('Principal due') }}</span><b>{{ n(s.payoffPrincipal) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Interest due') }}</span><b :class="{ 'fs-neg': (s.payoffInterest ?? 0) < 0 }">{{ n(s.payoffInterest) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Fees due') }}</span><b>{{ n(s.payoffFees) }}</b></div>
-              <div class="fs-pay"><span>{{ tr('Pay off') }}</span><span>{{ n(s.payoffToday) }}</span></div>
+              <div class="fs-row"><span :title="help('Principal due')">{{ tr('Principal due') }}</span><b>{{ n(s.payoffPrincipal) }}</b></div>
+              <div class="fs-row"><span :title="help('Interest due')">{{ tr('Interest due') }}</span><b :class="{ 'fs-neg': (s.payoffInterest ?? 0) < 0 }">{{ n(s.payoffInterest) }}</b></div>
+              <div class="fs-row"><span :title="help('Fees due')">{{ tr('Fees due') }}</span><b>{{ n(s.payoffFees) }}</b></div>
+              <div class="fs-pay"><span :title="help('Pay off')">{{ tr('Pay off') }}</span><span>{{ n(s.payoffToday) }}</span></div>
             </section>
             <section class="fs-card"><h3><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Interest Information') }}</h3>
-              <div class="fs-row"><span>{{ tr('Yearly rate') }}</span><b>{{ s.annualRatePct.toFixed(2) }}%</b></div>
-              <div class="fs-row"><span>{{ tr('Method · day basis') }}</span><b>{{ tr(METHOD[s.interestMethodCode] ?? s.interestMethodCode) }} · {{ BASIS[s.dayCountCode] ?? s.dayCountCode }}</b></div>
-              <div class="fs-row"><span>{{ tr('Accrued to date') }}</span><b>{{ m(s.interestAccrued) }}</b></div>
-              <div class="fs-row"><span>{{ tr('In suspense') }}</span><b>{{ m(s.interestSuspense) }}</b></div>
+              <div class="fs-row"><span :title="help('Yearly rate')">{{ tr('Yearly rate') }}</span><b>{{ s.annualRatePct.toFixed(2) }}%</b></div>
+              <div class="fs-row"><span :title="help('Method')">{{ tr('Method') }}</span><b>{{ tr(METHOD[s.interestMethodCode] ?? s.interestMethodCode) }}</b></div>
+              <div class="fs-row"><span :title="help('Day basis')">{{ tr('Day basis') }}</span><b>{{ BASIS[s.dayCountCode] ?? s.dayCountCode }}</b></div>
+              <div class="fs-row"><span :title="help('Accrued to date')">{{ tr('Accrued to date') }}</span><b>{{ m(s.interestAccrued) }}</b></div>
+              <div class="fs-row"><span :title="help('In suspense')">{{ tr('In suspense') }}</span><b>{{ m(s.interestSuspense) }}</b></div>
             </section>
             <section class="fs-card"><h3><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Payments') }}</h3>
-              <div class="fs-row"><span>{{ tr('Total paid') }}</span><b>{{ m(s.totalPaid) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Principal paid') }}</span><b>{{ m(s.principalPaid) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Interest paid') }}</span><b>{{ m(s.interestPaidTotal) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Fees paid') }}</span><b>{{ m(s.feesPaid) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Last payment date') }}</span><b>{{ s.lastPaymentDate ? formatDate(s.lastPaymentDate) : '—' }}</b></div>
-              <div class="fs-row"><span>{{ tr('Last payment amount') }}</span><b>{{ s.lastPaymentAmount == null ? '—' : m(s.lastPaymentAmount) }}</b></div>
+              <div class="fs-row"><span :title="help('Total paid')">{{ tr('Total paid') }}</span><b>{{ m(s.totalPaid) }}</b></div>
+              <div class="fs-row"><span :title="help('Principal paid')">{{ tr('Principal paid') }}</span><b>{{ m(s.principalPaid) }}</b></div>
+              <div class="fs-row"><span :title="help('Interest paid')">{{ tr('Interest paid') }}</span><b>{{ m(s.interestPaidTotal) }}</b></div>
+              <div class="fs-row"><span :title="help('Fees paid')">{{ tr('Fees paid') }}</span><b>{{ m(s.feesPaid) }}</b></div>
+              <div class="fs-row"><span :title="help('Last payment date')">{{ tr('Last payment date') }}</span><b>{{ s.lastPaymentDate ? formatDate(s.lastPaymentDate) : '—' }}</b></div>
+              <div class="fs-row"><span :title="help('Last payment amount')">{{ tr('Last payment amount') }}</span><b>{{ s.lastPaymentAmount == null ? '—' : m(s.lastPaymentAmount) }}</b></div>
             </section>
             <section class="fs-card"><h3><span class="fa fa-clock-o" aria-hidden="true"></span>{{ tr('Delinquency') }}</h3>
-              <div class="fs-row"><span>{{ tr('Days late') }}</span><b>{{ s.daysLate }}</b></div>
-              <div class="fs-row"><span>{{ tr('Bucket') }}</span><b>{{ tr(s.bucket) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Overdue instalments') }}</span><b>{{ s.overdueCount }} · {{ m(s.overdueAmount) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Late fees charged / paid') }}</span><b>{{ m(s.lateFeesCharged) }} / {{ m(s.lateFeesPaid) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Non-accrual') }}</span><b>{{ tr(s.isNonAccrual ? 'Yes' : 'No') }}</b></div>
-              <div class="fs-row"><span>{{ tr('Proposed for write-off') }}</span><b>{{ tr(s.isWriteOffProposed ? 'Yes' : 'No') }}</b></div>
-              <div class="fs-row"><span>{{ tr('Worst days late ever') }}</span><b>{{ s.worstDaysLate }}</b></div>
+              <div class="fs-row"><span :title="help('Days late')">{{ tr('Days late') }}</span><b>{{ s.daysLate }}</b></div>
+              <div class="fs-row"><span :title="help('Bucket')">{{ tr('Bucket') }}</span><b>{{ tr(s.bucket) }}</b></div>
+              <div class="fs-row"><span :title="help('Delinquent amount')">{{ tr('Delinquent amount') }}</span><b>{{ m(s.overdueAmount) }}</b></div>
+              <div class="fs-row fs-subrow"><span :title="help('Delinquent principal')">{{ tr('Delinquent principal') }}</span><b>{{ m(s.delinquentPrincipal) }}</b></div>
+              <div class="fs-row fs-subrow"><span :title="help('Delinquent interest')">{{ tr('Delinquent interest') }}</span><b>{{ m(s.delinquentInterest) }}</b></div>
+              <div class="fs-row fs-subrow"><span :title="help('Delinquent late fees')">{{ tr('Delinquent late fees') }}</span><b>{{ m(s.delinquentLateFees) }}</b></div>
+              <div v-if="s.delinquentOther" class="fs-row fs-subrow"><span>{{ tr('Delinquent charges & insurance') }}</span><b>{{ m(s.delinquentOther) }}</b></div>
+              <div class="fs-row"><span :title="help('Delinquent instalments')">{{ tr('Delinquent instalments') }}</span><b>{{ s.overdueCount }}</b></div>
+              <div class="fs-row"><span :title="help('Non-accrual')">{{ tr('Non-accrual') }}</span><b>{{ tr(s.isNonAccrual ? 'Yes' : 'No') }}</b></div>
+              <div class="fs-row"><span :title="help('Proposed for write-off')">{{ tr('Proposed for write-off') }}</span><b>{{ tr(s.isWriteOffProposed ? 'Yes' : 'No') }}</b></div>
+              <div class="fs-row"><span :title="help('Worst days late ever')">{{ tr('Worst days late ever') }}</span><b>{{ s.worstDaysLate }}</b></div>
               <div class="fs-dpd">
                 <div><small>1-29</small><b>{{ s.late1To29 }}</b></div><div><small>30+</small><b>{{ s.late30 }}</b></div><div><small>60+</small><b>{{ s.late60 }}</b></div>
                 <div><small>90+</small><b>{{ s.late90 }}</b></div><div><small>120+</small><b>{{ s.late120 }}</b></div>
@@ -69,18 +74,24 @@
             </section>
             <section class="fs-card"><h3><span class="fa fa-calendar" aria-hidden="true"></span>{{ tr('Schedule') }}</h3>
               <div class="fs-bar"><i :style="{ width: (s.installmentCount ? 100 * s.installmentsPaid / s.installmentCount : 0) + '%' }"></i></div>
-              <div class="fs-row"><span>{{ tr('Instalments paid / total') }}</span><b>{{ s.installmentsPaid }} / {{ s.installmentCount }}</b></div>
-              <div class="fs-row"><span>{{ tr('Instalment') }}</span><b>{{ m(s.installmentAmount) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Next due') }}</span><b>{{ s.nextDueDate ? `${formatDate(s.nextDueDate)} · ${m(s.nextDueAmount ?? 0)}` : '—' }}</b></div>
-              <div class="fs-row"><span>{{ tr('First due · maturity') }}</span><b>{{ formatDate(s.firstDueDate) }} · {{ formatDate(s.maturityDate) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Finance amount · term') }}</span><b>{{ m(s.financeAmount) }} · {{ s.termMonths }} {{ tr('months') }}</b></div>
-              <div class="fs-row"><span>{{ tr('Total interest (schedule)') }}</span><b>{{ m(s.totalInterest) }}</b></div>
+              <div class="fs-row"><span :title="help('Instalments paid')">{{ tr('Instalments paid') }}</span><b>{{ s.installmentsPaid }}</b></div>
+              <div class="fs-row"><span :title="help('Instalments')">{{ tr('Instalments') }}</span><b>{{ s.installmentCount }}</b></div>
+              <div class="fs-row"><span :title="help('Instalment')">{{ tr('Instalment') }}</span><b>{{ m(s.installmentAmount) }}</b></div>
+              <div class="fs-row"><span :title="help('Next due date')">{{ tr('Next due date') }}</span><b>{{ s.nextDueDate ? formatDate(s.nextDueDate) : '—' }}</b></div>
+              <div class="fs-row"><span :title="help('Next due amount')">{{ tr('Next due amount') }}</span><b>{{ s.nextDueDate ? m(s.nextDueAmount ?? 0) : '—' }}</b></div>
+              <div class="fs-row"><span :title="help('First due')">{{ tr('First due') }}</span><b>{{ formatDate(s.firstDueDate) }}</b></div>
+              <div class="fs-row"><span :title="help('Maturity')">{{ tr('Maturity') }}</span><b>{{ formatDate(s.maturityDate) }}</b></div>
+              <div class="fs-row"><span :title="help('Financed amount')">{{ tr('Financed amount') }}</span><b>{{ m(s.financeAmount) }}</b></div>
+              <div class="fs-row"><span :title="help('Term')">{{ tr('Term') }}</span><b>{{ s.termMonths }} {{ tr('months') }}</b></div>
+              <div class="fs-row"><span :title="help('Total interest (schedule)')">{{ tr('Total interest (schedule)') }}</span><b>{{ m(s.totalInterest) }}</b></div>
             </section>
             <section class="fs-card"><h3><span class="fa fa-truck" aria-hidden="true"></span>{{ tr('Booking') }}</h3>
-              <div class="fs-row"><span>{{ tr('Delivered · booked') }}</span><b>{{ s.deliveryDate ? formatDate(s.deliveryDate) : '—' }}</b></div>
-              <div class="fs-row"><span>{{ tr('Supplier paid') }}</span><b>{{ s.supplierPaid == null ? '—' : `${m(s.supplierPaid)} · ${tr(s.supplierPaidFrom ?? '')}` }}</b></div>
-              <div class="fs-row"><span>{{ tr('Upfront claim') }}</span><b>{{ s.claimStatusCode ? `${tr(CLAIM_LABELS[s.claimStatusCode] ?? s.claimStatusCode)} · ${m(s.claimAmount ?? 0)}` : '—' }}</b></div>
-              <div class="fs-row"><span>{{ tr('Holiday rule') }}</span><b>{{ tr(HOLIDAY[s.holidayRuleCode] ?? s.holidayRuleCode) }}</b></div>
+              <div class="fs-row"><span :title="help('Delivered and booked on')">{{ tr('Delivered and booked on') }}</span><b>{{ s.deliveryDate ? formatDate(s.deliveryDate) : '—' }}</b></div>
+              <div class="fs-row"><span :title="help('Net paid to supplier')">{{ tr('Net paid to supplier') }}</span><b>{{ s.supplierPaid == null ? '—' : m(s.supplierPaid) }}</b></div>
+              <div class="fs-row"><span :title="help('Paid from')">{{ tr('Paid from') }}</span><b>{{ s.supplierPaidFrom ? tr(s.supplierPaidFrom) : '—' }}</b></div>
+              <div class="fs-row"><span :title="help('Upfront claim amount')">{{ tr('Upfront claim amount') }}</span><b>{{ s.claimStatusCode ? m(s.claimAmount ?? 0) : '—' }}</b></div>
+              <div class="fs-row"><span :title="help('Upfront claim status')">{{ tr('Upfront claim status') }}</span><b>{{ s.claimStatusCode ? tr(CLAIM_LABELS[s.claimStatusCode] ?? s.claimStatusCode) : '—' }}</b></div>
+              <div class="fs-row"><span :title="help('Holiday rule')">{{ tr('Holiday rule') }}</span><b>{{ tr(HOLIDAY[s.holidayRuleCode] ?? s.holidayRuleCode) }}</b></div>
             </section>
           </div>
 
@@ -136,6 +147,55 @@ const ST: Record<FinanceSummaryInstallment['statusCode'], string> = {
 const s = ref<FinanceSummary | null>(null)
 const tab = ref<'o' | 's'>('o')
 const m = (n: number) => formatAmount(Math.round(n * 100) / 100)
+// quick help on each balance (Ahmed, 14 Dec 2026): shown when the mouse is over the label
+const HELP: Record<string, string> = {
+  'Current balance (principal due)': 'All principal not paid yet, due or not.',
+  'Amortized balance (as of today)': 'Principal still due on the instalments whose period has not ended.',
+  'Overdue now': 'Everything unpaid on instalments past their due date.',
+  'Principal due': 'All principal not paid yet; the customer pays it in full to settle.',
+  'Interest due': 'Interest overdue plus interest earned to today, less interest paid ahead; below zero when paid in advance.',
+  'Fees due': 'Late fees, charges and insurance overdue, plus the early settlement fee.',
+  'Pay off': 'What the customer pays to settle the finance in full today.',
+  'Yearly rate': 'The yearly interest rate of the finance.',
+  'Method': 'How interest is worked out: on the declining balance or flat on the financed amount.',
+  'Day basis': 'Days in the year used for daily interest: 360 or 365.',
+  'Accrued to date': 'Interest the night batch has accrued so far.',
+  'In suspense': 'Interest of a non-accrual finance kept out of income until paid.',
+  'Total paid': 'All the customer paid on the instalments.',
+  'Principal paid': 'Principal the customer paid.',
+  'Interest paid': 'Interest the customer paid, including interest paid in advance.',
+  'Fees paid': 'Late fees, charges and insurance the customer paid.',
+  'Last payment date': 'The day of the latest payment.',
+  'Last payment amount': 'The amount of the latest payment.',
+  'Days late': 'Days since the oldest unpaid instalment fell due.',
+  'Bucket': 'Delinquency group by days late: Current, 1-30, 31-60, 61-90, 90+.',
+  'Delinquent amount': 'Everything unpaid on instalments past their due date.',
+  'Delinquent principal': 'Principal unpaid on instalments past their due date.',
+  'Delinquent interest': 'Interest unpaid on instalments past their due date.',
+  'Delinquent late fees': 'Late fees charged and not paid.',
+  'Delinquent charges & insurance': 'Charges and insurance unpaid on instalments past their due date.',
+  'Delinquent instalments': 'Number of instalments past their due date and not paid in full.',
+  'Non-accrual': 'Yes when interest is no longer taken to income (long overdue).',
+  'Proposed for write-off': 'Yes when the finance is proposed to be written off.',
+  'Worst days late ever': 'The most days late this finance has ever reached.',
+  'Instalments paid': 'Instalments paid in full.',
+  'Instalments': 'All instalments of the schedule.',
+  'Instalment': 'The regular instalment amount.',
+  'Next due date': 'The due date of the next instalment.',
+  'Next due amount': 'What is due on the next instalment.',
+  'First due': 'The due date of the first instalment.',
+  'Maturity': 'The due date of the last instalment.',
+  'Financed amount': 'Goods price less the down payment; the schedule is built on it.',
+  'Term': 'The finance period in months.',
+  'Total interest (schedule)': 'All interest of the schedule as created.',
+  'Delivered and booked on': 'The day the goods were delivered and the finance was booked.',
+  'Net paid to supplier': 'Financed amount less the supplier commission.',
+  'Paid from': 'Where the supplier payment came from.',
+  'Upfront claim amount': 'Charges (and down payment, when we collect it) the customer pays before delivery.',
+  'Upfront claim status': 'Whether the upfront claim is paid.',
+  'Holiday rule': 'How a due date on a holiday is moved.'
+}
+const help = (k: string) => tr(HELP[k] ?? '')
 const n = (v: number | null) => (v == null ? '—' : m(v))
 const days = (d: number | null) => (d == null ? '—' : d < 0 ? `${-d} ${tr('early')}` : d > 0 ? `${d} ${tr('late')}` : '0')
 const sum = (k: 'principal' | 'interest' | 'lateFee' | 'paid') => (s.value?.installments ?? []).reduce((t, i) => t + i[k], 0)
@@ -184,7 +244,9 @@ onMounted(async () => {
 .fs-wide { grid-column: 1 / 3; }
 .fs-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #eef1f3; }
 .fs-row:last-child { border: 0; }
-.fs-row span { color: #2b3d4f; }
+.fs-row span { color: #2b3d4f; cursor: help; }
+.fs-row.fs-subrow span { padding-inline-start: 16px; }
+.fs-row.fs-subrow b { font-weight: 600; }
 .fs-row b { text-align: end; }
 .fs-dpd { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .fs-dpd div { border: 1px solid #e3e8ec; border-radius: 8px; padding: 6px; text-align: center; }
