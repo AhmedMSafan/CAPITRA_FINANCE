@@ -882,6 +882,18 @@ export const AR: Record<string, string> = {
   'Fully used': 'مستخدم بالكامل',
   'Partly used': 'مستخدم جزئياً',
   'Search number, customer, reference...': 'ابحث بالرقم أو العميل أو المرجع...',
+  // Finance summary (redesign)
+  'Financing Balances': 'أرصدة التمويل',
+  'Principal due': 'الأصل المستحق',
+  'Interest due': 'العائد المستحق',
+  'Fees due': 'الرسوم المستحقة',
+  'Pay off': 'مبلغ السداد الكامل',
+  'Interest Information': 'بيانات العائد',
+  'Total paid': 'إجمالي المسدد',
+  'Principal paid': 'الأصل المسدد',
+  'Fees paid': 'الرسوم المسددة',
+  'Last payment date': 'تاريخ آخر سداد',
+  'Last payment amount': 'مبلغ آخر سداد',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

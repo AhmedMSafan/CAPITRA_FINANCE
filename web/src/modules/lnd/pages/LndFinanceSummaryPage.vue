@@ -1,5 +1,5 @@
 <template>
-  <!-- Finance summary page (14 Dec 2026: a page, not a popup; Back returns to the calling page). Agreed with Ahmed, 13 Dec 2026, fs-preview2): everything about a finance as of the business date, read only.
+  <!-- Finance summary page (14 Dec 2026: a page, not a popup; Back returns to the calling page). Agreed with Ahmed, 13 Dec 2026, fs-preview2; redesigned 14 Dec 2026, Finance summary preview): everything about a finance as of the business date, read only.
        Overview: balances, interest, delinquency with the times past due, schedule, payments, booking. Schedule: every instalment with its
        due and interest dates, what was due and paid, when, and how early or late. -->
   <div class="fx fs">
@@ -12,7 +12,8 @@
         </nav>
         <h1>{{ tr('Finance summary') }} · {{ s?.loanNumber ?? '' }}
           <span v-if="s" class="fs-chip" :class="'st-' + s.statusCode.toLowerCase()">{{ s.statusCode === 'DELINQUENT' ? `${tr('Delinquent')} · ${s.daysLate} ${tr('days')}` : tr(s.statusLabel) }}</span></h1>
-        <small v-if="s" class="fs-sub">{{ s.clientName }}<template v-if="s.goods"> · {{ s.goods }}</template> · {{ tr('as of') }} {{ formatDate(s.asOf) }}</small>
+        <div v-if="s" class="fs-sub">{{ s.clientName }}<template v-if="s.goods"> · {{ s.goods }}</template> · {{ tr('as of') }} {{ formatDate(s.asOf) }}
+          <span class="fs-batch"><span class="fa fa-moon-o" aria-hidden="true"></span>{{ tr('Last night batch') }}: {{ s.lastEodDate ? formatDate(s.lastEodDate) : '—' }}</span></div>
       </div>
       <div class="fx-actions">
         <button type="button" class="fx-btn" @click="back"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</button>
@@ -28,21 +29,32 @@
 
           <div v-if="tab === 'o'" class="fs-body">
             <div class="fs-big">
-              <div class="fs-k t"><small>{{ tr('Current balance (principal owed)') }}</small><b>{{ m(s.currentBalance) }}</b></div>
-              <div class="fs-k"><small>{{ tr('Amortized balance (as of today)') }}</small><b>{{ m(s.amortizedBalance) }}</b></div>
-              <div class="fs-k"><small>{{ tr('Payoff today') }}</small><b>{{ s.payoffToday == null ? '—' : m(s.payoffToday) }}</b></div>
-              <div class="fs-k o"><small>{{ tr('Overdue now') }}</small><b>{{ m(s.overdueNow) }}</b></div>
+              <div class="fs-k"><i class="fa fa-balance-scale k1" aria-hidden="true"></i><span><small>{{ tr('Current balance (principal owed)') }}</small><b>{{ m(s.currentBalance) }}</b></span></div>
+              <div class="fs-k"><i class="fa fa-line-chart k2" aria-hidden="true"></i><span><small>{{ tr('Amortized balance (as of today)') }}</small><b>{{ m(s.amortizedBalance) }}</b></span></div>
+              <div class="fs-k o"><i class="fa fa-exclamation-circle k3" aria-hidden="true"></i><span><small>{{ tr('Overdue now') }}</small><b>{{ m(s.overdueNow) }}</b></span></div>
             </div>
-            <section class="fs-card"><h3>{{ tr('Interest') }}</h3>
+            <!-- Financing Balances (Ahmed, 14 Dec 2026): what the customer owes today, its parts adding up to the payoff -->
+            <section class="fs-card fs-hl"><h3><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Financing Balances') }}</h3>
+              <div class="fs-row"><span>{{ tr('Principal due') }}</span><b>{{ n(s.payoffPrincipal) }}</b></div>
+              <div class="fs-row"><span>{{ tr('Interest due') }}</span><b :class="{ 'fs-neg': (s.payoffInterest ?? 0) < 0 }">{{ n(s.payoffInterest) }}</b></div>
+              <div class="fs-row"><span>{{ tr('Fees due') }}</span><b>{{ n(s.payoffFees) }}</b></div>
+              <div class="fs-pay"><span>{{ tr('Pay off') }}</span><span>{{ n(s.payoffToday) }}</span></div>
+            </section>
+            <section class="fs-card"><h3><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Interest Information') }}</h3>
               <div class="fs-row"><span>{{ tr('Yearly rate') }}</span><b>{{ s.annualRatePct.toFixed(2) }}%</b></div>
               <div class="fs-row"><span>{{ tr('Method · day basis') }}</span><b>{{ tr(METHOD[s.interestMethodCode] ?? s.interestMethodCode) }} · {{ BASIS[s.dayCountCode] ?? s.dayCountCode }}</b></div>
               <div class="fs-row"><span>{{ tr('Accrued to date') }}</span><b>{{ m(s.interestAccrued) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Accrued, not billed yet') }}</span><b>{{ m(s.interestAccruedNotBilled) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Interest paid') }}</span><b>{{ m(s.interestPaid) }}</b></div>
               <div class="fs-row"><span>{{ tr('In suspense') }}</span><b>{{ m(s.interestSuspense) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Last night batch') }}</span><b>{{ s.lastEodDate ? formatDate(s.lastEodDate) : '—' }}</b></div>
             </section>
-            <section class="fs-card"><h3>{{ tr('Delinquency') }}</h3>
+            <section class="fs-card"><h3><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Payments') }}</h3>
+              <div class="fs-row"><span>{{ tr('Total paid') }}</span><b>{{ m(s.totalPaid) }}</b></div>
+              <div class="fs-row"><span>{{ tr('Principal paid') }}</span><b>{{ m(s.principalPaid) }}</b></div>
+              <div class="fs-row"><span>{{ tr('Interest paid') }}</span><b>{{ m(s.interestPaidTotal) }}</b></div>
+              <div class="fs-row"><span>{{ tr('Fees paid') }}</span><b>{{ m(s.feesPaid) }}</b></div>
+              <div class="fs-row"><span>{{ tr('Last payment date') }}</span><b>{{ s.lastPaymentDate ? formatDate(s.lastPaymentDate) : '—' }}</b></div>
+              <div class="fs-row"><span>{{ tr('Last payment amount') }}</span><b>{{ s.lastPaymentAmount == null ? '—' : m(s.lastPaymentAmount) }}</b></div>
+            </section>
+            <section class="fs-card"><h3><span class="fa fa-clock-o" aria-hidden="true"></span>{{ tr('Delinquency') }}</h3>
               <div class="fs-row"><span>{{ tr('Days late') }}</span><b>{{ s.daysLate }}</b></div>
               <div class="fs-row"><span>{{ tr('Bucket') }}</span><b>{{ tr(s.bucket) }}</b></div>
               <div class="fs-row"><span>{{ tr('Overdue instalments') }}</span><b>{{ s.overdueCount }} · {{ m(s.overdueAmount) }}</b></div>
@@ -54,9 +66,8 @@
                 <div><small>1-29</small><b>{{ s.late1To29 }}</b></div><div><small>30+</small><b>{{ s.late30 }}</b></div><div><small>60+</small><b>{{ s.late60 }}</b></div>
                 <div><small>90+</small><b>{{ s.late90 }}</b></div><div><small>120+</small><b>{{ s.late120 }}</b></div>
               </div>
-              <div class="fs-note">{{ tr('times an instalment reached each delay') }}</div>
             </section>
-            <section class="fs-card"><h3>{{ tr('Schedule') }}</h3>
+            <section class="fs-card"><h3><span class="fa fa-calendar" aria-hidden="true"></span>{{ tr('Schedule') }}</h3>
               <div class="fs-bar"><i :style="{ width: (s.installmentCount ? 100 * s.installmentsPaid / s.installmentCount : 0) + '%' }"></i></div>
               <div class="fs-row"><span>{{ tr('Instalments paid / total') }}</span><b>{{ s.installmentsPaid }} / {{ s.installmentCount }}</b></div>
               <div class="fs-row"><span>{{ tr('Instalment') }}</span><b>{{ m(s.installmentAmount) }}</b></div>
@@ -65,13 +76,7 @@
               <div class="fs-row"><span>{{ tr('Finance amount · term') }}</span><b>{{ m(s.financeAmount) }} · {{ s.termMonths }} {{ tr('months') }}</b></div>
               <div class="fs-row"><span>{{ tr('Total interest (schedule)') }}</span><b>{{ m(s.totalInterest) }}</b></div>
             </section>
-            <section class="fs-card fs-wide"><h3>{{ tr('Payments') }}</h3>
-              <div class="fs-row"><span>{{ tr('Payments · total paid') }}</span><b>{{ s.paymentsCount }} · {{ m(s.totalPaid) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Principal · interest · fees paid') }}</span><b>{{ m(s.principalPaid) }} · {{ m(s.interestPaidTotal) }} · {{ m(s.feesPaid) }}</b></div>
-              <div class="fs-row"><span>{{ tr('Paid early · on time · late') }}</span><b>{{ s.paidEarly }} · {{ s.paidOnTime }} · {{ s.paidLate }}</b></div>
-              <div class="fs-row"><span>{{ tr('Last payment') }}</span><b>{{ s.lastPaymentDate ? `${formatDate(s.lastPaymentDate)} · ${m(s.lastPaymentAmount ?? 0)}` : '—' }}<template v-if="s.lastPaymentRef"> · {{ tr('from') }} {{ s.lastPaymentRef }}</template></b></div>
-            </section>
-            <section class="fs-card"><h3>{{ tr('Booking') }}</h3>
+            <section class="fs-card"><h3><span class="fa fa-truck" aria-hidden="true"></span>{{ tr('Booking') }}</h3>
               <div class="fs-row"><span>{{ tr('Delivered · booked') }}</span><b>{{ s.deliveryDate ? formatDate(s.deliveryDate) : '—' }}</b></div>
               <div class="fs-row"><span>{{ tr('Supplier paid') }}</span><b>{{ s.supplierPaid == null ? '—' : `${m(s.supplierPaid)} · ${tr(s.supplierPaidFrom ?? '')}` }}</b></div>
               <div class="fs-row"><span>{{ tr('Upfront claim') }}</span><b>{{ s.claimStatusCode ? `${tr(CLAIM_LABELS[s.claimStatusCode] ?? s.claimStatusCode)} · ${m(s.claimAmount ?? 0)}` : '—' }}</b></div>
@@ -131,6 +136,7 @@ const ST: Record<FinanceSummaryInstallment['statusCode'], string> = {
 const s = ref<FinanceSummary | null>(null)
 const tab = ref<'o' | 's'>('o')
 const m = (n: number) => formatAmount(Math.round(n * 100) / 100)
+const n = (v: number | null) => (v == null ? '—' : m(v))
 const days = (d: number | null) => (d == null ? '—' : d < 0 ? `${-d} ${tr('early')}` : d > 0 ? `${d} ${tr('late')}` : '0')
 const sum = (k: 'principal' | 'interest' | 'lateFee' | 'paid') => (s.value?.installments ?? []).reduce((t, i) => t + i[k], 0)
 
@@ -147,7 +153,7 @@ onMounted(async () => {
 .fs-dlg { background: #f6f8f9; border: 1px solid #e3e8ec; border-radius: 14px; color: #10223a; font-size: 14px; }
 .fs-crumbs { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #2b3d4f; }
 .fs-crumbs a { color: #0f6e6e; text-decoration: none; }
-.fs-sub { color: #2b3d4f; }
+.fs-sub { color: #2b3d4f; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fs h1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .fs-chip { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; background: #d9f2e6; color: #146b43; }
 .fs-chip.st-delinquent { background: #fff1e6; color: #9a4a08; }
@@ -158,16 +164,25 @@ onMounted(async () => {
 .fs-tab.on { background: #fff; color: #0f6e6e; border-color: #e3e8ec; }
 .fs-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 16px 20px; }
 @media (max-width: 900px) { .fs-body { grid-template-columns: 1fr; } .fs-big { grid-template-columns: 1fr 1fr !important; } .fs-wide { grid-column: auto !important; } }
-.fs-big { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.fs-k { background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 12px 14px; }
+.fs-big { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.fs-k { background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 12px 16px; display: flex; gap: 12px; align-items: center; }
+.fs-k > i { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; flex: none; }
+.fs-k .k1 { background: #e6f3f3; color: #0f6e6e; }
+.fs-k .k2 { background: #eef1f4; color: #2b3d4f; }
+.fs-k .k3 { background: #fff1e6; color: #b4570e; }
+.fs-batch { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: 10px; background: #fff; border: 1px solid #d5dde3; border-radius: 999px; padding: 2px 12px; font-size: 13px; font-weight: 600; color: #10223a; }
+.fs-batch .fa { color: #0f6e6e; }
+.fs-card.fs-hl { border: 2px solid #0f6e6e; }
+.fs-neg { color: #b42318; }
+.fs-pay { display: flex; justify-content: space-between; border-top: 2px solid #10223a; margin-top: 6px; padding-top: 8px; font-size: 18px; font-weight: 800; color: #0f6e6e; }
 .fs-k small { display: block; color: #2b3d4f; font-size: 12.5px; }
-.fs-k b { font-size: 20px; }
+.fs-k b { font-size: 22px; }
 .fs-k.t b { color: #0f6e6e; }
 .fs-k.o b { color: #b4570e; }
 .fs-card { background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 12px 14px; }
-.fs-card h3 { margin: 0 0 8px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: #0b5c5c; }
+.fs-card h3 { margin: 0 0 8px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: #0b5c5c; display: flex; gap: 8px; align-items: center; }
 .fs-wide { grid-column: 1 / 3; }
-.fs-row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed #eef1f3; }
+.fs-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #eef1f3; }
 .fs-row:last-child { border: 0; }
 .fs-row span { color: #2b3d4f; }
 .fs-row b { text-align: end; }
