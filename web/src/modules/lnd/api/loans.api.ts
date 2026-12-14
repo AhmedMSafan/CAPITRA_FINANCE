@@ -201,6 +201,7 @@ export type FinanceSummary = {
   deliveryDate: string | null; supplierPaid: number | null; supplierPaidFrom: string | null; claimStatusCode: string | null; claimAmount: number | null
   holidayRuleCode: string; installments: FinanceSummaryInstallment[]
   payoffPrincipal: number | null; payoffInterest: number | null; payoffFees: number | null
+  delinquentPrincipal: number; delinquentInterest: number; delinquentLateFees: number; delinquentOther: number
 }
 
 /** A finance's document (e.g. the signed delivery note). */
