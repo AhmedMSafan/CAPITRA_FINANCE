@@ -12,6 +12,8 @@ export type LwLoan = {
   disbursementDate: string; maturityDate: string
   /** Net paid to the supplier (consumer finance), once paid. */
   netPaidAmount?: number | null
+  /** The payoff today: principal, interest and fees due. */
+  payoffAmount?: number | null
   /** The workflow step a consumer finance is waiting at, if any. */
   stepName: string | null
   /** Completed workflow steps, each opens view only with its GL tran sets (28 Nov 2026). */

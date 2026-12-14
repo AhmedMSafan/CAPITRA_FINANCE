@@ -1,6 +1,6 @@
 ﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
-using Capitra.Application.Modules.Gl;
+using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Col;
@@ -20,7 +20,7 @@ public sealed record LndWsLoanDto(
     long LoanId, string LoanNumber, string ProductCode, string ProductName, string LicenceCode, string StatusCode, decimal PrincipalAmount,
     decimal PrincipalOutstanding, decimal OverdueAmount, int DaysLate, bool IsNonAccrual, DateOnly? NextDueDate, decimal NextDueAmount,
     DateOnly DisbursementDate, DateOnly MaturityDate, string? StepName = null, IReadOnlyList<LndCfStepViewDto>? CompletedSteps = null,
-    decimal? NetPaidAmount = null);
+    decimal? NetPaidAmount = null, decimal? PayoffAmount = null);
 
 /// <summary>
 /// A consumer finance's upfront claim, like a factoring claim (created when Credit approves): OPEN (unpaid), PARTIALLY_PAID, PAID or
@@ -46,7 +46,7 @@ public sealed record LndWorkspaceDto(
 /// customer everything of microfinance and consumer finance in one place: the summary, the loans and the payments. Loans are opened,
 /// paid out and paid on their own page; a new loan starts here with the customer filled in.
 /// </summary>
-public sealed class LndWorkspaceService(ICapitraDbContext db, IClock clock, LndReceiptService receipts, LndCfStepsService cfSteps)
+public sealed class LndWorkspaceService(ICapitraDbContext db, LndReceiptService receipts, LndCfStepsService cfSteps, BusinessDay businessDay)
 {
     public async Task<IReadOnlyList<LndWsCustomerDto>> ListCustomersAsync(CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, IClock clock, LndR
     {
         var c = await db.Set<CrmClient>().AsNoTracking().SingleOrDefaultAsync(x => x.ClientId == clientId, cancellationToken)
             ?? throw new NotFoundException($"Customer {clientId} was not found.");
-        var today = GlTime.Today(clock);
+        var today = await businessDay.TodayAsync(cancellationToken);
         var loans = await (from l in db.Set<LndLoan>().AsNoTracking()
                            where l.ClientId == clientId && l.StatusCode != St.Cancelled
                            join p in db.Set<AdmProduct>().AsNoTracking() on l.ProductId equals p.ProductId
@@ -104,7 +104,9 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, IClock clock, LndR
                 open ? LndEod.DaysLate(s, today) : 0, x.l.IsNonAccrual, next?.DueDate,
                 next is null ? 0 : LndReceiptService.Owed(next).Values.Sum(), x.l.DisbursementDate, x.l.MaturityDate,
                 x.l.WorkflowInstanceId is { } run ? openSteps.GetValueOrDefault(run) : null, null,
-                netPaid.TryGetValue(x.l.LoanId, out var paid) ? paid : null);
+                netPaid.TryGetValue(x.l.LoanId, out var paid) ? paid : null,
+                // the payoff today: principal, interest and fees due (as on the finance summary)
+                open && s.Count > 0 && LndPrepayment.Make(x.l, s, LndPrepayment.Settle, null, today) is { Problem: null } q ? q.TotalAmount : null);
         }).ToList();
         // the completed steps of each consumer finance, each opens view only with its GL tran sets (28 Nov 2026, the factoring standard)
         for (var i = 0; i < rows.Count; i++)

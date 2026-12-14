@@ -40,7 +40,7 @@
       </div>
       <div v-if="ws" class="lw-kpis">
         <div class="lw-kpi"><small>{{ tr('Active finances') }}</small><b>{{ ws.summary.activeLoans }}</b></div>
-        <div class="lw-kpi"><small>{{ tr('Principal outstanding') }}</small><b>{{ money(ws.summary.outstandingPrincipal) }}</b></div>
+        <div class="lw-kpi"><small>{{ tr('Principal due') }}</small><b>{{ money(ws.summary.outstandingPrincipal) }}</b></div>
         <div class="lw-kpi" :class="{ 'lw-kpi--bad': ws.summary.overdueAmount > 0 }"><small>{{ tr('Overdue today') }}</small><b>{{ money(ws.summary.overdueAmount) }}</b></div>
         <div class="lw-kpi" :class="{ 'lw-kpi--bad': ws.summary.maxDaysLate > 0 }"><small>{{ tr('Days late') }}</small><b>{{ ws.summary.maxDaysLate }}</b></div>
         <div class="lw-kpi"><small>{{ tr('Customer credit balance') }}</small><b>{{ money(ws.summary.creditBalance) }}</b></div>
@@ -61,7 +61,7 @@
           <thead>
             <tr>
               <th>{{ tr('Finance') }}</th><th>{{ tr('Product') }}</th><th>{{ tr('Status') }}</th><th class="fx-r">{{ tr('Financed amount') }}</th>
-              <th class="fx-r">{{ tr('Net paid') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th><th class="fx-r">{{ tr('Overdue') }}</th><th class="fx-r">{{ tr('Days late') }}</th>
+              <th class="fx-r">{{ tr('Net paid') }}</th><th class="fx-r">{{ tr('Principal due') }}</th><th class="fx-r">{{ tr('Pay off') }}</th><th class="fx-r">{{ tr('Overdue') }}</th><th class="fx-r">{{ tr('Days late') }}</th>
               <th>{{ tr('Next due') }}</th><th>{{ tr('Paid out') }}</th><th>{{ tr('Maturity') }}</th><th class="fx-r">{{ tr('Actions') }}</th>
             </tr>
           </thead>
@@ -82,6 +82,7 @@
               <td class="fx-r">{{ money(l.principalAmount) }}</td>
               <td class="fx-r">{{ l.netPaidAmount == null ? '—' : money(l.netPaidAmount) }}</td>
               <td class="fx-r">{{ money(l.principalOutstanding) }}</td>
+              <td class="fx-r"><b>{{ l.payoffAmount == null ? '—' : money(l.payoffAmount) }}</b></td>
               <td class="fx-r" :class="{ 'lw-bad': l.overdueAmount > 0 }">{{ money(l.overdueAmount) }}</td>
               <td class="fx-r" :class="{ 'lw-bad': l.daysLate > 0 }">{{ l.daysLate }}</td>
               <!-- the date on one line, the amount under it -->
