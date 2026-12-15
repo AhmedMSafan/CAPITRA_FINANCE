@@ -412,7 +412,7 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
 /// </summary>
 public sealed class LndCfFinanceWorkflowHandler(
     ICapitraDbContext db, IClock clock, CrmCustomer360Service customers, LndCfChargesPlanner planner,
-    ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls)
+    ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls, LndIncomeCheck income)
     : IWfeTaskCompletionHandler
 {
     public bool CanHandle(WfeTaskContext context) =>
@@ -451,6 +451,7 @@ public sealed class LndCfFinanceWorkflowHandler(
                 var supplierActive = await LndLoanService.ActiveSupplierAgreements(db, LndLoanService.CairoToday(clock))
                     .AnyAsync(x => x.ApplicationId == loan.SupplierApplicationId, cancellationToken);
                 var problems = LndCfFinanceRules.CheckCredit(compliance.Code, compliance.Label, supplierActive);
+                if (await income.CreditProblemAsync(loan, cancellationToken) is { } incomeProblem) problems.Add(incomeProblem);
                 if (problems.Count > 0) throw new BusinessRuleException($"{name} cannot be accepted: {string.Join(" ", problems)}");
                 // accepted from the inbox, without the finance page: the rule's defaults are Credit's decision
                 if (!await db.Set<LndLoanCharge>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))

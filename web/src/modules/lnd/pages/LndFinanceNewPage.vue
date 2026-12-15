@@ -69,6 +69,17 @@
                 <input v-model.number="form.termMonths" type="number" min="1" step="1" class="fx-search"></td></tr>
             </tbody></table>
           </div>
+          <!-- FRA income check (Ahmed, 15 Dec 2026): all monthly instalments cannot be over the limit of the verified income -->
+          <div class="cfl-box">
+            <h3>{{ tr('Income check (FRA)') }}</h3>
+            <table class="cfl-rows"><tbody>
+              <tr><td class="cfl-l">{{ tr('Verified monthly income') }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('monthlyIncomeAmount')">
+                <input v-model.number="form.monthlyIncomeAmount" type="number" min="0" step="any" class="fx-search"></td></tr>
+              <tr><td class="cfl-l">{{ tr('Other lenders\' monthly instalments') }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('otherLendersInstalmentsAmount')">
+                <input v-model.number="form.otherLendersInstalmentsAmount" type="number" min="0" step="any" class="fx-search">
+                <small class="c3-muted nf-hint">{{ tr('Banks and other finance companies; 0 if none') }}</small></td></tr>
+            </tbody></table>
+          </div>
         </div>
         <div class="cfl-stack">
           <div class="cfl-key">
@@ -83,6 +94,19 @@
             <p class="cfl-note"><span class="fa fa-info-circle" aria-hidden="true"></span>
               <template v-if="indicative">{{ indicative.installmentCount }} × {{ money(indicative.installmentAmount) }} {{ tr('at the product rate') }} {{ indicative.annualRatePct }}%. </template>
               {{ tr('Indicative only: Credit decides the charges, and the schedule is built at the Schedule and contract step.') }}</p>
+          </div>
+          <div class="cfl-box">
+            <h3>{{ tr('Instalments to income') }}</h3>
+            <table class="cfl-rows"><tbody>
+              <tr><td class="cfl-l">{{ tr('Our other active finances') }}</td><td class="cfl-v">{{ check ? money(check.ourInstalments) : '—' }}</td></tr>
+              <tr><td class="cfl-l">{{ tr('Other lenders') }}</td><td class="cfl-v">{{ others === null ? '—' : money(others) }}</td></tr>
+              <tr><td class="cfl-l">{{ tr('This finance (about)') }}</td><td class="cfl-v">{{ indicative ? money(indicative.installmentAmount) : '—' }}</td></tr>
+              <tr><td class="cfl-l"><b>{{ tr('Total monthly instalments') }}</b></td><td class="cfl-v"><b>{{ totalInstalments === null ? '—' : money(totalInstalments) }}</b></td></tr>
+              <tr><td class="cfl-l">{{ tr('Share of income') }}</td><td class="cfl-v">
+                <span v-if="share !== null && check?.limitPct != null" class="nf-share" :class="share > check.limitPct ? 'over' : 'ok'">
+                  {{ share.toFixed(1) }}% · {{ tr(share > check.limitPct ? 'over the' : 'within the') }} {{ check.limitPct }}% {{ tr('limit') }}</span>
+                <template v-else>—</template></td></tr>
+            </tbody></table>
           </div>
           <div v-if="supplier" class="cfl-box">
             <h3>{{ tr('Supplier agreement') }}</h3>
@@ -118,7 +142,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
-import { loansApi, type CfSupplierOption, type LoanOption, type LoanPreview, type LoanRequest } from '../api/loans.api'
+import { loansApi, type CfSupplierOption, type IncomeCheck, type LoanOption, type LoanPreview, type LoanRequest } from '../api/loans.api'
 import { lendingWsApi } from '../api/workspace.api'
 
 const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -153,8 +177,28 @@ const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
 const form = reactive<LoanRequest>({
   clientId: fixedClientId, productId: null, principalAmount: null, termMonths: null, disbursementDate: null, firstDueDate: null, notes: null,
   goodsCategoryCode: null, goodsDescription: null, goodsBrandModel: null, merchantName: null, goodsPriceAmount: null, downPaymentAmount: null,
-  supplierApplicationId: null
+  supplierApplicationId: null, monthlyIncomeAmount: null, otherLendersInstalmentsAmount: null
 })
+
+// FRA income check: the customer's instalments with us come from the server; the share is worked out as the data is typed
+const check = ref<IncomeCheck | null>(null)
+const others = computed(() => (form.otherLendersInstalmentsAmount === null || form.otherLendersInstalmentsAmount === undefined || String(form.otherLendersInstalmentsAmount) === ''
+  ? null : Number(form.otherLendersInstalmentsAmount) || 0))
+const totalInstalments = computed(() => (check.value && indicative.value && others.value !== null
+  ? Math.round((check.value.ourInstalments + others.value + indicative.value.installmentAmount) * 100) / 100 : null))
+const share = computed(() => {
+  const income = Number(form.monthlyIncomeAmount) || 0
+  return totalInstalments.value !== null && income > 0 ? Math.round((totalInstalments.value / income) * 1000) / 10 : null
+})
+watch(() => form.clientId, async (id) => {
+  check.value = null
+  if (!id) return
+  try {
+    check.value = await loansApi.incomeCheck(id)
+  } catch (err) {
+    showError(err instanceof Error ? err.message : String(err))
+  }
+}, { immediate: true })
 
 const financeAmount = computed(() => {
   const price = Number(form.goodsPriceAmount) || 0
@@ -169,7 +213,7 @@ watch(() => form.supplierApplicationId, () => {
 
 // the indicative instalment, worked out (not saved) once the main data is in
 let previewTimer: ReturnType<typeof setTimeout> | undefined
-watch(() => ({ ...form, notes: null }), () => {
+watch(() => ({ ...form, notes: null, monthlyIncomeAmount: null, otherLendersInstalmentsAmount: null }), () => {
   clearTimeout(previewTimer)
   indicative.value = null
   if (!form.supplierApplicationId || !form.goodsCategoryCode || !form.goodsDescription || !financeAmount.value || !(Number(form.termMonths) > 0)) return
@@ -256,6 +300,9 @@ onMounted(async () => {
 .nf-cols { margin-top: 0; }
 .nf-pick { margin-top: 6px; }
 .nf-hint { display: block; margin-top: 3px; font-weight: 400; }
+.nf-share { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; }
+.nf-share.ok { background: #e6f4ec; color: #146b43; }
+.nf-share.over { background: #fdecea; color: #b4231a; }
 @media (max-width: 900px) {
   .nf-grid { grid-template-columns: 1fr; }
 }
