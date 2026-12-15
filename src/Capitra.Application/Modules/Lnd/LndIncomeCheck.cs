@@ -11,7 +11,7 @@ namespace Capitra.Application.Modules.Lnd;
 /// <summary>What New Finance needs for the income check: the customer's instalments with us and the limit in force.</summary>
 public sealed record LndIncomeCheckDto(decimal OurInstalments, decimal? LimitPct, decimal? MonthlyIncomeAmount = null,
     decimal? OtherLendersInstalmentsAmount = null, DateOnly? IncomeVerifiedDate = null, int VerifyMonths = 6, bool IsVerificationOld = false,
-    IReadOnlyList<LndIncomeCheckFinanceDto>? Finances = null);
+    IReadOnlyList<LndIncomeCheckFinanceDto>? Finances = null, decimal? ThisInstalment = null, string? ThisLoanNumber = null);
 
 /// <summary>One of the customer's other finances counted in the DBR (16 Dec 2026): its instalment and, when it runs, the next one due.</summary>
 public sealed record LndIncomeCheckFinanceDto(long LoanId, string LoanNumber, string StatusCode, decimal InstallmentAmount, DateOnly? NextDueDate);
@@ -51,8 +51,11 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
                 db.Set<LndInstallment>().Where(i => i.LoanId == x.LoanId && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled)
                     .Min(i => (DateOnly?)i.DueDate)))
             .ToListAsync(ct);
+        // at Credit approval (16 Dec 2026): this finance's instalment too
+        var self = loanId is null ? null : await db.Set<LndLoan>().AsNoTracking().Where(x => x.LoanId == loanId)
+            .Select(x => new { x.InstallmentAmount, x.LoanNumber }).FirstOrDefaultAsync(ct);
         return new(finances.Sum(x => x.InstallmentAmount), await LimitAsync(ct), c?.MonthlyIncomeAmount, c?.OtherLendersInstalmentsAmount,
-            c?.IncomeVerifiedDate, months, old, finances);
+            c?.IncomeVerifiedDate, months, old, finances, self?.InstallmentAmount, self?.LoanNumber);
     }
 
     /// <summary>
@@ -75,9 +78,31 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
     private Task<decimal?> LimitAsync(CancellationToken ct) =>
         parameters.NumberAsync(LndParameterCatalog.Codes.MaxInstalmentIncomePct, LndParameterCatalog.ConsumerFinance, LndLoanService.CairoToday(clock), ct);
 
-    /// <summary>Credit approval: the finance's instalment with the others, against its verified income. A finance entered before the check has none.</summary>
+    /// <summary>The setting (16 Dec 2026): true stops New Finance and Credit approval over the limit; false warns and continues.</summary>
+    public async Task<bool> StopsAsync(CancellationToken ct) =>
+        await settings.TextAsync(ModuleSettingCatalog.Codes.LndDbrOverLimit, ct) != "WARN";
+
+    /// <summary>New Finance (16 Dec 2026): the DBR with the figures entered and this finance's indicative instalment; the problem, if over.</summary>
+    public async Task<string?> NewFinanceProblemAsync(long clientId, decimal thisInstalment, decimal income, decimal others, CancellationToken ct)
+    {
+        var limit = await LimitAsync(ct)
+            ?? throw new BusinessRuleException("The parameter 'Maximum DBR' has no approved value (CF Line parameters).");
+        return Problem(thisInstalment, await OursAsync(clientId, null, ct), others, income, limit);
+    }
+
+    /// <summary>
+    /// Credit approval: the finance's instalment with the others, against the customer's figures in CRM now (16 Dec 2026: a corrected income
+    /// counts at once); the finance keeps the figures the decision used. A finance with no income anywhere is not checked.
+    /// </summary>
     public async Task<string?> CreditProblemAsync(LndLoan loan, CancellationToken ct)
     {
+        var c = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId)
+            .Select(x => new { x.MonthlyIncomeAmount, x.OtherLendersInstalmentsAmount }).FirstOrDefaultAsync(ct);
+        if (c?.MonthlyIncomeAmount is { } crmIncome)
+        {
+            loan.MonthlyIncomeAmount = crmIncome;
+            loan.OtherLendersInstalmentsAmount = c.OtherLendersInstalmentsAmount ?? 0;
+        }
         if (loan.MonthlyIncomeAmount is not { } income) return null;
         var limit = await LimitAsync(ct)
             ?? throw new BusinessRuleException("The parameter 'Maximum DBR' has no approved value (CF Line parameters).");

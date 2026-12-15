@@ -56,6 +56,7 @@ public static class ModuleSettingCatalog
         public const string LndCfWaitForClaim = "LND.CF_WAIT_FOR_CLAIM";
         public const string LndReturnedChequeCharge = "LND.RETURNED_CHEQUE_CHARGE";
         public const string LndIncomeVerifyMonths = "LND.INCOME_VERIFY_MONTHS";
+        public const string LndDbrOverLimit = "LND.DBR_OVER_LIMIT";
         public const string LndReturnedChequeRecover = "LND.RETURNED_CHEQUE_RECOVER";
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
@@ -173,6 +174,10 @@ public static class ModuleSettingCatalog
         new("LND", Codes.LndIncomeVerifyMonths, "Controls", "Verify the income again after",
             "New Finance warns when the customer's income was verified longer ago than this.",
             ModuleSettingType.WholeNumber, "6", 1, 60, "months"),
+        new("LND", Codes.LndDbrOverLimit, "Controls", "When DBR is over the limit",
+            "New Finance and Credit approval: stop, or warn and continue (the warning goes to the finance's history).",
+            ModuleSettingType.Choice, "STOP",
+            Choices: [new("STOP", "Stop the workflow"), new("WARN", "Warn and continue")]),
     ];
 
     public static ModuleSettingDefinition? Find(string code) => All.FirstOrDefault(x => x.Code == code);

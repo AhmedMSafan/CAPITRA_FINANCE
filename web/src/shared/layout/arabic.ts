@@ -1211,6 +1211,12 @@ export const AR: Record<string, string> = {
   'within the limit': 'ضمن الحد',
   'Income needed for this total': 'الدخل المطلوب لهذا الإجمالي',
   'Enter the item, the term and the verified income to see the DBR.': 'أدخل السلعة والمدة والدخل المُتحقق منه لعرض نسبة عبء الدين.',
+  'Update in CRM': 'تحديث في بيانات العميل',
+  Recalculate: 'إعادة الحساب',
+  'When DBR is over the limit': 'عند تجاوز نسبة عبء الدين للحد',
+  'Stop the workflow': 'إيقاف سير العمل',
+  'Warn and continue': 'تنبيه والاستمرار',
+  "New Finance and Credit approval: stop, or warn and continue (the warning goes to the finance's history).": 'التمويل الجديد وموافقة الائتمان: إيقاف، أو تنبيه والاستمرار (يُسجل التنبيه في سجل التمويل).',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
