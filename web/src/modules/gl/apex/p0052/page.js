@@ -30,14 +30,14 @@ function renderFilters(){var d=S.d,cur=d.currentPeriod||'';
   var t=/tran=([^&]+)/.exec(location.hash||'');if(t){$('#alQ').val(decodeURIComponent(t[1]));$('#alFrom').val((d.periods||[])[d.periods.length-1]||cur);}
   return !!(m||t);
 }
-function search(first){call('J52_SEARCH',{x01:JSON.stringify(filters()),x02:S.init?'':'init'},function(d){
-  if(!S.init){S.d=d;S.init=true;if(renderFilters()){search();return;}if(first){$('#alRows').html('<tr><td colspan="9"><div class="gp-empty"><b>Choose an account</b>Type an account code (or the first digits of a group of accounts) and click Search.</div></td></tr>');return;}}
+function search(){call('J52_SEARCH',{x01:JSON.stringify(filters()),x02:S.init?'':'init'},function(d){
+  if(!S.init){S.d=d;S.init=true;if(renderFilters()){search();return;}}
   render(d);});}
 function render(d){var r=d.rows||[];
   $('#alSum').html('<div><small>Brought forward (before '+esc(d.from||'')+')</small><b>'+drcr(d.broughtForward)+'</b></div><div><small>Debits in the range</small><b>'+money(d.totalDr)+'</b></div>'
     +'<div><small>Credits in the range</small><b>'+money(d.totalCr)+'</b></div><div class="end"><small>Balance at the end of '+esc(d.to||'')+'</small><b>'+drcr(d.closing)+'</b></div>');
   $('#alCount').text(r.length?(r.length+(d.more?'+':'')+' movement'+(r.length===1?'':'s')+(d.more?' (first '+r.length+' shown)':'')):'Movements');
-  if(!r.length){$('#alRows').html('<tr><td colspan="9"><div class="gp-empty"><b>No posted movement</b>Nothing was posted on this account in the chosen periods.</div></td></tr>');return;}
+  if(!r.length){$('#alRows').html('<tr><td colspan="9"><div class="gp-empty"><b>No posted movement</b>Nothing was posted in the chosen periods for this search.</div></td></tr>');return;}
   $('#alRows').html('<tr class="bf"><td colspan="7">Brought forward</td><td></td><td class="gj-money">'+drcr(d.broughtForward)+'</td></tr>'
     +r.map(function(x){return '<tr'+(x.match?' class="hl"':'')+'><td style="white-space:nowrap">'+fd(x.date)+'</td>'
       +'<td><a class="jn" href="'+esc(x.url)+'" style="text-decoration:none">'+esc(x.no)+'</a><small>'+esc(x.name||'')+'</small></td>'
@@ -48,6 +48,6 @@ function render(d){var r=d.rows||[];
 $(document).on('click','#alGo',function(){search();});
 $(document).on('keydown','#alF input',function(e){if(e.key==='Enter'){e.preventDefault();search();}});
 $(document).on('click','#alMoreBtn',function(){$('#alMore').toggleClass('show');});
-$(function(){search(true);});
+$(function(){search();});
 })(apex.jQuery);
 });
