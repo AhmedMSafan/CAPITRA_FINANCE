@@ -113,6 +113,7 @@ export type DueCheque = {
 }
 
 export type ChequeResult = {
+  depositBankAccountId?: number | null
   chequeId: number
   customerId: string
   chequeAmount: number
