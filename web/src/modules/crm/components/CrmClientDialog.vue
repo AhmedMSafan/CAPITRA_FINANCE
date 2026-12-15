@@ -154,6 +154,25 @@
                   </label>
                 </div>
               </div>
+
+              <!-- FRA income check (Ahmed, 16 Dec 2026): New Finance starts from these and saves back what it used -->
+              <div class="cd-sec">
+                <h3><span class="cd-ic cd-ic--amber"><span class="fa fa-money" aria-hidden="true"></span></span>{{ tr('Income (FRA check)') }}</h3>
+                <div class="cd-grid">
+                  <label class="cd-f">
+                    <span>{{ tr('Verified monthly income') }} ({{ tr('EGP') }})</span>
+                    <span class="cd-in"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="form.monthlyIncomeAmount" type="number" min="0" step="any" dir="ltr"></span>
+                  </label>
+                  <label class="cd-f">
+                    <span>{{ tr("Other lenders' monthly instalments") }} ({{ tr('EGP') }})</span>
+                    <span class="cd-in"><span class="fa fa-bank" aria-hidden="true"></span><input v-model.number="form.otherLendersInstalmentsAmount" type="number" min="0" step="any" dir="ltr"></span>
+                  </label>
+                  <label class="cd-f">
+                    <span>{{ tr('Verified on') }}</span>
+                    <span class="cd-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="form.incomeVerifiedDate" type="date" dir="ltr"></span>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -334,6 +353,7 @@ const empty = (): CrmClientForm => ({
   legalStructure: 'INDIVIDUAL', registrationNumber: null, taxNumber: null, email: null, phoneNumber: null, mobileNumber: null, website: null,
   countryId: 0, baseCurrencyId: 0, statusId: 0, isActive: true, isSupplier: false, isRelatedParty: false, nationalId: null,
   nationality: null, idExpiryDate: null, gender: null, religion: null, maritalStatus: null, occupation: null, addressLine: null, governorate: null,
+  monthlyIncomeAmount: null, otherLendersInstalmentsAmount: null, incomeVerifiedDate: null,
   vatNumber: null, businessActivity: null, establishedDate: null
 })
 
@@ -543,7 +563,12 @@ async function save() {
   errors.value = {}
   saving.value = true
   try {
-    const body: CrmClientForm = { ...form, idExpiryDate: form.idExpiryDate || null, establishedDate: form.establishedDate || null }
+    const amount = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v))
+    const body: CrmClientForm = {
+      ...form, idExpiryDate: form.idExpiryDate || null, establishedDate: form.establishedDate || null,
+      monthlyIncomeAmount: amount(form.monthlyIncomeAmount), otherLendersInstalmentsAmount: amount(form.otherLendersInstalmentsAmount),
+      incomeVerifiedDate: form.incomeVerifiedDate || null
+    }
     const saved = props.clientId ? await crmApi.update(props.clientId, body) : await crmApi.create(body)
     // the ID card photos chosen go with an individual
     const id = props.clientId ?? saved.clientId
@@ -617,6 +642,7 @@ watch(visible, async (open) => {
 .cd-sec { border: 1px solid var(--cd-line); border-radius: 12px; padding: 14px 16px 16px; background: #fff; }
 .cd-sec h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 15.5px; color: var(--cd-ink); }
 .cd-ic { flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--cd-teal2); color: var(--cd-teal); display: grid; place-items: center; font-size: 14px; }
+.cd-ic--amber { background: #fdf6ea; color: #9a5b13; }
 .cd-state { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--cd-ink2); text-align: end; }
 .cd-state--ok { color: var(--cd-ok); }
 .cd-state--todo { color: var(--cd-orange); }

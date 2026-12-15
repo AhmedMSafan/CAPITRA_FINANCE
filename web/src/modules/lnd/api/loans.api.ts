@@ -112,7 +112,12 @@ export type ScenarioOption = { id: number; name: string; principalAmount: number
 
 export type ScheduleLine = { installmentNo: number; dueDate: string; openingPrincipal: number; principal: number; interest: number; total: number; closingPrincipal: number }
 
-export type IncomeCheck = { ourInstalments: number; limitPct: number | null }
+export type IncomeCheck = {
+  ourInstalments: number; limitPct: number | null
+  /** What the customer record holds (16 Dec 2026), and whether it was verified too long ago. */
+  monthlyIncomeAmount: number | null; otherLendersInstalmentsAmount: number | null; incomeVerifiedDate: string | null
+  verifyMonths: number; isVerificationOld: boolean
+}
 
 export type LoanPreview = {
   versionNo: number; repaymentFrequencyCode: string; interestMethodCode: string; annualRatePct: number; installmentCount: number

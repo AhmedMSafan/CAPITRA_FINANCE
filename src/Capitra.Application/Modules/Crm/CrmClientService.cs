@@ -27,7 +27,7 @@ public sealed record CrmClientFormDto(
     string? Website, long CountryId, long BaseCurrencyId, long StatusId, bool IsActive, bool IsSupplier, bool IsRelatedParty, string? NationalId = null,
     string? Nationality = null, DateOnly? IdExpiryDate = null, string? Gender = null, string? Religion = null, string? MaritalStatus = null,
     string? Occupation = null, string? AddressLine = null, string? Governorate = null, string? VatNumber = null, string? BusinessActivity = null,
-    DateOnly? EstablishedDate = null);
+    DateOnly? EstablishedDate = null, decimal? MonthlyIncomeAmount = null, decimal? OtherLendersInstalmentsAmount = null, DateOnly? IncomeVerifiedDate = null);
 
 public sealed record CrmOptionDto(string Value, string Label);
 
@@ -120,7 +120,7 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
                 x.LegalStructure, x.RegistrationNumber, x.TaxNumber, x.Email, x.PhoneNumber, x.MobileNumber, x.Website,
                 x.CountryId, x.BaseCurrencyId, x.StatusId, x.IsActive, x.IsSupplier, x.IsRelatedParty, x.NationalId,
                 x.Nationality, x.IdExpiryDate, x.Gender, x.Religion, x.MaritalStatus, x.Occupation, x.AddressLine, x.Governorate, x.VatNumber,
-                x.BusinessActivity, x.DateOfIncorporationDate))
+                x.BusinessActivity, x.DateOfIncorporationDate, x.MonthlyIncomeAmount, x.OtherLendersInstalmentsAmount, x.IncomeVerifiedDate))
             .SingleOrDefaultAsync(cancellationToken)
         ?? throw new NotFoundException($"Client with ID {clientId} was not found.");
 
@@ -191,6 +191,14 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
             client.Religion = Blank(dto.Religion)?.ToUpperInvariant();
             client.MaritalStatus = Blank(dto.MaritalStatus)?.ToUpperInvariant();
             client.Occupation = Cut(Blank(dto.Occupation), 150);
+            // FRA income check (16 Dec 2026): what New Finance starts from; an income needs the day it was verified
+            if (dto.MonthlyIncomeAmount < 0 || dto.OtherLendersInstalmentsAmount < 0)
+                throw new BusinessRuleException("The income and the other lenders' instalments cannot be negative.");
+            if (dto.MonthlyIncomeAmount is not null && dto.IncomeVerifiedDate is null)
+                throw new BusinessRuleException("Enter the day the income was verified.");
+            client.MonthlyIncomeAmount = dto.MonthlyIncomeAmount;
+            client.OtherLendersInstalmentsAmount = dto.OtherLendersInstalmentsAmount;
+            client.IncomeVerifiedDate = dto.IncomeVerifiedDate;
         }
         else
         {
@@ -207,6 +215,9 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
             client.Religion = null;
             client.MaritalStatus = null;
             client.Occupation = null;
+            client.MonthlyIncomeAmount = null;
+            client.OtherLendersInstalmentsAmount = null;
+            client.IncomeVerifiedDate = null;
         }
         client.Email = Blank(dto.Email);
         client.PhoneNumber = Blank(dto.PhoneNumber);

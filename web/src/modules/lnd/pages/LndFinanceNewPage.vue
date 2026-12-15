@@ -79,6 +79,9 @@
                 <input v-model.number="form.otherLendersInstalmentsAmount" type="number" min="0" step="any" class="fx-search">
                 <small class="c3-muted nf-hint">{{ tr('Banks and other finance companies; 0 if none') }}</small></td></tr>
             </tbody></table>
+            <p v-if="check?.isVerificationOld" class="nf-old"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>
+              {{ tr('Income verified more than') }} {{ check.verifyMonths }} {{ tr('months ago, please verify again.') }}</p>
+            <p v-else-if="check?.incomeVerifiedDate" class="c3-muted nf-from">{{ tr('From the customer record') }} · {{ tr('verified on') }} {{ formatDate(check.incomeVerifiedDate) }}</p>
           </div>
         </div>
         <div class="cfl-stack">
@@ -142,6 +145,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
+import { formatDate } from '@/shared/format/datetime'
 import { loansApi, type CfSupplierOption, type IncomeCheck, type LoanOption, type LoanPreview, type LoanRequest } from '../api/loans.api'
 import { lendingWsApi } from '../api/workspace.api'
 
@@ -195,6 +199,9 @@ watch(() => form.clientId, async (id) => {
   if (!id) return
   try {
     check.value = await loansApi.incomeCheck(id)
+    // the customer record's figures are the start; the officer can change them and they are saved back with the finance
+    form.monthlyIncomeAmount = check.value.monthlyIncomeAmount
+    form.otherLendersInstalmentsAmount = check.value.otherLendersInstalmentsAmount
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
   }
@@ -300,6 +307,8 @@ onMounted(async () => {
 .nf-cols { margin-top: 0; }
 .nf-pick { margin-top: 6px; }
 .nf-hint { display: block; margin-top: 3px; font-weight: 400; }
+.nf-old { margin: 0; padding: 8px 14px; background: #fdf6ea; color: #9a5b13; font-weight: 600; }
+.nf-from { margin: 0; padding: 8px 14px; }
 .nf-share { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; }
 .nf-share.ok { background: #e6f4ec; color: #146b43; }
 .nf-share.over { background: #fdecea; color: #b4231a; }

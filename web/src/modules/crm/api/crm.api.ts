@@ -43,6 +43,8 @@ export type CrmClientForm = {
   /** An individual's details, read from both sides of the ID card (9 Dec 2026). */
   nationality?: string | null; idExpiryDate?: string | null; gender?: string | null; religion?: string | null; maritalStatus?: string | null
   occupation?: string | null; addressLine?: string | null; governorate?: string | null
+  /** FRA income check (16 Dec 2026): New Finance starts from these and saves back what it used. */
+  monthlyIncomeAmount?: number | null; otherLendersInstalmentsAmount?: number | null; incomeVerifiedDate?: string | null
   /** A company's details. */
   vatNumber?: string | null; businessActivity?: string | null; establishedDate?: string | null
 }

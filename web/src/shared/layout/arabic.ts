@@ -1179,6 +1179,14 @@ export const AR: Record<string, string> = {
   'Fixed for the whole term': 'ثابت طوال المدة',
   'Spread over bills': 'موزع على الأقساط',
   'on each bill, paid to the insurer as each bill is paid (230803)': 'على كل قسط، يُستحق لشركة التأمين عند سداد كل قسط (230803)',
+  'Income (FRA check)': 'الدخل (فحص الرقابة المالية)',
+  'Verified on': 'تاريخ التحقق',
+  'Verify the income again after': 'إعادة التحقق من الدخل بعد',
+  "New Finance warns when the customer's income was verified longer ago than this.": 'ينبه التمويل الجديد إذا مضى على التحقق من دخل العميل أكثر من هذه المدة.',
+  'Income verified more than': 'تم التحقق من الدخل منذ أكثر من',
+  'months ago, please verify again.': 'شهر، يرجى التحقق مرة أخرى.',
+  'From the customer record': 'من بيانات العميل',
+  'verified on': 'تم التحقق في',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

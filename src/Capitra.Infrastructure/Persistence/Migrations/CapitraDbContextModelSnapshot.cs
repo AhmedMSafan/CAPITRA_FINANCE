@@ -5836,6 +5836,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("ID_EXPIRY_DATE");
 
+                    b.Property<DateOnly?>("IncomeVerifiedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("INCOME_VERIFIED_DATE");
+
                     b.Property<long?>("IndustryId")
                         .HasColumnType("bigint")
                         .HasColumnName("INDUSTRY_ID");
@@ -5908,6 +5912,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("MOBILE_NUMBER");
 
+                    b.Property<decimal?>("MonthlyIncomeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("MONTHLY_INCOME_AMOUNT");
+
                     b.Property<string>("NationalId")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -5942,6 +5951,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("OnboardingDate")
                         .HasColumnType("date")
                         .HasColumnName("ONBOARDING_DATE");
+
+                    b.Property<decimal?>("OtherLendersInstalmentsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("OTHER_LENDERS_INSTALMENTS_AMOUNT");
 
                     b.Property<long?>("ParentClientId")
                         .HasColumnType("bigint")

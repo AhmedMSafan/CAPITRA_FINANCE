@@ -140,6 +140,15 @@ public class CrmClient : AuditableEntity
 
     public string? Occupation { get; set; }
 
+    /// <summary>FRA income check (16 Dec 2026): the verified monthly income of an individual; New Finance starts from it.</summary>
+    public decimal? MonthlyIncomeAmount { get; set; }
+
+    /// <summary>FRA income check: the monthly instalments to other lenders (banks, other finance companies).</summary>
+    public decimal? OtherLendersInstalmentsAmount { get; set; }
+
+    /// <summary>FRA income check: the day the income was verified.</summary>
+    public DateOnly? IncomeVerifiedDate { get; set; }
+
     /// <summary>Home address of an individual, registered address of a company.</summary>
     public string? AddressLine { get; set; }
 

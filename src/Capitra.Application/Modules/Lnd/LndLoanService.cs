@@ -93,7 +93,7 @@ public sealed record LndLoanStatusChangeDto(string? Reason, int? RowVersion);
 /// </summary>
 public sealed class LndLoanService(
     ICapitraDbContext db, ICurrentUser currentUser, IClock clock, WfeRuntime runtime, IScrUserProfiles profiles, ILndParameters parameters,
-    LndCfEligibilityCheck eligibility)
+    LndCfEligibilityCheck eligibility, LndIncomeCheck incomeCheck)
 {
     public static class Statuses
     {
@@ -267,6 +267,8 @@ public sealed class LndLoanService(
             loan.DownPaymentAmount = Money.Round(dto.DownPaymentAmount ?? 0, 2);
             loan.MonthlyIncomeAmount = dto.MonthlyIncomeAmount is { } income ? Money.Round(income, 2) : null;
             loan.OtherLendersInstalmentsAmount = dto.OtherLendersInstalmentsAmount is { } others ? Money.Round(others, 2) : null;
+            if (loan.MonthlyIncomeAmount is { } verified)
+                await incomeCheck.SaveToCustomerAsync(loan.ClientId, verified, loan.OtherLendersInstalmentsAmount ?? 0, cancellationToken);
             // the supplier agreement's terms are copied, so a later change to it does not change this finance
             var sup = t.Supplier!;
             loan.SupplierApplicationId = sup.ApplicationId;
