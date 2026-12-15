@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
@@ -6,6 +6,7 @@ using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Lnd;
+using Capitra.Domain.Modules.Chq;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Gl;
 using Capitra.Domain.Modules.Lnd;
@@ -21,7 +22,7 @@ public sealed record ColReversalPreviewDto(string Kind, string GlTranSetId, stri
 /// <summary>One thing a reversal undoes: what (money, GL, schedule, bills, claim) and its detail.</summary>
 public sealed record ColReversalStepDto(string Code, string Title, string Detail);
 
-/// <summary>Ask to reverse a payment: its kind (FIN or CF), its GL transaction set and the reason.</summary>
+/// <summary>Ask to reverse a payment: its kind (FIN, CF or CHQ), its GL transaction set and the reason.</summary>
 public sealed record ColReversalRequestDto(string? Kind, string? GlTranSetId, string? Reason);
 
 /// <summary>A message for the screen.</summary>
@@ -32,7 +33,7 @@ public sealed record ColReversalDecisionDto(string? Notes);
 
 /// <summary>
 /// Reversing a Pay Customer Dues payment (Ahmed, 15 Dec 2026, Preview 7): of a finance (FIN: bills, Pay &amp; reschedule or Pay off) or of a
-/// consumer finance claim (CF). One user asks with a reason; another user approves, and only then is it reversed, all in one transaction:
+/// consumer finance claim (CF), or of a returned cheque charge (CHQ, 15 Dec 2026). One user asks with a reason; another user approves, and only then is it reversed, all in one transaction:
 /// the money goes back to the payment sources (and the customer account), the GL entry is reversed, and the finance or the claim is put back
 /// as it was. Only the latest payment of a finance or claim can be reversed; a Pay &amp; reschedule or a Pay off only before the next end
 /// of day, as end of day works on the new schedule.
@@ -42,6 +43,7 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
 {
     public const string Fin = "FIN";
     public const string Cf = "CF";
+    public const string Chq = "CHQ";
     public const string Pending = "PENDING";
     public const string Approved = "APPROVED";
     public const string Rejected = "REJECTED";
@@ -50,15 +52,30 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
 
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
-    private sealed record Target(string Kind, LndLoan Loan, string Gl, DateOnly Date, decimal Amount, string What, LndLoanEvent? Event, LndPaymentUndo? Undo,
-        List<LndCfClaimPayment> ClaimPayments);
+    private sealed record Target(string Kind, LndLoan? Finance, string Gl, DateOnly Date, decimal Amount, string What, LndLoanEvent? Event, LndPaymentUndo? Undo,
+        List<LndCfClaimPayment> ClaimPayments)
+    {
+        /// <summary>The finance of a FIN or CF payment.</summary>
+        public LndLoan Loan => Finance ?? throw new InvalidOperationException("A returned cheque charge payment has no finance.");
+
+        /// <summary>A CHQ payment: its charge, the cheque and the parts paid from each payment source.</summary>
+        public ChqBankCharge? Charge { get; init; }
+
+        public string? ChequeNo { get; init; }
+
+        public List<ColChqChargePayment> ChargePayments { get; init; } = [];
+
+        public long ClientId => Finance?.ClientId ?? ChargePayments.FirstOrDefault()?.ClientId ?? 0;
+
+        public string DueReference => Finance?.LoanNumber ?? $"Cheque {ChequeNo}";
+    }
 
     // ---------------------------------------------------------------- read
 
     public async Task<ColReversalPreviewDto> PreviewAsync(string? kind, string? glTranSetId, CancellationToken ct)
     {
         var t = await TargetAsync(kind, glTranSetId, ct);
-        return new ColReversalPreviewDto(t.Kind, t.Gl, t.Loan.LoanNumber, t.Amount, t.What, await StepsAsync(t, ct), await BlockedAsync(t, ct));
+        return new ColReversalPreviewDto(t.Kind, t.Gl, t.DueReference, t.Amount, t.What, await StepsAsync(t, ct), await BlockedAsync(t, ct));
     }
 
     private async Task<Target> TargetAsync(string? kind, string? glTranSetId, CancellationToken ct)
@@ -82,13 +99,29 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
             var loan = await db.Set<LndLoan>().FirstAsync(x => x.LoanId == payments[0].LoanId, ct);
             return new Target(Cf, loan, g, payments[0].PaymentDate, payments.Sum(x => x.PaymentAmount), "Claim", null, null, payments);
         }
-        throw new BusinessRuleException("Only payments of finances and consumer finance claims can be reversed here.");
+        if (k == Chq)
+        {
+            var parts = await db.Set<ColChqChargePayment>().Where(x => x.GlTranSetId == g).OrderBy(x => x.ChargePaymentId).ToListAsync(ct);
+            if (parts.Count == 0) throw new NotFoundException($"Payment {g} was not found.");
+            var charge = await db.Set<ChqBankCharge>().FirstAsync(x => x.ChargeId == parts[0].ChargeId, ct);
+            var chequeNo = await db.Set<ChqCheque>().Where(x => x.ChequeId == charge.ChequeId).Select(x => x.ChequeNo).FirstAsync(ct);
+            return new Target(Chq, null, g, parts[0].PaymentDate, parts.Sum(x => x.PaymentAmount), "Returned cheque charge", null, null, [])
+                { Charge = charge, ChequeNo = chequeNo, ChargePayments = parts };
+        }
+        throw new BusinessRuleException("Only payments of finances, consumer finance claims and returned cheque charges can be reversed here.");
     }
 
     private async Task<string?> BlockedAsync(Target t, CancellationToken ct)
     {
         var reversed = await ReversedAsync(ct);
         if (reversed.Contains(t.Gl)) return "This payment is already reversed.";
+        if (t.Kind == Chq)
+        {
+            if (t.ChargePayments.All(x => x.IsReversed)) return "This payment is already reversed.";
+            var last = await db.Set<ColChqChargePayment>().Where(x => x.ChargeId == t.Charge!.ChargeId && !x.IsReversed).OrderByDescending(x => x.ChargePaymentId)
+                .Select(x => x.GlTranSetId).FirstOrDefaultAsync(ct);
+            return last != t.Gl ? "A later payment of this charge exists. Reverse that one first." : null;
+        }
         if (t.Kind == Cf)
         {
             if (t.ClaimPayments.All(x => x.IsReversed)) return "This payment is already reversed.";
@@ -114,11 +147,22 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
     private async Task<List<ColReversalStepDto>> StepsAsync(Target t, CancellationToken ct)
     {
         var steps = new List<ColReversalStepDto>();
-        var txnIds = t.Kind == Cf ? t.ClaimPayments.Select(x => x.RepaymentTxnId ?? 0).ToList() : (t.Undo?.Sources ?? []).Select(x => x.RepaymentTxnId).ToList();
+        var txnIds = t.Kind switch
+        {
+            Cf => t.ClaimPayments.Select(x => x.RepaymentTxnId ?? 0).ToList(),
+            Chq => t.ChargePayments.Select(x => x.RepaymentTxnId).ToList(),
+            _ => (t.Undo?.Sources ?? []).Select(x => x.RepaymentTxnId).ToList(),
+        };
         var numbers = await db.Set<ColRepaymentTransaction>().Where(x => txnIds.Contains(x.RepaymentTxnId)).Select(x => x.RepaymentNumber).ToListAsync(ct);
         steps.Add(new("MONEY", "Money back to the customer's payment sources",
             $"{string.Join(", ", numbers)} · {t.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} available again (230104)"));
         steps.Add(new("GL", "GL entry reversed", $"{t.Gl} → REV- entry on the day"));
+        if (t.Kind == Chq)
+        {
+            steps.Add(new("CHARGE", "Charge put back",
+                $"Cheque {t.ChequeNo}: the returned cheque charge is due again by {t.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} (510103 back to the expense)"));
+            return steps;
+        }
         if (t.Kind == Cf)
         {
             steps.Add(new("CLAIM", "Claim put back", $"Finance {t.Loan.LoanNumber}: the claim owes {t.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} again"));
@@ -157,7 +201,7 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
             throw new BusinessRuleException("A reversal of this payment is already waiting for approval.");
         var r = new ColPaymentReversal
         {
-            KindCode = t.Kind, LoanId = t.Loan.LoanId, ClientId = t.Loan.ClientId, PaymentGlTranSetId = t.Gl, PaymentDate = t.Date, Amount = t.Amount,
+            KindCode = t.Kind, LoanId = t.Finance?.LoanId, ChargeId = t.Charge?.ChargeId, ClientId = t.ClientId, PaymentGlTranSetId = t.Gl, PaymentDate = t.Date, Amount = t.Amount,
             Reason = reason, StatusCode = Pending,
         };
         db.Set<ColPaymentReversal>().Add(r);
@@ -209,18 +253,22 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
         var t = await TargetAsync(r.KindCode, r.PaymentGlTranSetId, ct);
         if (await BlockedAsync(t, ct) is { } blocked) throw new BusinessRuleException(blocked);
         var today = await businessDay.PostingDateAsync(ct);
-        var reason = $"Reversal of payment {t.Gl} ({t.Loan.LoanNumber}): {r.Reason}";
+        var reason = $"Reversal of payment {t.Gl} ({t.DueReference}): {r.Reason}";
         var journals = await ReverseGlAsync(t.Gl, today, reason, ct);
 
-        if (t.Kind == Cf) await UndoClaimAsync(t, today, ct);
+        if (t.Kind == Chq) await UndoChargeAsync(t, today, ct);
+        else if (t.Kind == Cf) await UndoClaimAsync(t, today, ct);
         else await UndoFinanceAsync(t, today, ct);
 
-        db.Set<LndLoanEvent>().Add(new LndLoanEvent
+        if (t.Kind != Chq)
         {
-            LoanId = t.Loan.LoanId, EventCode = t.Kind == Cf ? "CF_CLAIM_PAYMENT_REVERSED" : "PAYMENT_REVERSED", EventDate = today, EventAmount = t.Amount,
-            GlTranSetId = t.Gl, SourceDocumentType = "COL_PAYMENT_REVERSAL", SourceDocumentId = r.ReversalId,
-            Notes = Cut($"{t.What} {t.Amount:#,0.00} of {t.Date:dd MMM yyyy} reversed (asked by {r.CreatedBy}, approved by {User}): {r.Reason}", 1000),
-        });
+            db.Set<LndLoanEvent>().Add(new LndLoanEvent
+            {
+                LoanId = t.Loan.LoanId, EventCode = t.Kind == Cf ? "CF_CLAIM_PAYMENT_REVERSED" : "PAYMENT_REVERSED", EventDate = today, EventAmount = t.Amount,
+                GlTranSetId = t.Gl, SourceDocumentType = "COL_PAYMENT_REVERSAL", SourceDocumentId = r.ReversalId,
+                Notes = Cut($"{t.What} {t.Amount:#,0.00} of {t.Date:dd MMM yyyy} reversed (asked by {r.CreatedBy}, approved by {User}): {r.Reason}", 1000),
+            });
+        }
         r.StatusCode = Approved;
         r.DecidedBy = User;
         r.DecidedAt = clock.UtcNow;
@@ -239,6 +287,19 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
         txn.AllocatedAmount -= amount;
         txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : "PARTIALLY_ALLOCATED";
         await ColCustomerAccountBook.MoveAsync(db, clientId, day, amount, sourceCode, txnId, txn.RepaymentNumber, text, glId, ct);
+    }
+
+    private async Task UndoChargeAsync(Target t, DateOnly today, CancellationToken ct)
+    {
+        foreach (var p in t.ChargePayments.Where(x => !x.IsReversed))
+        {
+            await ReleaseAsync(p.RepaymentSourceId, p.RepaymentTxnId, p.PaymentAmount, p.ClientId, today, ColCustomerAccountBook.PaymentReversed,
+                $"Returned cheque charge payment reversed · cheque {t.ChequeNo}", t.Gl, ct);
+            p.IsReversed = true;
+        }
+        var charge = t.Charge!;
+        charge.RecoveryAmount = Math.Max(0, (charge.RecoveryAmount ?? 0) - t.Amount);
+        charge.RecoveryAt = null;
     }
 
     private async Task UndoClaimAsync(Target t, DateOnly today, CancellationToken ct)

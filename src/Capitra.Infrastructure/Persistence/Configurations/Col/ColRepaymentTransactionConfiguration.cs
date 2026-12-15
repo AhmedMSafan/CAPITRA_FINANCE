@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Col;
+﻿using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -90,6 +90,22 @@ public sealed class ColPaymentReversalConfiguration : IEntityTypeConfiguration<C
         builder.Property(x => x.DecidedBy).HasMaxLength(100);
         builder.Property(x => x.DecisionNotes).HasMaxLength(1000);
         builder.Property(x => x.ResultNote).HasMaxLength(2000);
+        builder.ConfigureAudit();
+    }
+}
+
+public sealed class ColChqChargePaymentConfiguration : IEntityTypeConfiguration<ColChqChargePayment>
+{
+    public void Configure(EntityTypeBuilder<ColChqChargePayment> builder)
+    {
+        builder.ToTable("COL_CHQ_CHARGE_PAYMENTS");
+        builder.HasKey(x => x.ChargePaymentId);
+        builder.HasIndex(x => x.ChargeId);
+        builder.HasIndex(x => x.GlTranSetId);
+
+        builder.Property(x => x.ChargePaymentId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.PaymentAmount).HasPrecision(18, 2);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(50);
         builder.ConfigureAudit();
     }
 }

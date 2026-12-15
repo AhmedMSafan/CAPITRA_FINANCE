@@ -1,6 +1,7 @@
 ﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Lnd;
+using Capitra.Domain.Modules.Chq;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Fct;
@@ -153,12 +154,21 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         var fin = finEvents.Select(e => new Part("FIN", e.LoanId, e.LoanNumber, e.ClientId, e.EventAmount, -e.LoanEventId, e.EventDate, e.EventAmount, null, null,
             e.GlTranSetId) { What = e.EventCode switch { "RESCHEDULE" => "RESCHEDULE", "SETTLEMENT" => "PAYOFF", _ => "BILLS" },
             From = [.. finFrom.Where(f => f.GlTranSetId == e.GlTranSetId).Select(f => new ColPaidFromDto(f.Number ?? "-", -f.Amount))] }).ToList();
+        // returned cheque charges paid back (15 Dec 2026)
+        var chq = await (from p in db.Set<ColChqChargePayment>().AsNoTracking()
+                         join c in db.Set<ChqBankCharge>() on p.ChargeId equals c.ChargeId
+                         join q in db.Set<ChqCheque>() on c.ChequeId equals q.ChequeId
+                         join t in db.Set<ColRepaymentTransaction>() on p.RepaymentTxnId equals t.RepaymentTxnId
+                         select new { c.ChargeId, q.ChequeNo, p.ClientId, c.ChargeAmount, p.ChargePaymentId, p.PaymentDate, p.PaymentAmount, t.RepaymentNumber, p.GlTranSetId })
+            .ToListAsync(ct);
+        var chqParts = chq.Select(x => new Part("CHQ", x.ChargeId, "Cheque " + x.ChequeNo, x.ClientId, x.ChargeAmount, x.ChargePaymentId, x.PaymentDate, x.PaymentAmount,
+            x.RepaymentNumber, null, x.GlTranSetId) { What = "CHQ_CHARGE" });
         var reversals = (await db.Set<ColPaymentReversal>().AsNoTracking().Where(x => x.StatusCode == ColPaymentReversalService.Pending
                 || x.StatusCode == ColPaymentReversalService.Approved).OrderBy(x => x.ReversalId).ToListAsync(ct))
             .GroupBy(x => x.PaymentGlTranSetId).ToDictionary(g => g.Key, g => g.Last());
 
         // one payment = one GL entry of one due; paid so far after each, to know a part payment
-        var payments = fct.Concat(cf).Concat(fin)
+        var payments = fct.Concat(cf).Concat(fin).Concat(chqParts)
             .GroupBy(x => (x.Kind, x.DueId, Key: x.GlTranSetId ?? "#" + x.PaymentId))
             .Select(g => (First: g.OrderBy(x => x.PaymentId).First(), Parts: g.OrderBy(x => x.PaymentId).ToList(), Amount: g.Sum(x => x.Amount)))
             .OrderBy(x => x.First.PaymentId).ToList();
