@@ -69,6 +69,7 @@
           <label v-for="(c, i) in current.codes" :key="c" class="fc-field" :class="bad('value')">
             <span>{{ current.codes.length > 1 ? `${tr(current.part ?? 'Value')} ${i + 1}` : tr('Value') }}<template v-if="unit(c)"> ({{ tr(unit(c)!) }})</template><b> *</b></span>
             <select v-if="type(c) === 'BOOL'" v-model="form.values[i]" class="fx-select"><option value="true">{{ tr('Yes') }}</option><option value="false">{{ tr('No') }}</option></select>
+            <select v-else-if="type(c) === 'CHOICE'" v-model="form.values[i]" class="fx-select"><option v-for="o in set(c)?.choices ?? []" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
             <input v-else v-model="form.values[i]" class="fx-search" inputmode="decimal">
           </label>
           <template v-if="current.kind === 'P'">
@@ -137,6 +138,7 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
     S('LND.CF_MAX_AGE_AT_END', 'Maximum age at the last instalment', 'Older than this on the last due date cannot take a finance.', 'fa-hourglass-end'),
     S('LND.CF_BLOCK_OVERDUE', 'No new finance while one is overdue', 'A customer with an overdue instalment cannot start a new finance.', 'fa-ban'),
     P(['LND.MAX_INSTALMENT_INCOME_PCT'], 'Maximum DBR', 'Debt burden ratio: all instalments with the new one, as a share of verified monthly income.', 'fa-balance-scale', true),
+    S('LND.DBR_OVER_LIMIT', 'When DBR is over the limit', 'New Finance and Credit approval: stop, or warn and continue (the warning goes to the finance\'s history).', 'fa-hand-paper-o'),
     S('LND.INCOME_VERIFY_MONTHS', 'Verify the income again after', 'New Finance warns when the customer\'s income was verified longer ago than this.', 'fa-calendar-check-o')
   ] },
   { title: 'Controls', sub: 'approvals and checks', icon: 'fa-lock', tone: 't-navy', rows: [
@@ -179,6 +181,7 @@ const type = (c: string) => (par(c) ?? set(c))?.type ?? 'INT'
 function fmt(c: string, v: string | null | undefined): string {
   if (v == null || v === '') return '—'
   if (type(c) === 'BOOL') return tr(v === 'true' ? 'Yes' : 'No')
+  if (type(c) === 'CHOICE') return tr(set(c)?.choices.find((o) => o.value === v)?.label ?? v)
   const u = unit(c)
   if (u === '%') return `${v}%`
   if (u && /day/.test(u)) return `${v} ${tr('days')}`

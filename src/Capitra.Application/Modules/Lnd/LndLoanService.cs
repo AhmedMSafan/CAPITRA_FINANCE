@@ -242,6 +242,14 @@ public sealed class LndLoanService(
         if (workflow) await eligibility.CheckAsync(dto.ClientId!.Value, Today, lines[^1].DueDate, cancellationToken);
         // FRA income check (15 Dec 2026): the income and the other lenders' instalments are entered; Credit approval checks the limit
         if (workflow && CheckIncome(dto) is { Count: > 0 } incomeProblems) throw new BusinessValidationException(incomeProblems);
+        // the DBR on the first step (16 Dec 2026): over the limit stops here, or warns and goes on (setting LND.DBR_OVER_LIMIT)
+        string? dbrWarning = null;
+        if (workflow && await incomeCheck.NewFinanceProblemAsync(dto.ClientId!.Value, lines[0].Total, dto.MonthlyIncomeAmount!.Value,
+                dto.OtherLendersInstalmentsAmount!.Value, cancellationToken) is { } dbr)
+        {
+            if (await incomeCheck.StopsAsync(cancellationToken)) throw new BusinessRuleException($"The finance cannot be created: {dbr}");
+            dbrWarning = $"{dbr} Continued by {User} (setting: warn and continue).";
+        }
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var loan = new LndLoan
         {
@@ -289,6 +297,8 @@ public sealed class LndLoanService(
         if (!workflow)
             db.Set<LndInstallment>().AddRange(Installments(loan.LoanId, lines));
         db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist { LoanId = loan.LoanId, ToStatusCode = loan.StatusCode, Reason = History(t) });
+        if (dbrWarning is not null)
+            db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist { LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = loan.StatusCode, Reason = dbrWarning });
         await db.SaveChangesAsync(cancellationToken);
         if (workflow)
         {

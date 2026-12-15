@@ -119,6 +119,8 @@ export type IncomeCheck = {
   verifyMonths: number; isVerificationOld: boolean
   /** The other finances counted (16 Dec 2026), for the drill-down. */
   finances: { loanId: number; loanNumber: string; statusCode: string; installmentAmount: number; nextDueDate: string | null }[] | null
+  /** At Credit approval: this finance's instalment and number. */
+  thisInstalment: number | null; thisLoanNumber: string | null
 }
 
 export type LoanPreview = {
@@ -284,7 +286,8 @@ export const loansApi = {
   clients: (q: string) => http.get<LoanOption[]>(`${API}/clients?q=${encodeURIComponent(q)}`),
   preview: (body: LoanRequest) => http.post<LoanPreview>(`${API}/preview`, body),
   /** FRA income check: the customer's monthly instalments with us (other than this finance) and the limit in force. */
-  incomeCheck: (clientId: number) => http.get<IncomeCheck>(`${API}/income-check?clientId=${clientId}`),
+  incomeCheck: (clientId: number, loanId?: number) =>
+    http.get<IncomeCheck>(`${API}/income-check?clientId=${clientId}${loanId ? `&loanId=${loanId}` : ''}`),
   create: (body: LoanRequest) => http.post<Loan>(API, body),
   cancel: (id: number, reason: string, rowVersion: number) => http.post<Loan>(`${API}/${id}/cancel`, { reason, rowVersion }),
   /** The CF_FINANCE step waiting now (null when the finance is not in its workflow); with inboxId, whether it is the user's task. */

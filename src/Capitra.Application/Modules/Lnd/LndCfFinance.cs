@@ -474,7 +474,15 @@ public sealed class LndCfFinanceWorkflowHandler(
                 var supplierActive = await LndLoanService.ActiveSupplierAgreements(db, LndLoanService.CairoToday(clock))
                     .AnyAsync(x => x.ApplicationId == loan.SupplierApplicationId, cancellationToken);
                 var problems = LndCfFinanceRules.CheckCredit(compliance.Code, compliance.Label, supplierActive);
-                if (await income.CreditProblemAsync(loan, cancellationToken) is { } incomeProblem) problems.Add(incomeProblem);
+                if (await income.CreditProblemAsync(loan, cancellationToken) is { } incomeProblem)
+                {
+                    if (await income.StopsAsync(cancellationToken)) problems.Add(incomeProblem);
+                    else db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist
+                    {
+                        LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = loan.StatusCode,
+                        Reason = $"{incomeProblem} Continued at {name} by {context.User} (setting: warn and continue).",
+                    });
+                }
                 if (problems.Count > 0) throw new BusinessRuleException($"{name} cannot be accepted: {string.Join(" ", problems)}");
                 // accepted from the inbox, without the finance page: the rule's defaults are Credit's decision
                 if (!await db.Set<LndLoanCharge>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))

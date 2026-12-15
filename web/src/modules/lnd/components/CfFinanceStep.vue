@@ -180,6 +180,9 @@
           </p>
           <p v-if="changedCount" class="cfl-note">{{ changedCount }} {{ tr('values changed from what was entered') }}</p>
         </div>
+        <!-- DBR at Credit approval (16 Dec 2026): from the customer's figures in CRM now; Recalculate after updating them -->
+        <DbrBox v-if="step.stepCode === 'CF_CREDIT' && dbr" :check="dbr" :income="dbr.monthlyIncomeAmount" :others="dbr.otherLendersInstalmentsAmount ?? 0"
+                :this-instalment="dbr.thisInstalment" :client-id="loan.clientId" @refresh="loadDbr" />
       </div>
     </div>
 
@@ -379,7 +382,8 @@ import { ApiError } from '@/shared/api/http'
 import CfClaimDialog from './CfClaimDialog.vue'
 import CfFundingSources from './CfFundingSources.vue'
 import CfRulesButton from './CfRulesButton.vue'
-import { CLAIM_LABELS, loansApi, type CfCharge, type CfCreditDecision, type CfStep, type CfTerms, type Disclosure, type Loan } from '../api/loans.api'
+import DbrBox from './DbrBox.vue'
+import { CLAIM_LABELS, loansApi, type CfCharge, type CfCreditDecision, type CfStep, type CfTerms, type Disclosure, type IncomeCheck, type Loan } from '../api/loans.api'
 
 const props = defineProps<{ loan: Loan; version: number; viewStep?: string | null }>()
 const emit = defineEmits<{ changed: []; step: [name: string | null] }>()
@@ -537,6 +541,15 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 const fe = ref<Record<string, string[]>>({})
 const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'downPaymentReceived', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources', 'insurancePremiumAmount']
 
+const dbr = ref<IncomeCheck | null>(null)
+async function loadDbr() {
+  try {
+    dbr.value = await loansApi.incomeCheck(props.loan.clientId, props.loan.loanId)
+  } catch (err) {
+    showError(message(err))
+  }
+}
+
 async function load() {
   try {
     step.value = await loansApi.cfStep(props.loan.loanId, props.viewStep ? null : inboxId(), undefined, props.viewStep ?? null)
@@ -546,6 +559,7 @@ async function load() {
     t.value = step.value?.terms ? { ...step.value.terms, paymentOrder: [...step.value.terms.paymentOrder] } : null
     moreOpen.value = !!step.value?.viewOnly
     facts.value = step.value?.stepCode === 'CF_SCHEDULE' ? await loansApi.disclosure(props.loan.loanId).catch(() => null) : null
+    if (step.value?.stepCode === 'CF_CREDIT') await loadDbr()
   } catch (err) {
     showError(message(err))
   }
