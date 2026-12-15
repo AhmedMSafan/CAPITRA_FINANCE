@@ -13,7 +13,16 @@
         <div class="cbp-kv">
           <div><small>{{ tr('Date') }}</small><b>{{ formatDate(v.batch.batchDate) }}</b></div>
           <div><small>{{ tr('Deposited into') }}</small><b>{{ v.batch.depositedInto ?? '—' }}</b></div>
-          <div><small>{{ tr('GL tran set') }}</small><b>{{ v.batch.glTranSetId || tr('Not posted') }}</b></div>
+          <div>
+            <small>{{ tr('GL tran set') }}</small>
+            <template v-if="v.batch.glTranSetId">
+              <a class="cbp-ts" :href="ledger(v.batch.glTranSetId)">{{ v.batch.glTranSetId }}</a> <span class="cb-sub">· {{ tr('Collection') }}</span>
+            </template>
+            <b v-else>{{ tr('Not posted') }}</b>
+            <div v-for="t in v.batch.chargeTranSetIds ?? []" :key="t">
+              <a class="cbp-ts" :href="ledger(t)">{{ t }}</a> <span class="cb-sub">· {{ tr('Returned cheque charges') }}</span>
+            </div>
+          </div>
           <div><small>{{ tr('By') }}</small><b>{{ v.batch.createdBy || '—' }}</b></div>
           <div><small>{{ tr('Collected') }}</small><b class="cb-ok">{{ formatAmount(v.batch.collectedAmount) }}</b> <span class="cb-sub">{{ cheques(v.batch.collectedCount) }}</span></div>
           <div><small>{{ tr('Bounced') }}</small><b :class="{ 'cb-bo': v.batch.bouncedCount }">{{ formatAmount(v.batch.bouncedAmount) }}</b> <span class="cb-sub">{{ cheques(v.batch.bouncedCount) }}</span></div>
@@ -41,6 +50,10 @@
                 <td>{{ formatDate(l.statusDate) }}<div v-if="l.bankStatementReference" class="cb-sub">{{ l.bankStatementReference }}</div></td>
                 <td>
                   <RouterLink v-if="l.repaymentTxnId" :to="{ name: 'collection-repayment', params: { repaymentTxnId: l.repaymentTxnId } }">{{ l.repaymentNumber }}</RouterLink>
+                  <template v-else-if="l.chargeAmount">
+                    <div class="cbp-chg">{{ tr('Charge') }} {{ formatAmount(l.chargeAmount) }}</div>
+                    <a v-if="l.chargeTranSetId" class="cbp-ts" :href="ledger(l.chargeTranSetId)">{{ l.chargeTranSetId }}</a>
+                  </template>
                   <span v-else>—</span>
                 </td>
               </tr>
@@ -75,6 +88,8 @@ const RESULTS: Record<string, string> = { COLLECTED: 'Collected', BOUNCED: 'Boun
 const reasonName = (code: string) => reasons.value.find((r) => r.value === code)?.label ?? code
 const cheques = (n: number) => `${n} ${tr(n === 1 ? 'cheque' : 'cheques')}`
 const loading = ref(false)
+/** The Account ledger, searched on a transaction set */
+const ledger = (ts: string) => `/gl/account-ledger#tran=${encodeURIComponent(ts)}`
 
 async function load() {
   loading.value = true
@@ -100,4 +115,7 @@ watch(() => props.collectionBatchId, load, { immediate: true })
 .cb-sub { color: #2b3d4f; font-size: 12.5px; }
 .cbp-kv b.cb-ok { color: #146b43; } .cbp-kv b.cb-bo { color: #b4570e; } .cbp-kv b.cb-rj { color: #b4231a; }
 .cbp-nw { white-space: nowrap; }
+.cbp-ts { font-weight: 700; font-size: 14.5px; color: #0f5f4f; text-decoration: underline; }
+.cbp-chg { color: #9a5b13; font-weight: 700; white-space: nowrap; }
+td .cbp-ts { font-size: inherit; text-decoration: none; }
 </style>

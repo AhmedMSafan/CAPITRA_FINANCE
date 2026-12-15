@@ -146,6 +146,8 @@ export type CollectionBatch = {
   createdBy: string | null
   createdAt: string | null
   depositedInto: string | null
+  /** The transaction sets of the returned cheque charges this batch made (15 Dec 2026) */
+  chargeTranSetIds?: string[] | null
 }
 
 /** A cheque of a collection batch (COL_COLLECTION_BATCH_LINES) */
@@ -168,6 +170,9 @@ export type CollectionBatchLine = {
   reasonCode: string | null
   repaymentTxnId: number | null
   repaymentNumber: string | null
+  /** The bank's charge of a returned cheque and its GL transaction set (15 Dec 2026) */
+  chargeAmount?: number | null
+  chargeTranSetId?: string | null
 }
 
 export type CollectionBatchView = { batch: CollectionBatch; lines: CollectionBatchLine[] }

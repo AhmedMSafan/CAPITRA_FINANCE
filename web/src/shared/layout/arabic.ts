@@ -1160,6 +1160,7 @@ export const AR: Record<string, string> = {
   "The bank's charge for a bounced or rejected cheque, booked as our bank charge. 0: no charge.": 'مصروف البنك عن شيك مرتد أو مرفوض، يُسجل مصروفاً بنكياً علينا. 0: بدون مصروف.',
   'Recover the returned cheque charge from the customer': 'تحصيل مصروف الشيك المرتد من العميل',
   'Yes: the charge is also a due in Pay Customer Dues. No: it stays our expense.': 'نعم: يصبح المصروف أيضاً مستحقاً على العميل في سداد مستحقات العملاء. لا: يبقى مصروفاً علينا.',
+  'Returned cheque charges': 'مصروفات الشيكات المرتدة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
