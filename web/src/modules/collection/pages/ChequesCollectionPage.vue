@@ -28,7 +28,9 @@
         </label>
         <label class="cc-f"><small>{{ tr('Due from') }}</small><input v-model="filter.dueFrom" class="fx-search" type="date"></label>
         <label class="cc-f"><small>{{ tr('To') }}</small><input v-model="filter.dueTo" class="fx-search" type="date"></label>
-        <button type="button" class="fx-btn" :disabled="loading || !filter.depositBankAccountId" @click="load"><span class="fa fa-refresh" aria-hidden="true"></span>{{ tr('Refresh') }}</button>
+        <label class="cc-f"><small>{{ tr('Show') }}</small>
+          <select v-model="show" class="fx-select"><option value="ALL">{{ tr('All') }}</option><option value="IN">{{ tr('Deposited') }}</option><option value="OUT">{{ tr('Not deposited') }}</option></select></label>
+        <button type="button" class="fx-btn" :disabled="loading" @click="load"><span class="fa fa-refresh" aria-hidden="true"></span>{{ tr('Refresh') }}</button>
         <span class="cc-sep" aria-hidden="true"></span>
         <label class="cc-f"><small>{{ tr('Statement date (all)') }}</small><input v-model="statementDate" class="fx-search" type="date" :disabled="!canEdit"></label>
         <label class="cc-f cc-ref"><small>{{ tr('Statement reference (all)') }}</small><input v-model="statementRef" class="fx-search" type="text" maxlength="100" :disabled="!canEdit"></label>
@@ -67,21 +69,33 @@
         <button type="button" class="fx-btn fx-btn--sm cc-clear" @click="clearStatement"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Clear') }}</button>
       </div>
 
+      <!-- the due cheques at a glance (15 Dec 2026) -->
+      <div v-if="rows.length" class="cc-counts">
+        <span class="cc-c all"><span class="fa fa-list-alt" aria-hidden="true"></span><b>{{ rows.length }}</b> {{ tr('due') }}</span>
+        <span class="cc-c in"><span class="fa fa-university" aria-hidden="true"></span><b>{{ deposited }}</b> {{ tr('deposited') }}</span>
+        <span class="cc-c out"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span><b>{{ rows.length - deposited }}</b> {{ tr('not deposited') }}</span>
+      </div>
       <div class="fx-table-wrap">
         <table class="fx-table cc-table">
           <thead>
             <tr>
-              <th>{{ tr('Cheque') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Drawer') }}</th><th>{{ tr('Deposited into') }}</th><th>{{ tr('Due date') }}</th>
+              <th>{{ tr('Cheque') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Business line') }}</th><th>{{ tr('Drawer') }}</th><th>{{ tr('Deposited into') }}</th><th>{{ tr('Due date') }}</th>
               <th class="fx-r">{{ tr('Amount') }}</th><th class="cc-res">{{ tr('Bank result') }}</th><th class="cc-why">{{ tr('Reason') }}</th><th></th>
             </tr>
           </thead>
           <tbody>
-            <template v-for="row in rows" :key="row.chequeId">
+            <template v-for="row in shown" :key="row.chequeId">
               <tr>
                 <td><b>{{ row.chequeNo }}</b><div class="cc-sub">{{ row.issuerBankName }}</div></td>
                 <td>{{ row.clientName }}</td>
+                <td><span class="cc-line">{{ tr(row.businessLine ?? '—') }}</span></td>
                 <td>{{ row.drawerNameEn }}</td>
-                <td>{{ row.bankNameEn || tr('Not deposited') }}</td>
+                <!-- deposited (green, the bank and account) or not deposited yet (amber), 15 Dec 2026 -->
+                <td>
+                  <span v-if="row.depositAccountNo || row.bankNameEn" class="cc-dep in"><span class="fa fa-university" aria-hidden="true"></span>{{ row.bankNameEn }}</span>
+                  <div v-if="row.depositAccountNo" class="cc-sub">{{ tr('No.') }} {{ row.depositAccountNo }}</div>
+                  <span v-if="!row.depositAccountNo && !row.bankNameEn" class="cc-dep out"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>{{ tr('Not deposited') }}</span>
+                </td>
                 <td class="cc-nw">{{ formatDate(row.dueDate) }}</td>
                 <td class="fx-r cc-nw">{{ formatAmount(row.chequeAmount) }}</td>
                 <td>
@@ -105,16 +119,16 @@
                 </td>
               </tr>
               <tr v-if="row.open" class="cc-noterow">
-                <td colspan="9"><textarea v-model="row.edit.notes" class="fx-search" rows="2" maxlength="2000" :placeholder="tr('Notes')" :disabled="!canEdit"></textarea></td>
+                <td colspan="10"><textarea v-model="row.edit.notes" class="fx-search" rows="2" maxlength="2000" :placeholder="tr('Notes')" :disabled="!canEdit"></textarea></td>
               </tr>
             </template>
           </tbody>
         </table>
       </div>
       <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
-      <div v-else-if="!rows.length" class="fx-empty"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('No data found') }}</div>
+      <div v-else-if="!shown.length" class="fx-empty"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('No data found') }}</div>
 
-      <div v-if="rows.length" class="cc-foot">
+      <div v-if="shown.length" class="cc-foot">
         <span><i class="cc-dot cc-ok"></i>{{ tr('Collected') }} <b>{{ count('COLLECTED') }} · {{ formatAmount(sum('COLLECTED')) }}</b></span>
         <span><i class="cc-dot cc-bo"></i>{{ tr('Bounced') }} <b>{{ count('BOUNCED') }}<template v-if="count('BOUNCED')"> · {{ formatAmount(sum('BOUNCED')) }}</template></b></span>
         <span><i class="cc-dot cc-rj"></i>{{ tr('Rejected') }} <b>{{ count('REJECTED') }}<template v-if="count('REJECTED')"> · {{ formatAmount(sum('REJECTED')) }}</template></b></span>
@@ -159,6 +173,11 @@ const accounts = ref<Option[]>([])
 const reasons = ref<Option[]>([])
 // each due cheque with what the user fills: its result, a reason when bounced or rejected, notes
 const rows = ref<Row[]>([])
+// All / Deposited / Not deposited (15 Dec 2026); the results and Apply cover the cheques shown
+const show = ref<'ALL' | 'IN' | 'OUT'>('ALL')
+const isIn = (r: Row) => !!(r.depositAccountNo || r.bankNameEn)
+const shown = computed(() => rows.value.filter((r) => show.value === 'ALL' || (show.value === 'IN') === isIn(r)))
+const deposited = computed(() => rows.value.filter(isIn).length)
 // entered once for all the cheques of the statement
 const statementDate = ref('')
 const statementRef = ref('')
@@ -279,18 +298,18 @@ function pick(row: Row, value: string) {
   if (value === 'COLLECTED') row.edit.reasonCode = ''
 }
 function markAll() {
-  for (const r of rows.value) {
+  for (const r of shown.value) {
     r.edit.newStatusCode = 'COLLECTED'
     r.edit.reasonCode = ''
   }
 }
-const count = (code: string) => rows.value.filter((r) => r.edit.newStatusCode === code).length
-const sum = (code: string) => rows.value.filter((r) => r.edit.newStatusCode === code).reduce((t, r) => t + r.chequeAmount, 0)
+const count = (code: string) => shown.value.filter((r) => r.edit.newStatusCode === code).length
+const sum = (code: string) => shown.value.filter((r) => r.edit.newStatusCode === code).reduce((t, r) => t + r.chequeAmount, 0)
 
 // applyBankResults(): every cheque on the grid needs a result; customer and amount must be present
 async function apply() {
   const results: ChequeResult[] = []
-  for (const row of rows.value) {
+  for (const row of shown.value) {
     const e = row.edit
     if (!e.newStatusCode) {
       missing.value = true
@@ -376,6 +395,16 @@ onMounted(async () => {
 .cc-note-on { color: #e8772e; }
 .cc-noterow td { background: #fafbfc; }
 .cc-noterow textarea { width: 100%; resize: vertical; }
+.cc-counts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; }
+.cc-c { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 13px; border: 1px solid; }
+.cc-c b { font-size: 14px; }
+.cc-c.all { background: #eef2f8; border-color: #cdd8ea; color: #2b4c7e; }
+.cc-c.in { background: #e8f6ee; border-color: #bfe5cd; color: #146b43; }
+.cc-c.out { background: #fdf6ea; border-color: #efdcb7; color: #8a520f; }
+.cc-dep { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.cc-dep.in { background: #e8f6ee; color: #146b43; }
+.cc-dep.out { background: #fdf6ea; color: #8a520f; }
+.cc-line { display: inline-block; padding: 2px 9px; border-radius: 6px; background: #eef2f8; color: #2b4c7e; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .cc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; }
 .cc-foot b { font-size: 15px; color: #10223a; }
 .cc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; }

@@ -1,10 +1,11 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
+using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Chq;
 using Capitra.Domain.Modules.Crm;
 using Microsoft.EntityFrameworkCore;
@@ -135,8 +136,10 @@ public sealed partial class ChqUploadPackage(
             throw new ApexProcessException("ORA-20101: Currency is required.");
         var chequeAt = n.ChequeAt ?? throw new ApexProcessException("ORA-20102: Cheque Date is required.");
         var receivedAt = n.ReceivedAt ?? throw new ApexProcessException("ORA-20103: Received Date is required.");
-        if ((n.SourceModule ?? "FACTORING") is not ("LEASING" or "FACTORING" or "DIRECT" or "MORTGAGE" or "OTHER"))
-            throw new ApexProcessException("ORA-20104: Invalid source module.");
+        // the cheques' business line (Ahmed, 15 Dec 2026): chosen on the upload, one of the active business lines; no silent default
+        if (string.IsNullOrWhiteSpace(n.SourceModule)
+            || !await db.Set<AdmLkpBusinessLine>().AnyAsync(x => x.Code == n.SourceModule && x.IsActive, ct))
+            throw new ApexProcessException("ORA-20104: Choose the business line of the cheques.");
 
         var id = await events.NextIdAsync("CHQ_UPLOAD_BATCHES", "BATCH_ID", ct);
         db.Set<ChqUploadBatch>().Add(new ChqUploadBatch
@@ -763,7 +766,7 @@ public sealed partial class ChqUploadPackage(
             CustomerNameEn = doc["customer"]?["name"]?.GetValue<string>() is { } en ? Cut(en, 300) : null,
             CustomerNameAr = doc["customer"]?["nameAr"]?.GetValue<string>() is { } ar ? Cut(ar, 300) : null,
             CurrencyCode = currencyCode ?? "EGP",
-            SourceModule = sourceModule ?? "FACTORING",
+            SourceModule = sourceModule,
             ChequeAt = Today,
             ReceivedAt = Today,
             DefaultLocationCode = defaultLocationCode ?? "COMPANY_VAULT",

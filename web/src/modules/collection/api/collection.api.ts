@@ -97,6 +97,9 @@ export type RepaymentSaved = { repaymentTxnId: number; repaymentNumber: string; 
 
 /** Page 712 grid row (FNV_DUE_CHEQUES_V) */
 export type DueCheque = {
+  /** The cheque's business line and the account it was deposited into (15 Dec 2026). */
+  businessLine: string | null
+  depositAccountNo: string | null
   chequeId: number
   chequeRef: string
   chequeNo: string
