@@ -1,4 +1,4 @@
-using Capitra.Application.Common.Exceptions;
+﻿using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Domain.Modules.Lnd;
@@ -155,6 +155,23 @@ public sealed class LndCfFinanceTests
         Assert.Throws<BusinessValidationException>(() => LndCfFinanceRules.ApplyTerms(Finance(), new LndCfTermsRequest(LateFeeTypeCode: "FLAT"), 22m)); // no amount
         var l = Finance();
         Assert.Empty(LndCfFinanceRules.ApplyTerms(l, new LndCfTermsRequest(), 22m)); // nothing sent: nothing changes
+    }
+
+    [Fact]
+    public void Insurance_needs_its_premium_which_goes_into_the_claim()
+    {
+        Assert.Throws<BusinessValidationException>(() => LndCfFinanceRules.ApplyTerms(Finance(), new LndCfTermsRequest(IsInsuranceRequired: true), 22m));
+        var l = Finance();
+        var changes = LndCfFinanceRules.ApplyTerms(l, new LndCfTermsRequest(IsInsuranceRequired: true, InsurancePremiumAmount: 1_200m), 22m);
+        Assert.Equal(1_200m, l.InsurancePremiumAmount);
+        Assert.Contains("insurance premium 0.00 → 1,200.00", changes);
+        l.ClaimChargesAmount = 2_550m;
+        l.ClaimInsuranceAmount = l.InsurancePremiumAmount;
+        l.ClaimDownPaymentAmount = 0;
+        Assert.Equal(3_750m, LndCfClaimService.Total(l));
+        // no insurance: no premium
+        LndCfFinanceRules.ApplyTerms(l, new LndCfTermsRequest(IsInsuranceRequired: false), 22m);
+        Assert.Equal(0m, l.InsurancePremiumAmount);
     }
 
     [Fact]

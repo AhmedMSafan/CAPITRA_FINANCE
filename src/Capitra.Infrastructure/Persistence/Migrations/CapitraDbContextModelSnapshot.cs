@@ -28665,6 +28665,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("GL_TRAN_SET_ID");
 
+                    b.Property<decimal>("InsuranceAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("INSURANCE_AMOUNT");
+
                     b.Property<long>("LoanId")
                         .HasColumnType("bigint")
                         .HasColumnName("LOAN_ID");
@@ -29369,6 +29374,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("CLAIM_GL_TRAN_SET_ID");
 
+                    b.Property<decimal?>("ClaimInsuranceAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("CLAIM_INSURANCE_AMOUNT");
+
                     b.Property<decimal?>("ClaimPaidAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -29522,6 +29532,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<int>("InstallmentCount")
                         .HasColumnType("integer")
                         .HasColumnName("INSTALLMENT_COUNT");
+
+                    b.Property<decimal?>("InsurancePremiumAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("INSURANCE_PREMIUM_AMOUNT");
 
                     b.Property<string>("InterestMethodCode")
                         .IsRequired()

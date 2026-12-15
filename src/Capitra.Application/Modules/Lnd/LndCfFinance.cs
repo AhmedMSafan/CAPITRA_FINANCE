@@ -107,7 +107,8 @@ public static class LndCfFinanceRules
         l.LateFeeFlatAmount, l.LateFeeBaseCode, l.LateFeeGraceDays, LndProductTerms.Parts(l.PaymentOrder), l.IsInsuranceRequired, l.IsPrepaymentAllowed,
         l.PrepaymentRecalcCode, l.PrepaymentFeePct, l.EarlySettlementFeePct,
         new LndProductOptionsDto(LndProductTerms.Frequencies, LndProductTerms.InterestMethods, LndProductTerms.DayCounts, LndProductTerms.LateFeeTypes,
-            LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits), l.EarlyPaymentWindow);
+            LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits), l.EarlyPaymentWindow,
+        l.InsurancePremiumAmount);
 
     /// <summary>
     /// Applies Credit's values to the finance (a value left out stays): checked like the product's terms, the down payment against the
@@ -140,12 +141,16 @@ public static class LndCfFinanceRules
         v.LateFeeGraceDays = v.LateFeeTypeCode == "NONE" ? 0 : t.LateFeeGraceDays ?? l.LateFeeGraceDays;
         var down = Money.Round(t.DownPaymentAmount ?? l.DownPaymentAmount ?? 0, 2);
         var term = t.TermMonths ?? l.TermMonths;
+        // the insurance premium (15 Dec 2026): an amount, paid upfront with the claim; none when the finance needs no insurance
+        var premium = v.IsInsuranceRequired ? Money.Round(t.InsurancePremiumAmount ?? l.InsurancePremiumAmount ?? 0, 2) : 0;
 
         var e = LndProductTerms.Check(v);
         var minDown = Money.Round(price * (l.SupplierMinDownPaymentPct ?? 0) / 100m, 2);
         if (down < minDown) e["downPaymentAmount"] = [$"The down payment must be at least {l.SupplierMinDownPaymentPct:0.##}% of the price ({minDown:#,0.00})."];
         else if (down >= price) e["downPaymentAmount"] = ["The down payment must be less than the price."];
         if (term is < 1 or > 120) e["termMonths"] = ["The term must be from 1 to 120 months."];
+        if (v.IsInsuranceRequired && premium <= 0) e["insurancePremiumAmount"] = ["Enter the insurance premium: the finance needs life and disability insurance."];
+        else if (premium < 0) e["insurancePremiumAmount"] = ["The insurance premium cannot be negative."];
         if (e.Count > 0) throw new BusinessValidationException(e);
 
         // what changed, for the history
@@ -160,6 +165,7 @@ public static class LndCfFinanceRules
         var changes = new List<string>();
         if (down != Money.Round(l.DownPaymentAmount ?? 0, 2)) changes.Add($"down payment {l.DownPaymentAmount:#,0.00} → {down:#,0.00}");
         if (term != l.TermMonths) changes.Add($"term {l.TermMonths} → {term} months");
+        if (premium != Money.Round(l.InsurancePremiumAmount ?? 0, 2)) changes.Add($"insurance premium {l.InsurancePremiumAmount ?? 0:#,0.00} → {premium:#,0.00}");
         changes.AddRange(LndProductTerms.Diff(before, v).Select(c => $"{c.Field.ToLowerInvariant()} {c.OldValue} → {c.NewValue}"));
 
         l.DownPaymentAmount = down;
@@ -176,6 +182,7 @@ public static class LndCfFinanceRules
         l.LateFeeGraceDays = v.LateFeeGraceDays;
         l.PaymentOrder = v.PaymentOrder;
         l.IsInsuranceRequired = v.IsInsuranceRequired;
+        l.InsurancePremiumAmount = premium;
         l.IsPrepaymentAllowed = v.IsPrepaymentAllowed;
         l.PrepaymentRecalcCode = v.PrepaymentRecalcCode;
         l.PrepaymentFeePct = v.PrepaymentFeePct;
@@ -267,7 +274,8 @@ public static class LndCfFinanceRules
 public sealed record LndCfStepDto(string StepCode, string StepName, long? InboxId, bool IsMine, LndCfChargesDto? Charges = null,
     IReadOnlyList<LndPayingAccountDto>? Accounts = null, decimal? ProductRatePct = null, decimal RateMarginPct = 0, LndCfTermsDto? Terms = null,
     LndCfSupplierDueDto? SupplierDue = null, bool ClaimAtCredit = false, bool ViewOnly = false, IReadOnlyList<string>? GlTranSetIds = null,
-    LndCfFundingDto? Funding = null, IReadOnlyList<LndCfCheckDto>? Checklist = null, bool DownPaymentProof = false);
+    LndCfFundingDto? Funding = null, IReadOnlyList<LndCfCheckDto>? Checklist = null, bool DownPaymentProof = false,
+    bool WaitForClaim = true);
 
 /// <summary>
 /// The financial values of a finance, its own copy (Ahmed, 27 Nov 2026): Credit approval can change every one of them for this finance.
@@ -277,7 +285,8 @@ public sealed record LndCfTermsDto(
     decimal PriceAmount, decimal DownPaymentAmount, decimal MinDownPaymentAmount, int TermMonths, string RepaymentFrequencyCode,
     string InterestMethodCode, decimal AnnualRatePct, string DayCountCode, string LateFeeTypeCode, decimal? LateFeeRatePct, decimal? LateFeeFlatAmount,
     string LateFeeBaseCode, int LateFeeGraceDays, IReadOnlyList<string> PaymentOrder, bool IsInsuranceRequired, bool IsPrepaymentAllowed,
-    string PrepaymentRecalcCode, decimal PrepaymentFeePct, decimal EarlySettlementFeePct, LndProductOptionsDto Options, string? EarlyPaymentWindow = null);
+    string PrepaymentRecalcCode, decimal PrepaymentFeePct, decimal EarlySettlementFeePct, LndProductOptionsDto Options, string? EarlyPaymentWindow = null,
+    decimal? InsurancePremiumAmount = null);
 
 /// <summary>Credit's values for the finance; a value left out stays as it is.</summary>
 public sealed record LndCfTermsRequest(
@@ -285,7 +294,7 @@ public sealed record LndCfTermsRequest(
     decimal? AnnualRatePct = null, string? DayCountCode = null, string? LateFeeTypeCode = null, decimal? LateFeeRatePct = null,
     decimal? LateFeeFlatAmount = null, string? LateFeeBaseCode = null, int? LateFeeGraceDays = null, IReadOnlyList<string>? PaymentOrder = null,
     bool? IsInsuranceRequired = null, bool? IsPrepaymentAllowed = null, string? PrepaymentRecalcCode = null, decimal? PrepaymentFeePct = null,
-    decimal? EarlySettlementFeePct = null, string? EarlyPaymentWindow = null);
+    decimal? EarlySettlementFeePct = null, string? EarlyPaymentWindow = null, decimal? InsurancePremiumAmount = null);
 
 /// <summary>
 /// ACCEPT or REJECT. At Credit approval: ChargeTimings and ChargeAmounts are Credit's decision per charge code (PAID_UPFRONT or
@@ -455,7 +464,7 @@ public sealed class LndCfFinanceWorkflowHandler(
                 {
                     await claims.CreateAsync(loan, LndCfFinanceRules.Credit, cancellationToken);
                     claimNote = loan.ClaimStatusCode == LndCfFinanceRules.Claim.None ? " Nothing upfront: no claim."
-                        : $" Claim {(loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0):#,0.00} created.";
+                        : $" Claim {LndCfClaimService.Total(loan):#,0.00} created.";
                 }
                 Move(loan, LndLoanService.Statuses.Approved, $"Approved at {name} by {context.User}: amount {loan.PrincipalAmount:#,0.00} over {loan.TermMonths} months.{claimNote}");
                 break;
@@ -476,7 +485,8 @@ public sealed class LndCfFinanceWorkflowHandler(
             case LndCfFinanceRules.Schedule:
             {
                 // the claim must be paid first (or nothing is paid upfront), and the schedule created with its own button (13 Dec 2026)
-                if (LndCfFinanceRules.CheckClaim(loan.ClaimStatusCode, (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0), LndCfClaimService.Paid(loan)) is { } unpaid)
+                if (await controls.WaitForClaimAsync(cancellationToken)
+                    && LndCfFinanceRules.CheckClaim(loan.ClaimStatusCode, LndCfClaimService.Total(loan), LndCfClaimService.Paid(loan)) is { } unpaid)
                     throw new BusinessRuleException($"{name} cannot be accepted. {unpaid}");
                 if (!await db.Set<LndInstallment>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))
                     throw new BusinessRuleException($"{name} cannot be accepted. Create the schedule first.");
@@ -643,7 +653,8 @@ public sealed class LndCfFinanceService(
             step == LndCfFinanceRules.Credit && await planner.ClaimStepAsync(loan, ct) == LndCfFinanceRules.Credit,
             Funding: step == LndCfFinanceRules.SupplierPayment ? await funding.GetAsync(loan, ct) : null,
             Checklist: step == LndCfFinanceRules.SupplierPayment ? await controls.PaymentChecklistAsync(loan, ct) : null,
-            DownPaymentProof: step == LndCfFinanceRules.Delivery && await controls.NeedsProofAsync(loan, ct));
+            DownPaymentProof: step == LndCfFinanceRules.Delivery && await controls.NeedsProofAsync(loan, ct),
+            WaitForClaim: await controls.WaitForClaimAsync(ct));
     }
 
     /// <summary>
@@ -738,7 +749,8 @@ public sealed class LndCfFinanceService(
         var (loan, _) = await TaskAsync(loanId, inboxId, LndCfFinanceRules.Schedule, ct);
         var rule = (holidayRuleCode ?? "").Trim().ToUpperInvariant();
         if (!LndSchedule.HolidayRules.Contains(rule)) throw BusinessValidationException.For("holidayRuleCode", "Choose what happens to a due date on a holiday.");
-        if (LndCfFinanceRules.CheckClaim(loan.ClaimStatusCode, (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0), LndCfClaimService.Paid(loan)) is { } unpaid)
+        if (await controls.WaitForClaimAsync(ct)
+            && LndCfFinanceRules.CheckClaim(loan.ClaimStatusCode, LndCfClaimService.Total(loan), LndCfClaimService.Paid(loan)) is { } unpaid)
             throw new BusinessRuleException($"The schedule cannot be created yet. {unpaid}");
         loan.HolidayRuleCode = rule;
         var lines = await LndCfFinanceWorkflowHandler.ScheduleAsync(db, loan, LndLoanService.CairoToday(clock), ct);

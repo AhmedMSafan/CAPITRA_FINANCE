@@ -15,7 +15,7 @@ export type CfCharges = {
 export type CfClaimStatus = 'OPEN' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED' | 'NONE'
 export type CfClaim = {
   statusCode: CfClaimStatus; chargesAmount: number; downPaymentAmount: number; totalAmount: number; glTranSetId: string | null
-  paidAmount: number; outstandingAmount: number
+  paidAmount: number; outstandingAmount: number; insuranceAmount: number
   paidAt: string | null; paidBy: string | null; paymentMethodCode: string | null; paymentReference: string | null; paymentGlTranSetId: string | null
 }
 
@@ -25,7 +25,8 @@ export type CfClaimDetail = {
   lines: { code: string; name: string; amount: number; taxAmount: number; totalAmount: number }[]
   chargesAmount: number; downPaymentAmount: number; totalAmount: number; paidAmount: number; outstandingAmount: number; glTranSetId: string | null
   payments: { claimPaymentId: number; paymentDate: string; paymentAmount: number; chargesAmount: number; downPaymentAmount: number; repaymentNumber: string | null
-    paymentMethodCode: string; paymentReference: string | null; glTranSetId: string | null; recordedBy: string; recordedAt: string }[]
+    paymentMethodCode: string; paymentReference: string | null; glTranSetId: string | null; recordedBy: string; recordedAt: string; insuranceAmount: number }[]
+  insuranceAmount: number
 }
 /** The factoring claim's labels (one standard). */
 export const CLAIM_LABELS: Record<string, string> = { OPEN: 'Unpaid', PARTIALLY_PAID: 'Partially Paid', PAID: 'Paid', CANCELLED: 'Cancelled', NONE: 'Nothing upfront' }
@@ -51,6 +52,8 @@ export type CfStep = {
   checklist?: CfCheck[] | null
   /** Delivery: the supplier took the down payment, so its receipt is uploaded and confirmed here. */
   downPaymentProof?: boolean
+  /** Schedule and contract waits until the claim is paid (setting, 15 Dec 2026). */
+  waitForClaim?: boolean
 }
 export type CfCheck = { code: string; label: string; ok: boolean; note: string | null }
 type Opt = { value: string; label: string }
@@ -60,6 +63,8 @@ export type CfTerms = {
   interestMethodCode: string; annualRatePct: number; dayCountCode: string; lateFeeTypeCode: string; lateFeeRatePct: number | null
   lateFeeFlatAmount: number | null; lateFeeBaseCode: string; lateFeeGraceDays: number; paymentOrder: string[]; isInsuranceRequired: boolean
   isPrepaymentAllowed: boolean; prepaymentRecalcCode: string; prepaymentFeePct: number; earlySettlementFeePct: number; earlyPaymentWindow: string | null
+  /** The insurance premium, paid upfront with the claim (15 Dec 2026). */
+  insurancePremiumAmount: number | null
   options: { frequencies: Opt[]; interestMethods: Opt[]; dayCounts: Opt[]; lateFeeTypes: Opt[]; lateFeeBases: Opt[]; paymentParts: Opt[]; prepaymentRecalcs: Opt[]; windowUnits: Opt[] }
 }
 /** Credit approval's decision: per charge code its timing and amount (0 waives it), and the margin on the product rate. */
@@ -201,6 +206,8 @@ export type FinanceSummary = {
   deliveryDate: string | null; supplierPaid: number | null; supplierPaidFrom: string | null; claimStatusCode: string | null; claimAmount: number | null
   holidayRuleCode: string; installments: FinanceSummaryInstallment[]
   payoffPrincipal: number | null; payoffInterest: number | null; payoffFees: number | null
+  payoffCharges: number | null; payoffLateFees: number | null; payoffSettlementFee: number | null
+  claimCharges: number; claimInsurance: number; claimDownPayment: number; claimPaid: number
   delinquentPrincipal: number; delinquentInterest: number; delinquentLateFees: number; delinquentOther: number
 }
 

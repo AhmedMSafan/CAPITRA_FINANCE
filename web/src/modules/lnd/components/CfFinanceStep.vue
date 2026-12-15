@@ -151,14 +151,25 @@
             </tr>
           </tbody></table></fieldset>
           <p v-else class="cfl-note cfl-pad">{{ tr('The rule has no charges.') }}</p>
+          <!-- the insurance premium (15 Dec 2026): an amount, always paid upfront with the claim, owed to the insurer -->
+          <fieldset v-if="!charges.problem && t?.isInsuranceRequired" class="cfs-fs" :disabled="view"><table class="cfl-rows"><tbody>
+            <tr><td>
+              <div><b>{{ tr('Life and disability insurance') }}</b> <small class="cfs-basis">· {{ tr('premium from the insurer') }} · {{ tr('the product requires insurance') }}</small></div>
+              <div class="cfs-ch-row">
+                <input v-model.number="t.insurancePremiumAmount" type="number" min="0" step="any" class="fx-search cfs-amt" :class="{ chg: ch('insurancePremiumAmount') }" :aria-label="tr('Insurance premium')">
+                <span class="cfs-fixed"><span class="fa fa-lock" aria-hidden="true"></span> {{ tr('Upfront claim · paid to the insurer') }}</span>
+              </div>
+              <small v-if="fe.insurancePremiumAmount" class="cfl-err">{{ tr(fe.insurancePremiumAmount[0] ?? '') }}</small>
+            </td></tr>
+          </tbody></table></fieldset>
           <div v-if="!charges.problem" class="cfl-tiles">
             <div class="cfl-tile"><small>{{ tr('Financed') }}</small><b>{{ money(totals.financed) }}</b></div>
             <div class="cfl-tile"><small>{{ tr('Added to schedule') }}</small><b>{{ money(totals.added) }}</b></div>
             <div class="cfl-tile hl"><small>{{ tr('Finance amount') }}</small><b>{{ money(totals.financed + totals.added) }}</b></div>
-            <div class="cfl-tile hl"><small>{{ tr('Upfront claim') }}</small><b>{{ money(totals.upfront + claimDown) }}</b></div>
+            <div class="cfl-tile hl"><small>{{ tr('Upfront claim') }}</small><b>{{ money(totals.upfront + insuranceNow + claimDown) }}</b></div>
           </div>
           <p v-if="step.claimAtCredit && !charges.problem && !view" class="cfl-note"><span class="fa fa-info-circle" aria-hidden="true"></span>
-            <template v-if="totals.upfront + claimDown > 0">{{ tr('Approve books the claim') }} {{ money(totals.upfront + claimDown) }}<template v-if="totals.upfront"> ({{ tr('rule CF_CHARGES posts the upfront charges') }} {{ money(totals.upfront) }})</template>.
+            <template v-if="totals.upfront + insuranceNow + claimDown > 0">{{ tr('Approve books the claim') }} {{ money(totals.upfront + insuranceNow + claimDown) }}<template v-if="totals.upfront"> ({{ tr('rule CF_CHARGES posts the upfront charges') }} {{ money(totals.upfront) }})</template><template v-if="insuranceNow"> ({{ tr('insurance') }} {{ money(insuranceNow) }} → 230803 {{ tr('Insurance payable, on payment') }})</template>.
               {{ tr('It is paid in Collection; the schedule step waits until it is paid.') }}</template>
             <template v-else>{{ tr('Nothing upfront: no claim, nothing posts on Approve.') }}</template>
             <template v-if="totals.added"> {{ tr('Charges added to the schedule post at Delivery as part of the finance.') }}</template>
@@ -237,7 +248,8 @@
           <div class="cfl-tile"><small>{{ tr('Paid') }}</small><b>{{ money(loan.claim.paidAmount) }}</b></div>
           <div class="cfl-tile" :class="{ warn: loan.claim.outstandingAmount > 0 }"><small>{{ tr('Outstanding') }}</small><b>{{ money(loan.claim.outstandingAmount) }}</b></div>
         </div>
-        <p v-if="loan.claim.outstandingAmount > 0" class="cfl-note bad">{{ tr('Accept waits until the claim is paid in Collection › Pay Customer Dues.') }}</p>
+        <p v-if="loan.claim.outstandingAmount > 0 && step.waitForClaim !== false" class="cfl-note bad">{{ tr('Accept waits until the claim is paid in Collection › Pay Customer Dues.') }}</p>
+        <p v-else-if="loan.claim.outstandingAmount > 0" class="cfl-note">{{ tr('The claim is not paid yet; it stays a customer due in Collection › Pay Customer Dues.') }}</p>
       </div>
       <div v-else class="cfl-key">
         <h3>{{ tr('Upfront claim') }}</h3>
@@ -470,7 +482,7 @@ watch(t, (v) => {
 const lbl = (list: { value: string; label: string }[], v: string) => list.find((x) => x.value === v)?.label ?? v
 const TERM_KEYS = ['downPaymentAmount', 'termMonths', 'repaymentFrequencyCode', 'interestMethodCode', 'annualRatePct', 'dayCountCode', 'lateFeeTypeCode',
   'lateFeeRatePct', 'lateFeeFlatAmount', 'lateFeeBaseCode', 'lateFeeGraceDays', 'paymentOrder', 'isInsuranceRequired', 'isPrepaymentAllowed',
-  'prepaymentFeePct', 'earlySettlementFeePct', 'earlyPaymentWindow'] as const
+  'prepaymentFeePct', 'earlySettlementFeePct', 'earlyPaymentWindow', 'insurancePremiumAmount'] as const
 type TermKey = typeof TERM_KEYS[number]
 /** A value Credit changed from what was entered. */
 const ch = (k: TermKey) => !!t.value && !!o.value && JSON.stringify(t.value[k] ?? null) !== JSON.stringify(o.value[k] ?? null)
@@ -510,12 +522,14 @@ const totals = computed(() => {
   return { financed: charges.value?.financedAmount ?? 0, added: of(FINANCED), upfront: of(UPFRONT) }
 })
 const claimCharges = computed(() => (charges.value?.charges ?? []).filter((c) => c.timingCode === UPFRONT).reduce((s, c) => s + c.amount + c.taxAmount, 0))
+/** The insurance premium Credit entered, when the finance needs insurance (15 Dec 2026). */
+const insuranceNow = computed(() => (t.value?.isInsuranceRequired ? Number(t.value.insurancePremiumAmount) || 0 : 0))
 const claimDown = computed(() => (props.loan.goods?.downPaymentCollectorCode === 'COMPANY' ? props.loan.goods.downPaymentAmount : 0))
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 // a missing or wrong field shows in red under the field (29 Nov 2026); only an error with no field on the screen pops up
 const fe = ref<Record<string, string[]>>({})
-const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'downPaymentReceived', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources']
+const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'downPaymentReceived', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources', 'insurancePremiumAmount']
 
 async function load() {
   try {
@@ -673,6 +687,7 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .cfs-bad { color: var(--fin-danger, #b42318); }
 .cfs-ovr { color: #b06a00; font-weight: 600; white-space: nowrap; }
 .cfs-basis { color: #34495a; font-size: 12.5px; }
+.cfs-fixed { font-size: 12.5px; color: #0f6e6e; font-weight: 700; border: 1px solid #bfe0dc; border-radius: 8px; padding: 6px 10px; background: #f0faf8; white-space: nowrap; }
 .cfs-seg { display: inline-flex; border: 1px solid var(--fin-line); border-radius: 8px; overflow: hidden; }
 .cfs-seg button { padding: 5px 10px; border: 0; background: #fff; color: #34495a; font: 600 12px/1 inherit; cursor: pointer; }
 .cfs-seg button.on { background: var(--fin-teal-600); color: #fff; }

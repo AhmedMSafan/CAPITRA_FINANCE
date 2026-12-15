@@ -83,8 +83,9 @@ public static class ProductActions
         new(CfClaimPayment, ConsumerFinanceProduct, "Consumer finance claim payment", "سداد مطالبة التمويل الاستهلاكي",
             "Collection › Customer Payments: Pay Claim on a consumer finance's upfront claim, from the customer's payment source (27 Nov 2026). "
             + "PAYMENT_AMOUNT is the amount paid from the customer's unallocated receipts (230104); CHARGES_PAID_AMOUNT the upfront charges in it "
-            + "(receivable paid, and earned); DOWN_PAYMENT_AMOUNT the down payment we take, held for the supplier.",
-            "CFL", ["PAYMENT_AMOUNT", "CHARGES_PAID_AMOUNT", "DOWN_PAYMENT_AMOUNT"], "3100", "CONSUMER_FINANCE",
+            + "(receivable paid, and earned); INSURANCE_PAID_AMOUNT the insurance premium, owed to the insurer (230803); DOWN_PAYMENT_AMOUNT the down "
+            + "payment we take, held for the supplier.",
+            "CFL", ["PAYMENT_AMOUNT", "CHARGES_PAID_AMOUNT", "INSURANCE_PAID_AMOUNT", "DOWN_PAYMENT_AMOUNT"], "3100", "CONSUMER_FINANCE",
             "Collection › Customer Payments › Pay Claim (a consumer finance claim)"),
     ];
 

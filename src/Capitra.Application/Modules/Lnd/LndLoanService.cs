@@ -79,7 +79,7 @@ public sealed record LndCfDeliveryDto(DateOnly DeliveryDate, string? DeliveryNot
 /// </summary>
 public sealed record LndCfClaimDto(string StatusCode, decimal ChargesAmount, decimal DownPaymentAmount, decimal TotalAmount, string? GlTranSetId,
     DateTime? PaidAt, string? PaidBy, string? PaymentMethodCode, string? PaymentReference, string? PaymentGlTranSetId, decimal PaidAmount = 0,
-    decimal OutstandingAmount = 0);
+    decimal OutstandingAmount = 0, decimal InsuranceAmount = 0);
 
 public sealed record LndOptionDto(long Id, string Code, string Name, string? LicenceCode = null);
 
@@ -333,9 +333,9 @@ public sealed class LndLoanService(
                     x.TimingCode, x.IsOverridden, x.ChargeAmount))
                 .ToListAsync(cancellationToken),
             l.ClaimStatusCode is null ? null : new LndCfClaimDto(l.ClaimStatusCode, l.ClaimChargesAmount ?? 0, l.ClaimDownPaymentAmount ?? 0,
-                (l.ClaimChargesAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0), l.ClaimGlTranSetId, l.ClaimPaidAt, l.ClaimPaidBy, l.ClaimPaymentMethodCode,
+                LndCfClaimService.Total(l), l.ClaimGlTranSetId, l.ClaimPaidAt, l.ClaimPaidBy, l.ClaimPaymentMethodCode,
                 l.ClaimPaymentReference, l.ClaimPaymentGlTranSetId, LndCfClaimService.Paid(l),
-                (l.ClaimChargesAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0) - LndCfClaimService.Paid(l)),
+                LndCfClaimService.Total(l) - LndCfClaimService.Paid(l), l.ClaimInsuranceAmount ?? 0),
             l.RateMarginPct,
             l.DeliveryDate is { } delivered ? new LndCfDeliveryDto(delivered, l.DeliveryNoteNo, l.DeliverySerialNo, l.DeliveryGlTranSetId, l.SupplierPaymentDueDate) : null,
             l.SupplierPaidAt is { } paidAt ? new LndCfSupplierPaidDto(l.SupplierCommissionAmount ?? 0, l.SupplierCommissionReason,

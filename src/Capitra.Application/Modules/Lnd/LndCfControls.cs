@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Crm;
@@ -76,6 +76,9 @@ public static class LndCfControlRules
 public sealed class LndCfControls(ICapitraDbContext db, IClock clock, CrmCustomer360Service customers, IModuleSettings settings, IScrUserProfiles profiles)
 {
     public Task<bool> SegregationOnAsync(CancellationToken ct) => settings.BoolAsync(ModuleSettingCatalog.Codes.LndCfSegregation, ct);
+
+    /// <summary>Schedule and contract waits until the upfront claim is paid (setting, 15 Dec 2026).</summary>
+    public Task<bool> WaitForClaimAsync(CancellationToken ct) => settings.BoolAsync(ModuleSettingCatalog.Codes.LndCfWaitForClaim, ct);
 
     public Task<bool> DownPaymentProofOnAsync(CancellationToken ct) => settings.BoolAsync(ModuleSettingCatalog.Codes.LndCfDownPaymentProof, ct);
 

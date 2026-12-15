@@ -165,6 +165,12 @@ public class LndLoan : AuditableEntity
 
     public decimal? ClaimDownPaymentAmount { get; set; }
 
+    /// <summary>The life and disability insurance premium in the claim (15 Dec 2026), paid to the insurer through 230803.</summary>
+    public decimal? ClaimInsuranceAmount { get; set; }
+
+    /// <summary>INSURANCE_PREMIUM_AMOUNT (15 Dec 2026): the premium Credit enters when the finance needs insurance; it goes into the claim.</summary>
+    public decimal? InsurancePremiumAmount { get; set; }
+
     public string? ClaimStatusCode { get; set; }
 
     public string? ClaimGlTranSetId { get; set; }
@@ -369,6 +375,9 @@ public class LndCfClaimPayment : AuditableEntity
 
     /// <summary>The part of the payment that paid the down payment we take (held for the supplier).</summary>
     public decimal DownPaymentAmount { get; set; }
+
+    /// <summary>The part of the payment that paid the insurance premium (owed to the insurer, 230803).</summary>
+    public decimal InsuranceAmount { get; set; }
 
     /// <summary>Our bank account the money came into; only on payments recorded on the claim before payments moved to Collection.</summary>
     public long? BankAccountId { get; set; }
