@@ -20,9 +20,9 @@
     <section class="fx-card">
       <div class="cc-bar">
         <label class="cc-f cc-acc">
-          <small>{{ tr('Deposited into') }} <b>*</b></small>
+          <small>{{ tr('Deposited into') }}</small>
           <select v-model="filter.depositBankAccountId" class="fx-select" @change="load">
-            <option value="">{{ tr('- Select -') }}</option>
+            <option value="">{{ tr('All accounts') }}</option>
             <option v-for="a in accounts" :key="a.value" :value="a.value">{{ a.label }}</option>
           </select>
         </label>
@@ -71,7 +71,7 @@
         <table class="fx-table cc-table">
           <thead>
             <tr>
-              <th>{{ tr('Cheque') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Drawer') }}</th><th>{{ tr('Due date') }}</th>
+              <th>{{ tr('Cheque') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Drawer') }}</th><th>{{ tr('Deposited into') }}</th><th>{{ tr('Due date') }}</th>
               <th class="fx-r">{{ tr('Amount') }}</th><th class="cc-res">{{ tr('Bank result') }}</th><th class="cc-why">{{ tr('Reason') }}</th><th></th>
             </tr>
           </thead>
@@ -81,6 +81,7 @@
                 <td><b>{{ row.chequeNo }}</b><div class="cc-sub">{{ row.issuerBankName }}</div></td>
                 <td>{{ row.clientName }}</td>
                 <td>{{ row.drawerNameEn }}</td>
+                <td>{{ row.bankNameEn }}</td>
                 <td class="cc-nw">{{ formatDate(row.dueDate) }}</td>
                 <td class="fx-r cc-nw">{{ formatAmount(row.chequeAmount) }}</td>
                 <td>
@@ -104,14 +105,13 @@
                 </td>
               </tr>
               <tr v-if="row.open" class="cc-noterow">
-                <td colspan="8"><textarea v-model="row.edit.notes" class="fx-search" rows="2" maxlength="2000" :placeholder="tr('Notes')" :disabled="!canEdit"></textarea></td>
+                <td colspan="9"><textarea v-model="row.edit.notes" class="fx-search" rows="2" maxlength="2000" :placeholder="tr('Notes')" :disabled="!canEdit"></textarea></td>
               </tr>
             </template>
           </tbody>
         </table>
       </div>
       <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
-      <div v-else-if="!filter.depositBankAccountId" class="fx-empty"><span class="fa fa-university" aria-hidden="true"></span>{{ tr('Choose the account the cheques were deposited into.') }}</div>
       <div v-else-if="!rows.length" class="fx-empty"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('No data found') }}</div>
 
       <div v-if="rows.length" class="cc-foot">
@@ -169,7 +169,8 @@ const missing = ref(false)
 const reading = ref(false)
 const scan = ref<{ fileName: string; picture: string | null; rows: string[][] } | null>(null)
 const stmt = ref<{ fileName: string; accountOk: boolean; lines: number; collected: number; returned: number; notFound: number } | null>(null)
-const accountNo = computed(() => (accounts.value.find((a) => a.value === filter.depositBankAccountId)?.label.match(/No\.\s*([\d-]+)/)?.[1] ?? ''))
+const noOf = (label: string | undefined) => label?.match(/No\.\s*([\d-]+)/)?.[1] ?? ''
+const accountNo = computed(() => noOf(accounts.value.find((a) => a.value === filter.depositBankAccountId)?.label))
 const dayMonth = (iso: string) => formatDate(iso).replace(/\s\d{4}$/, '')
 
 // the reason of a returned cheque from the statement's words, when one of ours says the same
@@ -194,6 +195,16 @@ async function readStatement(e: Event) {
     const read = statementRows(file)
     void read.then((l) => { if (scan.value && !/\.pdf$/i.test(file.name)) scan.value.rows = l.slice(0, 18).map((x) => x.cells) }).catch(() => undefined)
     const [lines] = await Promise.all([read, new Promise((r) => setTimeout(r, 3500))])
+    // all accounts shown: the statement says which account it is; its cheques are the ones checked (15 Dec 2026)
+    if (!filter.depositBankAccountId) {
+      const found = accounts.value.find((a) => noOf(a.label) && hasAccount(lines, noOf(a.label)))
+      if (!found) {
+        showError(tr('The statement is not for any of our deposit accounts.'))
+        return
+      }
+      filter.depositBankAccountId = found.value
+      await load()
+    }
     const accountOk = hasAccount(lines, accountNo.value)
     let collected = 0
     let returned = 0
@@ -202,7 +213,11 @@ async function readStatement(e: Event) {
       r.stmt = null
       if (!accountOk) continue
       const m = matchCheque(lines, r.chequeNo, r.chequeAmount)
-      if (!m) { notFound++; continue }
+      if (!m) {
+        notFound++
+        r.stmt = { text: tr('Not on the statement: check with the bank'), warn: true }
+        continue
+      }
       const when = m.date ? `${tr('statement')} ${dayMonth(m.date)} · ` : `${tr('statement')} · `
       if (m.status === 'COLLECTED') {
         collected++
@@ -239,21 +254,12 @@ function clearStatement() {
   for (const r of rows.value) r.stmt = null
 }
 
-// Due from defaults to a week ago, To to today
+// every cheque due up to the business date, from all accounts, shows first (Ahmed, 15 Dec 2026); the statement then gives their results
 const today = todayInCairo()
-const weekAgo = (() => {
-  const d = new Date(`${today}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - 7)
-  return d.toISOString().slice(0, 10)
-})()
-const filter = reactive({ depositBankAccountId: '', dueFrom: weekAgo, dueTo: today })
+const filter = reactive({ depositBankAccountId: '', dueFrom: '', dueTo: today })
 
 async function load() {
   missing.value = false
-  if (!filter.depositBankAccountId) {
-    rows.value = []
-    return
-  }
   loading.value = true
   try {
     stmt.value = null

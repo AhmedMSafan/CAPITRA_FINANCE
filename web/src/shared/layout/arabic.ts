@@ -1079,6 +1079,9 @@ export const AR: Record<string, string> = {
   'Percentage of the principal left, charged on Pay off; none inside the early payment window.': 'نسبة من الأصل المتبقي تحصل عند السداد الكامل؛ لا شيء داخل فترة السداد المبكر.',
   'A period before maturity: payments inside it are not early, so no fee is charged.': 'فترة قبل الاستحقاق النهائي: السداد خلالها ليس مبكراً، فلا رسوم.',
   'Shown to the approver and kept in the audit trail.': 'يظهر للمعتمد ويحفظ في سجل التدقيق.',
+  'All accounts': 'كل الحسابات',
+  'The statement is not for any of our deposit accounts.': 'الكشف ليس لأي من حسابات الإيداع لدينا.',
+  'Not on the statement: check with the bank': 'غير موجود في الكشف: راجع البنك',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

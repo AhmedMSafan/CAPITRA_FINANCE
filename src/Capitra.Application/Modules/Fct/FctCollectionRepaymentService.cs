@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
@@ -166,14 +166,13 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
     public async Task<IReadOnlyList<FctDueChequeDto>> DueChequesAsync(
         long? depositBankAccountId, DateOnly? dueFrom, DateOnly? dueTo, CancellationToken cancellationToken)
     {
-        if (depositBankAccountId is null) return [];
         var start = dueFrom ?? new DateOnly(1900, 1, 1);
         var end = dueTo ?? new DateOnly(2999, 12, 31);
         return await (from c in db.Set<ChqCheque>().AsNoTracking()
                       join fc in db.Set<CrmClient>().AsNoTracking() on c.CustomerId equals fc.ClientId.ToString()
                       join bk in db.Set<TrsBank>().AsNoTracking() on c.DepositBankId equals (long?)bk.BankId
                       where c.SourceModule == "FACTORING" && DueStatuses.Contains(c.StatusCode)
-                            && c.DepositBankAccountId == depositBankAccountId
+                            && (depositBankAccountId == null || c.DepositBankAccountId == depositBankAccountId)
                             && c.DueDate >= start && c.DueDate <= end
                       orderby c.DueDate, c.ChequeId
                       select new FctDueChequeDto(c.ChequeId, c.ChequeRef, c.ChequeNo, c.DueDate, c.IssuerBankName, c.DrawerNameEn, c.CustomerId,
