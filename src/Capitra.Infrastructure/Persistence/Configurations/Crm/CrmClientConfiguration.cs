@@ -35,6 +35,8 @@ public sealed class CrmClientConfiguration : IEntityTypeConfiguration<CrmClient>
         builder.Property(x => x.MaritalStatus).HasMaxLength(20);
         builder.Property(x => x.Nationality).HasMaxLength(100);
         builder.Property(x => x.Occupation).HasMaxLength(150);
+        builder.Property(x => x.MonthlyIncomeAmount).HasPrecision(18, 2);
+        builder.Property(x => x.OtherLendersInstalmentsAmount).HasPrecision(18, 2);
         builder.Property(x => x.Religion).HasMaxLength(20);
         builder.Property(x => x.ShortName).HasMaxLength(100);
         builder.Property(x => x.ShortNameAr).HasMaxLength(100);

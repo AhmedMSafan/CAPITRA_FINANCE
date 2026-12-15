@@ -55,6 +55,7 @@ public static class ModuleSettingCatalog
         public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
         public const string LndCfWaitForClaim = "LND.CF_WAIT_FOR_CLAIM";
         public const string LndReturnedChequeCharge = "LND.RETURNED_CHEQUE_CHARGE";
+        public const string LndIncomeVerifyMonths = "LND.INCOME_VERIFY_MONTHS";
         public const string LndReturnedChequeRecover = "LND.RETURNED_CHEQUE_RECOVER";
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
@@ -168,6 +169,10 @@ public static class ModuleSettingCatalog
         new("LND", Codes.LndReturnedChequeRecover, "Collections", "Recover the returned cheque charge from the customer",
             "Yes: the charge is also a due of the customer in Pay Customer Dues. No: it stays our expense.",
             ModuleSettingType.YesNo, "true"),
+        // FRA income check (Ahmed, 16 Dec 2026)
+        new("LND", Codes.LndIncomeVerifyMonths, "Controls", "Verify the income again after",
+            "New Finance warns when the customer's income was verified longer ago than this.",
+            ModuleSettingType.WholeNumber, "6", 1, 60, "months"),
     ];
 
     public static ModuleSettingDefinition? Find(string code) => All.FirstOrDefault(x => x.Code == code);
