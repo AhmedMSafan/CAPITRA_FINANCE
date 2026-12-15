@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
@@ -29,6 +29,9 @@ public sealed class ColReturnedChequeCharges(ICapitraDbContext db, IModuleSettin
     public static bool Charges(string? before, string after) =>
         after is "BOUNCED" or "REJECTED" && before is not ("BOUNCED" or "REJECTED");
 
+    /// <summary>The note that ties a charge to the collection batch that made it.</summary>
+    public static string BatchNote(string batchNo) => "Collection batch " + batchNo;
+
     /// <summary>Books the charge of one returned cheque; nothing when the setting is 0. Runs inside the caller's transaction.</summary>
     public async Task ChargeAsync(ChqCheque cheque, DateOnly today, string batchNo, CancellationToken ct)
     {
@@ -58,6 +61,7 @@ public sealed class ColReturnedChequeCharges(ICapitraDbContext db, IModuleSettin
             IsRecoveredFromCustomer = recover,
             RecoveryAmount = 0,
             GlCreditAccount = gl,
+            Notes = BatchNote(batchNo),
         };
         db.Add(charge);
         await db.SaveChangesAsync(ct);

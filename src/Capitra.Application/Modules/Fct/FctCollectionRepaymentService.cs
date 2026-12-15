@@ -59,13 +59,14 @@ public sealed record FctCollectionAppliedDto(string Message, long CollectionBatc
 public sealed record FctCollectionBatchDto(
     long CollectionBatchId, string BatchNo, DateOnly BatchDate, int CollectedCount, decimal CollectedAmount, int BouncedCount, decimal BouncedAmount,
     int RejectedCount, decimal RejectedAmount, int RepaymentsCount, string? GlTranSetId, string? CreatedBy, DateTime? CreatedAt,
-    string? DepositedInto = null);
+    string? DepositedInto = null, IReadOnlyList<string>? ChargeTranSetIds = null);
 
 /// <summary>A cheque of a collection batch.</summary>
 public sealed record FctCollectionBatchLineDto(
     int LineNo, long ChequeId, string? ChequeRef, string ChequeNo, DateOnly DueDate, string? CustomerId, string? ClientName, string? BankName,
     string? AccountNo, string? GlAccount, decimal ChequeAmount, string? CurrencyCode, string ResultCode, DateOnly StatusDate,
-    string? BankStatementReference, string? ReasonCode, long? RepaymentTxnId, string? RepaymentNumber);
+    string? BankStatementReference, string? ReasonCode, long? RepaymentTxnId, string? RepaymentNumber,
+    decimal? ChargeAmount = null, string? ChargeTranSetId = null);
 
 public sealed record FctCollectionBatchViewDto(FctCollectionBatchDto Batch, IReadOnlyList<FctCollectionBatchLineDto> Lines);
 
@@ -444,6 +445,19 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
                                a == null ? null : a.ErpAccountCode, l.ChequeAmount, l.CurrencyCode, l.ResultCode, l.StatusDate,
                                l.BankStatementReference, l.ReasonCode, l.RepaymentTxnId, r == null ? null : r.RepaymentNumber))
             .ToListAsync(cancellationToken);
+
+        // the returned cheque charges this batch made (15 Dec 2026); a charge made before its note existed belongs to its cheque's batch
+        var returned = lines.Where(l => l.ResultCode is "BOUNCED" or "REJECTED").Select(l => l.ChequeId).ToList();
+        var note = ColReturnedChequeCharges.BatchNote(b.BatchNo);
+        var charges = await db.Set<ChqBankCharge>().AsNoTracking()
+            .Where(x => x.ChargeType == ColReturnedChequeCharges.ReturnFee && returned.Contains(x.ChequeId) && (x.Notes == note || x.Notes == null))
+            .OrderByDescending(x => x.Notes == note).ThenByDescending(x => x.ChargeId)
+            .Select(x => new { x.ChequeId, x.ChargeAmount, x.GlJournalRef })
+            .ToListAsync(cancellationToken);
+        var byCheque = charges.GroupBy(x => x.ChequeId).ToDictionary(g => g.Key, g => g.First());
+        lines = [.. lines.Select(l => byCheque.TryGetValue(l.ChequeId, out var c) && l.ResultCode is "BOUNCED" or "REJECTED"
+            ? l with { ChargeAmount = c.ChargeAmount, ChargeTranSetId = c.GlJournalRef } : l)];
+        b = b with { ChargeTranSetIds = [.. byCheque.Values.Select(x => x.GlJournalRef).OfType<string>().Distinct().Order(StringComparer.Ordinal)] };
         return new FctCollectionBatchViewDto(b, lines);
     }
 
