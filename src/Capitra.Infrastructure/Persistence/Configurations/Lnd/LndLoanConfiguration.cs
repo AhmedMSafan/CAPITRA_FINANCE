@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Adm;
+﻿using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +22,7 @@ public sealed class LndLoanConfiguration : IEntityTypeConfiguration<LndLoan>
         builder.Property(x => x.StatusCode).HasMaxLength(20);
         builder.Property(x => x.CurrencyCode).HasMaxLength(3);
         builder.Property(x => x.RepaymentFrequencyCode).HasMaxLength(20);
+        builder.Property(x => x.EarlyPaymentWindow).HasMaxLength(20);
         builder.Property(x => x.InterestMethodCode).HasMaxLength(20);
         builder.Property(x => x.DayCountCode).HasMaxLength(20);
         builder.Property(x => x.LateFeeTypeCode).HasMaxLength(20);

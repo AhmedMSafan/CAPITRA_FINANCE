@@ -59,8 +59,8 @@ export type CfTerms = {
   priceAmount: number; downPaymentAmount: number; minDownPaymentAmount: number; termMonths: number; repaymentFrequencyCode: string
   interestMethodCode: string; annualRatePct: number; dayCountCode: string; lateFeeTypeCode: string; lateFeeRatePct: number | null
   lateFeeFlatAmount: number | null; lateFeeBaseCode: string; lateFeeGraceDays: number; paymentOrder: string[]; isInsuranceRequired: boolean
-  isPrepaymentAllowed: boolean; prepaymentRecalcCode: string; prepaymentFeePct: number; earlySettlementFeePct: number
-  options: { frequencies: Opt[]; interestMethods: Opt[]; dayCounts: Opt[]; lateFeeTypes: Opt[]; lateFeeBases: Opt[]; paymentParts: Opt[]; prepaymentRecalcs: Opt[] }
+  isPrepaymentAllowed: boolean; prepaymentRecalcCode: string; prepaymentFeePct: number; earlySettlementFeePct: number; earlyPaymentWindow: string | null
+  options: { frequencies: Opt[]; interestMethods: Opt[]; dayCounts: Opt[]; lateFeeTypes: Opt[]; lateFeeBases: Opt[]; paymentParts: Opt[]; prepaymentRecalcs: Opt[]; windowUnits: Opt[] }
 }
 /** Credit approval's decision: per charge code its timing and amount (0 waives it), and the margin on the product rate. */
 export type CfCreditDecision = {

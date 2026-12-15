@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Scr;
@@ -252,6 +252,7 @@ public sealed class LndLoanService(
             LateFeeRatePct = version.LateFeeRatePct, LateFeeFlatAmount = version.LateFeeFlatAmount, LateFeeBaseCode = version.LateFeeBaseCode,
             PaymentOrder = version.PaymentOrder, IsInsuranceRequired = version.IsInsuranceRequired, IsPrepaymentAllowed = version.IsPrepaymentAllowed,
             PrepaymentRecalcCode = version.PrepaymentRecalcCode, PrepaymentFeePct = version.PrepaymentFeePct, EarlySettlementFeePct = version.EarlySettlementFeePct,
+            EarlyPaymentWindow = version.EarlyPaymentWindow,
             Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
         };
         if (loan.LicenceCode == "CF")

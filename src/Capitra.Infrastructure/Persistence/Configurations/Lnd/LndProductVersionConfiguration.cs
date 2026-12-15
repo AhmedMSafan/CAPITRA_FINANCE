@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Adm;
+﻿using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -17,6 +17,7 @@ public sealed class LndProductVersionConfiguration : IEntityTypeConfiguration<Ln
         builder.Property(x => x.ProductVersionId).UseIdentityByDefaultColumn();
         builder.Property(x => x.StatusCode).HasMaxLength(20);
         builder.Property(x => x.RepaymentFrequencyCode).HasMaxLength(20);
+        builder.Property(x => x.EarlyPaymentWindow).HasMaxLength(20);
         builder.Property(x => x.InterestMethodCode).HasMaxLength(20);
         builder.Property(x => x.AnnualRatePct).HasPrecision(9, 6);
         builder.Property(x => x.DayCountCode).HasMaxLength(20);

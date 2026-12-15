@@ -47,7 +47,7 @@
           <tr><td>{{ tr('Fees added to the finance') }}</td><td>{{ money(facts.addedFeesAmount) }}</td></tr>
           <tr><td>{{ tr('Total interest') }}</td><td>{{ money(facts.totalInterestAmount) }}</td></tr>
           <tr><td>{{ tr('Term') }}</td><td>{{ facts.termMonths }} {{ tr('months') }}, {{ facts.firstDueDate }} → {{ facts.lastDueDate }}</td></tr>
-          <tr><td>{{ tr('Rate') }}</td><td>{{ facts.annualRatePct }}% · {{ tr(facts.interestMethodCode === 'FLAT' ? 'Flat (on the original amount)' : 'Declining balance (equal instalments)') }}</td></tr>
+          <tr><td>{{ tr('Rate') }}</td><td>{{ facts.annualRatePct }}% · {{ tr(SCHEDULE_TYPES[facts.interestMethodCode] ?? facts.interestMethodCode) }}</td></tr>
           <tr><td>{{ tr('Late payment') }}</td><td>{{ tr(facts.lateFeeText) }}</td></tr>
           <tr><td>{{ tr('Early settlement') }}</td><td>{{ facts.isPrepaymentAllowed ? `${tr('Allowed')}: ${tr('fee')} ${facts.earlySettlementFeePct}% · ${tr('part prepayment fee')} ${facts.prepaymentFeePct}%` : tr('Not allowed') }}</td></tr>
         </tbody></table>
@@ -105,6 +105,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, ref, watch } from 'vue'
+import { SCHEDULE_TYPES } from '../frequency'
 import { showError } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import { todayIso } from '@/shared/format/datetime'

@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Crm;
+﻿using Capitra.Application.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 
 namespace Capitra.Application.Modules.Lnd;
@@ -34,17 +34,41 @@ public static class LndProductTerms
         [BusinessLines.ConsumerFinance] = LndParameterCatalog.ConsumerFinance,
     };
 
-    public static readonly IReadOnlyList<CrmOptionDto> Frequencies = [new("WEEKLY", "Weekly"), new("FORTNIGHTLY", "Every two weeks"), new("MONTHLY", "Monthly")];
+    /// <summary>The units of "repay every N" (15 Dec 2026); the frequency itself is stored as N_UNIT, see LndSchedule.Every.</summary>
+    public static readonly IReadOnlyList<CrmOptionDto> Frequencies = [new("WEEK", "Week"), new("MONTH", "Month"), new("YEAR", "Year")];
 
+    /// <summary>The schedule types (Ahmed, 15 Dec 2026), kept in the interest method field.</summary>
     public static readonly IReadOnlyList<CrmOptionDto> InterestMethods =
-        [new("DECLINING", "Declining balance (equal instalments)"), new("FLAT", "Flat (on the original amount)")];
+        [new("DECLINING", "Equal instalment, declining balance"), new("FLAT", "Equal instalment, equal P & I"),
+         new("EQUAL_PRINCIPAL", "Fixed principal + variable interest")];
+
+    /// <summary>The units of the early payment window before maturity (15 Dec 2026), stored as N_UNIT.</summary>
+    public static readonly IReadOnlyList<CrmOptionDto> WindowUnits = [new("DAY", "Days"), new("MONTH", "Months")];
 
     public static readonly IReadOnlyList<CrmOptionDto> DayCounts = [new("ACT_365", "Actual / 365"), new("ACT_360", "Actual / 360"), new("THIRTY_360", "30 / 360")];
 
+    /// <summary>Late fee types (Ahmed, 15 Dec 2026): assessed once per late bill, or a yearly rate accrued each night.</summary>
     public static readonly IReadOnlyList<CrmOptionDto> LateFeeTypes =
-        [new("NONE", "No late fee"), new("FLAT", "Fixed amount per late instalment"), new("PCT_ONCE", "Percentage, once"), new("PCT_DAILY", "Percentage per day")];
+        [new("NONE", "No late fee"), new("FLAT", "Fixed amount, assessed once"), new("PCT_ONCE", "Percentage, assessed once"), new("PCT_DAILY", "Yearly rate, accrued daily")];
 
-    public static readonly IReadOnlyList<CrmOptionDto> LateFeeBases = [new("OVERDUE_INSTALMENT", "Overdue instalment"), new("OVERDUE_PRINCIPAL", "Overdue principal")];
+    /// <summary>What a percentage late fee is calculated on (15 Dec 2026).</summary>
+    public static readonly IReadOnlyList<CrmOptionDto> LateFeeBases =
+        [new("TOTAL_BILL", "Total bill amount"), new("OVERDUE_INSTALMENT", "Unpaid part of the bill"), new("OVERDUE_PRINCIPAL", "Unpaid principal of the bill")];
+
+    /// <summary>The early payment window: N days or months before maturity; null or empty is none.</summary>
+    public static (int Count, string Unit)? Window(string? window)
+    {
+        var parts = (window ?? "").Trim().ToUpperInvariant().Split('_');
+        return parts.Length == 2 && int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            && n is >= 0 and <= 999 && parts[1] is "DAY" or "MONTH" ? (n, parts[1]) : null;
+    }
+
+    /// <summary>Whether a day is inside the early payment window: N days or months before maturity, up to maturity.</summary>
+    public static bool InWindow(string? window, DateOnly maturity, DateOnly day) =>
+        Window(window) is { } w && day >= (w.Unit == "DAY" ? maturity.AddDays(-w.Count) : maturity.AddMonths(-w.Count));
+
+    public static string WindowLabel(string? window) => Window(window) is { } w && w.Count > 0
+        ? $"{w.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} {(w.Unit == "DAY" ? "days" : "months")} before maturity" : "None";
 
     /// <summary>What a payment can be applied to, in the agreed default order (Ahmed, 4 Nov 2026).</summary>
     public static readonly IReadOnlyList<CrmOptionDto> PaymentParts =
@@ -63,7 +87,7 @@ public static class LndProductTerms
     public static LndProductVersion Defaults(long productId) => new()
     {
         ProductId = productId, StatusCode = Statuses.Draft,
-        RepaymentFrequencyCode = "MONTHLY", InterestMethodCode = "DECLINING", AnnualRatePct = 0, DayCountCode = "ACT_365",
+        RepaymentFrequencyCode = "1_MONTH", InterestMethodCode = "DECLINING", AnnualRatePct = 0, DayCountCode = "ACT_365",
         LateFeeGraceDays = 0, LateFeeTypeCode = "NONE", LateFeeBaseCode = "OVERDUE_INSTALMENT", PaymentOrder = DefaultPaymentOrder,
     };
 
@@ -74,8 +98,8 @@ public static class LndProductTerms
         void Add(string field, string error) => e[field] = [.. (e.GetValueOrDefault(field) ?? []), error];
         static bool In(IReadOnlyList<CrmOptionDto> list, string? code) => list.Any(x => x.Value == code);
 
-        if (!In(Frequencies, v.RepaymentFrequencyCode)) Add("repaymentFrequencyCode", "Choose how often the customer pays.");
-        if (!In(InterestMethods, v.InterestMethodCode)) Add("interestMethodCode", "Choose the interest method.");
+        if (!LndSchedule.IsFrequency(v.RepaymentFrequencyCode)) Add("repaymentFrequencyCode", "Enter how often the customer pays: every 1 to 99 weeks, months or years.");
+        if (!In(InterestMethods, v.InterestMethodCode)) Add("interestMethodCode", "Choose the schedule type.");
         if (v.AnnualRatePct is < 0 or > 100) Add("annualRatePct", "Enter a yearly rate from 0 to 100%.");
         if (!In(DayCounts, v.DayCountCode)) Add("dayCountCode", "Choose the day count.");
         if (v.LateFeeGraceDays is < 0 or > 90) Add("lateFeeGraceDays", "Enter grace days from 0 to 90.");
@@ -89,8 +113,9 @@ public static class LndProductTerms
         var parts = Parts(v.PaymentOrder);
         if (parts.Count != PaymentParts.Count || parts.Distinct().Count() != parts.Count || parts.Any(p => !In(PaymentParts, p)))
             Add("paymentOrder", "The payment order must list late fee, charges, insurance, interest and principal, each once.");
-        if (!In(PrepaymentRecalcs, v.PrepaymentRecalcCode)) Add("prepaymentRecalcCode", "Choose what a part prepayment changes.");
-        if (v.PrepaymentFeePct is < 0 or > 100) Add("prepaymentFeePct", "Enter a prepayment fee from 0 to 100%.");
+        if (v.PrepaymentFeePct is < 0 or > 100) Add("prepaymentFeePct", "Enter a Pay & reschedule fee from 0 to 100%.");
+        if (!string.IsNullOrWhiteSpace(v.EarlyPaymentWindow) && Window(v.EarlyPaymentWindow) is null)
+            Add("earlyPaymentWindow", "Enter the early payment window: 0 to 999 days or months.");
         if (v.EarlySettlementFeePct is < 0 or > 100) Add("earlySettlementFeePct", "Enter an early settlement fee from 0 to 100%.");
         return e;
     }
@@ -106,24 +131,25 @@ public static class LndProductTerms
         {
             "NONE" => "No late fee",
             "FLAT" => $"EGP {v.LateFeeFlatAmount:#,0.##} per late instalment",
-            "PCT_DAILY" => $"{v.LateFeeRatePct:0.####}% a day on {Label(LateFeeBases, v.LateFeeBaseCode).ToLowerInvariant()}",
-            _ => $"{v.LateFeeRatePct:0.####}% once on {Label(LateFeeBases, v.LateFeeBaseCode).ToLowerInvariant()}",
+            "PCT_DAILY" => $"{v.LateFeeRatePct:0.####}% a year, accrued daily, on {Label(LateFeeBases, v.LateFeeBaseCode).ToLowerInvariant()}",
+            _ => $"{v.LateFeeRatePct:0.####}% assessed once on {Label(LateFeeBases, v.LateFeeBaseCode).ToLowerInvariant()}",
         };
         static string Order(string? o) => string.Join(" › ", Parts(o).Select(p => Label(PaymentParts, p)));
         static string YesNo(bool b) => b ? "Yes" : "No";
         var fields = new (string Field, Func<LndProductVersion, string> Of)[]
         {
-            ("Repayment", v => Label(Frequencies, v.RepaymentFrequencyCode)),
-            ("Interest method", v => Label(InterestMethods, v.InterestMethodCode)),
+            ("Repayment", v => LndSchedule.FrequencyLabel(v.RepaymentFrequencyCode)),
+            ("Schedule type", v => Label(InterestMethods, v.InterestMethodCode)),
             ("Yearly rate", v => $"{v.AnnualRatePct:0.####}%"),
             ("Day count", v => Label(DayCounts, v.DayCountCode)),
             ("Late fee", LateFee),
             ("Grace days", v => v.LateFeeTypeCode == "NONE" ? "—" : v.LateFeeGraceDays.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             ("Payment order", v => Order(v.PaymentOrder)),
             ("Insurance required", v => YesNo(v.IsInsuranceRequired)),
-            ("Paying early", v => v.IsPrepaymentAllowed ? $"Allowed · {Label(PrepaymentRecalcs, v.PrepaymentRecalcCode).ToLowerInvariant()}" : "Not allowed"),
-            ("Part prepayment fee", v => $"{v.PrepaymentFeePct:0.####}%"),
+            ("Pay & reschedule", v => v.IsPrepaymentAllowed ? "Allowed" : "Not allowed"),
+            ("Pay & reschedule fee", v => $"{v.PrepaymentFeePct:0.####}%"),
             ("Early settlement fee", v => $"{v.EarlySettlementFeePct:0.####}%"),
+            ("Early payment window", v => WindowLabel(v.EarlyPaymentWindow)),
         };
         return [.. fields.Select(f => (f.Field, Old: before is null ? "—" : f.Of(before), New: f.Of(after)))
             .Where(x => before is null || x.Old != x.New).Select(x => new LndTermChangeDto(x.Field, x.Old, x.New))];
