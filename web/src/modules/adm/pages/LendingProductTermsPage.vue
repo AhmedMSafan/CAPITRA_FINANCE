@@ -73,83 +73,100 @@
             <small v-if="!editable && version.decidedBy" class="c3-muted">{{ tr('Last change approved by') }} {{ version.decidedBy }} {{ formatDateTime(version.decidedAt) }}</small>
           </header>
 
+          <!-- four headed cards (Ahmed, 15 Dec 2026, Preview 4); every label has a hover help -->
           <fieldset class="lt-form" :disabled="!editable || busy">
-            <div class="lt-group">
-              <h4>{{ tr('Repayment') }}</h4>
-              <div class="c3-grid c3-grid--4">
-                <label class="fc-field" :class="bad('repaymentFrequencyCode')"><span>{{ tr('Repay every') }}<b> *</b></span>
-                  <span class="lt-pair">
-                    <input v-model.number="every.n" type="number" min="1" max="99" class="fx-search" :aria-label="tr('Number')">
-                    <select v-model="every.unit" class="fx-select" :aria-label="tr('Unit')"><option v-for="o in data.options.frequencies" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
-                  </span>
-                </label>
-                <label class="fc-field lt-check"><input v-model="form.isInsuranceRequired" type="checkbox"><span>{{ tr('Life and disability insurance required') }}</span></label>
-              </div>
-              <p class="c3-muted lt-note">{{ tr('No amount or term limits: the amount and term are set on each finance.') }}</p>
-            </div>
-
-            <div class="lt-group">
-              <h4>{{ tr('Schedule') }}</h4>
-              <div class="c3-grid c3-grid--4">
-                <label class="fc-field" :class="bad('interestMethodCode')"><span>{{ tr('Schedule type') }}<b> *</b></span>
-                  <select v-model="form.interestMethodCode" class="fx-select"><option v-for="o in data.options.interestMethods" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
-                </label>
-                <label class="fc-field" :class="bad('annualRatePct')"><span>{{ tr('Yearly rate') }} (%)<b> *</b></span><input v-model.number="form.annualRatePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
-                <label class="fc-field" :class="bad('dayCountCode')"><span>{{ tr('Day count') }}<b> *</b></span>
-                  <select v-model="form.dayCountCode" class="fx-select"><option v-for="o in data.options.dayCounts" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
-                </label>
-              </div>
-            </div>
-
-            <div class="lt-group">
-              <h4>{{ tr('Late fee') }}</h4>
-              <p class="c3-muted">{{ tr('No fee while the instalment is paid in full within the grace days. Once they pass, the fee is charged from day 1. There is no cap.') }}</p>
-              <div class="c3-grid c3-grid--4">
-                <label class="fc-field" :class="bad('lateFeeTypeCode')"><span>{{ tr('Late fee type') }}<b> *</b></span>
-                  <select v-model="form.lateFeeTypeCode" class="fx-select"><option v-for="o in data.options.lateFeeTypes" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
-                </label>
-                <label v-if="form.lateFeeTypeCode !== 'NONE'" class="fc-field" :class="bad('lateFeeGraceDays')"><span>{{ tr('Grace days') }}<b> *</b></span><input v-model.number="form.lateFeeGraceDays" type="number" min="0" max="90" class="fx-search"></label>
-                <label v-if="form.lateFeeTypeCode === 'FLAT'" class="fc-field" :class="bad('lateFeeFlatAmount')"><span>{{ tr('Fee per late instalment') }} ({{ tr('EGP') }})<b> *</b></span><input v-model.number="form.lateFeeFlatAmount" type="number" min="0" step="any" class="fx-search"></label>
-                <template v-if="form.lateFeeTypeCode === 'PCT_ONCE' || form.lateFeeTypeCode === 'PCT_DAILY'">
-                  <label class="fc-field" :class="bad('lateFeeRatePct')"><span>{{ tr(form.lateFeeTypeCode === 'PCT_DAILY' ? 'Yearly rate' : 'Rate') }} (%)<b> *</b></span><input v-model.number="form.lateFeeRatePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
-                  <label class="fc-field" :class="bad('lateFeeBaseCode')"><span>{{ tr('Calculated on') }}<b> *</b></span>
-                    <select v-model="form.lateFeeBaseCode" class="fx-select"><option v-for="o in data.options.lateFeeBases" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+            <div class="lt-cards">
+              <section class="lt-card">
+                <header class="lt-ch"><span class="lt-ic fa fa-calendar" aria-hidden="true"></span><h4>{{ tr('Repayment & schedule') }}</h4></header>
+                <div class="lt-cb">
+                  <label class="fc-field" :class="bad('repaymentFrequencyCode')"><span :title="help('Repay every')">{{ tr('Repay every') }}<b> *</b></span>
+                    <span class="lt-pair">
+                      <input v-model.number="every.n" type="number" min="1" max="99" class="fx-search" :aria-label="tr('Number')">
+                      <select v-model="every.unit" class="fx-select" :aria-label="tr('Unit')"><option v-for="o in data.options.frequencies" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                    </span>
                   </label>
-                </template>
-              </div>
+                  <div class="fc-field lt-rel" :class="bad('interestMethodCode')">
+                    <span><span :title="help('Schedule type')">{{ tr('Schedule type') }}</span><b> *</b>
+                      <button type="button" class="lt-help fa fa-question" :aria-label="tr('Sample schedule')" :title="tr('Sample schedule')" :aria-expanded="sampleOpen" @click="sampleOpen = !sampleOpen"></button></span>
+                    <select v-model="form.interestMethodCode" class="fx-select" :aria-label="tr('Schedule type')"><option v-for="o in data.options.interestMethods" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                    <!-- a sample schedule of the type: 10,000 over 6 months at the yearly rate -->
+                    <div v-if="sampleOpen" class="lt-pop" role="dialog" :aria-label="tr('Sample schedule')">
+                      <button type="button" class="lt-x fa fa-times" :aria-label="tr('Close')" @click="sampleOpen = false"></button>
+                      <h5>{{ tr(SCHEDULE_TYPES[sampleType] ?? sampleType) }}</h5>
+                      <small>{{ tr('Sample: 10,000 over 6 months at') }} {{ sampleRate }}% {{ tr('a year.') }} {{ tr(SAMPLE_TEXT[sampleType] ?? '') }}</small>
+                      <div class="lt-tabs">
+                        <button v-for="(t, k) in SCHEDULE_TYPES" :key="k" type="button" :class="{ on: k === sampleType }" @click="sampleType = k">{{ tr(t) }}</button>
+                      </div>
+                      <table>
+                        <thead><tr><th>#</th><th>{{ tr('Principal') }}</th><th>{{ tr('Interest') }}</th><th>{{ tr('Instalment') }}</th><th></th></tr></thead>
+                        <tbody>
+                          <tr v-for="l in sample" :key="l.no"><td>{{ l.no }}</td><td>{{ amt(l.principal) }}</td><td>{{ amt(l.interest) }}</td><td><b>{{ amt(l.principal + l.interest) }}</b></td>
+                            <td><span class="lt-bar" :style="{ width: `${(120 * (l.principal + l.interest)) / sampleMax}px` }"><i class="p" :style="{ flex: l.principal }"></i><i class="i" :style="{ flex: l.interest }"></i></span></td></tr>
+                        </tbody>
+                      </table>
+                      <div class="lt-leg"><span><i class="p"></i>{{ tr('Principal') }}</span><span><i class="i"></i>{{ tr('Interest') }}</span></div>
+                    </div>
+                  </div>
+                  <label class="fc-field" :class="bad('annualRatePct')"><span :title="help('Yearly rate')">{{ tr('Yearly rate') }} (%)<b> *</b></span><input v-model.number="form.annualRatePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
+                  <label class="fc-field" :class="bad('dayCountCode')"><span :title="help('Day count')">{{ tr('Day count') }}<b> *</b></span>
+                    <select v-model="form.dayCountCode" class="fx-select"><option v-for="o in data.options.dayCounts" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                  </label>
+                  <p class="c3-muted lt-full">{{ tr('No amount or term limits: set on each finance.') }}</p>
+                </div>
+              </section>
+
+              <section class="lt-card">
+                <header class="lt-ch"><span class="lt-ic fa fa-list-ol" aria-hidden="true"></span><h4>{{ tr('Payment order & insurance') }}</h4></header>
+                <div class="lt-cb">
+                  <ol class="lt-order lt-full" :class="bad('paymentOrder')" :title="help('Payment order')">
+                    <li v-for="(part, i) in form.paymentOrder" :key="part">
+                      <span class="lt-n">{{ i + 1 }}</span><span>{{ tr(label(data.options.paymentParts, part)) }}</span>
+                      <span v-if="editable" class="lt-move">
+                        <button type="button" class="fx-btn fx-btn--sm" :disabled="i === 0" :aria-label="tr('Move up')" @click="move(i, -1)"><span class="fa fa-arrow-up" aria-hidden="true"></span></button>
+                        <button type="button" class="fx-btn fx-btn--sm" :disabled="i === form.paymentOrder.length - 1" :aria-label="tr('Move down')" @click="move(i, 1)"><span class="fa fa-arrow-down" aria-hidden="true"></span></button>
+                      </span>
+                    </li>
+                  </ol>
+                  <label class="fc-field lt-check lt-full"><input v-model="form.isInsuranceRequired" type="checkbox"><span :title="help('Life and disability insurance required')">{{ tr('Life and disability insurance required') }}</span></label>
+                </div>
+              </section>
+
+              <section class="lt-card">
+                <header class="lt-ch"><span class="lt-ic fa fa-clock-o" aria-hidden="true"></span><h4>{{ tr('Late fee') }}</h4></header>
+                <div class="lt-cb">
+                  <label class="fc-field" :class="bad('lateFeeTypeCode')"><span :title="help('Late fee type')">{{ tr('Late fee type') }}<b> *</b></span>
+                    <select v-model="form.lateFeeTypeCode" class="fx-select"><option v-for="o in data.options.lateFeeTypes" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                  </label>
+                  <label v-if="form.lateFeeTypeCode !== 'NONE'" class="fc-field" :class="bad('lateFeeGraceDays')"><span :title="help('Grace days')">{{ tr('Grace days') }}<b> *</b></span><input v-model.number="form.lateFeeGraceDays" type="number" min="0" max="90" class="fx-search"></label>
+                  <label v-if="form.lateFeeTypeCode === 'FLAT'" class="fc-field" :class="bad('lateFeeFlatAmount')"><span :title="help('Fee per late instalment')">{{ tr('Fee per late instalment') }} ({{ tr('EGP') }})<b> *</b></span><input v-model.number="form.lateFeeFlatAmount" type="number" min="0" step="any" class="fx-search"></label>
+                  <template v-if="form.lateFeeTypeCode === 'PCT_ONCE' || form.lateFeeTypeCode === 'PCT_DAILY'">
+                    <label class="fc-field" :class="bad('lateFeeRatePct')"><span :title="help(form.lateFeeTypeCode === 'PCT_DAILY' ? 'Late fee yearly rate' : 'Late fee rate')">{{ tr(form.lateFeeTypeCode === 'PCT_DAILY' ? 'Yearly rate' : 'Rate') }} (%)<b> *</b></span><input v-model.number="form.lateFeeRatePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
+                    <label class="fc-field" :class="bad('lateFeeBaseCode')"><span :title="help('Calculated on')">{{ tr('Calculated on') }}<b> *</b></span>
+                      <select v-model="form.lateFeeBaseCode" class="fx-select"><option v-for="o in data.options.lateFeeBases" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                    </label>
+                  </template>
+                  <p class="c3-muted lt-full">{{ tr('No fee within the grace days; after them, charged from day 1. No cap.') }}</p>
+                </div>
+              </section>
+
+              <section class="lt-card">
+                <header class="lt-ch"><span class="lt-ic fa fa-refresh" aria-hidden="true"></span><h4>{{ tr('Pay & reschedule and Pay off') }}</h4></header>
+                <div class="lt-cb">
+                  <label class="fc-field lt-check lt-full"><input v-model="form.isPrepaymentAllowed" type="checkbox"><span :title="help('Pay & reschedule allowed')">{{ tr('Pay & reschedule allowed') }}</span></label>
+                  <label v-if="form.isPrepaymentAllowed" class="fc-field" :class="bad('prepaymentFeePct')"><span :title="help('Pay & reschedule fee')">{{ tr('Pay & reschedule fee') }} (%)</span><input v-model.number="form.prepaymentFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
+                  <label class="fc-field" :class="bad('earlySettlementFeePct')"><span :title="help('Early settlement fee')">{{ tr('Early settlement fee') }} (%)</span><input v-model.number="form.earlySettlementFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
+                  <label class="fc-field lt-full" :class="bad('earlyPaymentWindow')"><span :title="help('Early payment window')">{{ tr('Early payment window') }}</span>
+                    <span class="lt-pair lt-half">
+                      <input v-model.number="windowPart.n" type="number" min="0" max="999" class="fx-search" :aria-label="tr('Number')">
+                      <select v-model="windowPart.unit" class="fx-select" :aria-label="tr('Unit')"><option v-for="o in data.options.windowUnits" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                    </span>
+                  </label>
+                  <p class="c3-muted lt-full">{{ tr('Before maturity: inside it, no fee.') }}</p>
+                </div>
+              </section>
             </div>
 
-            <div class="lt-group">
-              <h4>{{ tr('Pay & reschedule and Pay off') }}</h4>
-              <div class="c3-grid c3-grid--4">
-                <label class="fc-field lt-check"><input v-model="form.isPrepaymentAllowed" type="checkbox"><span>{{ tr('Pay & reschedule allowed') }}</span></label>
-                <label v-if="form.isPrepaymentAllowed" class="fc-field" :class="bad('prepaymentFeePct')"><span>{{ tr('Pay & reschedule fee') }} (%)</span><input v-model.number="form.prepaymentFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
-                <label class="fc-field" :class="bad('earlySettlementFeePct')"><span>{{ tr('Early settlement fee') }} (%)</span><input v-model.number="form.earlySettlementFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
-                <label class="fc-field" :class="bad('earlyPaymentWindow')"><span>{{ tr('Early payment window') }}</span>
-                  <span class="lt-pair">
-                    <input v-model.number="windowPart.n" type="number" min="0" max="999" class="fx-search" :aria-label="tr('Number')">
-                    <select v-model="windowPart.unit" class="fx-select" :aria-label="tr('Unit')"><option v-for="o in data.options.windowUnits" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
-                  </span>
-                  <small class="c3-muted">{{ tr('before maturity: inside it, no fee') }}</small>
-                </label>
-              </div>
-            </div>
-
-            <div class="lt-group">
-              <h4>{{ tr('Payment order') }}</h4>
-              <p class="c3-muted">{{ tr('A payment clears the oldest instalment first, in this order within it.') }}</p>
-              <ol class="lt-order" :class="bad('paymentOrder')">
-                <li v-for="(part, i) in form.paymentOrder" :key="part">
-                  <span>{{ tr(label(data.options.paymentParts, part)) }}</span>
-                  <span v-if="editable" class="lt-move">
-                    <button type="button" class="fx-btn fx-btn--sm" :disabled="i === 0" :aria-label="tr('Move up')" @click="move(i, -1)"><span class="fa fa-arrow-up" aria-hidden="true"></span></button>
-                    <button type="button" class="fx-btn fx-btn--sm" :disabled="i === form.paymentOrder.length - 1" :aria-label="tr('Move down')" @click="move(i, 1)"><span class="fa fa-arrow-down" aria-hidden="true"></span></button>
-                  </span>
-                </li>
-              </ol>
-            </div>
-
-            <label v-if="editable" class="fc-field" :class="bad('changeReason')"><span>{{ tr('What this change is and why') }}<b> *</b></span><input v-model="form.changeReason" class="fx-search" maxlength="1000"></label>
+            <label v-if="editable" class="fc-field lt-reason" :class="bad('changeReason')"><span :title="help('What this change is and why')">{{ tr('What this change is and why') }}<b> *</b></span><input v-model="form.changeReason" class="fx-search" maxlength="1000"></label>
           </fieldset>
 
           <footer v-if="editable" class="lt-actions">
@@ -200,7 +217,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { joinCode, splitCode } from '@/modules/lnd/frequency'
+import { SCHEDULE_TYPES, joinCode, splitCode } from '@/modules/lnd/frequency'
 import { ApiError } from '@/shared/api/http'
 import { getUser } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -244,6 +261,69 @@ const every = reactive({ n: 1 as number | null, unit: 'MONTH' })
 const windowPart = reactive({ n: null as number | null, unit: 'MONTH' })
 watch(every, () => { form.repaymentFrequencyCode = joinCode(every.n, every.unit) })
 watch(windowPart, () => { form.earlyPaymentWindow = joinCode(windowPart.n, windowPart.unit) || null })
+
+// hover help on every label (15 Dec 2026)
+const HELP: Record<string, string> = {
+  'Repay every': 'How often the customer pays: every N weeks, months or years.',
+  'Schedule type': 'How each instalment splits into principal and interest. Click ? for a sample.',
+  'Yearly rate': 'The contract interest rate a year. A finance keeps the rate it was opened with.',
+  'Day count': 'The days in a year used to work out daily interest: 365 or 360.',
+  'Payment order': 'A payment clears the oldest instalment first, in this order within it.',
+  'Life and disability insurance required': 'Every finance of this product must have life and disability cover.',
+  'Late fee type': 'How the late fee is worked out: a fixed amount or a percentage once, or a yearly rate accrued every day late.',
+  'Grace days': 'Days after the due date with no fee. Once they pass, the fee counts from day 1.',
+  'Fee per late instalment': 'The amount charged once on each late instalment.',
+  'Late fee rate': 'The percentage charged once on each late instalment.',
+  'Late fee yearly rate': 'The yearly rate charged for each day the bill is late.',
+  'Calculated on': 'What the late fee percentage applies to: the whole bill, its unpaid part, or its unpaid principal.',
+  'Pay & reschedule allowed': 'The customer may pay extra to reduce the principal and start a new schedule.',
+  'Pay & reschedule fee': 'Percentage of the extra principal paid; none inside the early payment window.',
+  'Early settlement fee': 'Percentage of the principal left, charged on Pay off; none inside the early payment window.',
+  'Early payment window': 'A period before maturity: payments inside it are not early, so no fee is charged.',
+  'What this change is and why': 'Shown to the approver and kept in the audit trail.',
+}
+const help = (k: string) => tr(HELP[k] ?? '')
+
+// the sample schedule behind the ? of Schedule type: 10,000 over 6 months at the yearly rate entered (22% when empty)
+const SAMPLE_TEXT: Record<string, string> = {
+  DECLINING: 'The instalment stays the same; interest falls as the principal is paid.',
+  FLAT: 'The same principal and the same interest every time; interest is on the original amount.',
+  EQUAL_PRINCIPAL: 'The same principal every time; interest is on the balance, so the instalment falls.',
+}
+const sampleOpen = ref(false)
+const sampleType = ref('DECLINING')
+const sampleRate = computed(() => (form.annualRatePct && form.annualRatePct > 0 ? form.annualRatePct : 22))
+const r2 = (x: number) => Math.round(x * 100) / 100
+const sample = computed(() => {
+  const amount = 10000
+  const n = 6
+  const rate = sampleRate.value / 100
+  const r = rate / 12
+  const out: { no: number; principal: number; interest: number }[] = []
+  let balance = amount
+  for (let k = 1; k <= n; k++) {
+    const last = k === n
+    let principal: number
+    let interest: number
+    if (sampleType.value === 'FLAT') {
+      principal = last ? balance : r2(amount / n)
+      interest = r2((amount * rate * n) / 12 / n)
+    } else if (sampleType.value === 'EQUAL_PRINCIPAL') {
+      interest = r2(balance * r)
+      principal = last ? balance : r2(amount / n)
+    } else {
+      const pay = r === 0 ? amount / n : (amount * r) / (1 - Math.pow(1 + r, -n))
+      interest = r2(balance * r)
+      principal = last ? balance : r2(pay - interest)
+    }
+    out.push({ no: k, principal: r2(principal), interest })
+    balance = r2(balance - principal)
+  }
+  return out
+})
+const sampleMax = computed(() => Math.max(...sample.value.map((l) => l.principal + l.interest)))
+const amt = (x: number) => x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+watch(() => form.interestMethodCode, (v) => { sampleType.value = v || 'DECLINING' }, { immediate: true })
 
 function fill(v: LendingVersion | null) {
   errors.value = {}
@@ -360,14 +440,46 @@ onMounted(load)
 .lt-version { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--fin-line); padding-top: 14px; }
 .lt-version-head h3 { margin: 0 0 2px; font-size: 16px; display: flex; gap: 8px; align-items: center; }
 .lt-form { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.lt-group h4 { margin: 0 0 6px; font-size: 14px; color: var(--fin-ink); }
-.lt-group .c3-muted { margin: 0 0 8px; }
-.c3-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.lt-check { flex-direction: row; align-items: center; gap: 8px; padding-top: 22px; }
-.lt-order { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
-.lt-order li { display: list-item; }
-.lt-order li > span:first-child { display: inline-block; min-width: 180px; }
-.lt-move { display: inline-flex; gap: 4px; margin-inline-start: 8px; }
+.lt-check { flex-direction: row; align-items: center; gap: 8px; }
+.lt-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lt-order li { display: flex; align-items: center; gap: 10px; border: 1px solid #e1e7ec; border-radius: 8px; padding: 5px 10px; font-size: 14px; }
+.lt-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.lt-card { border: 1px solid #e1e7ec; border-radius: 12px; background: #fff; min-width: 0; }
+.lt-ch { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e1e7ec; background: #f7faf9; border-radius: 12px 12px 0 0; }
+.lt-ch h4 { margin: 0; font-size: 15px; color: #10223a; }
+.lt-ic { width: 28px; height: 28px; border-radius: 8px; background: #0f6e6e; color: #fff; display: grid; place-items: center; font-size: 13px; }
+.lt-cb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 12px 14px; align-items: start; }
+.lt-cb .c3-muted { margin: 0; color: #2b3d4f; }
+.lt-full { grid-column: 1 / -1; }
+.lt-half { max-width: 50%; }
+.lt-cb .fc-field > span [title], .lt-cb .fc-field > span[title], .lt-order[title] { cursor: help; }
+.lt-cb .fc-field > span[title] { text-decoration: underline dotted #8796a2; text-underline-offset: 3px; }
+.lt-rel { position: relative; }
+.lt-help { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #0f6e6e; color: #fff; font-size: 11px; margin-inline-start: 6px; cursor: pointer; vertical-align: middle; padding: 0; }
+.lt-pop { position: absolute; top: 100%; inset-inline-end: 0; margin-top: 6px; width: min(520px, 90vw); z-index: 20; background: #fff; border: 1px solid #0f6e6e; border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(16, 34, 58, .22); padding: 12px 14px; color: #10223a; font-weight: 400; }
+.lt-pop h5 { margin: 0 24px 2px 0; font-size: 15px; }
+.lt-pop small { font-size: 12.5px; color: #2b3d4f; }
+.lt-x { position: absolute; top: 8px; inset-inline-end: 8px; border: 0; background: none; color: #2b3d4f; cursor: pointer; font-size: 15px; }
+.lt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.lt-tabs button { font: inherit; font-size: 12px; border: 1px solid #cfd8df; border-radius: 6px; padding: 3px 8px; background: #fff; color: #10223a; cursor: pointer; }
+.lt-tabs button.on { background: #0f6e6e; border-color: #0f6e6e; color: #fff; }
+.lt-pop table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lt-pop th { text-align: end; font-size: 11.5px; color: #2b3d4f; text-transform: uppercase; padding: 4px 6px; border-bottom: 1px solid #e1e7ec; }
+.lt-pop td { text-align: end; padding: 4px 6px; border-bottom: 1px dashed #e8edf1; }
+.lt-pop th:first-child, .lt-pop td:first-child { text-align: start; }
+.lt-pop td b { color: #10223a; }
+.lt-bar { display: inline-flex; height: 10px; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.lt-bar i, .lt-leg i { display: block; }
+.lt-bar .p, .lt-leg .p { background: #0f6e6e; }
+.lt-bar .i, .lt-leg .i { background: #e8a33d; }
+.lt-leg { display: flex; gap: 14px; font-size: 12px; margin-top: 6px; color: #2b3d4f; }
+.lt-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.lt-leg i { width: 10px; height: 10px; border-radius: 2px; }
+.lt-n { width: 22px; height: 22px; border-radius: 50%; background: #e6f3f4; color: #0f6e6e; font-weight: 800; font-size: 12px; display: inline-grid; place-items: center; }
+.lt-reason.lt-reason { margin-top: 2px; flex: none; }
+
+.lt-move { display: inline-flex; gap: 4px; margin-inline-start: auto; }
 .lt-edit-ic { color: #b4570e; margin-inline-end: 8px; }
 .lt-pair { display: flex; gap: 8px; width: 100%; }
 .fc-field .lt-pair .fx-search.fx-search { width: 90px; flex: none; }
@@ -377,6 +489,6 @@ onMounted(load)
 .lt-none > .fa { font-size: 28px; color: var(--fin-muted); }
 @media (max-width: 900px) {
   .lt-layout { grid-template-columns: 1fr; }
-  .c3-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lt-cards { grid-template-columns: 1fr; }
 }
 </style>
