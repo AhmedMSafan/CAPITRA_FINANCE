@@ -74,11 +74,13 @@ public static class LndPrepayment
         var toDate = current is null ? 0 : InterestToDate(current, start, day);
         Quote Fail(string problem) => new(kind, day, dues, toDate, 0, 0, 0, notDue, current?.InstallmentNo, [], problem);
 
+        var early = !LndProductTerms.InWindow(loan.EarlyPaymentWindow, loan.MaturityDate, day);
         if (loan.StatusCode != "ACTIVE") return Fail("Only an active loan can be prepaid or settled.");
         if (!loan.IsPrepaymentAllowed) return Fail("The loan's product does not allow paying early.");
         if (kind == Settle)
         {
-            var fee = R(notDue * loan.EarlySettlementFeePct / 100m);
+            // inside the early payment window before maturity paying off is not early: no fee (15 Dec 2026)
+            var fee = early ? R(notDue * loan.EarlySettlementFeePct / 100m) : 0;
             var interest = SettleInterest(ordered, current, start, day);
             return new Quote(kind, day, dues, interest, notDue, fee, dues + interest + notDue + fee, notDue, current?.InstallmentNo, [], null);
         }
@@ -88,7 +90,7 @@ public static class LndPrepayment
         var p = R(principal ?? 0);
         if (p <= 0) return Fail("Enter the principal to pay early.");
         if (p >= notDue) return Fail($"That is all the principal left ({notDue:#,0.00}). Use early settlement.");
-        var prepayFee = R(p * loan.PrepaymentFeePct / 100m);
+        var prepayFee = early ? R(p * loan.PrepaymentFeePct / 100m) : 0;
         var rest = ordered.Where(i => i.DueDate > day).ToList();
         var lines = Rebuild(loan, rest, notDue - p, day, start);
         return new Quote(kind, day, 0, toDate, p, prepayFee, toDate + p + prepayFee, notDue, current.InstallmentNo, lines, null);

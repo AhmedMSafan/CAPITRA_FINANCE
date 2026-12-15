@@ -29475,6 +29475,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("DOWN_PAYMENT_CONFIRMED_BY");
 
+                    b.Property<string>("EarlyPaymentWindow")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("EARLY_PAYMENT_WINDOW");
+
                     b.Property<decimal>("EarlySettlementFeePct")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
@@ -30254,6 +30259,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("DECISION_NOTES");
+
+                    b.Property<string>("EarlyPaymentWindow")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("EARLY_PAYMENT_WINDOW");
 
                     b.Property<decimal>("EarlySettlementFeePct")
                         .HasPrecision(9, 6)

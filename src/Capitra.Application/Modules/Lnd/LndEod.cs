@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Lnd;
+﻿using Capitra.Domain.Modules.Lnd;
 
 namespace Capitra.Application.Modules.Lnd;
 
@@ -150,7 +150,7 @@ public static class LndEod
                 if (rest <= 0) return (i, 0);
                 if (day == end.AddDays(-1)) return (i, rest);
                 var days = end.DayNumber - previous.DayNumber;
-                var daily = loan.InterestMethodCode == "DECLINING" && loan.AnnualRatePct > 0 && i.OpeningPrincipalAmount > 0
+                var daily = loan.InterestMethodCode is "DECLINING" or "EQUAL_PRINCIPAL" && loan.AnnualRatePct > 0 && i.OpeningPrincipalAmount > 0
                     ? i.OpeningPrincipalAmount * loan.AnnualRatePct / 100m / DayBasis(loan.DayCountCode)
                     : i.InterestDueAmount / days;
                 return (i, Math.Min(rest, Math.Round(daily, 2, MidpointRounding.AwayFromZero)));
@@ -182,8 +182,9 @@ public static class LndEod
         schedule.OrderBy(x => x.InstallmentNo).Select(x => DaysLate(x, day)).FirstOrDefault(x => x > 0);
 
     /// <summary>
-    /// The late fee to charge today on one instalment, and its new count of fee days. The base of a percentage is what the instalment
-    /// still owes (without late fees) or its principal still owed.
+    /// The late fee to charge today on one instalment, and its new count of fee days (15 Dec 2026): assessed once (a fixed amount or a
+    /// percentage) when the grace days pass, or a yearly rate accrued each day late (rate / the day count's year, per day). The base is the
+    /// total bill (without late fees), its unpaid part, or its unpaid principal.
     /// </summary>
     public static (decimal Fee, int Days) LateFee(LndLoan loan, LndInstallment i, DateOnly day)
     {
@@ -191,13 +192,18 @@ public static class LndEod
         if (late <= loan.LateFeeGraceDays || loan.LateFeeTypeCode == "NONE") return (0, i.LateFeeDays);
         var once = loan.LateFeeTypeCode is "FLAT" or "PCT_ONCE";
         if (once && i.LateFeeDays > 0) return (0, i.LateFeeDays);
-        var baseAmount = loan.LateFeeBaseCode == "OVERDUE_PRINCIPAL" ? i.PrincipalDueAmount - i.PrincipalPaidAmount : Owed(i, false);
+        var baseAmount = loan.LateFeeBaseCode switch
+        {
+            "OVERDUE_PRINCIPAL" => i.PrincipalDueAmount - i.PrincipalPaidAmount,
+            "TOTAL_BILL" => i.PrincipalDueAmount + i.InterestDueAmount + i.ChargesDueAmount + i.InsuranceDueAmount,
+            _ => Owed(i, false),
+        };
         var rate = (loan.LateFeeRatePct ?? 0) / 100m;
         var fee = loan.LateFeeTypeCode switch
         {
             "FLAT" => loan.LateFeeFlatAmount ?? 0,
             "PCT_ONCE" => R(baseAmount * rate),
-            "PCT_DAILY" => R(baseAmount * rate) * (late - i.LateFeeDays),
+            "PCT_DAILY" => R(baseAmount * rate / DayBasis(loan.DayCountCode)) * (late - i.LateFeeDays),
             _ => 0,
         };
         return (Math.Max(0, fee), late);

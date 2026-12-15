@@ -53,8 +53,11 @@
               <td class="cfl-v"><input v-model.number="t.termMonths" type="number" min="1" max="120" class="fx-search" :class="{ chg: ch('termMonths') }"></td>
               <td class="cfl-h">{{ tr('entered') }} {{ o.termMonths }}</td></tr>
             <tr :class="{ chg: ch('repaymentFrequencyCode') }"><td class="cfl-l">{{ tr('Repayment') }}</td>
-              <td class="cfl-v"><select v-model="t.repaymentFrequencyCode" class="fx-select" :class="{ chg: ch('repaymentFrequencyCode') }"><option v-for="x in o.options.frequencies" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.frequencies, o.repaymentFrequencyCode)) }}</td></tr>
+              <td class="cfl-v"><span class="cfl-pair">
+                <input v-model.number="every.n" type="number" min="1" max="99" class="fx-search" :class="{ chg: ch('repaymentFrequencyCode') }" :aria-label="tr('Repay every')">
+                <select v-model="every.unit" class="fx-select" :class="{ chg: ch('repaymentFrequencyCode') }" :aria-label="tr('Unit')"><option v-for="x in o.options.frequencies" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select>
+              </span></td>
+              <td class="cfl-h">{{ tr('entered') }} {{ frequencyText(o.repaymentFrequencyCode, tr) }}</td></tr>
           </tbody></table>
         </div>
         <div class="cfl-box">
@@ -63,7 +66,7 @@
             <tr :class="{ chg: ch('annualRatePct') }"><td class="cfl-l">{{ tr('Yearly rate') }} (%)</td>
               <td class="cfl-v"><input v-model.number="t.annualRatePct" type="number" min="0" max="100" step="any" class="fx-search" :class="{ chg: ch('annualRatePct') }"></td>
               <td class="cfl-h">{{ tr('product') }} {{ step.productRatePct }}%<template v-if="marginNow"> · {{ tr('margin') }} {{ marginNow > 0 ? '+' : '' }}{{ marginNow }}</template></td></tr>
-            <tr :class="{ chg: ch('interestMethodCode') }"><td class="cfl-l">{{ tr('Interest method') }}</td>
+            <tr :class="{ chg: ch('interestMethodCode') }"><td class="cfl-l">{{ tr('Schedule type') }}</td>
               <td class="cfl-v"><select v-model="t.interestMethodCode" class="fx-select" :class="{ chg: ch('interestMethodCode') }"><option v-for="x in o.options.interestMethods" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
               <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.interestMethods, o.interestMethodCode)) }}</td></tr>
             <tr :class="{ chg: ch('dayCountCode') }"><td class="cfl-l">{{ tr('Day count') }}</td>
@@ -76,8 +79,8 @@
           <table v-if="!moreOpen" class="cfl-rows"><tbody>
             <tr :class="{ chg: ch('lateFeeTypeCode') || ch('lateFeeRatePct') || ch('lateFeeFlatAmount') || ch('lateFeeBaseCode') || ch('lateFeeGraceDays') }">
               <td class="cfl-l">{{ tr('Late fee') }}</td><td class="cfl-v" colspan="2">{{ lateFeeText }}</td></tr>
-            <tr :class="{ chg: ch('isInsuranceRequired') || ch('isPrepaymentAllowed') || ch('prepaymentRecalcCode') || ch('prepaymentFeePct') || ch('earlySettlementFeePct') }">
-              <td class="cfl-l">{{ tr('Insurance') }} · {{ tr('Paying early') }}</td><td class="cfl-v" colspan="2">{{ otherText }}</td></tr>
+            <tr :class="{ chg: ch('isInsuranceRequired') || ch('isPrepaymentAllowed') || ch('prepaymentFeePct') || ch('earlySettlementFeePct') || ch('earlyPaymentWindow') }">
+              <td class="cfl-l">{{ tr('Insurance') }} · {{ tr('Pay & reschedule') }}</td><td class="cfl-v" colspan="2">{{ otherText }}</td></tr>
             <tr :class="{ chg: ch('paymentOrder') }"><td class="cfl-l">{{ tr('Payment order') }}</td>
               <td class="cfl-v" colspan="2">{{ t.paymentOrder.map((x) => tr(lbl(o!.options.paymentParts, x))).join(' › ') }}</td></tr>
           </tbody></table>
@@ -102,20 +105,23 @@
             <tr :class="{ chg: ch('isInsuranceRequired') }"><td class="cfl-l">{{ tr('Insurance required') }}</td>
               <td class="cfl-v"><select v-model="t.isInsuranceRequired" class="fx-select" :class="{ chg: ch('isInsuranceRequired') }"><option :value="false">{{ tr('No') }}</option><option :value="true">{{ tr('Yes') }}</option></select></td>
               <td class="cfl-h">{{ tr('entered') }} {{ tr(o.isInsuranceRequired ? 'Yes' : 'No') }}</td></tr>
-            <tr :class="{ chg: ch('isPrepaymentAllowed') }"><td class="cfl-l">{{ tr('Paying early') }}</td>
+            <tr :class="{ chg: ch('isPrepaymentAllowed') }"><td class="cfl-l">{{ tr('Pay & reschedule') }}</td>
               <td class="cfl-v"><select v-model="t.isPrepaymentAllowed" class="fx-select" :class="{ chg: ch('isPrepaymentAllowed') }"><option :value="true">{{ tr('Allowed') }}</option><option :value="false">{{ tr('Not allowed') }}</option></select></td>
               <td class="cfl-h">{{ tr('entered') }} {{ tr(o.isPrepaymentAllowed ? 'Allowed' : 'Not allowed') }}</td></tr>
             <template v-if="t.isPrepaymentAllowed">
-              <tr :class="{ chg: ch('prepaymentRecalcCode') }"><td class="cfl-l">{{ tr('After a part prepayment') }}</td>
-                <td class="cfl-v"><select v-model="t.prepaymentRecalcCode" class="fx-select" :class="{ chg: ch('prepaymentRecalcCode') }"><option v-for="x in o.options.prepaymentRecalcs" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
-                <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.prepaymentRecalcs, o.prepaymentRecalcCode)) }}</td></tr>
-              <tr :class="{ chg: ch('prepaymentFeePct') }"><td class="cfl-l">{{ tr('Part prepayment fee') }} (%)</td>
+              <tr :class="{ chg: ch('prepaymentFeePct') }"><td class="cfl-l">{{ tr('Pay & reschedule fee') }} (%)</td>
                 <td class="cfl-v"><input v-model.number="t.prepaymentFeePct" type="number" min="0" max="100" step="any" class="fx-search" :class="{ chg: ch('prepaymentFeePct') }"></td>
                 <td class="cfl-h">{{ tr('entered') }} {{ o.prepaymentFeePct }}%</td></tr>
               <tr :class="{ chg: ch('earlySettlementFeePct') }"><td class="cfl-l">{{ tr('Early settlement fee') }} (%)</td>
                 <td class="cfl-v"><input v-model.number="t.earlySettlementFeePct" type="number" min="0" max="100" step="any" class="fx-search" :class="{ chg: ch('earlySettlementFeePct') }"></td>
                 <td class="cfl-h">{{ tr('entered') }} {{ o.earlySettlementFeePct }}%</td></tr>
             </template>
+            <tr :class="{ chg: ch('earlyPaymentWindow') }"><td class="cfl-l">{{ tr('Early payment window') }}</td>
+              <td class="cfl-v"><span class="cfl-pair">
+                <input v-model.number="windowPart.n" type="number" min="0" max="999" class="fx-search" :class="{ chg: ch('earlyPaymentWindow') }" :aria-label="tr('Early payment window')">
+                <select v-model="windowPart.unit" class="fx-select" :class="{ chg: ch('earlyPaymentWindow') }" :aria-label="tr('Unit')"><option v-for="x in o.options.windowUnits" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select>
+              </span></td>
+              <td class="cfl-h">{{ tr('before maturity') }}</td></tr>
             <tr :class="{ chg: ch('paymentOrder') }"><td class="cfl-l">{{ tr('Payment order') }}</td>
               <td class="cfl-v" colspan="2"><span class="cfs-order">
                 <span v-for="(part, i) in t.paymentOrder" :key="part" class="cfs-part">
@@ -348,6 +354,7 @@
 <script setup lang="ts">
 import { formatDate, todayIso as localToday } from '@/shared/format/datetime'
 import { computed, reactive, ref, watch } from 'vue'
+import { frequencyText, joinCode, splitCode, windowText } from '../frequency'
 import { useRoute, useRouter } from 'vue-router'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
@@ -405,6 +412,7 @@ const otherText = computed(() => {
   if (!x) return ''
   return `${tr(x.isInsuranceRequired ? 'Yes' : 'No')} · ${tr(x.isPrepaymentAllowed ? 'Allowed' : 'Not allowed')}`
     + (x.isPrepaymentAllowed ? ` (${tr('fees')} ${x.prepaymentFeePct}% / ${x.earlySettlementFeePct}%)` : '')
+    + (windowText(x.earlyPaymentWindow, tr) ? ` · ${tr('Early payment window')} ${windowText(x.earlyPaymentWindow, tr)}` : '')
 })
 const claimShown = ref(false)
 const comment = ref('')
@@ -449,10 +457,20 @@ const amountOf = (c: CfCharge) => {
   return v === undefined || v === '' || Number.isNaN(Number(v)) ? c.amount : Math.round(Number(v) * 100) / 100
 }
 const taxOf = (c: CfCharge) => (c.amount ? Math.round((amountOf(c) * c.taxAmount) / c.amount * 100) / 100 : 0)
+// "repay every N unit" and the early payment window, kept as N_UNIT in the terms (15 Dec 2026)
+const every = reactive({ n: 1 as number | null, unit: 'MONTH' })
+const windowPart = reactive({ n: null as number | null, unit: 'MONTH' })
+watch(every, () => { if (t.value) t.value.repaymentFrequencyCode = joinCode(every.n, every.unit) })
+watch(windowPart, () => { if (t.value) t.value.earlyPaymentWindow = joinCode(windowPart.n, windowPart.unit) || null })
+watch(t, (v) => {
+  if (!v) return
+  Object.assign(every, splitCode(v.repaymentFrequencyCode, 'MONTH'))
+  Object.assign(windowPart, splitCode(v.earlyPaymentWindow, 'MONTH'))
+})
 const lbl = (list: { value: string; label: string }[], v: string) => list.find((x) => x.value === v)?.label ?? v
 const TERM_KEYS = ['downPaymentAmount', 'termMonths', 'repaymentFrequencyCode', 'interestMethodCode', 'annualRatePct', 'dayCountCode', 'lateFeeTypeCode',
   'lateFeeRatePct', 'lateFeeFlatAmount', 'lateFeeBaseCode', 'lateFeeGraceDays', 'paymentOrder', 'isInsuranceRequired', 'isPrepaymentAllowed',
-  'prepaymentRecalcCode', 'prepaymentFeePct', 'earlySettlementFeePct'] as const
+  'prepaymentFeePct', 'earlySettlementFeePct', 'earlyPaymentWindow'] as const
 type TermKey = typeof TERM_KEYS[number]
 /** A value Credit changed from what was entered. */
 const ch = (k: TermKey) => !!t.value && !!o.value && JSON.stringify(t.value[k] ?? null) !== JSON.stringify(o.value[k] ?? null)
@@ -593,6 +611,9 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 </script>
 
 <style scoped>
+.cfl-pair { display: flex; gap: 6px; width: 100%; }
+.cfl-pair .fx-search.fx-search { width: 70px; flex: none; }
+.cfl-pair .fx-select.fx-select { flex: 1 1 auto; width: auto; min-width: 0; }
 .cfs { padding: 14px 18px; }
 .cfs-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .cfs-head h3 { margin: 0; font-size: 15px; }

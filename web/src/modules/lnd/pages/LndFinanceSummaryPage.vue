@@ -42,7 +42,7 @@
             </section>
             <section class="fs-card"><h3><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Interest Information') }}</h3>
               <div class="fs-row"><span :title="help('Yearly rate')">{{ tr('Yearly rate') }}</span><b>{{ s.annualRatePct.toFixed(2) }}%</b></div>
-              <div class="fs-row"><span :title="help('Method')">{{ tr('Method') }}</span><b>{{ tr(METHOD[s.interestMethodCode] ?? s.interestMethodCode) }}</b></div>
+              <div class="fs-row"><span :title="help('Schedule type')">{{ tr('Schedule type') }}</span><b>{{ tr(SCHEDULE_TYPES[s.interestMethodCode] ?? s.interestMethodCode) }}</b></div>
               <div class="fs-row"><span :title="help('Day basis')">{{ tr('Day basis') }}</span><b>{{ BASIS[s.dayCountCode] ?? s.dayCountCode }}</b></div>
               <div class="fs-row"><span :title="help('Accrued to date')">{{ tr('Accrued to date') }}</span><b>{{ m(s.interestAccrued) }}</b></div>
               <div class="fs-row"><span :title="help('In suspense')">{{ tr('In suspense') }}</span><b>{{ m(s.interestSuspense) }}</b></div>
@@ -123,6 +123,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { onMounted, ref } from 'vue'
+import { SCHEDULE_TYPES } from '../frequency'
 import { useRouter } from 'vue-router'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
@@ -138,7 +139,6 @@ function back() {
   else void router.push({ name: 'lnd-loan', params: { loanId: props.loanId } })
 }
 
-const METHOD: Record<string, string> = { DECLINING: 'Declining', FLAT: 'Flat' }
 const BASIS: Record<string, string> = { ACT_365: 'Actual/365', ACT_360: 'Actual/360', ACT_ACT: 'Actual/Actual', '30_360': '30/360', '30_365': '30/365', '30_ACT': '30/Actual' }
 const HOLIDAY: Record<string, string> = { MODIFIED_FORWARD: 'Next business day (same month)', FORWARD: 'Next business day', BACKWARD: 'Business day before', NONE: 'Keep the date' }
 const ST: Record<FinanceSummaryInstallment['statusCode'], string> = {
@@ -157,7 +157,7 @@ const HELP: Record<string, string> = {
   'Fees due': 'Late fees, charges and insurance overdue, plus the early settlement fee.',
   'Pay off': 'What the customer pays to settle the finance in full today.',
   'Yearly rate': 'The yearly interest rate of the finance.',
-  'Method': 'How interest is worked out: on the declining balance or flat on the financed amount.',
+  'Schedule type': 'How the instalments are built: equal instalments on the declining balance, equal principal and interest, or fixed principal with interest on the balance.',
   'Day basis': 'Days in the year used for daily interest: 360 or 365.',
   'Accrued to date': 'Interest the night batch has accrued so far.',
   'In suspense': 'Interest of a non-accrual finance kept out of income until paid.',

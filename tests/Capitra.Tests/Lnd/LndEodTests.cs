@@ -1,4 +1,4 @@
-using Capitra.Application.Common.Exceptions;
+﻿using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Domain.Modules.Lnd;
@@ -87,14 +87,29 @@ public sealed class LndEodTests
     [Fact]
     public void A_daily_late_fee_starts_after_the_grace_days_and_goes_back_to_day_one()
     {
-        var loan = Loan();
+        // a yearly rate accrued daily (15 Dec 2026): 36.5% a year on 1,000 over 365 days = 1.00 a day
+        var loan = Loan("PCT_DAILY", 36.5m);
         var s = Schedule();
         // within the grace days: nothing
         Assert.Equal((0m, 0), LndEod.LateFee(loan, s[0], new(2026, 2, 6)));
-        // day 6: 0.1% of 1,000 = 1.00 a day, for all 6 days
+        // day 6: 1.00 a day, for all 6 days
         Assert.Equal((6m, 6), LndEod.LateFee(loan, s[0], new(2026, 2, 7)));
         s[0].LateFeeDays = 6;
         Assert.Equal((1m, 7), LndEod.LateFee(loan, s[0], new(2026, 2, 8)));
+    }
+
+    [Fact]
+    public void A_percentage_late_fee_is_assessed_once_on_the_chosen_base()
+    {
+        var s = Schedule();
+        s[0].PrincipalPaidAmount = 400; // 600 of the 1,000 bill is unpaid, 500 of its principal
+        var loan = Loan("PCT_ONCE", 10m);
+        loan.LateFeeBaseCode = "TOTAL_BILL";
+        Assert.Equal(100m, LndEod.LateFee(loan, s[0], new(2026, 2, 7)).Fee);
+        loan.LateFeeBaseCode = "OVERDUE_INSTALMENT";
+        Assert.Equal(60m, LndEod.LateFee(loan, s[0], new(2026, 2, 7)).Fee);
+        loan.LateFeeBaseCode = "OVERDUE_PRINCIPAL";
+        Assert.Equal(50m, LndEod.LateFee(loan, s[0], new(2026, 2, 7)).Fee);
     }
 
     [Fact]

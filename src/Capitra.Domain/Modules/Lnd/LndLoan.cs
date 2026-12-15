@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Lnd;
 
@@ -110,6 +110,10 @@ public class LndLoan : AuditableEntity
 
     /// <summary>Fee on the principal settled by a full early settlement, in % (0 for none).</summary>
     public decimal EarlySettlementFeePct { get; set; }
+
+    /// <summary>EARLY_PAYMENT_WINDOW (Ahmed, 15 Dec 2026): N_DAY or N_MONTH before maturity; paying off or Pay &amp; reschedule inside it is
+    /// not early, so no fee. Null: no window.</summary>
+    public string? EarlyPaymentWindow { get; set; }
 
     /// <summary>Consumer finance: the financed item's category (LND_LKP_GOODS_CATEGORIES).</summary>
     public string? GoodsCategoryCode { get; set; }

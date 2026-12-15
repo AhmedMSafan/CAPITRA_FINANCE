@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Lnd;
+﻿using Capitra.Application.Modules.Lnd;
 using Xunit;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
@@ -79,5 +79,33 @@ public sealed class LndLoanTests
         Assert.True(LndLoanService.CanMove(St.Closed, St.Active));
         Assert.False(LndLoanService.CanMove(St.Closed, St.Cancelled));
         Assert.False(LndLoanService.CanMove(St.WrittenOff, St.Active));
+    }
+
+    [Fact]
+    public void Fixed_principal_schedule_keeps_the_principal_and_the_interest_goes_down()
+    {
+        var s = LndSchedule.Build(85_000, 6, "1_MONTH", "EQUAL_PRINCIPAL", 22, First);
+        Assert.Equal(6, s.Count);
+        Assert.All(s.Take(5), l => Assert.Equal(14_166.67m, l.Principal));
+        Assert.Equal(85_000m, s.Sum(l => l.Principal));
+        Assert.Equal(1_558.33m, s[0].Interest);
+        Assert.True(s[0].Total > s[^1].Total);
+    }
+
+    [Theory]
+    [InlineData("MONTHLY", 1, "MONTH")]
+    [InlineData("FORTNIGHTLY", 2, "WEEK")]
+    [InlineData("3_MONTH", 3, "MONTH")]
+    [InlineData("1_YEAR", 1, "YEAR")]
+    public void Repayment_every_n_units_reads_the_old_and_new_codes(string code, int every, string unit) =>
+        Assert.Equal((every, unit), LndSchedule.Every(code));
+
+    [Fact]
+    public void Every_three_months_makes_quarterly_due_dates_and_four_periods_a_year()
+    {
+        var s = LndSchedule.Build(12_000, 12, "3_MONTH", "DECLINING", 12, First);
+        Assert.Equal(4, s.Count);
+        Assert.Equal(First.AddMonths(3), s[1].DueDate);
+        Assert.Equal(360m, s[0].Interest); // 12,000 x 12% / 4
     }
 }

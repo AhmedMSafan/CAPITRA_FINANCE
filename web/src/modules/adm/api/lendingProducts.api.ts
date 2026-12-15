@@ -30,6 +30,7 @@ export type LendingVersion = {
   prepaymentRecalcCode: string
   prepaymentFeePct: number
   earlySettlementFeePct: number
+  earlyPaymentWindow: string | null
   changeReason: string | null
   createdBy: string
   requestedBy: string | null
@@ -62,7 +63,7 @@ export type LendingProductsPage = {
   canApprove: boolean
   products: LendingProduct[]
   options: {
-    frequencies: Option[]; interestMethods: Option[]; dayCounts: Option[]; lateFeeTypes: Option[]; lateFeeBases: Option[]; paymentParts: Option[]; prepaymentRecalcs: Option[]
+    frequencies: Option[]; interestMethods: Option[]; dayCounts: Option[]; lateFeeTypes: Option[]; lateFeeBases: Option[]; paymentParts: Option[]; prepaymentRecalcs: Option[]; windowUnits: Option[]
   }
 }
 
@@ -82,6 +83,7 @@ export type LendingVersionSave = {
   prepaymentRecalcCode: string
   prepaymentFeePct: number
   earlySettlementFeePct: number
+  earlyPaymentWindow: string | null
   changeReason: string | null
   rowVersion: number
 }

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
@@ -107,7 +107,7 @@ public static class LndCfFinanceRules
         l.LateFeeFlatAmount, l.LateFeeBaseCode, l.LateFeeGraceDays, LndProductTerms.Parts(l.PaymentOrder), l.IsInsuranceRequired, l.IsPrepaymentAllowed,
         l.PrepaymentRecalcCode, l.PrepaymentFeePct, l.EarlySettlementFeePct,
         new LndProductOptionsDto(LndProductTerms.Frequencies, LndProductTerms.InterestMethods, LndProductTerms.DayCounts, LndProductTerms.LateFeeTypes,
-            LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs));
+            LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits), l.EarlyPaymentWindow);
 
     /// <summary>
     /// Applies Credit's values to the finance (a value left out stays): checked like the product's terms, the down payment against the
@@ -132,6 +132,7 @@ public static class LndCfFinanceRules
             PrepaymentRecalcCode = t.PrepaymentRecalcCode is null ? l.PrepaymentRecalcCode : C(t.PrepaymentRecalcCode),
             PrepaymentFeePct = t.PrepaymentFeePct ?? l.PrepaymentFeePct,
             EarlySettlementFeePct = t.EarlySettlementFeePct ?? l.EarlySettlementFeePct,
+            EarlyPaymentWindow = t.EarlyPaymentWindow is null ? l.EarlyPaymentWindow : (string.IsNullOrWhiteSpace(t.EarlyPaymentWindow) ? null : C(t.EarlyPaymentWindow)),
         };
         var typeChanged = t.LateFeeTypeCode is not null;
         v.LateFeeRatePct = v.LateFeeTypeCode is "PCT_ONCE" or "PCT_DAILY" ? (typeChanged ? t.LateFeeRatePct : t.LateFeeRatePct ?? l.LateFeeRatePct) : null;
@@ -154,7 +155,7 @@ public static class LndCfFinanceRules
             DayCountCode = l.DayCountCode, LateFeeTypeCode = l.LateFeeTypeCode, LateFeeRatePct = l.LateFeeRatePct, LateFeeFlatAmount = l.LateFeeFlatAmount,
             LateFeeBaseCode = l.LateFeeBaseCode, LateFeeGraceDays = l.LateFeeGraceDays, PaymentOrder = l.PaymentOrder, IsInsuranceRequired = l.IsInsuranceRequired,
             IsPrepaymentAllowed = l.IsPrepaymentAllowed, PrepaymentRecalcCode = l.PrepaymentRecalcCode, PrepaymentFeePct = l.PrepaymentFeePct,
-            EarlySettlementFeePct = l.EarlySettlementFeePct,
+            EarlySettlementFeePct = l.EarlySettlementFeePct, EarlyPaymentWindow = l.EarlyPaymentWindow,
         };
         var changes = new List<string>();
         if (down != Money.Round(l.DownPaymentAmount ?? 0, 2)) changes.Add($"down payment {l.DownPaymentAmount:#,0.00} → {down:#,0.00}");
@@ -179,6 +180,7 @@ public static class LndCfFinanceRules
         l.PrepaymentRecalcCode = v.PrepaymentRecalcCode;
         l.PrepaymentFeePct = v.PrepaymentFeePct;
         l.EarlySettlementFeePct = v.EarlySettlementFeePct;
+        l.EarlyPaymentWindow = v.EarlyPaymentWindow;
         return changes;
     }
 
@@ -275,7 +277,7 @@ public sealed record LndCfTermsDto(
     decimal PriceAmount, decimal DownPaymentAmount, decimal MinDownPaymentAmount, int TermMonths, string RepaymentFrequencyCode,
     string InterestMethodCode, decimal AnnualRatePct, string DayCountCode, string LateFeeTypeCode, decimal? LateFeeRatePct, decimal? LateFeeFlatAmount,
     string LateFeeBaseCode, int LateFeeGraceDays, IReadOnlyList<string> PaymentOrder, bool IsInsuranceRequired, bool IsPrepaymentAllowed,
-    string PrepaymentRecalcCode, decimal PrepaymentFeePct, decimal EarlySettlementFeePct, LndProductOptionsDto Options);
+    string PrepaymentRecalcCode, decimal PrepaymentFeePct, decimal EarlySettlementFeePct, LndProductOptionsDto Options, string? EarlyPaymentWindow = null);
 
 /// <summary>Credit's values for the finance; a value left out stays as it is.</summary>
 public sealed record LndCfTermsRequest(
@@ -283,7 +285,7 @@ public sealed record LndCfTermsRequest(
     decimal? AnnualRatePct = null, string? DayCountCode = null, string? LateFeeTypeCode = null, decimal? LateFeeRatePct = null,
     decimal? LateFeeFlatAmount = null, string? LateFeeBaseCode = null, int? LateFeeGraceDays = null, IReadOnlyList<string>? PaymentOrder = null,
     bool? IsInsuranceRequired = null, bool? IsPrepaymentAllowed = null, string? PrepaymentRecalcCode = null, decimal? PrepaymentFeePct = null,
-    decimal? EarlySettlementFeePct = null);
+    decimal? EarlySettlementFeePct = null, string? EarlyPaymentWindow = null);
 
 /// <summary>
 /// ACCEPT or REJECT. At Credit approval: ChargeTimings and ChargeAmounts are Credit's decision per charge code (PAID_UPFRONT or

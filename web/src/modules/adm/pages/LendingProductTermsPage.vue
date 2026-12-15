@@ -9,13 +9,14 @@
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
-          <RouterLink :to="{ name: 'adm-products' }">{{ tr('Products by Business Line') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="{ name: 'adm-products' }">{{ tr('Business Lines') }}</RouterLink><span aria-hidden="true">›</span>
+          <template v-if="product"><RouterLink :to="lineLink">{{ tr(LINES[product.businessLineCode] ?? product.businessLineCode) }}</RouterLink><span aria-hidden="true">›</span></template>
           <b>{{ product?.productCode ?? tr('Lending Terms') }}</b>
         </nav>
         <h1>{{ tr('Lending Terms') }}<template v-if="product"> · {{ product.productNameEn }}</template></h1>
       </div>
       <div class="fx-actions">
-        <RouterLink :to="{ name: 'adm-products' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
+        <RouterLink :to="lineLink" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
       </div>
     </div>
 
@@ -76,8 +77,11 @@
             <div class="lt-group">
               <h4>{{ tr('Repayment') }}</h4>
               <div class="c3-grid c3-grid--4">
-                <label class="fc-field" :class="bad('repaymentFrequencyCode')"><span>{{ tr('Repayment') }}<b> *</b></span>
-                  <select v-model="form.repaymentFrequencyCode" class="fx-select"><option v-for="o in data.options.frequencies" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                <label class="fc-field" :class="bad('repaymentFrequencyCode')"><span>{{ tr('Repay every') }}<b> *</b></span>
+                  <span class="lt-pair">
+                    <input v-model.number="every.n" type="number" min="1" max="99" class="fx-search" :aria-label="tr('Number')">
+                    <select v-model="every.unit" class="fx-select" :aria-label="tr('Unit')"><option v-for="o in data.options.frequencies" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                  </span>
                 </label>
                 <label class="fc-field lt-check"><input v-model="form.isInsuranceRequired" type="checkbox"><span>{{ tr('Life and disability insurance required') }}</span></label>
               </div>
@@ -85,9 +89,9 @@
             </div>
 
             <div class="lt-group">
-              <h4>{{ tr('Interest') }}</h4>
+              <h4>{{ tr('Schedule') }}</h4>
               <div class="c3-grid c3-grid--4">
-                <label class="fc-field" :class="bad('interestMethodCode')"><span>{{ tr('Interest method') }}<b> *</b></span>
+                <label class="fc-field" :class="bad('interestMethodCode')"><span>{{ tr('Schedule type') }}<b> *</b></span>
                   <select v-model="form.interestMethodCode" class="fx-select"><option v-for="o in data.options.interestMethods" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
                 </label>
                 <label class="fc-field" :class="bad('annualRatePct')"><span>{{ tr('Yearly rate') }} (%)<b> *</b></span><input v-model.number="form.annualRatePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
@@ -107,7 +111,7 @@
                 <label v-if="form.lateFeeTypeCode !== 'NONE'" class="fc-field" :class="bad('lateFeeGraceDays')"><span>{{ tr('Grace days') }}<b> *</b></span><input v-model.number="form.lateFeeGraceDays" type="number" min="0" max="90" class="fx-search"></label>
                 <label v-if="form.lateFeeTypeCode === 'FLAT'" class="fc-field" :class="bad('lateFeeFlatAmount')"><span>{{ tr('Fee per late instalment') }} ({{ tr('EGP') }})<b> *</b></span><input v-model.number="form.lateFeeFlatAmount" type="number" min="0" step="any" class="fx-search"></label>
                 <template v-if="form.lateFeeTypeCode === 'PCT_ONCE' || form.lateFeeTypeCode === 'PCT_DAILY'">
-                  <label class="fc-field" :class="bad('lateFeeRatePct')"><span>{{ tr(form.lateFeeTypeCode === 'PCT_DAILY' ? 'Rate per day' : 'Rate') }} (%)<b> *</b></span><input v-model.number="form.lateFeeRatePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
+                  <label class="fc-field" :class="bad('lateFeeRatePct')"><span>{{ tr(form.lateFeeTypeCode === 'PCT_DAILY' ? 'Yearly rate' : 'Rate') }} (%)<b> *</b></span><input v-model.number="form.lateFeeRatePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
                   <label class="fc-field" :class="bad('lateFeeBaseCode')"><span>{{ tr('Calculated on') }}<b> *</b></span>
                     <select v-model="form.lateFeeBaseCode" class="fx-select"><option v-for="o in data.options.lateFeeBases" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
                   </label>
@@ -116,17 +120,18 @@
             </div>
 
             <div class="lt-group">
-              <h4>{{ tr('Paying early') }}</h4>
-              <p class="c3-muted">{{ tr('A part prepayment or an early settlement pays the interest of the current period to the day, never later interest. The fee is a percentage of the principal paid early.') }}</p>
+              <h4>{{ tr('Pay & reschedule and Pay off') }}</h4>
               <div class="c3-grid c3-grid--4">
-                <label class="fc-field lt-check"><input v-model="form.isPrepaymentAllowed" type="checkbox"><span>{{ tr('The customer may pay early') }}</span></label>
-                <template v-if="form.isPrepaymentAllowed">
-                  <label class="fc-field" :class="bad('prepaymentRecalcCode')"><span>{{ tr('After a part prepayment') }}<b> *</b></span>
-                    <select v-model="form.prepaymentRecalcCode" class="fx-select"><option v-for="o in data.options.prepaymentRecalcs" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
-                  </label>
-                  <label class="fc-field" :class="bad('prepaymentFeePct')"><span>{{ tr('Part prepayment fee') }} (%)</span><input v-model.number="form.prepaymentFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
-                  <label class="fc-field" :class="bad('earlySettlementFeePct')"><span>{{ tr('Early settlement fee') }} (%)</span><input v-model.number="form.earlySettlementFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
-                </template>
+                <label class="fc-field lt-check"><input v-model="form.isPrepaymentAllowed" type="checkbox"><span>{{ tr('Pay & reschedule allowed') }}</span></label>
+                <label v-if="form.isPrepaymentAllowed" class="fc-field" :class="bad('prepaymentFeePct')"><span>{{ tr('Pay & reschedule fee') }} (%)</span><input v-model.number="form.prepaymentFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
+                <label class="fc-field" :class="bad('earlySettlementFeePct')"><span>{{ tr('Early settlement fee') }} (%)</span><input v-model.number="form.earlySettlementFeePct" type="number" min="0" max="100" step="any" class="fx-search"></label>
+                <label class="fc-field" :class="bad('earlyPaymentWindow')"><span>{{ tr('Early payment window') }}</span>
+                  <span class="lt-pair">
+                    <input v-model.number="windowPart.n" type="number" min="0" max="999" class="fx-search" :aria-label="tr('Number')">
+                    <select v-model="windowPart.unit" class="fx-select" :aria-label="tr('Unit')"><option v-for="o in data.options.windowUnits" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+                  </span>
+                  <small class="c3-muted">{{ tr('before maturity: inside it, no fee') }}</small>
+                </label>
               </div>
             </div>
 
@@ -194,7 +199,8 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { joinCode, splitCode } from '@/modules/lnd/frequency'
 import { ApiError } from '@/shared/api/http'
 import { getUser } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -204,6 +210,8 @@ import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { lendingProductsApi, type LendingProductsPage, type LendingVersion, type LendingVersionSave, type Option } from '../api/lendingProducts.api'
 
 const LINES: Record<string, string> = { MICROFINANCE: 'Microfinance', CONSUMER_FINANCE: 'Consumer Finance' }
+// back to the product's business line
+const lineLink = computed(() => (product.value ? { name: 'adm-products-line', params: { line: product.value.businessLineCode } } : { name: 'adm-products' }))
 const me = (getUser()?.userName ?? '').toLowerCase()
 
 const props = defineProps<{ lendingProductId: number }>()
@@ -226,11 +234,16 @@ const audit = computed(() => (product.value?.versions ?? []).filter((v) => v.sta
   .flatMap((v) => v.changes.map((c) => ({ ...c, at: v.decidedAt ?? v.requestedAt, reason: v.changeReason, askedBy: v.requestedBy ?? v.createdBy, approvedBy: v.decidedBy }))))
 
 const form = reactive<Omit<LendingVersionSave, 'rowVersion'>>({
-  repaymentFrequencyCode: 'MONTHLY',
+  repaymentFrequencyCode: '1_MONTH',
   interestMethodCode: 'DECLINING', annualRatePct: null, dayCountCode: 'ACT_365', lateFeeGraceDays: null, lateFeeTypeCode: 'NONE', lateFeeRatePct: null,
   lateFeeFlatAmount: null, lateFeeBaseCode: 'OVERDUE_INSTALMENT', paymentOrder: [], isInsuranceRequired: false, isPrepaymentAllowed: true,
-  prepaymentRecalcCode: 'REDUCE_INSTALMENT', prepaymentFeePct: 0, earlySettlementFeePct: 0, changeReason: null
+  prepaymentRecalcCode: 'REDUCE_INSTALMENT', prepaymentFeePct: 0, earlySettlementFeePct: 0, earlyPaymentWindow: null, changeReason: null
 })
+// "repay every N unit" and the early payment window, kept as N_UNIT in the form (15 Dec 2026)
+const every = reactive({ n: 1 as number | null, unit: 'MONTH' })
+const windowPart = reactive({ n: null as number | null, unit: 'MONTH' })
+watch(every, () => { form.repaymentFrequencyCode = joinCode(every.n, every.unit) })
+watch(windowPart, () => { form.earlyPaymentWindow = joinCode(windowPart.n, windowPart.unit) || null })
 
 function fill(v: LendingVersion | null) {
   errors.value = {}
@@ -240,8 +253,10 @@ function fill(v: LendingVersion | null) {
     lateFeeGraceDays: v.lateFeeGraceDays, lateFeeTypeCode: v.lateFeeTypeCode, lateFeeRatePct: v.lateFeeRatePct, lateFeeFlatAmount: v.lateFeeFlatAmount,
     lateFeeBaseCode: v.lateFeeBaseCode, paymentOrder: [...v.paymentOrder], isInsuranceRequired: v.isInsuranceRequired,
     isPrepaymentAllowed: v.isPrepaymentAllowed, prepaymentRecalcCode: v.prepaymentRecalcCode, prepaymentFeePct: v.prepaymentFeePct,
-    earlySettlementFeePct: v.earlySettlementFeePct, changeReason: v.changeReason
+    earlySettlementFeePct: v.earlySettlementFeePct, earlyPaymentWindow: v.earlyPaymentWindow, changeReason: v.changeReason
   })
+  Object.assign(every, splitCode(v.repaymentFrequencyCode, 'MONTH'))
+  Object.assign(windowPart, splitCode(v.earlyPaymentWindow, 'MONTH'))
 }
 
 /** The terms shown when a product opens: the change in preparation, else the terms in force, else the latest. */
@@ -354,6 +369,9 @@ onMounted(load)
 .lt-order li > span:first-child { display: inline-block; min-width: 180px; }
 .lt-move { display: inline-flex; gap: 4px; margin-inline-start: 8px; }
 .lt-edit-ic { color: #b4570e; margin-inline-end: 8px; }
+.lt-pair { display: flex; gap: 8px; width: 100%; }
+.fc-field .lt-pair .fx-search.fx-search { width: 90px; flex: none; }
+.fc-field .lt-pair .fx-select.fx-select { flex: 1 1 auto; width: auto; min-width: 0; }
 .lt-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .lt-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px; text-align: center; }
 .lt-none > .fa { font-size: 28px; color: var(--fin-muted); }
