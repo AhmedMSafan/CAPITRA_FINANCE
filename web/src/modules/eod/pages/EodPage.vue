@@ -1,7 +1,7 @@
 <template>
   <!-- End of Day: the night batch of every application (Ahmed, 11 Dec 2026): ready for the next run (the business day to close, each task's
        last run), then the history of the business days closed. Days run in order, business days only; weekends and holidays are covered by
-       the business day before or after them. The tasks and the setting are in Admin > Module Setup > End of Day. -->
+       the business day before or after them. The tasks and the setting are in Admin > Core Services > End of Day. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
@@ -52,7 +52,7 @@
           </tbody>
         </table>
       </div>
-      <div v-if="!page.tasks.length" class="fx-empty"><span class="fa fa-moon-o" aria-hidden="true"></span>{{ tr('No task is switched on. Switch them on in Admin > Module Setup > End of Day.') }}</div>
+      <div v-if="!page.tasks.length" class="fx-empty"><span class="fa fa-moon-o" aria-hidden="true"></span>{{ tr('No task is switched on. Switch them on in Admin > Core Services > End of Day.') }}</div>
     </div>
 
     <div class="fx-card">

@@ -1,17 +1,18 @@
 <template>
-  <!-- Admin > Module Setup > one module (agreed with Ahmed, 11 Dec 2026, module-setup-preview): that module's setup pages, one tile each. -->
+  <!-- Admin > Core Services > one service, or a business line's Line parameters (15 Dec 2026): its setup pages, one tile each. -->
   <div v-if="hub" class="fx fc">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="back">{{ tr(hub.kind === 'LINE' ? 'Business Lines' : 'Core Services') }}</RouterLink><span aria-hidden="true">›</span>
           <b>{{ tr(hub.title) }}</b>
         </nav>
-        <h1>{{ tr(hub.title) }}</h1>
+        <h1>{{ tr(hub.title) }}<template v-if="hub.kind === 'LINE'"> · {{ tr('Line parameters') }}</template></h1>
       </div>
       <div class="fx-actions">
-        <RouterLink :to="{ name: 'adm-home' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Administration') }}</RouterLink>
+        <RouterLink :to="back" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</RouterLink>
       </div>
     </div>
     <div class="es-grid">
@@ -42,6 +43,9 @@ import { hubOf } from '../moduleSetup'
 
 const props = defineProps<{ code: string }>()
 const hub = computed(() => hubOf(props.code))
+// a core service goes back to Core Services; a line's parameters to that business line
+const back = computed(() => (hub.value?.kind === 'LINE' && hub.value.line
+  ? { name: 'adm-products-line', params: { line: hub.value.line } } : { name: 'adm-core-services' }))
 </script>
 
 <style scoped>

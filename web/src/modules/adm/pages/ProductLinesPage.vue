@@ -7,9 +7,9 @@
         <nav class="pl-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink to="/admin">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
-          <b>{{ tr('Products by Business Line') }}</b>
+          <b>{{ tr('Business Lines') }}</b>
         </nav>
-        <h1>{{ tr('Products by Business Line') }}</h1>
+        <h1>{{ tr('Business Lines') }}</h1>
       </div>
       <div class="fx-actions">
         <RouterLink to="/admin" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Admin Setup') }}</RouterLink>

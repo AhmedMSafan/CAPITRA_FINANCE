@@ -1,42 +1,49 @@
-// Admin > Module Setup (agreed with Ahmed, 11 Dec 2026, module-setup-preview): one card per module; each opens its own small page with
-// that module's setup, so all setup is in Admin and the menu stays short. A module's settings open on their own page (no other tabs).
+// Admin setup by kind (Ahmed, 15 Dec 2026): Core Services (shared by every business line: CRM, Collection, Treasury, GL, Workflow,
+// Cheques Wallet, End of Day) each open their own small page; a business line's rules (Factoring, Consumer Finance) open as its Line
+// parameters inside Business Lines. Module Setup is retired: every link it had is kept here.
 import type { RouteLocationRaw } from 'vue-router'
 
 export type ModuleLink = { title: string; text: string; icon: string; to: RouteLocationRaw; perm?: string }
-export type ModuleHub = { code: string; title: string; description: string; icon: string; links: ModuleLink[] }
+/** kind CORE: a core service (Admin › Core Services); LINE: a business line's parameters, with the line it belongs to. */
+export type ModuleHub = { code: string; title: string; description: string; icon: string; links: ModuleLink[]; kind: 'CORE' | 'LINE'; line?: string }
+
+// a core module's accounting rules: the rules of its record in ADM_PRODUCTS
+const rules = (productCode: string, text: string): ModuleLink =>
+  ({ title: 'Accounting rules', text, icon: 'fa-sitemap', to: { path: '/admin/product-event-rules', query: { productCode } }, perm: 'ADM.PRODUCT.VIEW' })
 
 const settings = (code: string, title: string, text: string): ModuleLink =>
   ({ title, text, icon: 'fa-sliders', to: { name: 'adm-module-settings-one', params: { code: code.toLowerCase() } }, perm: 'ADM.SETTINGS.VIEW' })
 
 export const MODULE_HUBS: ModuleHub[] = [
   {
-    code: 'CRM', title: 'CRM', icon: 'pi pi-users', description: 'Maker-checker, bank account waiting days, KYC warning and review cycles.',
+    kind: 'CORE', code: 'CRM', title: 'CRM', icon: 'pi pi-users', description: 'Maker-checker, bank account waiting days, KYC warning and review cycles.',
     links: [settings('CRM', 'CRM Settings', 'Maker-checker, bank account waiting days, KYC warning and review cycles.')]
   },
   {
-    code: 'TRS', title: 'Treasury', icon: 'pi pi-building-columns', description: 'Banks and their accounts, bank rules, overrides and the source of funds.',
+    kind: 'CORE', code: 'TRS', title: 'Treasury', icon: 'pi pi-building-columns', description: 'Banks and their accounts, bank rules, overrides and the source of funds.',
     links: [
       { title: 'Banks', text: 'Banks, their default rate, GL accounts and our current accounts.', icon: 'fa-university', to: { name: 'trs-banks' }, perm: 'TRS.VIEW' },
-      settings('TRS', 'Treasury Settings', 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.')
+      settings('TRS', 'Treasury Settings', 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.'),
+      rules('TREASURY_FUNDING', 'The GL entries of treasury funding: tranches, drawdowns and repayments.')
     ]
   },
   {
-    code: 'FCT', title: 'Factoring', icon: 'pi pi-file', description: 'Minimum advance rate and open offers per client.',
+    kind: 'LINE', line: 'FACTORING', code: 'FCT', title: 'Factoring', icon: 'pi pi-file', description: 'Minimum advance rate and open offers per client.',
     links: [settings('FCT', 'Factoring Settings', 'Minimum advance rate and open offers per client.')]
   },
   {
-    code: 'LND', title: 'Consumer finance', icon: 'pi pi-shopping-cart', description: 'Parameters by effective date, eligibility, segregation and down payment.',
+    kind: 'LINE', line: 'CONSUMER_FINANCE', code: 'LND', title: 'Consumer finance', icon: 'pi pi-shopping-cart', description: 'Parameters by effective date, eligibility, segregation and down payment.',
     links: [
       { title: 'Consumer finance parameters', text: 'Legal limits, provisions and policy values, by effective date.', icon: 'fa-percent', to: '/lnd/parameters', perm: 'LND.PARAMETERS.VIEW' },
       settings('LND', 'Consumer finance Settings', 'Who may take a finance, who may approve and pay it, and the down payment proof.')
     ]
   },
   {
-    code: 'COL', title: 'Collection', icon: 'pi pi-wallet', description: 'Bank transfer approval and proof of payment.',
+    kind: 'CORE', code: 'COL', title: 'Collection', icon: 'pi pi-wallet', description: 'Bank transfer approval and proof of payment.',
     links: [settings('COL', 'Collection Settings', 'Bank transfer approval and proof of payment.')]
   },
   {
-    code: 'GL', title: 'General ledger', icon: 'pi pi-book', description: 'GL settings, chart of accounts, periods and journal sources.',
+    kind: 'CORE', code: 'GL', title: 'General ledger', icon: 'pi pi-book', description: 'GL settings, chart of accounts, periods and journal sources.',
     links: [
       settings('GL', 'GL Settings', 'How accounting periods open.'),
       { title: 'Chart of accounts', text: 'Accounts and their mappings.', icon: 'fa-book', to: '/gl/chart-of-accounts', perm: 'GL.SETUP.VIEW' },
@@ -45,13 +52,29 @@ export const MODULE_HUBS: ModuleHub[] = [
     ]
   },
   {
-    code: 'EOD', title: 'End of Day', icon: 'pi pi-moon', description: 'The night batch tasks, weekends and holidays.',
+    kind: 'CORE', code: 'EOD', title: 'End of Day', icon: 'pi pi-moon', description: 'The night batch tasks, weekends and holidays.',
     links: [
       { title: 'Tasks', text: 'The night batch tasks: switched on or off, their order and their settings.', icon: 'fa-tasks', to: { name: 'eod-jobs' }, perm: 'EOD.VIEW' },
       settings('EOD', 'Settings', 'When the interest of weekends and holidays is accrued.'),
       { title: 'Business Calendar', text: 'Weekend days and holidays for all of CAPITRA.', icon: 'fa-calendar', to: { name: 'adm-calendar' }, perm: 'ADM.SETTINGS.VIEW' }
     ]
+  },
+  {
+    kind: 'CORE', code: 'WF', title: 'Workflow', icon: 'pi pi-sitemap', description: 'Workflow definitions, their designer, forms and data sources.',
+    links: [
+      { title: 'Workflow definitions', text: 'The workflows and their steps.', icon: 'fa-sitemap', to: '/workflowengine/registry' },
+      { title: 'Document designer', text: 'The forms the steps show.', icon: 'fa-file-text-o', to: '/workflowengine/forms' },
+      { title: 'Data sources', text: 'Where the forms read their data.', icon: 'fa-database', to: '/workflowengine/data-sources' }
+    ]
+  },
+  {
+    kind: 'CORE', code: 'CHW', title: 'Cheques Wallet', icon: 'pi pi-wallet', description: 'The GL entries of the clients\' cheques in custody.',
+    links: [rules('CHEQUE_WALLET', 'The GL entries of the cheques received, collected and returned.')]
   }
 ]
+
+export const CORE_SERVICES = MODULE_HUBS.filter((h) => h.kind === 'CORE')
+/** The Line parameters of a business line, when it has some. */
+export const lineHub = (line: string) => MODULE_HUBS.find((h) => h.kind === 'LINE' && h.line === line) ?? null
 
 export const hubOf = (code: string) => MODULE_HUBS.find((h) => h.code === code.toUpperCase()) ?? null

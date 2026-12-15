@@ -44,7 +44,6 @@
 <script setup lang="ts">
 import { language, tr } from '@/shared/layout/language'
 import { hasPermission } from '@/shared/auth/session'
-import { MODULE_HUBS } from '../moduleSetup'
 import { onMounted, ref } from 'vue'
 import { getAdminUsers } from '@/modules/sec/services/adminUserService'
 import { getAdminRoles } from '@/modules/sec/services/adminRoleService'
@@ -64,15 +63,10 @@ type SetupSection = { title: string; description: string; icon: string; color: s
 // the rest are marked Coming soon.
 const sections: SetupSection[] = [
   {
-    title: 'Module Setup', description: 'The rules of each module. A change takes effect once another user approves it.', icon: 'pi pi-sliders-v', color: '#E87722', tint: '#FFF1E6',
-    // one card per module, each opening its own setup page (Ahmed, 11 Dec 2026)
-    items: MODULE_HUBS.map((h) => ({ title: h.title, description: h.description, icon: h.icon, route: `/admin/setup/${h.code.toLowerCase()}` }))
-  },
-  {
     title: 'Product Setup', description: 'Configure products and their processing rules.', icon: 'pi pi-box', color: '#1D5BBF', tint: '#E8F1FF',
     items: [
-      { title: 'Products by Business Line', description: 'The products of each business line, their terms and accounting rules.', icon: 'pi pi-box', route: '/admin/products', perm: 'ADM.PRODUCT.VIEW' },
-      { title: 'Product Event Rules', description: 'Define each product\'s rules, charges and GL entries.', icon: 'pi pi-sitemap', route: '/admin/product-event-rules', perm: 'ADM.PRODUCT.VIEW' },
+      { title: 'Business Lines', description: 'Each business line: its parameters and its products, with their terms and accounting rules.', icon: 'pi pi-box', route: '/admin/products', perm: 'ADM.PRODUCT.VIEW' },
+      { title: 'Core Services', description: 'Services every business line uses: CRM, Collection, Treasury, GL, Workflow, Cheques Wallet, End of Day.', icon: 'pi pi-cog', route: '/admin/core-services' },
     ]
   },
   {

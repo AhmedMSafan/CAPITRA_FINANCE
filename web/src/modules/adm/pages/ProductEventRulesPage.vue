@@ -30,7 +30,8 @@ const productLines = ref(new Map<number, string>())
 type RuleRow = ProductEventRule
 
 // opened from a product's row (Products by Business Line): that product's rules
-const productFilter = ref(String(useRoute().query.productId ?? ''))
+const route = useRoute()
+const productFilter = ref(String(route.query.productId ?? ''))
 
 const ruleColumns: CrudColumn<RuleRow>[] = [
   { field: 'productCode', label: 'Product', type: 'code' },
@@ -258,6 +259,9 @@ void (async () => {
     productsApi.list(), productEventRulesApi.journalSources(), productEventRulesApi.journalCategories(), chargesApi.list(), productEventRulesApi.glAccounts()
   ])
   productLines.value = new Map(p.map(x => [x.productId, x.businessLineCode]))
+  // opened from a core service (Treasury, Cheques Wallet): its record by code
+  const byCode = p.find(x => x.productCode === route.query.productCode)
+  if (byCode) productFilter.value = String(byCode.productId)
   products.value = p.filter(x => x.isActive).map(x => ({ value: x.productId, label: `${x.productCode} - ${x.productNameEn}` }))
   journalSources.value = so.map(x => ({ value: x.sourceId, label: `${x.sourceCode} - ${x.sourceNameEn}` }))
   journalCategories.value = ca.map(x => ({ value: x.categoryId, label: `${x.categoryCode} - ${x.categoryNameEn}` }))

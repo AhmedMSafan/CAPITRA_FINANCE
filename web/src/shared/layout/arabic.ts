@@ -983,6 +983,23 @@ export const AR: Record<string, string> = {
   'New version (needs approval)': 'إصدار جديد (يحتاج اعتماد)',
   'Editing · not in force yet': 'قيد التعديل · غير سارٍ بعد',
   'Edit terms': 'تعديل الشروط',
+  // Admin: Business Lines and Core Services (15 Dec 2026)
+  "Business Lines": "خطوط الأعمال",
+  "Core Services": "الخدمات الأساسية",
+  "Data sources": "مصادر البيانات",
+  "Document designer": "مصمم المستندات",
+  "Each business line: its parameters and its products, with their terms and accounting rules.": "كل خط أعمال: معاييره ومنتجاته بشروطها وقواعدها المحاسبية.",
+  "Line parameters": "معايير الخط",
+  "No task is switched on. Switch them on in Admin > Core Services > End of Day.": "لا توجد مهمة مفعلة. فعّلها من الإدارة > الخدمات الأساسية > إقفال اليوم.",
+  "Services every business line uses: CRM, Collection, Treasury, GL, Workflow, Cheques Wallet, End of Day.": "خدمات تستخدمها كل خطوط الأعمال: إدارة العملاء، التحصيل، الخزينة، دفتر الأستاذ، سير العمل، محفظة الشيكات، إقفال اليوم.",
+  "The GL entries of the cheques received, collected and returned.": "القيود المحاسبية للشيكات المستلمة والمحصلة والمرتدة.",
+  "The GL entries of the clients' cheques in custody.": "القيود المحاسبية لشيكات العملاء في الحفظ.",
+  "The GL entries of treasury funding: tranches, drawdowns and repayments.": "القيود المحاسبية لتمويل الخزينة: الشرائح والسحب والسداد.",
+  "The forms the steps show.": "النماذج التي تعرضها الخطوات.",
+  "The workflows and their steps.": "مسارات العمل وخطواتها.",
+  "Where the forms read their data.": "مصدر بيانات النماذج.",
+  "Workflow definitions": "تعريفات سير العمل",
+  "Workflow definitions, their designer, forms and data sources.": "تعريفات سير العمل ومصممها ونماذجها ومصادر بياناتها.",
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
