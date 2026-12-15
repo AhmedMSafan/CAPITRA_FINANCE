@@ -1175,6 +1175,8 @@ export const AR: Record<string, string> = {
   'over the': 'أعلى من حد',
   'within the': 'ضمن حد',
   'limit': 'المسموح',
+  'Signed key facts': 'البيانات الأساسية الموقعة',
+  'Fixed for the whole term': 'ثابت طوال المدة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

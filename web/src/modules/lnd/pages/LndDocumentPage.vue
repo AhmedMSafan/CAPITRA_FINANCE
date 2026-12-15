@@ -47,7 +47,7 @@
           <tr><td>{{ tr('Fees added to the finance') }}</td><td>{{ money(facts.addedFeesAmount) }}</td></tr>
           <tr><td>{{ tr('Total interest') }}</td><td>{{ money(facts.totalInterestAmount) }}</td></tr>
           <tr><td>{{ tr('Term') }}</td><td>{{ facts.termMonths }} {{ tr('months') }}, {{ facts.firstDueDate }} → {{ facts.lastDueDate }}</td></tr>
-          <tr><td>{{ tr('Rate') }}</td><td>{{ facts.annualRatePct }}% · {{ tr(SCHEDULE_TYPES[facts.interestMethodCode] ?? facts.interestMethodCode) }}</td></tr>
+          <tr><td>{{ tr('Rate') }}</td><td>{{ facts.annualRatePct }}% {{ tr('a year') }} · {{ tr('Fixed for the whole term') }} · {{ tr(SCHEDULE_TYPES[facts.interestMethodCode] ?? facts.interestMethodCode) }}</td></tr>
           <tr><td>{{ tr('Late payment') }}</td><td>{{ tr(facts.lateFeeText) }}</td></tr>
           <tr><td>{{ tr('Early settlement') }}</td><td>{{ facts.isPrepaymentAllowed ? `${tr('Allowed')}: ${tr('fee')} ${facts.earlySettlementFeePct}% · ${tr('part prepayment fee')} ${facts.prepaymentFeePct}%` : tr('Not allowed') }}</td></tr>
         </tbody></table>

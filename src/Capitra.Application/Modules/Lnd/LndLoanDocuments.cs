@@ -21,7 +21,10 @@ public sealed record LndLoanDocumentDto(long DocumentId, string? DocumentTypeCod
 public sealed class LndLoanDocumentService(ICapitraDbContext db, ICurrentUser currentUser)
 {
     public const long MaxFileBytes = 20 * 1024 * 1024;
-    public static readonly string[] DocumentTypes = ["DELIVERY_NOTE", "NEW_SCHEDULE", "CONTRACT", "DOWN_PAYMENT_RECEIPT", "OTHER"];
+
+    /// <summary>The key facts the customer signed (FRA, 15 Dec 2026): Schedule and contract waits for it.</summary>
+    public const string KeyFactsSigned = "KEY_FACTS_SIGNED";
+    public static readonly string[] DocumentTypes = ["DELIVERY_NOTE", "NEW_SCHEDULE", "CONTRACT", "DOWN_PAYMENT_RECEIPT", KeyFactsSigned, "OTHER"];
 
     private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase)
     {
