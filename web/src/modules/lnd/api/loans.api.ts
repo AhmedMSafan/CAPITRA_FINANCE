@@ -117,6 +117,8 @@ export type IncomeCheck = {
   /** What the customer record holds (16 Dec 2026), and whether it was verified too long ago. */
   monthlyIncomeAmount: number | null; otherLendersInstalmentsAmount: number | null; incomeVerifiedDate: string | null
   verifyMonths: number; isVerificationOld: boolean
+  /** The other finances counted (16 Dec 2026), for the drill-down. */
+  finances: { loanId: number; loanNumber: string; statusCode: string; installmentAmount: number; nextDueDate: string | null }[] | null
 }
 
 export type LoanPreview = {
