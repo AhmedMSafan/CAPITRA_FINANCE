@@ -491,6 +491,10 @@ public sealed class LndCfFinanceWorkflowHandler(
                     throw new BusinessRuleException($"{name} cannot be accepted. {unpaid}");
                 if (!await db.Set<LndInstallment>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))
                     throw new BusinessRuleException($"{name} cannot be accepted. Create the schedule first.");
+                // FRA (15 Dec 2026): the customer is told every figure before financing, so the key facts they signed are uploaded first
+                if (!await db.Set<LndLoanDocument>().AnyAsync(x => x.LoanId == loan.LoanId && x.IsActive
+                        && x.DocumentTypeCode == LndLoanDocumentService.KeyFactsSigned, cancellationToken))
+                    throw new BusinessRuleException($"{name} cannot be accepted. Print the Key facts, have the customer sign them, and upload them under Documents (type Signed key facts).");
                 break;
             }
             case LndCfFinanceRules.Delivery:
