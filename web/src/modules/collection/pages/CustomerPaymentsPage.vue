@@ -10,7 +10,7 @@
         <div><h1>{{ tr('Pay Customer Dues') }}</h1></div>
       </div>
       <div class="col-actions">
-        <RouterLink v-if="fromLending" class="fx-btn" :to="{ name: 'lnd-loan', params: { loanId: Number(route.query.cfLoanId) } }">
+        <RouterLink v-if="fromLending" class="fx-btn" :to="{ name: 'lnd-loan', params: { loanId: Number(route.query.cfLoanId ?? route.query.finLoanId) } }">
           <span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to the finance') }}</RouterLink>
         <RouterLink v-else-if="fromWorkspace" class="fx-btn" :to="{ name: 'FactoringCustomerWorkspace', params: { clientId: clientId }, query: { tab: 'claims', from: 'customer' } }">
           <span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Claims') }}</RouterLink>
@@ -225,8 +225,8 @@ import { messageOf } from './collection'
 const route = useRoute()
 const canEdit = hasPermission('COLLECTION.EDIT')
 // Pay on the Factoring Workspace's Claims tab passes the customer and the claim; Pay on a consumer finance claim the finance
-const fromWorkspace = route.query.clientId != null && route.query.cfLoanId == null
-const fromLending = route.query.cfLoanId != null
+const fromLending = route.query.cfLoanId != null || route.query.finLoanId != null
+const fromWorkspace = route.query.clientId != null && !fromLending
 
 const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment' }
 type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF'
@@ -441,7 +441,8 @@ onMounted(async () => {
     customers.value = [...customers.value, { value: String(clientId.value), label: String(clientId.value) }]
   await load()
   // the due it was opened for is ticked
-  const want = route.query.cfLoanId ? `CF:${route.query.cfLoanId}` : route.query.claimId ? `FCT:${route.query.claimId}` : null
+  // a finance opened from its page (15 Dec 2026): its row
+  const want = route.query.finLoanId ? `FIN:${route.query.finLoanId}` : route.query.cfLoanId ? `CF:${route.query.cfLoanId}` : route.query.claimId ? `FCT:${route.query.claimId}` : null
   const d = data.value?.dues.find((x) => key(x) === want)
   if (d) choose(d)
 })

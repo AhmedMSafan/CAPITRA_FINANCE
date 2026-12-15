@@ -154,8 +154,10 @@
       <section v-if="receipts && ['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(loan.statusCode)" class="fx-card">
         <header class="c3-panel-head lp-head">
           <h3><button type="button" class="ln-tg" :aria-expanded="isOpen('payments')" @click="toggle('payments')"><span class="fa" :class="isOpen('payments') ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span><span class="fa fa-download" aria-hidden="true"></span>{{ tr('Payments') }}</button></h3>
-          <button v-if="receipts.canReceive" type="button" class="fx-btn fx-btn--teal fx-btn--sm" @click="openReceive('RECEIPT')"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr(receipts.writtenOffAmount !== null ? 'Receive recovery' : 'Receive payment') }}</button>
-          <button v-if="receipts.canReceive && loan.statusCode === 'ACTIVE' && loan.isPrepaymentAllowed" type="button" class="fx-btn fx-btn--sm" @click="openReceive('PREPAY')"><span class="fa fa-forward" aria-hidden="true"></span>{{ tr('Pay early') }}</button>
+          <!-- every payment goes through Pay Customer Dues (Ahmed, 15 Dec 2026); a written-off finance still records its recoveries here -->
+          <button v-if="receipts.canReceive && receipts.writtenOffAmount !== null" type="button" class="fx-btn fx-btn--teal fx-btn--sm" @click="openReceive('RECEIPT')"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Receive recovery') }}</button>
+          <RouterLink v-else-if="loan.statusCode === 'ACTIVE'" class="fx-btn fx-btn--teal fx-btn--sm"
+                      :to="{ name: 'collection-customer-payments', query: { clientId: loan.clientId, finLoanId: loan.loanId } }"><span class="fa fa-credit-card" aria-hidden="true"></span>{{ tr('Pay Customer Dues') }}</RouterLink>
         </header>
         <div v-show="isOpen('payments')">
         <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>
