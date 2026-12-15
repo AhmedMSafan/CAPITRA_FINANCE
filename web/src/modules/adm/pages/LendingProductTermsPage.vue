@@ -369,9 +369,9 @@ onMounted(load)
 .lt-order li > span:first-child { display: inline-block; min-width: 180px; }
 .lt-move { display: inline-flex; gap: 4px; margin-inline-start: 8px; }
 .lt-edit-ic { color: #b4570e; margin-inline-end: 8px; }
-.lt-pair { display: flex; gap: 8px; }
-.lt-pair > input { width: 90px; flex: none; }
-.lt-pair > select { flex: 1; }
+.lt-pair { display: flex; gap: 8px; width: 100%; }
+.fc-field .lt-pair .fx-search.fx-search { width: 90px; flex: none; }
+.fc-field .lt-pair .fx-select.fx-select { flex: 1 1 auto; width: auto; min-width: 0; }
 .lt-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .lt-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px; text-align: center; }
 .lt-none > .fa { font-size: 28px; color: var(--fin-muted); }

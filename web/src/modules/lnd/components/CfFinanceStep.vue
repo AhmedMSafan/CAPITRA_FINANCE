@@ -611,8 +611,9 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 </script>
 
 <style scoped>
-.cfl-pair { display: flex; gap: 6px; }
-.cfl-pair > input { width: 70px; flex: none; }
+.cfl-pair { display: flex; gap: 6px; width: 100%; }
+.cfl-pair .fx-search.fx-search { width: 70px; flex: none; }
+.cfl-pair .fx-select.fx-select { flex: 1 1 auto; width: auto; min-width: 0; }
 .cfs { padding: 14px 18px; }
 .cfs-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .cfs-head h3 { margin: 0; font-size: 15px; }
