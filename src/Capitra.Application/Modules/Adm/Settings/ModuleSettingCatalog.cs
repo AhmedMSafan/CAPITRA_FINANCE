@@ -54,6 +54,8 @@ public static class ModuleSettingCatalog
         public const string LndCfMaxAgeAtEnd = "LND.CF_MAX_AGE_AT_END";
         public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
         public const string LndCfWaitForClaim = "LND.CF_WAIT_FOR_CLAIM";
+        public const string LndReturnedChequeCharge = "LND.RETURNED_CHEQUE_CHARGE";
+        public const string LndReturnedChequeRecover = "LND.RETURNED_CHEQUE_RECOVER";
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
 
@@ -158,6 +160,13 @@ public static class ModuleSettingCatalog
             ModuleSettingType.YesNo, "true"),
         new("LND", Codes.LndCfWaitForClaim, "Controls", "Wait for the claim before the schedule",
             "Yes: Schedule and contract waits until the upfront claim (charges, insurance, down payment) is paid. No: it goes on; the claim stays a customer due.",
+            ModuleSettingType.YesNo, "true"),
+        // returned cheques (Ahmed, 15 Dec 2026): the bank's charge is ours; the customer may be asked to pay it back
+        new("LND", Codes.LndReturnedChequeCharge, "Collections", "Returned cheque charge",
+            "The bank's charge for a cheque that comes back bounced or rejected, booked as our bank charge when the result is applied. 0: no charge.",
+            ModuleSettingType.Number, "50", 0, 100000, "EGP"),
+        new("LND", Codes.LndReturnedChequeRecover, "Collections", "Recover the returned cheque charge from the customer",
+            "Yes: the charge is also a due of the customer in Pay Customer Dues. No: it stays our expense.",
             ModuleSettingType.YesNo, "true"),
     ];
 
