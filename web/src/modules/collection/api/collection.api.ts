@@ -235,6 +235,12 @@ export type FinancePlan = {
 export type PaymentHistory = {
   paymentDate: string; clientId: number; clientName: string | null; clientNumber: string | null; kind: string; dueId: number; dueReference: string
   paidFrom: { source: string; amount: number }[]; amount: number; isPart: boolean; glTranSetId: string | null
+  /** BILLS, RESCHEDULE, PAYOFF or CLAIM; the reversal waiting or done (15 Dec 2026) */
+  paidWhat: string | null; reversalStatus: 'PENDING' | 'APPROVED' | null; reversalId: number | null; reversalBy: string | null
+}
+/** What reversing a payment would undo, and why it cannot when it cannot (15 Dec 2026) */
+export type ReversalPreview = {
+  kind: string; glTranSetId: string; dueReference: string; amount: number; what: string; steps: { code: string; title: string; detail: string }[]; blocked: string | null
 }
 export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[] }
 
@@ -246,6 +252,11 @@ export const claimPaymentApi = {
     http.post<FinancePlan>(`${base}/claims/dues/finance-plan`, { loanId, mode, amount, ...shape }),
   payFinance: (clientId: number, loanId: number, mode: string, sources: { repaymentSourceId: number; amount: number }[], shape: NewShape) =>
     http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay-finance`, { clientId, loanId, mode, sources, ...shape }),
+  reversalPreview: (kind: string, gl: string) => http.get<ReversalPreview>(`${base}/claims/payments/reversal-preview?${new URLSearchParams({ kind, gl }).toString()}`),
+  requestReversal: (kind: string, glTranSetId: string, reason: string) => http.post<{ message: string }>(`${base}/claims/payments/reversals`, { kind, glTranSetId, reason }),
+  approveReversal: (id: number, notes: string | null) => http.post<{ message: string }>(`${base}/claims/payments/reversals/${id}/approve`, { notes }),
+  rejectReversal: (id: number, notes: string) => http.post<{ message: string }>(`${base}/claims/payments/reversals/${id}/reject`, { notes }),
+  withdrawReversal: (id: number) => http.post<{ message: string }>(`${base}/claims/payments/reversals/${id}/withdraw`, {}),
   payments: (from: string | null, to: string | null) =>
     http.get<PaymentHistory[]>(`${base}/claims/payments?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
   /** one due from one or more sources, an amount from each; one GL entry */

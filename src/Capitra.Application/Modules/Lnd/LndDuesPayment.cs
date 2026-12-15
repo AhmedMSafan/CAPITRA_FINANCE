@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Calendar;
@@ -16,6 +17,26 @@ using C = Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
 namespace Capitra.Application.Modules.Lnd;
+
+/// <summary>
+/// What a Pay Customer Dues payment of a finance changed (REVERSAL_DATA, 15 Dec 2026), kept so it can be reversed: the amount taken
+/// from each payment source, the allocations made, the instalments added by a Pay &amp; reschedule, and the instalments and the
+/// finance's schedule fields as they were before.
+/// </summary>
+public sealed record LndPaymentUndo(string Mode, List<LndPaymentUndo.Src> Sources, List<long> AllocationIds, List<long> NewInstallmentIds,
+    List<LndPaymentUndo.Inst> Before, LndPaymentUndo.LoanFields Loan)
+{
+    public sealed record Src(long RepaymentSourceId, long RepaymentTxnId, decimal Amount);
+
+    public sealed record Inst(long InstallmentId, decimal PrincipalDue, decimal PrincipalPaid, decimal InterestDue, decimal InterestPaid, decimal ChargesDue,
+        decimal ChargesPaid, decimal InsuranceDue, decimal InsurancePaid, decimal LateFeeDue, decimal LateFeePaid, string StatusCode, DateOnly? PaidDate);
+
+    public sealed record LoanFields(DateOnly? RescheduledOn, int InstallmentCount, DateOnly MaturityDate, decimal InstallmentAmount, decimal TotalInterestAmount,
+        string RepaymentFrequencyCode, string InterestMethodCode, string HolidayRuleCode, string StatusCode);
+
+    public static Inst Of(LndInstallment i) => new(i.InstallmentId, i.PrincipalDueAmount, i.PrincipalPaidAmount, i.InterestDueAmount, i.InterestPaidAmount,
+        i.ChargesDueAmount, i.ChargesPaidAmount, i.InsuranceDueAmount, i.InsurancePaidAmount, i.LateFeeDueAmount, i.LateFeePaidAmount, i.StatusCode, i.PaidDate);
+}
 
 /// <summary>One bill in a Pay bills plan: what this payment gives it and whether it is then paid in full.</summary>
 public sealed record LndPlanBillDto(int InstallmentNo, int Count, DateOnly DueDate, decimal Interest, decimal Principal, decimal Other, decimal Total, bool Full);
@@ -284,6 +305,10 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var amount = picked.Sum(x => x.Amount);
 
         var schedule = await db.Set<LndInstallment>().Where(x => x.LoanId == loan.LoanId).OrderBy(x => x.InstallmentNo).ToListAsync(ct);
+        // as it is before the payment, for a reversal (15 Dec 2026)
+        var before = schedule.Select(LndPaymentUndo.Of).ToList();
+        var loanBefore = new LndPaymentUndo.LoanFields(loan.RescheduledOn, loan.InstallmentCount, loan.MaturityDate, loan.InstallmentAmount,
+            loan.TotalInterestAmount, loan.RepaymentFrequencyCode, loan.InterestMethodCode, loan.HolidayRuleCode, loan.StatusCode);
         var mode = Mode(dto.Mode);
         var shape = new Shape(dto.NewCount, dto.NewFrequency, dto.NewScheduleType, dto.NewFirstDue, dto.NewHolidayRule);
         var (plan0, lines, fresh) = Plan(loan, schedule, mode, shape, amount, today, await BusinessCalendar.LoadAsync(db, ct));
@@ -310,8 +335,15 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var queue = new Queue<(ColRepaymentSource Source, ColRepaymentTransaction Txn, decimal Left)>(picked.Select(x => (x.Source, x.Txn, x.Amount)));
         var current = queue.Dequeue();
         var perTxn = new Dictionary<long, decimal>();
+        var perSource = new Dictionary<long, (long Txn, decimal Amount)>();
+        var made = new List<LndAllocation>();
+        void Track(LndAllocation a)
+        {
+            made.Add(a);
+            db.Set<LndAllocation>().Add(a);
+        }
         foreach (var l in lines.Where(l => l.Amount < 0))
-            db.Set<LndAllocation>().Add(new LndAllocation
+            Track(new LndAllocation
             {
                 RepaymentTxnId = current.Txn.RepaymentTxnId, LoanId = loan.LoanId, InstallmentId = l.InstallmentId, PartCode = l.PartCode, AllocatedAmount = l.Amount,
                 ValueDate = today,
@@ -324,7 +356,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             if (credit > 0)
             {
                 var c = Math.Min(credit, rest);
-                db.Set<LndAllocation>().Add(new LndAllocation
+                Track(new LndAllocation
                 {
                     RepaymentTxnId = current.Txn.RepaymentTxnId, LoanId = loan.LoanId, InstallmentId = l.InstallmentId, PartCode = l.PartCode, AllocatedAmount = c,
                     ValueDate = today,
@@ -336,7 +368,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             {
                 if (current.Left <= 0) current = queue.Dequeue();
                 var take = Math.Min(rest, current.Left);
-                db.Set<LndAllocation>().Add(new LndAllocation
+                Track(new LndAllocation
                 {
                     RepaymentTxnId = current.Txn.RepaymentTxnId, LoanId = loan.LoanId, InstallmentId = l.InstallmentId, PartCode = l.PartCode, AllocatedAmount = take,
                     ValueDate = today,
@@ -344,6 +376,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
                 current.Source.AllocatedAmount += take;
                 current.Txn.AllocatedAmount += take;
                 perTxn[current.Txn.RepaymentTxnId] = perTxn.GetValueOrDefault(current.Txn.RepaymentTxnId) + take;
+                perSource[current.Source.RepaymentSourceId] = (current.Txn.RepaymentTxnId, perSource.GetValueOrDefault(current.Source.RepaymentSourceId).Amount + take);
                 current = (current.Source, current.Txn, current.Left - take);
                 rest -= take;
             }
@@ -357,6 +390,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             current.Source.AllocatedAmount += take;
             current.Txn.AllocatedAmount += take;
             perTxn[current.Txn.RepaymentTxnId] = perTxn.GetValueOrDefault(current.Txn.RepaymentTxnId) + take;
+            perSource[current.Source.RepaymentSourceId] = (current.Txn.RepaymentTxnId, perSource.GetValueOrDefault(current.Source.RepaymentSourceId).Amount + take);
             current = (current.Source, current.Txn, current.Left - take);
             fee -= take;
         }
@@ -385,7 +419,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         foreach (var (_, txn, _) in picked.DistinctBy(x => x.Txn.RepaymentTxnId))
             await ColCustomerAccountBook.MoveAsync(db, loan.ClientId, today, -perTxn.GetValueOrDefault(txn.RepaymentTxnId), ColCustomerAccountBook.FinancePayment,
                 txn.RepaymentTxnId, txn.RepaymentNumber, $"Finance paid · {loan.LoanNumber}", gl, ct);
-        db.Set<LndLoanEvent>().Add(new LndLoanEvent
+        var ev = new LndLoanEvent
         {
             LoanId = loan.LoanId, EventCode = mode switch { Reschedule => "RESCHEDULE", Payoff => "SETTLEMENT", _ => "RECEIPT" }, EventDate = today,
             EventAmount = used, GlTranSetId = gl, SourceDocumentType = "COL_REPAYMENT", SourceDocumentId = picked[0].Txn.RepaymentTxnId,
@@ -398,8 +432,12 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
                     + $"interest to date {plan.InterestToDate:#,0.00}, fee {plan.FeeAmount:#,0.00}).",
                 _ => $"From {refs}: {plan.Bills.Count} bill(s) paid, " + string.Join(", ", plan.Bills.Select(b => $"{b.InstallmentNo} {b.Total:#,0.00}{(b.Full ? "" : " (part)")}")) + ".",
             },
-        });
+        };
+        db.Set<LndLoanEvent>().Add(ev);
         await db.SaveChangesAsync(ct);
+        // what to undo on a reversal, now that the ids are known
+        ev.ReversalData = JsonSerializer.Serialize(new LndPaymentUndo(mode, [.. perSource.Select(x => new LndPaymentUndo.Src(x.Key, x.Value.Txn, x.Value.Amount))],
+            [.. made.Select(a => a.AllocationId)], [.. fresh.Select(i => i.InstallmentId)], before, loanBefore));
         foreach (var txn in picked.Select(x => x.Txn).Distinct())
         {
             var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")

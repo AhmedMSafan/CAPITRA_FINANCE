@@ -1,4 +1,4 @@
-using Capitra.Api.Security;
+﻿using Capitra.Api.Security;
 using Capitra.Application.Modules.Fct;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Application.Security;
@@ -10,8 +10,38 @@ namespace Capitra.Api.Controllers.Collection;
 [ApiController]
 [Route("api/collection/claims")]
 public sealed class CollectionClaimController(FctCustomerClaimService claims, LndCfClaimService cfClaims, ColCustomerDuesService dues,
-    LndDuesPaymentService finances) : ControllerBase
+    LndDuesPaymentService finances, ColPaymentReversalService reversals) : ControllerBase
 {
+    /// <summary>What reversing a payment would undo (Customer Payments History, 15 Dec 2026), and why it cannot when it cannot.</summary>
+    [HttpGet("payments/reversal-preview")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<ColReversalPreviewDto> ReversalPreview(string? kind, string? gl, CancellationToken cancellationToken) =>
+        reversals.PreviewAsync(kind, gl, cancellationToken);
+
+    /// <summary>Asks to reverse a payment; another user approves it.</summary>
+    [HttpPost("payments/reversals")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public async Task<ColMessageDto> RequestReversal(ColReversalRequestDto dto, CancellationToken cancellationToken)
+    {
+        await reversals.RequestAsync(dto, cancellationToken);
+        return new ColMessageDto("Reversal sent for approval. Another user must approve it.");
+    }
+
+    [HttpPost("payments/reversals/{id:long}/approve")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public async Task<ColMessageDto> ApproveReversal(long id, ColReversalDecisionDto dto, CancellationToken cancellationToken) =>
+        new(await reversals.ApproveAsync(id, dto, cancellationToken));
+
+    [HttpPost("payments/reversals/{id:long}/reject")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public async Task<ColMessageDto> RejectReversal(long id, ColReversalDecisionDto dto, CancellationToken cancellationToken) =>
+        new(await reversals.RejectAsync(id, dto, cancellationToken));
+
+    [HttpPost("payments/reversals/{id:long}/withdraw")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public async Task<ColMessageDto> WithdrawReversal(long id, CancellationToken cancellationToken) =>
+        new(await reversals.WithdrawAsync(id, cancellationToken));
+
     /// <summary>Customer Payments: every open due of the customer, oldest first, the customer account and the payment sources.</summary>
     [HttpGet("dues/{clientId:long}")]
     [HasPermission(Permissions.Collection.View)]

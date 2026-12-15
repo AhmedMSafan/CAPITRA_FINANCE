@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Lnd;
 
@@ -75,6 +75,9 @@ public class LndDisbursementCharge : AuditableEntity
 public class LndLoanEvent : AuditableEntity
 {
     public long LoanEventId { get; set; }
+
+    /// <summary>REVERSAL_DATA (15 Dec 2026): what a Pay Customer Dues payment changed, kept as JSON so the payment can be reversed.</summary>
+    public string? ReversalData { get; set; }
 
     public long LoanId { get; set; }
 

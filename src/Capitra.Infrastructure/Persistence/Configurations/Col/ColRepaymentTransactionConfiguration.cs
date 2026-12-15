@@ -73,6 +73,27 @@ public sealed class ColCustomerAccountConfiguration : IEntityTypeConfiguration<C
     }
 }
 
+public sealed class ColPaymentReversalConfiguration : IEntityTypeConfiguration<ColPaymentReversal>
+{
+    public void Configure(EntityTypeBuilder<ColPaymentReversal> builder)
+    {
+        builder.ToTable("COL_PAYMENT_REVERSALS");
+        builder.HasKey(x => x.ReversalId);
+        builder.HasIndex(x => x.PaymentGlTranSetId);
+
+        builder.Property(x => x.ReversalId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.KindCode).HasMaxLength(10);
+        builder.Property(x => x.PaymentGlTranSetId).HasMaxLength(50);
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.Reason).HasMaxLength(1000);
+        builder.Property(x => x.StatusCode).HasMaxLength(20);
+        builder.Property(x => x.DecidedBy).HasMaxLength(100);
+        builder.Property(x => x.DecisionNotes).HasMaxLength(1000);
+        builder.Property(x => x.ResultNote).HasMaxLength(2000);
+        builder.ConfigureAudit();
+    }
+}
+
 public sealed class ColCustomerAccountMovementConfiguration : IEntityTypeConfiguration<ColCustomerAccountMovement>
 {
     public void Configure(EntityTypeBuilder<ColCustomerAccountMovement> builder)

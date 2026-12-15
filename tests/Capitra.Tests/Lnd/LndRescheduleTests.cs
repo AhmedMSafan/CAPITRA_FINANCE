@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Adm.Calendar;
+﻿using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Domain.Modules.Lnd;
 using Xunit;
@@ -90,5 +90,22 @@ public sealed class LndRescheduleTests
         Assert.Equal(probe.PayoffTotal, dto.Used);
         Assert.Equal(dto.Used, lines.Sum(l => l.Amount) + dto.FeeAmount);
         Assert.All(s, i => Assert.Equal("PAID", i.StatusCode));
+    }
+
+    [Fact]
+    public void What_a_payment_changed_is_kept_for_its_reversal()
+    {
+        var s = Schedule();
+        var undo = new LndDuesPaymentService.Shape(null, null, null, null, null);
+        Assert.NotNull(undo);
+        var data = new LndPaymentUndo(LndDuesPaymentService.Reschedule, [new LndPaymentUndo.Src(5, 7, 1000m)], [11, 12], [104, 105],
+            [.. s.Select(LndPaymentUndo.Of)], new LndPaymentUndo.LoanFields(null, 3, new DateOnly(2026, 4, 1), 1020.07m, 60m, "1_MONTH", "DECLINING", "NONE", "ACTIVE"));
+        var back = System.Text.Json.JsonSerializer.Deserialize<LndPaymentUndo>(System.Text.Json.JsonSerializer.Serialize(data))!;
+        Assert.Equal(LndDuesPaymentService.Reschedule, back.Mode);
+        Assert.Equal(1000m, back.Sources[0].Amount);
+        Assert.Equal(new long[] { 104, 105 }, back.NewInstallmentIds);
+        Assert.Equal(s[1].InterestPaidAmount, back.Before[1].InterestPaid);
+        Assert.Equal("PAID", back.Before[0].StatusCode);
+        Assert.Equal(new DateOnly(2026, 4, 1), back.Loan.MaturityDate);
     }
 }

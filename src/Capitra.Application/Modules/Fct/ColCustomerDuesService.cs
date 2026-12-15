@@ -28,7 +28,8 @@ public sealed record ColPaidFromDto(string Source, decimal Amount);
 
 /// <summary>One payment of a due (Customer Payments History): one row per GL entry, with every source it used.</summary>
 public sealed record ColPaymentHistoryDto(DateOnly PaymentDate, long ClientId, string? ClientName, string? ClientNumber, string Kind, long DueId,
-    string DueReference, IReadOnlyList<ColPaidFromDto> PaidFrom, decimal Amount, bool IsPart, string? GlTranSetId);
+    string DueReference, IReadOnlyList<ColPaidFromDto> PaidFrom, decimal Amount, bool IsPart, string? GlTranSetId,
+    string? PaidWhat = null, string? ReversalStatus = null, long? ReversalId = null, string? ReversalBy = null);
 
 /// <summary>
 /// Collection › Customer Payments (Ahmed, 13 Dec 2026, alloc-preview): every open due of the customer, oldest first, and the customer's
@@ -127,8 +128,27 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
                             p.PaymentDate, p.PaymentAmount, t == null ? null : t.RepaymentNumber, p.PaymentReference ?? p.PaymentMethodCode, p.GlTranSetId))
             .ToListAsync(ct);
 
+        // finance payments of Pay Customer Dues (15 Dec 2026): one per event, paid from the sources its customer account movements name
+        string[] codes = ["RECEIPT", "RESCHEDULE", "SETTLEMENT"];
+        var finEvents = await (from e in db.Set<LndLoanEvent>().AsNoTracking()
+                               join l in db.Set<LndLoan>() on e.LoanId equals l.LoanId
+                               where e.SourceDocumentType == "COL_REPAYMENT" && codes.Contains(e.EventCode) && e.GlTranSetId != null
+                               select new { e.LoanEventId, e.EventCode, e.EventDate, e.EventAmount, e.GlTranSetId, l.LoanId, l.LoanNumber, l.ClientId }).ToListAsync(ct);
+        var finGls = finEvents.Select(x => x.GlTranSetId!).ToList();
+        var finFrom = await (from m in db.Set<ColCustomerAccountMovement>().AsNoTracking()
+                             join t in db.Set<ColRepaymentTransaction>() on m.RepaymentTxnId equals t.RepaymentTxnId into ts
+                             from t in ts.DefaultIfEmpty()
+                             where m.SourceCode == ColCustomerAccountBook.FinancePayment && m.GlTranSetId != null && finGls.Contains(m.GlTranSetId)
+                             select new { m.GlTranSetId, Number = t == null ? m.SourceRef : t.RepaymentNumber, m.Amount }).ToListAsync(ct);
+        var fin = finEvents.Select(e => new Part("FIN", e.LoanId, e.LoanNumber, e.ClientId, e.EventAmount, -e.LoanEventId, e.EventDate, e.EventAmount, null, null,
+            e.GlTranSetId) { What = e.EventCode switch { "RESCHEDULE" => "RESCHEDULE", "SETTLEMENT" => "PAYOFF", _ => "BILLS" },
+            From = [.. finFrom.Where(f => f.GlTranSetId == e.GlTranSetId).Select(f => new ColPaidFromDto(f.Number ?? "-", -f.Amount))] }).ToList();
+        var reversals = (await db.Set<ColPaymentReversal>().AsNoTracking().Where(x => x.StatusCode == ColPaymentReversalService.Pending
+                || x.StatusCode == ColPaymentReversalService.Approved).OrderBy(x => x.ReversalId).ToListAsync(ct))
+            .GroupBy(x => x.PaymentGlTranSetId).ToDictionary(g => g.Key, g => g.Last());
+
         // one payment = one GL entry of one due; paid so far after each, to know a part payment
-        var payments = fct.Concat(cf)
+        var payments = fct.Concat(cf).Concat(fin)
             .GroupBy(x => (x.Kind, x.DueId, Key: x.GlTranSetId ?? "#" + x.PaymentId))
             .Select(g => (First: g.OrderBy(x => x.PaymentId).First(), Parts: g.OrderBy(x => x.PaymentId).ToList(), Amount: g.Sum(x => x.Amount)))
             .OrderBy(x => x.First.PaymentId).ToList();
@@ -139,9 +159,11 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
             var key = (first.Kind, first.DueId);
             paid[key] = paid.GetValueOrDefault(key) + amount;
             if (first.Date < fromDate || first.Date > toDate) continue;
+            var rev = first.GlTranSetId is { } g && reversals.TryGetValue(g, out var rv) ? rv : null;
             rows.Add((new ColPaymentHistoryDto(first.Date, first.ClientId, null, null, first.Kind, first.DueId, first.DueReference,
-                [.. parts.Select(x => new ColPaidFromDto(x.SourceNumber ?? x.Reference ?? "-", x.Amount))], amount, paid[key] < first.DueTotal,
-                first.GlTranSetId), first.PaymentId));
+                first.From ?? [.. parts.Select(x => new ColPaidFromDto(x.SourceNumber ?? x.Reference ?? "-", x.Amount))], amount,
+                first.Kind != "FIN" && paid[key] < first.DueTotal, first.GlTranSetId, first.What ?? "CLAIM", rev?.StatusCode, rev?.ReversalId, rev?.CreatedBy),
+                first.Kind == "FIN" ? -first.PaymentId : first.PaymentId));
         }
 
         var ids = rows.Select(r => r.Row.ClientId).Distinct().ToList();
@@ -152,5 +174,11 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
     }
 
     private sealed record Part(string Kind, long DueId, string DueReference, long ClientId, decimal DueTotal, long PaymentId, DateOnly Date, decimal Amount,
-        string? SourceNumber, string? Reference, string? GlTranSetId);
+        string? SourceNumber, string? Reference, string? GlTranSetId)
+    {
+        /// <summary>A finance payment: Pay bills, Pay &amp; reschedule or Pay off, and the sources it used.</summary>
+        public string? What { get; init; }
+
+        public IReadOnlyList<ColPaidFromDto>? From { get; init; }
+    }
 }
