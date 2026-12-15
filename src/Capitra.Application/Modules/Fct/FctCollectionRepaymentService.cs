@@ -69,7 +69,7 @@ public sealed record FctCollectionBatchViewDto(FctCollectionBatchDto Batch, IRea
 
 public sealed record FctChequeResultDto(
     long? ChequeId, string? CustomerId, decimal? ChequeAmount, string? NewStatusCode, DateOnly? StatusDate, string? BankStatementReference,
-    string? ReasonCode, string? Notes);
+    string? ReasonCode, string? Notes, long? DepositBankAccountId = null);
 
 /// <summary>
 /// Collection and Repayments (APEX App 136): customer repayment transactions (pages 5, 6, 7) and the cheques collection
@@ -170,13 +170,15 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
         var end = dueTo ?? new DateOnly(2999, 12, 31);
         return await (from c in db.Set<ChqCheque>().AsNoTracking()
                       join fc in db.Set<CrmClient>().AsNoTracking() on c.CustomerId equals fc.ClientId.ToString()
-                      join bk in db.Set<TrsBank>().AsNoTracking() on c.DepositBankId equals (long?)bk.BankId
+                      join bk0 in db.Set<TrsBank>().AsNoTracking() on c.DepositBankId equals (long?)bk0.BankId into bks
+                      from bk in bks.DefaultIfEmpty()
+                      // a cheque not deposited yet shows under every account; the statement's account becomes its deposit account (15 Dec 2026)
                       where c.SourceModule == "FACTORING" && DueStatuses.Contains(c.StatusCode)
-                            && (depositBankAccountId == null || c.DepositBankAccountId == depositBankAccountId)
+                            && (depositBankAccountId == null || c.DepositBankAccountId == null || c.DepositBankAccountId == depositBankAccountId)
                             && c.DueDate >= start && c.DueDate <= end
                       orderby c.DueDate, c.ChequeId
                       select new FctDueChequeDto(c.ChequeId, c.ChequeRef, c.ChequeNo, c.DueDate, c.IssuerBankName, c.DrawerNameEn, c.CustomerId,
-                          fc.ClientName, bk.BankNameEn, c.ChequeAmount, c.CurrencyCode, c.StatusCode, c.RejectionReasonCode))
+                          fc.ClientName, bk == null ? "" : bk.BankNameEn, c.ChequeAmount, c.CurrencyCode, c.StatusCode, c.RejectionReasonCode))
             .ToListAsync(cancellationToken);
     }
 
@@ -215,6 +217,20 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             var status = row.NewStatusCode?.Trim().ToUpperInvariant();
             if (string.IsNullOrEmpty(status)) throw new BusinessRuleException($"New cheque status is NULL in JSON. Row={i}");
             if (row.ChequeId is null) throw new BusinessRuleException($"No data found while updating cheque. Row={i}, Cheque ID=NULL");
+
+            // not deposited yet: it takes the account of the statement (Ahmed, 15 Dec 2026)
+            var cheque = await db.Set<ChqCheque>().FirstOrDefaultAsync(x => x.ChequeId == row.ChequeId.Value, cancellationToken);
+            if (cheque is { DepositBankAccountId: null })
+            {
+                var account = row.DepositBankAccountId is { } accountId
+                    ? await db.Set<TrsBankAccount>().AsNoTracking().FirstOrDefaultAsync(x => x.AccountId == accountId, cancellationToken)
+                    : null;
+                if (account is null)
+                    throw new BusinessRuleException($"Cheque {cheque.ChequeNo} was not deposited: choose the account it was deposited into (or read its statement).");
+                cheque.DepositBankAccountId = account.AccountId;
+                cheque.DepositBankId = account.BankId;
+                await db.SaveChangesAsync(cancellationToken);
+            }
 
             var statusDate = row.StatusDate ?? today;
             await UpdateChequeStatusAsync(row.ChequeId.Value, status, statusDate, row.BankStatementReference, Trim(row.ReasonCode),

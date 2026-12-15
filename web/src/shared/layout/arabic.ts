@@ -1082,6 +1082,7 @@ export const AR: Record<string, string> = {
   'All accounts': 'كل الحسابات',
   'The statement is not for any of our deposit accounts.': 'الكشف ليس لأي من حسابات الإيداع لدينا.',
   'Not on the statement: check with the bank': 'غير موجود في الكشف: راجع البنك',
+  'Not deposited': 'لم يودع',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

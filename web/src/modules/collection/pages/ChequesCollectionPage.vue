@@ -81,7 +81,7 @@
                 <td><b>{{ row.chequeNo }}</b><div class="cc-sub">{{ row.issuerBankName }}</div></td>
                 <td>{{ row.clientName }}</td>
                 <td>{{ row.drawerNameEn }}</td>
-                <td>{{ row.bankNameEn }}</td>
+                <td>{{ row.bankNameEn || tr('Not deposited') }}</td>
                 <td class="cc-nw">{{ formatDate(row.dueDate) }}</td>
                 <td class="fx-r cc-nw">{{ formatAmount(row.chequeAmount) }}</td>
                 <td>
@@ -314,7 +314,8 @@ async function apply() {
       statusDate: statementDate.value || null,
       bankStatementReference: blank(statementRef.value),
       reasonCode: e.newStatusCode === 'COLLECTED' ? null : blank(e.reasonCode),
-      notes: blank(e.notes)
+      notes: blank(e.notes),
+      depositBankAccountId: filter.depositBankAccountId ? Number(filter.depositBankAccountId) : null
     })
   }
   missing.value = false
