@@ -240,6 +240,12 @@ const router = createRouter({
         },
         // Admin > Core Services (15 Dec 2026): the services every business line uses
         {
+          path: 'admin/business-lines/consumer-finance/parameters',
+          name: 'adm-cf-line-parameters',
+          component: () => import('@/modules/adm/pages/CfLineParametersPage.vue'),
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Module Setup' }
+        },
+        {
           path: 'admin/core-services',
           name: 'adm-core-services',
           component: () => import('@/modules/adm/pages/CoreServicesPage.vue'),

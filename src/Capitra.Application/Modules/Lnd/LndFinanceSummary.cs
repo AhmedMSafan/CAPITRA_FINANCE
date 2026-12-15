@@ -1,4 +1,5 @@
-﻿using Capitra.Application.Abstractions;
+﻿using System.Globalization;
+using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Domain.Modules.Col;
@@ -34,7 +35,7 @@ public sealed record LndFinanceSummaryDto(
     decimal? PayoffCharges = null, decimal? PayoffLateFees = null, decimal? PayoffSettlementFee = null,
     decimal ClaimCharges = 0, decimal ClaimInsurance = 0, decimal ClaimDownPayment = 0, decimal ClaimPaid = 0);
 
-public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay businessDay)
+public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay businessDay, ILndParameters parameters)
 {
     public async Task<LndFinanceSummaryDto> GetAsync(long loanId, CancellationToken ct)
     {
@@ -106,7 +107,7 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
             s.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), s.Where(i => LndEod.Ends(i) > today).Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), payoff, overdue.Sum(i => LndEod.Owed(i)),
             loan.AnnualRatePct, loan.InterestMethodCode, loan.DayCountCode, s.Sum(i => i.InterestAccruedAmount),
             s.Where(i => i.DueDate > today).Sum(i => i.InterestAccruedAmount), s.Sum(i => i.InterestPaidAmount), loan.InterestSuspenseAmount, loan.LastEodDate,
-            daysLate, Bucket(daysLate), overdue.Count, overdue.Sum(i => LndEod.Owed(i)), s.Sum(i => i.LateFeeDueAmount), s.Sum(i => i.LateFeePaidAmount),
+            daysLate, Bucket(daysLate, await BucketEndsAsync(loan.LicenceCode, today, ct)), overdue.Count, overdue.Sum(i => LndEod.Owed(i)), s.Sum(i => i.LateFeeDueAmount), s.Sum(i => i.LateFeePaidAmount),
             loan.IsNonAccrual, loan.IsWriteOffProposed, delays.Count == 0 ? 0 : delays.Max(), delays.Count(d => d < 30), delays.Count(d => d >= 30),
             delays.Count(d => d >= 60), delays.Count(d => d >= 90), delays.Count(d => d >= 120),
             s.Count(i => i.StatusCode == "PAID"), s.Count(i => i.StatusCode != LndEod.Rescheduled), loan.InstallmentAmount, next?.DueDate, next is null ? null : LndEod.Owed(next), loan.FirstDueDate,
@@ -127,5 +128,31 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
     }
 
     /// <summary>The days-late bucket: Current, 1-30, 31-60, 61-90 or 90+.</summary>
-    public static string Bucket(int daysLate) => daysLate switch { <= 0 => "Current", <= 30 => "1-30", <= 60 => "31-60", <= 90 => "61-90", _ => "90+" };
+    public static string Bucket(int daysLate) => Bucket(daysLate, [30, 60, 90]);
+
+    /// <summary>
+    /// The days-late bucket from the line's bucket ends (Line parameters, 15 Dec 2026), e.g. 30 · 90 · 120 · 180: Current, 1-30, 31-90,
+    /// 91-120, 121-180 or 180+.
+    /// </summary>
+    public static string Bucket(int daysLate, IReadOnlyList<int> ends)
+    {
+        if (daysLate <= 0) return "Current";
+        var from = 1;
+        foreach (var end in ends)
+        {
+            if (daysLate <= end) return string.Create(CultureInfo.InvariantCulture, $"{from}-{end}");
+            from = end + 1;
+        }
+        return string.Create(CultureInfo.InvariantCulture, $"{ends[^1]}+");
+    }
+
+    /// <summary>The bucket ends in force for the licence (bucket 1 to 4); 30 · 60 · 90 when they are not set.</summary>
+    private async Task<IReadOnlyList<int>> BucketEndsAsync(string licence, DateOnly day, CancellationToken ct)
+    {
+        var ends = new List<int>();
+        foreach (var code in new[] { LndParameterCatalog.Codes.Bucket1MaxDays, LndParameterCatalog.Codes.Bucket2MaxDays,
+                     LndParameterCatalog.Codes.Bucket3MaxDays, LndParameterCatalog.Codes.Bucket4MaxDays })
+            if (await parameters.NumberAsync(code, licence, day, ct) is { } v && (ends.Count == 0 || (int)v > ends[^1])) ends.Add((int)v);
+        return ends.Count > 0 ? ends : [30, 60, 90];
+    }
 }
