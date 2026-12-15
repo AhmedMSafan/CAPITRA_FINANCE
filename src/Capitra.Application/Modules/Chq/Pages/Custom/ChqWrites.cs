@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Chq.Packages;
@@ -123,7 +123,7 @@ public sealed class P0122Create(ICapitraDbContext db, ChqUploadPackage upload, I
     {
         var (batch, valid, errors) = await upload.ImportFileAsync(File(request.Clob01), request.X01, 1,
             request.X02 is { Length: > 0 } cur ? cur : "EGP",
-            request.X04 is { Length: > 0 } src ? src : "FACTORING",
+            request.X04 is { Length: > 0 } src ? src : null,
             request.X03 is { Length: > 0 } loc ? loc : "COMPANY_VAULT",
             request.X05 is { Length: > 0 } notes ? notes : null, user.UserName, ct);
         var no = await db.Set<ChqUploadBatch>().Where(b => b.BatchId == batch).Select(b => b.BatchNo).FirstAsync(ct);

@@ -5,6 +5,7 @@ using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Trs;
+using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Chq;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
@@ -47,7 +48,8 @@ public sealed record FctOptionDto(string Value, string Label);
 /// <summary>App 136 page 712 grid: one row of FNV_DUE_CHEQUES_V joined to TRS_BANKS.</summary>
 public sealed record FctDueChequeDto(
     long ChequeId, string ChequeRef, string ChequeNo, DateOnly DueDate, string IssuerBankName, string DrawerNameEn, string? CustomerId,
-    string ClientName, string BankNameEn, decimal ChequeAmount, string CurrencyCode, string StatusCode, string? RejectionReasonCode);
+    string ClientName, string BankNameEn, decimal ChequeAmount, string CurrencyCode, string StatusCode, string? RejectionReasonCode,
+    string? BusinessLine = null, string? DepositAccountNo = null);
 
 /// <summary>One cheque's bank result, as page 712's applyBankResults() sends it.</summary>
 /// <summary>Apply Bank Results: the message and the collection batch it made.</summary>
@@ -172,13 +174,19 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
                       join fc in db.Set<CrmClient>().AsNoTracking() on c.CustomerId equals fc.ClientId.ToString()
                       join bk0 in db.Set<TrsBank>().AsNoTracking() on c.DepositBankId equals (long?)bk0.BankId into bks
                       from bk in bks.DefaultIfEmpty()
+                      join ac0 in db.Set<TrsBankAccount>().AsNoTracking() on c.DepositBankAccountId equals (long?)ac0.AccountId into acs
+                      from ac in acs.DefaultIfEmpty()
+                      join bl0 in db.Set<AdmLkpBusinessLine>().AsNoTracking() on c.SourceModule equals bl0.Code into bls
+                      from bl in bls.DefaultIfEmpty()
                       // a cheque not deposited yet shows under every account; the statement's account becomes its deposit account (15 Dec 2026)
-                      where c.SourceModule == "FACTORING" && DueStatuses.Contains(c.StatusCode)
+                      // every business line's cheques (15 Dec 2026)
+                      where DueStatuses.Contains(c.StatusCode)
                             && (depositBankAccountId == null || c.DepositBankAccountId == null || c.DepositBankAccountId == depositBankAccountId)
                             && c.DueDate >= start && c.DueDate <= end
                       orderby c.DueDate, c.ChequeId
                       select new FctDueChequeDto(c.ChequeId, c.ChequeRef, c.ChequeNo, c.DueDate, c.IssuerBankName, c.DrawerNameEn, c.CustomerId,
-                          fc.ClientName, bk == null ? "" : bk.BankNameEn, c.ChequeAmount, c.CurrencyCode, c.StatusCode, c.RejectionReasonCode))
+                          fc.ClientName, bk == null ? "" : bk.BankNameEn, c.ChequeAmount, c.CurrencyCode, c.StatusCode, c.RejectionReasonCode,
+                          bl == null ? c.SourceModule : bl.NameEn, ac == null ? null : ac.AccountNo))
             .ToListAsync(cancellationToken);
     }
 

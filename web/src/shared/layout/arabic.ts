@@ -1130,6 +1130,9 @@ export const AR: Record<string, string> = {
   'Sent for approval. Another user must approve it.': 'أرسل للموافقة. يجب أن يوافق عليه مستخدم آخر.',
   'Approved.': 'تمت الموافقة.',
   'Rejected.': 'تم الرفض.',
+  'Deposited': 'مودعة',
+  'deposited': 'مودعة',
+  'not deposited': 'غير مودعة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

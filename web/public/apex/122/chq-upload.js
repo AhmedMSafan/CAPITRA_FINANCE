@@ -25,6 +25,8 @@ function step(n){$('#cqSteps .cq-step').each(function(){var s=+$(this).data('s')
 function init(){apex.server.process('CHQ_INIT',{},{dataType:'json'}).then(function(d){S.d=d||{};
     $('#cqCur').html((d.currencies||[]).map(function(c){return '<option value="'+esc(c.code)+'"'+(c.code===d.currency?' selected':'')+'>'+esc(c.name)+' ('+esc(c.code)+')</option>';}).join(''));
     $('#cqLoc').html((d.locations||[]).map(function(c){return '<option value="'+esc(c.code)+'"'+(c.code===d.location?' selected':'')+'>'+esc(c.name)+'</option>';}).join(''));
+    // the business line of the cheques (15 Dec 2026): chosen every time, no default
+    $('#cqSrc').html('<option value="">- Choose the business line -</option>'+(d.lines||[]).map(function(c){return '<option value="'+esc(c.code)+'">'+esc(c.name)+'</option>';}).join(''));
     if(d.source)$('#cqSrc').val(d.source);
     $('#cqBatches').attr('href',d.batchesUrl||'#');},
   function(x){notify('err','The page could not load',clean(x&& x.responseText));});}
@@ -102,7 +104,8 @@ $('#cqRf').on('click','[data-r]',function(){var a=$(this).data('r');
   if(a==='another'){close('cqRes');clearFile();S.created=null;return;}});
 // ---------------------------------------------------------------- 3. create the batch
 // same animated popup (at least 3 seconds), then a popup with the result
-function create(btn){if(S.busy)return;S.busy=true;var r=S.res||{},c=r.customer||{},t0=Date.now();
+function create(btn){if(S.busy)return;
+  if(!$('#cqSrc').val()){notify('warn','Choose the business line','Choose the business line of the cheques under Batch settings, then create the batch.');$('#cqSrc').trigger('focus');return;}S.busy=true;var r=S.res||{},c=r.customer||{},t0=Date.now();
   close('cqRes');
   loading('Creating the batch…',['Checking the file again','Creating the batch for '+(c.name||('Client '+(c.id||''))),'Loading '+(r.lineCount||'')+' cheque line'+(r.lineCount===1?'':'s'),'Validating every line','Batch ready to submit']);
   apex.server.process('CHQ_CREATE',{x01:S.file.name,x02:$('#cqCur').val(),x03:$('#cqLoc').val(),x04:$('#cqSrc').val(),x05:$('#cqNotes').val(),p_clob_01:S.b64},{dataType:'json'}).then(function(d){done(d);},

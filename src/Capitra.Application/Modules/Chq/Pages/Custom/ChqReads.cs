@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Security;
 using static Capitra.Application.Modules.Chq.Pages.Custom.ChqAjax;
@@ -190,7 +190,11 @@ public sealed class P0122Init(IApexSqlReader reader) : IApexProcess
         { "ok", true },
         { "currency", "EGP" },
         { "location", "COMPANY_VAULT" },
-        { "source", "FACTORING" },
+        { "source", "" },
+        // the business lines a batch can belong to (15 Dec 2026): the active lines that lend, not the service lines
+        { "lines", await ChqLists.CodeNameAsync(reader, """
+            select "CODE", "NAME_EN" from "ADM_LKP_BUSINESS_LINES" where "IS_ACTIVE" and "CODE" <> 'SCREENING' order by "DISPLAY_ORDER", "CODE"
+            """, ct) },
         { "batchesUrl", Url(120) },
         { "currencies", await ChqLists.CodeNameAsync(reader, ChqApexPageSql.CHQ_CURRENCIES, ct) },
         { "locations", await ChqLists.CodeNameAsync(reader, ChqApexPageSql.CHQ_LOCATIONS_ACTIVE, ct) },
