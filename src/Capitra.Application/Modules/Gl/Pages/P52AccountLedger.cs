@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.RegularExpressions;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Security;
@@ -48,75 +48,73 @@ public sealed class P52Search(ICapitraDbContext db, IClock clock) : GlJournalPag
         var rx = SegmentRegex(o, delim);
 
         decimal bf = 0, dr = 0, cr = 0, end = 0;
-        var n = 0;
-        var more = false;
         var rows = new List<object>();
-        if (rx is not null || q is not null)
-        {
-            var impacts = from i in db.Set<GlPostingBalanceImpact>()
-                          join c in db.Set<GlAccountCombination>() on i.AccountCombinationId equals c.AccountCombinationId
-                          join lp in db.Set<GlLedgerPeriod>() on i.LedgerPeriodId equals lp.LedgerPeriodId
-                          join p in db.Set<GlAccountingPeriod>() on lp.PeriodId equals p.PeriodId
-                          where i.ImpactStatus == "APPLIED" && i.LedgerId == led && (rx == null || Regex.IsMatch(c.ConcatenatedAccount, rx))
-                          select new { i, c.ConcatenatedAccount, p.StartDate, p.EndDate };
+        // 15 Dec 2026: with an account, the balances are the account's; without one (a journal or TRAN_SET_ID only, or nothing typed)
+        // they count only the rows shown, from zero. The totals always count only the rows shown. Nothing typed: every movement, latest first.
+        var accountView = rx is not null;
+        var impacts = from i in db.Set<GlPostingBalanceImpact>()
+                      join c in db.Set<GlAccountCombination>() on i.AccountCombinationId equals c.AccountCombinationId
+                      join lp in db.Set<GlLedgerPeriod>() on i.LedgerPeriodId equals lp.LedgerPeriodId
+                      join p in db.Set<GlAccountingPeriod>() on lp.PeriodId equals p.PeriodId
+                      where i.ImpactStatus == "APPLIED" && i.LedgerId == led && (rx == null || Regex.IsMatch(c.ConcatenatedAccount, rx))
+                      select new { i, c.ConcatenatedAccount, p.StartDate, p.EndDate };
 
-            // balance brought forward: every posted movement before the first chosen period
+        // balance brought forward: the account's posted movements before the first chosen period
+        if (accountView)
             bf = await impacts.Where(x => x.StartDate < fs).SumAsync(x => (decimal?)(x.i.AccountedDr - x.i.AccountedCr), ct) ?? 0;
-            end = bf;
-            var movements = await (from x in impacts
-                                   join h in db.Set<GlJournalHeader>() on x.i.JournalHeaderId equals h.JournalHeaderId
-                                   join b in db.Set<GlJournalBatch>() on h.BatchId equals b.BatchId
-                                   join l in db.Set<GlJournalLine>() on x.i.JournalLineId equals l.JournalLineId into ls
-                                   from l in ls.DefaultIfEmpty()
-                                   where x.StartDate >= fs && x.EndDate <= te
-                                   orderby x.i.AccountingDate, x.i.CreatedAt, x.i.BalanceImpactId
-                                   select new
-                                   {
-                                       x.i.AccountingDate,
-                                       Dr = x.i.AccountedDr,
-                                       Cr = x.i.AccountedCr,
-                                       x.ConcatenatedAccount,
-                                       h.JournalHeaderId,
-                                       h.JournalNo,
-                                       h.JournalName,
-                                       b.SourceBatchRef,
-                                       LineDescription = (string?)l.LineDescription,
-                                   }).ToListAsync(ct);
-            foreach (var r in movements)
+        end = bf;
+        var movements = await (from x in impacts
+                               join h in db.Set<GlJournalHeader>() on x.i.JournalHeaderId equals h.JournalHeaderId
+                               join b in db.Set<GlJournalBatch>() on h.BatchId equals b.BatchId
+                               join l in db.Set<GlJournalLine>() on x.i.JournalLineId equals l.JournalLineId into ls
+                               from l in ls.DefaultIfEmpty()
+                               where x.StartDate >= fs && x.EndDate <= te
+                               orderby x.i.AccountingDate, x.i.CreatedAt, x.i.BalanceImpactId
+                               select new
+                               {
+                                   x.i.AccountingDate,
+                                   Dr = x.i.AccountedDr,
+                                   Cr = x.i.AccountedCr,
+                                   x.ConcatenatedAccount,
+                                   h.JournalHeaderId,
+                                   h.JournalNo,
+                                   h.JournalName,
+                                   b.SourceBatchRef,
+                                   LineDescription = (string?)l.LineDescription,
+                               }).ToListAsync(ct);
+        var shown = new List<object>();
+        foreach (var r in movements)
+        {
+            var match = q is null || r.JournalNo.ToUpperInvariant().Contains(q, StringComparison.Ordinal) || r.JournalName.ToUpperInvariant().Contains(q, StringComparison.Ordinal)
+                || (r.SourceBatchRef ?? string.Empty).ToUpperInvariant().Contains(q, StringComparison.Ordinal);
+            if (!match && !accountView)
+                continue;
+            var after = end + r.Dr - r.Cr;
+            end = after;
+            if (!match)
+                continue;
+            dr += r.Dr;
+            cr += r.Cr;
+            shown.Add(new
             {
-                dr += r.Dr;
-                cr += r.Cr;
-                var after = end + r.Dr - r.Cr;
-                end = after;
-                if (q is null || r.JournalNo.ToUpperInvariant().Contains(q, StringComparison.Ordinal) || r.JournalName.ToUpperInvariant().Contains(q, StringComparison.Ordinal)
-                    || (r.SourceBatchRef ?? string.Empty).ToUpperInvariant().Contains(q, StringComparison.Ordinal))
-                {
-                    n++;
-                    if (n <= 2000)
-                    {
-                        rows.Add(new
-                        {
-                            date = Ymd(r.AccountingDate),
-                            no = r.JournalNo,
-                            name = r.JournalName,
-                            tran = r.SourceBatchRef,
-                            concat = r.ConcatenatedAccount,
-                            descr = r.LineDescription,
-                            dr = r.Dr,
-                            cr = r.Cr,
-                            before = after - r.Dr + r.Cr,
-                            after,
-                            match = q is not null && rx is not null,
-                            url = JournalUrl(r.JournalHeaderId),
-                        });
-                    }
-                    else
-                    {
-                        more = true;
-                    }
-                }
-            }
+                date = Ymd(r.AccountingDate),
+                no = r.JournalNo,
+                name = r.JournalName,
+                tran = r.SourceBatchRef,
+                concat = r.ConcatenatedAccount,
+                descr = r.LineDescription,
+                dr = r.Dr,
+                cr = r.Cr,
+                before = after - r.Dr + r.Cr,
+                after,
+                match = q is not null && rx is not null,
+                url = JournalUrl(r.JournalHeaderId),
+            });
         }
+        if (rx is null && q is null)
+            shown.Reverse();
+        var more = shown.Count > 2000;
+        rows.AddRange(shown.Take(2000));
 
         var res = new Dictionary<string, object?>
         {
