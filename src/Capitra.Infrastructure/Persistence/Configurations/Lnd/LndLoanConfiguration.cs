@@ -43,6 +43,8 @@ public sealed class LndLoanConfiguration : IEntityTypeConfiguration<LndLoan>
         builder.Property(x => x.ClaimPaymentReference).HasMaxLength(100);
         builder.Property(x => x.ClaimPaymentGlTranSetId).HasMaxLength(50);
         builder.Property(x => x.ClaimPaidAmount).HasPrecision(18, 2);
+        builder.Property(x => x.ClaimInsuranceAmount).HasPrecision(18, 2);
+        builder.Property(x => x.InsurancePremiumAmount).HasPrecision(18, 2);
         builder.Property(x => x.DeliveryNoteNo).HasMaxLength(50);
         builder.Property(x => x.DownPaymentConfirmedBy).HasMaxLength(100);
         builder.Property(x => x.DeliverySerialNo).HasMaxLength(100);
@@ -143,6 +145,7 @@ public sealed class LndCfClaimPaymentConfiguration : IEntityTypeConfiguration<Ln
         builder.Property(x => x.PaymentAmount).HasPrecision(18, 2);
         builder.Property(x => x.ChargesAmount).HasPrecision(18, 2);
         builder.Property(x => x.DownPaymentAmount).HasPrecision(18, 2);
+        builder.Property(x => x.InsuranceAmount).HasPrecision(18, 2);
         builder.Property(x => x.PaymentMethodCode).HasMaxLength(30);
         builder.Property(x => x.PaymentReference).HasMaxLength(100);
         builder.Property(x => x.GlTranSetId).HasMaxLength(50);

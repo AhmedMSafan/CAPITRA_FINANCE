@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
@@ -19,12 +19,12 @@ public sealed record LndCfClaimLineDto(string Code, string Name, decimal Amount,
 
 /// <summary>A payment of the claim: how much went to the charges and to the down payment, into which account, and its GL.</summary>
 public sealed record LndCfClaimPaymentDto(long ClaimPaymentId, DateOnly PaymentDate, decimal PaymentAmount, decimal ChargesAmount, decimal DownPaymentAmount,
-    string? RepaymentNumber, string PaymentMethodCode, string? PaymentReference, string? GlTranSetId, string RecordedBy, DateTime RecordedAt);
+    string? RepaymentNumber, string PaymentMethodCode, string? PaymentReference, string? GlTranSetId, string RecordedBy, DateTime RecordedAt, decimal InsuranceAmount = 0);
 
 /// <summary>A consumer finance's upfront claim as its popup shows it (read only; it is paid in Collection › Customer Payments).</summary>
 public sealed record LndCfClaimDetailDto(long LoanId, string LoanNumber, long ClientId, string ClientName, string CurrencyCode, string StatusCode, DateOnly? ClaimDate,
     string? CreatedBy, IReadOnlyList<LndCfClaimLineDto> Lines, decimal ChargesAmount, decimal DownPaymentAmount, decimal TotalAmount, decimal PaidAmount,
-    decimal OutstandingAmount, string? GlTranSetId, IReadOnlyList<LndCfClaimPaymentDto> Payments);
+    decimal OutstandingAmount, string? GlTranSetId, IReadOnlyList<LndCfClaimPaymentDto> Payments, decimal InsuranceAmount = 0);
 
 /// <summary>
 /// The upfront claim of a consumer finance (Ahmed, 27 Nov 2026), the same standard as a factoring claim: created once, when Credit approves
@@ -45,11 +45,14 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         if (loan.ClaimStatusCode is not null) throw new BusinessRuleException("The claim is already created.");
         var saved = await db.Set<LndLoanCharge>().AsNoTracking().Where(x => x.LoanId == loan.LoanId).ToListAsync(ct);
         var (charges, down) = LndCfFinanceRules.ClaimAmounts(saved, loan.DownPaymentCollectorCode, loan.DownPaymentAmount);
+        // the insurance premium Credit entered (15 Dec 2026): paid upfront with the claim, owed to the insurer
+        var insurance = loan.IsInsuranceRequired ? Money.Round(loan.InsurancePremiumAmount ?? 0, 2) : 0;
         var today = await businessDay.TodayAsync(ct);
         loan.ClaimChargesAmount = charges;
         loan.ClaimDownPaymentAmount = down;
+        loan.ClaimInsuranceAmount = insurance;
         loan.ClaimPaidAmount = 0;
-        if (charges + down == 0)
+        if (charges + down + insurance == 0)
         {
             loan.ClaimStatusCode = LndCfFinanceRules.Claim.None;
             return;
@@ -73,9 +76,9 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         loan.ClaimStatusCode = LndCfFinanceRules.Claim.Open;
         db.Set<LndLoanEvent>().Add(new LndLoanEvent
         {
-            LoanId = loan.LoanId, EventCode = "CF_CLAIM", EventDate = today, EventAmount = charges + down, GlTranSetId = loan.ClaimGlTranSetId,
+            LoanId = loan.LoanId, EventCode = "CF_CLAIM", EventDate = today, EventAmount = charges + insurance + down, GlTranSetId = loan.ClaimGlTranSetId,
             SourceDocumentType = "LND_CF_CLAIM", SourceDocumentId = loan.LoanId,
-            Notes = $"Claim {charges + down:#,0.00}: upfront charges {charges:#,0.00}, down payment {down:#,0.00}.",
+            Notes = $"Claim {charges + insurance + down:#,0.00}: upfront charges {charges:#,0.00}, insurance {insurance:#,0.00}, down payment {down:#,0.00}.",
         });
     }
 
@@ -120,7 +123,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == l.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
         var date = await db.Set<LndLoanEvent>().AsNoTracking().Where(x => x.LoanId == l.LoanId && x.EventCode == "CF_CLAIM")
             .OrderBy(x => x.LoanEventId).Select(x => (DateOnly?)x.EventDate).FirstOrDefaultAsync(ct);
-        var total = (l.ClaimChargesAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0);
+        var total = Total(l);
         var paid = Paid(l);
         return new FctClaimRowDto(l.LoanId, l.LoanNumber, l.ClientId, client, l.LoanId, l.LoanNumber, date ?? DateOnly.FromDateTime(l.CreatedAt),
             l.CurrencyCode, total, paid, total - paid, l.ClaimStatusCode ?? "");
@@ -143,6 +146,12 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
             var paid = Math.Min(left, total);
             left -= paid;
             lines.Add(new FctClaimLineDto(++no, no, c.ChargeCode, c.ChargeName, c.ChargeAmount, c.TaxAmount, total, paid, total - paid));
+        }
+        if ((l.ClaimInsuranceAmount ?? 0) is > 0 and var premium)
+        {
+            var paid = Math.Min(left, premium);
+            left -= paid;
+            lines.Add(new FctClaimLineDto(++no, no, "INSURANCE", "Insurance premium", premium, 0, premium, paid, premium - paid));
         }
         if ((l.ClaimDownPaymentAmount ?? 0) is > 0 and var down)
         {
@@ -183,9 +192,10 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         var loan = await db.Set<LndLoan>().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
         if (!IsOpen(loan.ClaimStatusCode)) throw new BusinessRuleException($"The claim of finance {loan.LoanNumber} is not waiting for payment.");
         var charges = loan.ClaimChargesAmount ?? 0;
-        var down = loan.ClaimDownPaymentAmount ?? 0;
+        var insurance = loan.ClaimInsuranceAmount ?? 0;
+        var claimTotal = Total(loan);
         var paidBefore = Paid(loan);
-        var outstanding = charges + down - paidBefore;
+        var outstanding = claimTotal - paidBefore;
         if (parts.Sum(p => p.Amount ?? 0) > outstanding)
             throw new BusinessRuleException($"The amounts are more than the claim's outstanding {outstanding:#,0.00}.");
 
@@ -206,11 +216,13 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
             var pay = Math.Round(Math.Min(part.Amount ?? available, outstanding - total), 2, MidpointRounding.AwayFromZero);
             if (pay <= 0) throw new BusinessRuleException($"The claim of finance {loan.LoanNumber} has nothing left to pay.");
 
-            // the charges first, then the down payment
+            // the charges first, then the insurance, then the down payment
             var chargesPart = Math.Min(pay, Math.Max(0m, charges - paidBefore - total));
+            var insurancePart = Math.Min(pay - chargesPart, Math.Max(0m, charges + insurance - paidBefore - total - chargesPart));
             var payment = new LndCfClaimPayment
             {
-                LoanId = loan.LoanId, PaymentDate = today, PaymentAmount = pay, ChargesAmount = chargesPart, DownPaymentAmount = pay - chargesPart,
+                LoanId = loan.LoanId, PaymentDate = today, PaymentAmount = pay, ChargesAmount = chargesPart, InsuranceAmount = insurancePart,
+                DownPaymentAmount = pay - chargesPart - insurancePart,
                 PaymentMethodCode = source.SourceType, PaymentReference = source.SourceReference ?? txn.BankStatementReference ?? txn.ExternalReference,
                 RepaymentTxnId = txn.RepaymentTxnId, RepaymentSourceId = source.RepaymentSourceId,
             };
@@ -219,7 +231,8 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         }
 
         var totalCharges = payments.Sum(p => p.Payment.ChargesAmount);
-        var totalDown = total - totalCharges;
+        var totalInsurance = payments.Sum(p => p.Payment.InsuranceAmount);
+        var totalDown = total - totalCharges - totalInsurance;
         var from = string.Join(", ", payments.Select(p => p.Txn.RepaymentNumber));
         var doc = new ProductActionDocument("LND_CF_CLAIM", loan.LoanId.ToString(CultureInfo.InvariantCulture), loan.LoanNumber, today, loan.CurrencyCode,
             $"Finance {loan.LoanNumber}: claim payment {total:#,0.00} from {from}");
@@ -227,6 +240,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         {
             "PAYMENT_AMOUNT" => total,
             "CHARGES_PAID_AMOUNT" => totalCharges,
+            "INSURANCE_PAID_AMOUNT" => totalInsurance,
             "DOWN_PAYMENT_AMOUNT" => totalDown,
             _ => null,
         };
@@ -254,7 +268,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         loan.ClaimPaymentMethodCode = last.Source.SourceType;
         loan.ClaimPaymentReference = last.Payment.PaymentReference;
         loan.ClaimPaymentGlTranSetId = gl;
-        var full = loan.ClaimPaidAmount >= charges + down;
+        var full = loan.ClaimPaidAmount >= claimTotal;
         loan.ClaimStatusCode = full ? LndCfFinanceRules.Claim.Paid : LndCfFinanceRules.Claim.PartiallyPaid;
         if (full)
         {
@@ -265,8 +279,8 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         {
             LoanId = loan.LoanId, EventCode = "CF_CLAIM_PAID", EventDate = today, EventAmount = total, GlTranSetId = gl,
             SourceDocumentType = "LND_CF_CLAIM", SourceDocumentId = loan.LoanId,
-            Notes = $"Claim payment {total:#,0.00} from {from} (charges {totalCharges:#,0.00}, down payment {totalDown:#,0.00}); "
-                + (full ? "claim paid." : $"outstanding {charges + down - loan.ClaimPaidAmount:#,0.00}."),
+            Notes = $"Claim payment {total:#,0.00} from {from} (charges {totalCharges:#,0.00}, insurance {totalInsurance:#,0.00}, down payment {totalDown:#,0.00}); "
+                + (full ? "claim paid." : $"outstanding {claimTotal - loan.ClaimPaidAmount:#,0.00}."),
         });
         await db.SaveChangesAsync(ct);
         foreach (var txn in payments.Select(p => p.Txn).Distinct())
@@ -280,7 +294,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
 
         var message = full
             ? $"The claim of finance {loan.LoanNumber} is fully paid ({gl}). Its Schedule and contract step can now be accepted."
-            : $"{total:#,0.00} paid on the claim of finance {loan.LoanNumber} ({gl}); {charges + down - loan.ClaimPaidAmount:#,0.00} is still to be paid.";
+            : $"{total:#,0.00} paid on the claim of finance {loan.LoanNumber} ({gl}); {claimTotal - loan.ClaimPaidAmount:#,0.00} is still to be paid.";
         return new FctClaimPaidDto(await CollectionClaimAsync(loanId, ct), message);
     }
 
@@ -291,7 +305,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
     public async Task<string?> CancelAsync(LndLoan loan, CancellationToken ct)
     {
         if (loan.ClaimStatusCode is not (LndCfFinanceRules.Claim.Open or LndCfFinanceRules.Claim.PartiallyPaid or LndCfFinanceRules.Claim.Paid)) return null;
-        if ((loan.ClaimPaidAmount ?? (loan.ClaimStatusCode == LndCfFinanceRules.Claim.Paid ? (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0) : 0)) is > 0 and var paid)
+        if (Paid(loan) is > 0 and var paid)
             return $"The customer paid {paid:#,0.00} of the claim; refund it.";
         var today = await businessDay.PostingDateAsync(ct);
         if (loan.ClaimGlTranSetId is not null && (loan.ClaimChargesAmount ?? 0) > 0)
@@ -333,6 +347,8 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         var charges = await db.Set<LndLoanCharge>().AsNoTracking().Where(x => x.LoanId == loanId && x.TimingCode == LndCfCharges.Upfront && x.ChargeAmount + x.TaxAmount != 0)
             .OrderBy(x => x.LoanChargeId).ToListAsync(ct);
         var lines = charges.Select(c => new LndCfClaimLineDto(c.ChargeCode, c.ChargeName, c.ChargeAmount, c.TaxAmount, c.ChargeAmount + c.TaxAmount)).ToList();
+        if ((loan.ClaimInsuranceAmount ?? 0) > 0)
+            lines.Add(new LndCfClaimLineDto("INSURANCE", "Insurance premium", loan.ClaimInsuranceAmount!.Value, 0, loan.ClaimInsuranceAmount.Value));
         if ((loan.ClaimDownPaymentAmount ?? 0) > 0)
             lines.Add(new LndCfClaimLineDto("DOWN_PAYMENT", "Down payment", loan.ClaimDownPaymentAmount!.Value, 0, loan.ClaimDownPaymentAmount.Value));
         var payments = await (from p in db.Set<LndCfClaimPayment>().AsNoTracking()
@@ -341,14 +357,19 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
                               where p.LoanId == loanId
                               orderby p.ClaimPaymentId
                               select new LndCfClaimPaymentDto(p.ClaimPaymentId, p.PaymentDate, p.PaymentAmount, p.ChargesAmount, p.DownPaymentAmount,
-                                  t == null ? null : t.RepaymentNumber, p.PaymentMethodCode, p.PaymentReference, p.GlTranSetId, p.CreatedBy, p.CreatedAt)).ToListAsync(ct);
-        var total = (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0);
+                                  t == null ? null : t.RepaymentNumber, p.PaymentMethodCode, p.PaymentReference, p.GlTranSetId, p.CreatedBy, p.CreatedAt,
+                                  p.InsuranceAmount)).ToListAsync(ct);
+        var total = Total(loan);
         var paid = Paid(loan);
         return new LndCfClaimDetailDto(loan.LoanId, loan.LoanNumber, loan.ClientId, client ?? "", loan.CurrencyCode, loan.ClaimStatusCode!, created?.EventDate,
-            created?.CreatedBy, lines, loan.ClaimChargesAmount ?? 0, loan.ClaimDownPaymentAmount ?? 0, total, paid, total - paid, loan.ClaimGlTranSetId, payments);
+            created?.CreatedBy, lines, loan.ClaimChargesAmount ?? 0, loan.ClaimDownPaymentAmount ?? 0, total, paid, total - paid, loan.ClaimGlTranSetId, payments,
+            loan.ClaimInsuranceAmount ?? 0);
     }
 
     /// <summary>What the customer has paid of the claim (claims paid before partial payments: the whole claim).</summary>
     public static decimal Paid(LndLoan l) =>
-        l.ClaimPaidAmount ?? (l.ClaimStatusCode == LndCfFinanceRules.Claim.Paid ? (l.ClaimChargesAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0) : 0);
+        l.ClaimPaidAmount ?? (l.ClaimStatusCode == LndCfFinanceRules.Claim.Paid ? Total(l) : 0);
+
+    /// <summary>The whole claim: the upfront charges, the insurance premium and the down payment we take.</summary>
+    public static decimal Total(LndLoan l) => (l.ClaimChargesAmount ?? 0) + (l.ClaimInsuranceAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0);
 }

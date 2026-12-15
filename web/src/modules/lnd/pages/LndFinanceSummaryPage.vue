@@ -37,8 +37,19 @@
             <section class="fs-card fs-hl"><h3><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Financing Balances') }}</h3>
               <div class="fs-row"><span :title="help('Principal due')">{{ tr('Principal due') }}</span><b>{{ n(s.payoffPrincipal) }}</b></div>
               <div class="fs-row"><span :title="help('Interest due')">{{ tr('Interest due') }}</span><b :class="{ 'fs-neg': (s.payoffInterest ?? 0) < 0 }">{{ n(s.payoffInterest) }}</b></div>
-              <div class="fs-row"><span :title="help('Fees due')">{{ tr('Fees due') }}</span><b>{{ n(s.payoffFees) }}</b></div>
+              <div class="fs-row"><span :title="help('Charges due')">{{ tr('Charges due') }}</span><b>{{ n(s.payoffCharges) }}</b></div>
+              <div class="fs-row"><span :title="help('Late fees due')">{{ tr('Late fees due') }}</span><b>{{ n(s.payoffLateFees) }}</b></div>
+              <div v-if="(s.payoffSettlementFee ?? 0) > 0" class="fs-row"><span :title="help('Early settlement fee')">{{ tr('Early settlement fee') }}</span><b>{{ n(s.payoffSettlementFee) }}</b></div>
               <div class="fs-pay"><span :title="help('Pay off')">{{ tr('Pay off') }}</span><span>{{ n(s.payoffToday) }}</span></div>
+            </section>
+            <!-- the upfront claim (15 Dec 2026): charges, insurance and the down payment we take, paid apart from the bills -->
+            <section v-if="s.claimStatusCode && s.claimStatusCode !== 'NONE'" class="fs-card"><h3><span class="fa fa-flag-o" aria-hidden="true"></span>{{ tr('Upfront Claim') }}
+              <small class="fs-claim-st">{{ tr(CLAIM_LABELS[s.claimStatusCode] ?? s.claimStatusCode) }}</small></h3>
+              <div class="fs-row"><span :title="help('Claim charges')">{{ tr('Charges') }}</span><b>{{ m(s.claimCharges) }}</b></div>
+              <div class="fs-row"><span :title="help('Claim insurance')">{{ tr('Insurance') }}</span><b>{{ m(s.claimInsurance) }}</b></div>
+              <div class="fs-row"><span :title="help('Claim down payment')">{{ tr('Down payment') }}</span><b>{{ m(s.claimDownPayment) }}</b></div>
+              <div class="fs-row"><span :title="help('Claim paid')">{{ tr('Paid') }}</span><b>{{ m(s.claimPaid) }}</b></div>
+              <div class="fs-row"><span :title="help('Claim outstanding')">{{ tr('Outstanding') }}</span><b>{{ m((s.claimAmount ?? 0) - s.claimPaid) }}</b></div>
             </section>
             <section class="fs-card"><h3><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Interest Information') }}</h3>
               <div class="fs-row"><span :title="help('Yearly rate')">{{ tr('Yearly rate') }}</span><b>{{ s.annualRatePct.toFixed(2) }}%</b></div>
@@ -155,6 +166,14 @@ const HELP: Record<string, string> = {
   'Principal due': 'All principal not paid yet; the customer pays it in full to settle.',
   'Interest due': 'Interest overdue plus interest earned to today, less interest paid ahead; below zero when paid in advance.',
   'Fees due': 'Late fees, charges and insurance overdue, plus the early settlement fee.',
+  'Charges due': 'Charges and insurance on the bills due and not paid.',
+  'Late fees due': 'Late fees charged and not paid.',
+  'Early settlement fee': 'The fee if the customer pays off today (none inside the early payment window).',
+  'Claim charges': 'The upfront charges in the claim.',
+  'Claim insurance': 'The life and disability insurance premium in the claim, owed to the insurer.',
+  'Claim down payment': 'The down payment we take, held for the supplier.',
+  'Claim paid': 'What the customer has paid of the claim.',
+  'Claim outstanding': 'What is still to be paid of the claim, in Collection › Pay Customer Dues.',
   'Pay off': 'What the customer pays to settle the finance in full today.',
   'Yearly rate': 'The yearly interest rate of the finance.',
   'Schedule type': 'How the instalments are built: equal instalments on the declining balance, equal principal and interest, or fixed principal with interest on the balance.',
@@ -241,6 +260,7 @@ onMounted(async () => {
 .fs-k.o b { color: #b4570e; }
 .fs-card { background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 12px 14px; }
 .fs-card h3 { margin: 0 0 8px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: #0b5c5c; display: flex; gap: 8px; align-items: center; }
+.fs-claim-st { margin-inline-start: auto; font-size: 12px; letter-spacing: 0; text-transform: none; color: #10223a; font-weight: 700; }
 .fs-wide { grid-column: 1 / 3; }
 .fs-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #eef1f3; }
 .fs-row:last-child { border: 0; }

@@ -27,12 +27,12 @@
 
       <h4 class="ccd-sub">{{ tr('Payments') }}</h4>
       <table v-if="claim.payments.length" class="fx-table">
-        <thead><tr><th>{{ tr('Date') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Charges') }}</th><th class="fx-r">{{ tr('Down payment') }}</th>
+        <thead><tr><th>{{ tr('Date') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Charges') }}</th><th class="fx-r">{{ tr('Insurance') }}</th><th class="fx-r">{{ tr('Down payment') }}</th>
           <th>{{ tr('Repayment No.') }}</th><th>{{ tr('Source') }}</th><th>{{ tr('Reference') }}</th><th>GL</th><th>{{ tr('Recorded by') }}</th></tr></thead>
         <tbody>
           <tr v-for="p in claim.payments" :key="p.claimPaymentId">
             <td>{{ formatDate(p.paymentDate) }}</td><td class="fx-r">{{ money(p.paymentAmount) }}</td><td class="fx-r">{{ money(p.chargesAmount) }}</td>
-            <td class="fx-r">{{ money(p.downPaymentAmount) }}</td><td>{{ p.repaymentNumber ?? '—' }}</td><td>{{ tr(METHOD[p.paymentMethodCode] ?? p.paymentMethodCode) }}</td>
+            <td class="fx-r">{{ money(p.insuranceAmount) }}</td><td class="fx-r">{{ money(p.downPaymentAmount) }}</td><td>{{ p.repaymentNumber ?? '—' }}</td><td>{{ tr(METHOD[p.paymentMethodCode] ?? p.paymentMethodCode) }}</td>
             <td>{{ p.paymentReference ?? '—' }}</td><td>{{ p.glTranSetId ?? '—' }}</td><td>{{ p.recordedBy }}</td>
           </tr>
         </tbody>

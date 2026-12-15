@@ -123,7 +123,7 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
                         join l in db.Set<LndLoan>() on p.LoanId equals l.LoanId
                         join t in db.Set<ColRepaymentTransaction>() on p.RepaymentTxnId equals t.RepaymentTxnId into ts
                         from t in ts.DefaultIfEmpty()
-                        select new Part("CF", l.LoanId, l.LoanNumber, l.ClientId, (l.ClaimChargesAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0), p.ClaimPaymentId,
+                        select new Part("CF", l.LoanId, l.LoanNumber, l.ClientId, (l.ClaimChargesAmount ?? 0) + (l.ClaimInsuranceAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0), p.ClaimPaymentId,
                             p.PaymentDate, p.PaymentAmount, t == null ? null : t.RepaymentNumber, p.PaymentReference ?? p.PaymentMethodCode, p.GlTranSetId))
             .ToListAsync(ct);
 

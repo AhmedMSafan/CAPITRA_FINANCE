@@ -30,7 +30,9 @@ public sealed record LndFinanceSummaryDto(
     DateOnly? DeliveryDate, decimal? SupplierPaid, string? SupplierPaidFrom, string? ClaimStatusCode, decimal? ClaimAmount, string HolidayRuleCode,
     IReadOnlyList<LndSummaryInstallmentDto> Installments,
     decimal? PayoffPrincipal = null, decimal? PayoffInterest = null, decimal? PayoffFees = null,
-    decimal DelinquentPrincipal = 0, decimal DelinquentInterest = 0, decimal DelinquentLateFees = 0, decimal DelinquentOther = 0);
+    decimal DelinquentPrincipal = 0, decimal DelinquentInterest = 0, decimal DelinquentLateFees = 0, decimal DelinquentOther = 0,
+    decimal? PayoffCharges = null, decimal? PayoffLateFees = null, decimal? PayoffSettlementFee = null,
+    decimal ClaimCharges = 0, decimal ClaimInsurance = 0, decimal ClaimDownPayment = 0, decimal ClaimPaid = 0);
 
 public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay businessDay)
 {
@@ -60,7 +62,7 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
         var next = s.FirstOrDefault(i => i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled && i.DueDate >= today);
         // the payoff and its parts (Financing Balances, 14 Dec 2026): principal owed; interest overdue plus interest to date (below zero when
         // paid in advance); the fees overdue (charges, insurance, late fees) plus the settlement fee
-        decimal? payoff = null, payoffP = null, payoffI = null, payoffF = null;
+        decimal? payoff = null, payoffP = null, payoffI = null, payoffF = null, payoffLate = null, payoffFee = null;
         if (loan.StatusCode == LndLoanService.Statuses.Active && s.Count > 0 && LndPrepayment.Make(loan, s, LndPrepayment.Settle, null, today) is { Problem: null } q)
         {
             var due = s.Where(i => i.DueDate <= today).ToList();
@@ -68,6 +70,9 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
             payoffP = due.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount) + q.PrincipalNotDue;
             payoffI = due.Sum(i => i.InterestDueAmount - i.InterestPaidAmount) + q.InterestToDate;
             payoffF = payoff - payoffP - payoffI;
+            // the fees split (15 Dec 2026): late fees, the early settlement fee, and the rest (charges and insurance on the bills due)
+            payoffLate = due.Sum(i => i.LateFeeDueAmount - i.LateFeePaidAmount);
+            payoffFee = q.FeeAmount;
         }
 
         // payments: the receipts allocated to the finance's instalments
@@ -111,12 +116,14 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
             payments.Count(p => p.Due is { } d && p.Date < d), payments.Count(p => p.Due is { } d && p.Date == d), payments.Count(p => p.Due is { } d && p.Date > d),
             last?.Date, last?.Amount, last?.Ref,
             loan.DeliveryDate, funding?.FundedAmount, funding is null ? null : funding.SourceTypeCode == "BANK" ? "From banks" : "Own capital",
-            loan.ClaimStatusCode, loan.ClaimStatusCode is null ? null : (loan.ClaimChargesAmount ?? 0) + (loan.ClaimDownPaymentAmount ?? 0), loan.HolidayRuleCode,
+            loan.ClaimStatusCode, loan.ClaimStatusCode is null ? null : LndCfClaimService.Total(loan), loan.HolidayRuleCode,
             rows, payoffP, payoffI, payoffF,
             // the delinquent amount split (14 Dec 2026): what is unpaid on the overdue instalments
             overdue.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), overdue.Sum(i => i.InterestDueAmount - i.InterestPaidAmount),
             overdue.Sum(i => i.LateFeeDueAmount - i.LateFeePaidAmount),
-            overdue.Sum(i => i.ChargesDueAmount - i.ChargesPaidAmount + i.InsuranceDueAmount - i.InsurancePaidAmount));
+            overdue.Sum(i => i.ChargesDueAmount - i.ChargesPaidAmount + i.InsuranceDueAmount - i.InsurancePaidAmount),
+            payoffF - payoffLate - payoffFee, payoffLate, payoffFee,
+            loan.ClaimChargesAmount ?? 0, loan.ClaimInsuranceAmount ?? 0, loan.ClaimDownPaymentAmount ?? 0, LndCfClaimService.Paid(loan));
     }
 
     /// <summary>The days-late bucket: Current, 1-30, 31-60, 61-90 or 90+.</summary>

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Common;
 using Capitra.Application.Modules.Crm;
 
@@ -53,6 +53,7 @@ public static class ModuleSettingCatalog
         public const string LndCfMinAge = "LND.CF_MIN_AGE";
         public const string LndCfMaxAgeAtEnd = "LND.CF_MAX_AGE_AT_END";
         public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
+        public const string LndCfWaitForClaim = "LND.CF_WAIT_FOR_CLAIM";
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
 
@@ -154,6 +155,9 @@ public static class ModuleSettingCatalog
             ModuleSettingType.WholeNumber, "65", 18, 99, "years"),
         new("LND", Codes.LndCfBlockOverdue, "Eligibility", "No new finance while one is overdue",
             "Yes: a customer with an active finance that is overdue with us cannot take a new one. No: allowed.",
+            ModuleSettingType.YesNo, "true"),
+        new("LND", Codes.LndCfWaitForClaim, "Controls", "Wait for the claim before the schedule",
+            "Yes: Schedule and contract waits until the upfront claim (charges, insurance, down payment) is paid. No: it goes on; the claim stays a customer due.",
             ModuleSettingType.YesNo, "true"),
     ];
 

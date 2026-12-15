@@ -125,7 +125,7 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, LndReceiptService 
                      or LndCfFinanceRules.Claim.PartiallyPaid or LndCfFinanceRules.Claim.Paid or LndCfFinanceRules.Claim.Cancelled))
         {
             var l = x.l;
-            var total = (l.ClaimChargesAmount ?? 0) + (l.ClaimDownPaymentAmount ?? 0);
+            var total = LndCfClaimService.Total(l);
             var paid = LndCfClaimService.Paid(l);
             claims.Add(new LndWsClaimDto(l.LoanId, l.LoanNumber, claimDates.TryGetValue(l.LoanId, out var d) ? d : null, l.CurrencyCode, l.ClaimChargesAmount ?? 0,
                 l.ClaimDownPaymentAmount ?? 0, total, paid, l.ClaimStatusCode == LndCfFinanceRules.Claim.Cancelled ? 0 : total - paid, l.ClaimStatusCode!, l.ClaimGlTranSetId));
