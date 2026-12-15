@@ -16,7 +16,8 @@ namespace Capitra.Application.Modules.Lnd;
 public sealed record LndLoanRequestDto(long? ClientId, long? ProductId, decimal? PrincipalAmount, int? TermMonths, DateOnly? DisbursementDate, DateOnly? FirstDueDate, string? Notes,
     string? GoodsCategoryCode = null, string? GoodsDescription = null, string? GoodsBrandModel = null, string? MerchantName = null,
     decimal? GoodsPriceAmount = null, decimal? DownPaymentAmount = null, long? ScenarioId = null, decimal? RatePct = null,
-    TlsScenarioRequest? Calculation = null, long? SupplierApplicationId = null);
+    TlsScenarioRequest? Calculation = null, long? SupplierApplicationId = null, decimal? MonthlyIncomeAmount = null,
+    decimal? OtherLendersInstalmentsAmount = null);
 
 /// <summary>
 /// An active Consumer Finance supplier agreement, offered on New Finance with its terms (Ahmed, 26 Nov 2026): active application and
@@ -239,6 +240,8 @@ public sealed class LndLoanService(
         var workflow = t.Supplier is not null;
         // who may take a consumer finance: active, of age for the whole term, nothing overdue with us (9 Dec 2026)
         if (workflow) await eligibility.CheckAsync(dto.ClientId!.Value, Today, lines[^1].DueDate, cancellationToken);
+        // FRA income check (15 Dec 2026): the income and the other lenders' instalments are entered; Credit approval checks the limit
+        if (workflow && CheckIncome(dto) is { Count: > 0 } incomeProblems) throw new BusinessValidationException(incomeProblems);
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var loan = new LndLoan
         {
@@ -262,6 +265,8 @@ public sealed class LndLoanService(
             loan.GoodsBrandModel = Blank(dto.GoodsBrandModel);
             loan.GoodsPriceAmount = Money.Round(dto.GoodsPriceAmount!.Value, 2);
             loan.DownPaymentAmount = Money.Round(dto.DownPaymentAmount ?? 0, 2);
+            loan.MonthlyIncomeAmount = dto.MonthlyIncomeAmount is { } income ? Money.Round(income, 2) : null;
+            loan.OtherLendersInstalmentsAmount = dto.OtherLendersInstalmentsAmount is { } others ? Money.Round(others, 2) : null;
             // the supplier agreement's terms are copied, so a later change to it does not change this finance
             var sup = t.Supplier!;
             loan.SupplierApplicationId = sup.ApplicationId;
@@ -620,6 +625,16 @@ public sealed class LndLoanService(
             e["principalAmount"] = [addedToFinance == 0
                 ? $"The amount must be the price less the down payment ({Money.Round(dto.GoodsPriceAmount.Value, 2) - down:#,0.00})."
                 : $"The amount must be the price less the down payment plus the charges added to the finance ({Money.Round(dto.GoodsPriceAmount.Value, 2) - down + addedToFinance:#,0.00})."];
+        return e;
+    }
+
+    /// <summary>FRA income check: the verified monthly income above zero, and the other lenders' monthly instalments (0 if none).</summary>
+    public static Dictionary<string, string[]> CheckIncome(LndLoanRequestDto dto)
+    {
+        var e = new Dictionary<string, string[]>();
+        if (dto.MonthlyIncomeAmount is not > 0) e["monthlyIncomeAmount"] = ["Enter the customer's verified monthly income."];
+        if (dto.OtherLendersInstalmentsAmount is null) e["otherLendersInstalmentsAmount"] = ["Enter the monthly instalments to other lenders (0 if none)."];
+        else if (dto.OtherLendersInstalmentsAmount < 0) e["otherLendersInstalmentsAmount"] = ["The instalments to other lenders cannot be negative."];
         return e;
     }
 

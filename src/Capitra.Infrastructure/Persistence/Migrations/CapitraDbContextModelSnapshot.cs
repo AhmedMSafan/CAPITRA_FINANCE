@@ -29811,10 +29811,20 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("MERCHANT_NAME");
 
+                    b.Property<decimal?>("MonthlyIncomeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("MONTHLY_INCOME_AMOUNT");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("NOTES");
+
+                    b.Property<decimal?>("OtherLendersInstalmentsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("OTHER_LENDERS_INSTALMENTS_AMOUNT");
 
                     b.Property<string>("HolidayRuleCode")
                         .IsRequired()

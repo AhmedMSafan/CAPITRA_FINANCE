@@ -95,6 +95,9 @@ export type LoanRequest = {
   downPaymentAmount: number | null
   /** Consumer finance: the active supplier agreement the goods are bought under. */
   supplierApplicationId?: number | null
+  /** FRA income check (15 Dec 2026): the verified monthly income and the monthly instalments to other lenders (0 if none). */
+  monthlyIncomeAmount?: number | null
+  otherLendersInstalmentsAmount?: number | null
   // New Finance: a saved scenario of the Finance Calculator gives the amount, dates, rate and schedule
   scenarioId?: number | null
   // the rate for this finance only; when it differs from the scenario's, the schedule is worked out again (the scenario is unchanged)
@@ -106,6 +109,8 @@ export type LoanRequest = {
 export type ScenarioOption = { id: number; name: string; principalAmount: number; ratePct: number; scheduleMode: string; principalMethod: string }
 
 export type ScheduleLine = { installmentNo: number; dueDate: string; openingPrincipal: number; principal: number; interest: number; total: number; closingPrincipal: number }
+
+export type IncomeCheck = { ourInstalments: number; limitPct: number | null }
 
 export type LoanPreview = {
   versionNo: number; repaymentFrequencyCode: string; interestMethodCode: string; annualRatePct: number; installmentCount: number
@@ -269,6 +274,8 @@ export const loansApi = {
   scenarios: () => http.get<ScenarioOption[]>(`${API}/scenarios`),
   clients: (q: string) => http.get<LoanOption[]>(`${API}/clients?q=${encodeURIComponent(q)}`),
   preview: (body: LoanRequest) => http.post<LoanPreview>(`${API}/preview`, body),
+  /** FRA income check: the customer's monthly instalments with us (other than this finance) and the limit in force. */
+  incomeCheck: (clientId: number) => http.get<IncomeCheck>(`${API}/income-check?clientId=${clientId}`),
   create: (body: LoanRequest) => http.post<Loan>(API, body),
   cancel: (id: number, reason: string, rowVersion: number) => http.post<Loan>(`${API}/${id}/cancel`, { reason, rowVersion }),
   /** The CF_FINANCE step waiting now (null when the finance is not in its workflow); with inboxId, whether it is the user's task. */

@@ -45,6 +45,8 @@ public sealed class LndLoanConfiguration : IEntityTypeConfiguration<LndLoan>
         builder.Property(x => x.ClaimPaidAmount).HasPrecision(18, 2);
         builder.Property(x => x.ClaimInsuranceAmount).HasPrecision(18, 2);
         builder.Property(x => x.InsurancePremiumAmount).HasPrecision(18, 2);
+        builder.Property(x => x.MonthlyIncomeAmount).HasPrecision(18, 2);
+        builder.Property(x => x.OtherLendersInstalmentsAmount).HasPrecision(18, 2);
         builder.Property(x => x.DeliveryNoteNo).HasMaxLength(50);
         builder.Property(x => x.DownPaymentConfirmedBy).HasMaxLength(100);
         builder.Property(x => x.DeliverySerialNo).HasMaxLength(100);

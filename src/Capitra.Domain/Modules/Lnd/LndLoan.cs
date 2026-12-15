@@ -233,6 +233,12 @@ public class LndLoan : AuditableEntity
 
     public decimal? DownPaymentAmount { get; set; }
 
+    /// <summary>FRA income check (15 Dec 2026): the customer's verified monthly income, entered on New Finance.</summary>
+    public decimal? MonthlyIncomeAmount { get; set; }
+
+    /// <summary>FRA income check: the customer's monthly instalments to other lenders (banks, other finance companies), 0 if none.</summary>
+    public decimal? OtherLendersInstalmentsAmount { get; set; }
+
     public string? Notes { get; set; }
 }
 
