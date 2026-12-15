@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Capitra.Application.Modules.Fct;
 
 /// <summary>
-/// One due of a customer (Ahmed, 12 Dec 2026, dues-preview): a factoring claim (FCT) or a consumer finance claim (CF); instalments come
-/// later. Id is the claim's (FCT) or the finance's (CF).
+/// One due of a customer (Ahmed, 12 Dec 2026, dues-preview): a factoring claim (FCT), a consumer finance claim (CF), an instalment (INST)
+/// or a returned cheque charge (CHQ). Id is the claim's (FCT), the finance's (CF), the instalment's or the charge's (CHQ).
 /// </summary>
 public sealed record ColDueDto(string Kind, long Id, string Reference, string? Detail, DateOnly DueDate, decimal Amount, decimal PaidAmount,
     decimal OutstandingAmount, string StatusCode, long? LoanId = null, DateOnly? InterestDate = null);
@@ -37,7 +37,7 @@ public sealed record ColPaymentHistoryDto(DateOnly PaymentDate, long ClientId, s
 /// the due's outstanding; part payment allowed), under one GL transaction set.
 /// </summary>
 public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClaimService claims, LndCfClaimService cfClaims,
-    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
+    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, ColReturnedChequeCharges returnedCharges)
 {
     public async Task<ColDuesDto> GetAsync(long clientId, CancellationToken ct, DateOnly? from = null, DateOnly? to = null)
     {
@@ -74,6 +74,8 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
             dues.Add(new ColDueDto("CF", c.ClaimId, c.ClaimNumber, Lines(detail, null), c.ClaimDate, c.TotalAmount, c.PaidAmount, c.OutstandingAmount,
                 c.StatusCode));
         }
+        // returned cheque charges the customer pays back (15 Dec 2026)
+        dues.AddRange(await returnedCharges.DuesAsync(clientId, ct));
         var balance = await db.Set<ColCustomerAccount>().AsNoTracking().Where(x => x.ClientId == clientId).Select(x => (decimal?)x.BalanceAmount)
             .FirstOrDefaultAsync(ct) ?? 0;
         return new ColDuesDto(balance, [.. dues.OrderBy(x => x.DueDate).ThenBy(x => x.Reference, StringComparer.Ordinal)],
@@ -87,6 +89,9 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
                where l.StatusCode == LndLoanService.Statuses.Active && db.Set<LndInstallment>().Any(i => i.LoanId == l.LoanId && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled)
                select new { c.ClientId, c.ClientName }).Distinct().ToListAsync(ct))
             .Select(x => new FctOptionDto(x.ClientId.ToString(System.Globalization.CultureInfo.InvariantCulture), x.ClientName)).ToList();
+
+    /// <summary>The customers with a returned cheque charge to pay back (15 Dec 2026).</summary>
+    public Task<IReadOnlyList<FctOptionDto>> CustomersWithChequeChargesAsync(CancellationToken ct) => returnedCharges.CustomersAsync(ct);
 
     /// <summary>"Admin fee 2,280.00 · Down payment 4,220.00": what the due is made of.</summary>
     private static string? Lines(FctClaimDto claim, string? fallback) =>
@@ -104,8 +109,13 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
             ?? throw new BusinessRuleException("The due is no longer open. Refresh the page.");
         if (parts.Any(p => now.Sources.All(s => s.RepaymentSourceId != p.RepaymentSourceId)))
             throw new BusinessRuleException("A payment source is not one of the customer's sources with balance. Refresh the page.");
-        var r = kind == "CF" ? await cfClaims.PayFromSourcesAsync(due.Id, parts, ct) : await claims.PayAsync(due.Id, parts, ct);
-        return new ColDuesPaidDto(r.Message, await GetAsync(dto.ClientId, ct));
+        var message = kind switch
+        {
+            "CF" => (await cfClaims.PayFromSourcesAsync(due.Id, parts, ct)).Message,
+            "CHQ" => await returnedCharges.PayAsync(dto.ClientId, due.Id, parts, await businessDay.PostingDateAsync(ct), ct),
+            _ => (await claims.PayAsync(due.Id, parts, ct)).Message,
+        };
+        return new ColDuesPaidDto(message, await GetAsync(dto.ClientId, ct));
     }
 
     /// <summary>

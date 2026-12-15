@@ -228,7 +228,7 @@ const canEdit = hasPermission('COLLECTION.EDIT')
 const fromLending = route.query.cfLoanId != null || route.query.finLoanId != null
 const fromWorkspace = route.query.clientId != null && !fromLending
 
-const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment' }
+const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge' }
 type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF'
 const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the schedule does not change.' },
@@ -498,6 +498,7 @@ onMounted(async () => {
 .cp-type.t-fct { background: #e6f3f3; color: #0f6e6e; }
 .cp-type.t-cf { background: #efe9fb; color: #5b3cc4; }
 .cp-type.t-inst { background: #e6f3f3; color: #0f6e6e; }
+.cp-type.t-chq { background: #fdf6ea; color: #9a5b13; }
 tbody tr { cursor: pointer; }
 tr.is-on td { background: #eef7f6; }
 tr.cp-fin td { border-top: 2px solid #0f6e6e; font-weight: 600; cursor: pointer; }

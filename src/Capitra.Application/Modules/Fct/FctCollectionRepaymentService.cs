@@ -78,7 +78,8 @@ public sealed record FctChequeResultDto(
 /// (page 712). The rules are FNV_COLLECTION_REPAYMENT_PKG's save_repayment, update_cheque_status, apply_cheque_status and
 /// create_cheque_payment_sources.
 /// </summary>
-public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
+public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay,
+    ColReturnedChequeCharges returnedCharges)
 {
     // App 136 passes these fixed values to save_repayment (pages 7 and 712): legal entity 1, currency 1 / EGP. Its GL account (15)
     // is left empty: GL is built later (Ahmed, 29 Oct).
@@ -228,6 +229,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
 
             // not deposited yet: it takes the account of the statement (Ahmed, 15 Dec 2026)
             var cheque = await db.Set<ChqCheque>().FirstOrDefaultAsync(x => x.ChequeId == row.ChequeId.Value, cancellationToken);
+            var before = cheque?.StatusCode;
             if (cheque is { DepositBankAccountId: null })
             {
                 var account = row.DepositBankAccountId is { } accountId
@@ -244,6 +246,9 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             await UpdateChequeStatusAsync(row.ChequeId.Value, status, statusDate, row.BankStatementReference, Trim(row.ReasonCode),
                 Trim(row.Notes), cancellationToken);
             var c = await db.Set<ChqCheque>().AsNoTracking().FirstAsync(x => x.ChequeId == row.ChequeId.Value, cancellationToken);
+            // the bank's charge of a cheque that comes back (Ahmed, 15 Dec 2026)
+            if (ColReturnedChequeCharges.Charges(before, status))
+                await returnedCharges.ChargeAsync(c, today, batch.BatchNo, cancellationToken);
             var line = new ColCollectionBatchLine
             {
                 CollectionBatchId = batch.CollectionBatchId,

@@ -152,6 +152,10 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
   { title: 'Provisions', sub: 'by bucket', icon: 'fa-percent', tone: 't-brown', rows: [
     P(['LND.PROVISION_BUCKET_1_PCT', 'LND.PROVISION_BUCKET_2_PCT', 'LND.PROVISION_BUCKET_3_PCT', 'LND.PROVISION_BUCKET_4_PCT', 'LND.PROVISION_BUCKET_5_PCT'],
       'Provision rate by bucket', 'Bucket 1 · 2 · 3 · 4 · 5.', 'fa-pie-chart', true, 'Bucket')
+  ] },
+  { title: 'Collections', sub: 'returned cheques', icon: 'fa-money', tone: 't-green', rows: [
+    S('LND.RETURNED_CHEQUE_CHARGE', 'Returned cheque charge', 'The bank\'s charge for a bounced or rejected cheque, booked as our bank charge. 0: no charge.', 'fa-undo'),
+    S('LND.RETURNED_CHEQUE_RECOVER', 'Recover the returned cheque charge from the customer', 'Yes: the charge is also a due in Pay Customer Dues. No: it stays our expense.', 'fa-reply')
   ] }
 ]
 

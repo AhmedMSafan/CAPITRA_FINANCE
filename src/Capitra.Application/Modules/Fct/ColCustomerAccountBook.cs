@@ -17,6 +17,7 @@ public static class ColCustomerAccountBook
     public const string FactoringClaimPayment = "FCT_CLAIM_PAYMENT";
     public const string CfClaimPayment = "CF_CLAIM_PAYMENT";
     public const string FinancePayment = "LND_INSTALMENT_PAYMENT";
+    public const string ReturnedChequeChargePayment = "CHQ_RETURN_CHARGE_PAYMENT";
     /// <summary>A Pay Customer Dues payment reversed (15 Dec 2026): the money is the customer's again.</summary>
     public const string PaymentReversed = "COL_PAYMENT_REVERSE";
 

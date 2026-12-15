@@ -23,6 +23,8 @@ public static class ProductActions
     public const string ScreeningInvoiceIssue = "SCR_INVOICE_ISSUE";
     public const string ScreeningInvoicePayment = "SCR_INVOICE_PAYMENT";
     public const string CfClaimPayment = "CF_CLAIM_PAYMENT";
+    public const string ReturnedChequeCharge = "CHQ_RETURN_CHARGE";
+    public const string ReturnedChequeChargePayment = "CHQ_RETURN_CHARGE_PAYMENT";
 
     /// <summary>The consumer finance product (goods bought from a supplier on finance).</summary>
     public const string ConsumerFinanceProduct = "CONSUMER_GOODS_FINANCE";
@@ -40,6 +42,17 @@ public static class ProductActions
             "Collection and Repayments, Cheques Collection page: Apply Bank Results. The collected cheques' money is in the deposit bank account.",
             "COL", ["CHEQUE_AMOUNT"], "3100", "FACTORING",
             "Collection and Repayments › Cheques Collection page › Apply Bank Results button"),
+        // returned cheques (Ahmed, 15 Dec 2026)
+        new(ReturnedChequeCharge, "CHEQUE_WALLET", "Returned cheque charge", "مصروف الشيك المرتد",
+            "Collection and Repayments, Cheques Collection page: Apply Bank Results with a cheque bounced or rejected. CHARGE_AMOUNT is the bank's "
+            + "charge, our bank charge expense, taken from the deposit account (the rule's bank-account line is that account's GL).",
+            "COL", ["CHARGE_AMOUNT"], "3100", "FACTORING",
+            "Collection and Repayments › Cheques Collection page › Apply Bank Results button (a bounced or rejected cheque)"),
+        new(ReturnedChequeChargePayment, "CHEQUE_WALLET", "Returned cheque charge payment", "سداد مصروف الشيك المرتد",
+            "Collection › Pay Customer Dues: Pay on a returned cheque charge. PAYMENT_AMOUNT is paid from the customer's unallocated receipts "
+            + "(230104) and recovers our bank charge expense.",
+            "COL", ["PAYMENT_AMOUNT"], "3100", "FACTORING",
+            "Collection › Pay Customer Dues › Pay (a returned cheque charge)"),
         new(BankTransferReceipt, "CHEQUE_WALLET", "Bank transfer receipt", "استلام تحويل بنكي",
             "Collection and Repayments, New Bank Transfer: Save, or Approve when Collection Settings ask for a second user. The customer's money is in our "
             + "current account at the bank (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",
