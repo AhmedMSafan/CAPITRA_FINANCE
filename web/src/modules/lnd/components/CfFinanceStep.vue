@@ -151,15 +151,19 @@
             </tr>
           </tbody></table></fieldset>
           <p v-else class="cfl-note cfl-pad">{{ tr('The rule has no charges.') }}</p>
-          <!-- the insurance premium (15 Dec 2026): an amount, always paid upfront with the claim, owed to the insurer -->
+          <!-- the insurance premium (15 Dec 2026): an amount owed to the insurer, paid upfront with the claim or spread over the bills -->
           <fieldset v-if="!charges.problem && t?.isInsuranceRequired" class="cfs-fs" :disabled="view"><table class="cfl-rows"><tbody>
             <tr><td>
               <div><b>{{ tr('Life and disability insurance') }}</b> <small class="cfs-basis">· {{ tr('premium from the insurer') }} · {{ tr('the product requires insurance') }}</small></div>
               <div class="cfs-ch-row">
                 <input v-model.number="t.insurancePremiumAmount" type="number" min="0" step="any" class="fx-search cfs-amt" :class="{ chg: ch('insurancePremiumAmount') }" :aria-label="tr('Insurance premium')">
-                <span class="cfs-fixed"><span class="fa fa-lock" aria-hidden="true"></span> {{ tr('Upfront claim · paid to the insurer') }}</span>
+                <span class="cfs-seg" role="group" :aria-label="tr('How paid')">
+                  <button type="button" :class="{ on: t.insuranceTimingCode !== 'SPREAD' }" @click="t.insuranceTimingCode = 'UPFRONT'">{{ tr('Upfront claim') }}</button>
+                  <button type="button" :class="{ on: t.insuranceTimingCode === 'SPREAD' }" @click="t.insuranceTimingCode = 'SPREAD'">{{ tr('Spread over bills') }}</button>
+                </span>
               </div>
               <small v-if="fe.insurancePremiumAmount" class="cfl-err">{{ tr(fe.insurancePremiumAmount[0] ?? '') }}</small>
+              <small v-if="t.insuranceTimingCode === 'SPREAD' && insurancePremium > 0" class="cfs-basis">{{ tr('About') }} {{ money(insurancePremium / (t.termMonths || 1)) }} {{ tr('on each bill, paid to the insurer as each bill is paid (230803)') }}</small>
             </td></tr>
           </tbody></table></fieldset>
           <div v-if="!charges.problem" class="cfl-tiles">
@@ -482,7 +486,7 @@ watch(t, (v) => {
 const lbl = (list: { value: string; label: string }[], v: string) => list.find((x) => x.value === v)?.label ?? v
 const TERM_KEYS = ['downPaymentAmount', 'termMonths', 'repaymentFrequencyCode', 'interestMethodCode', 'annualRatePct', 'dayCountCode', 'lateFeeTypeCode',
   'lateFeeRatePct', 'lateFeeFlatAmount', 'lateFeeBaseCode', 'lateFeeGraceDays', 'paymentOrder', 'isInsuranceRequired', 'isPrepaymentAllowed',
-  'prepaymentFeePct', 'earlySettlementFeePct', 'earlyPaymentWindow', 'insurancePremiumAmount'] as const
+  'prepaymentFeePct', 'earlySettlementFeePct', 'earlyPaymentWindow', 'insurancePremiumAmount', 'insuranceTimingCode'] as const
 type TermKey = typeof TERM_KEYS[number]
 /** A value Credit changed from what was entered. */
 const ch = (k: TermKey) => !!t.value && !!o.value && JSON.stringify(t.value[k] ?? null) !== JSON.stringify(o.value[k] ?? null)
@@ -523,7 +527,9 @@ const totals = computed(() => {
 })
 const claimCharges = computed(() => (charges.value?.charges ?? []).filter((c) => c.timingCode === UPFRONT).reduce((s, c) => s + c.amount + c.taxAmount, 0))
 /** The insurance premium Credit entered, when the finance needs insurance (15 Dec 2026). */
-const insuranceNow = computed(() => (t.value?.isInsuranceRequired ? Number(t.value.insurancePremiumAmount) || 0 : 0))
+const insurancePremium = computed(() => (t.value?.isInsuranceRequired ? Number(t.value.insurancePremiumAmount) || 0 : 0))
+/** What of it goes into the upfront claim: none when Credit spreads it over the bills. */
+const insuranceNow = computed(() => (t.value?.insuranceTimingCode === 'SPREAD' ? 0 : insurancePremium.value))
 const claimDown = computed(() => (props.loan.goods?.downPaymentCollectorCode === 'COMPANY' ? props.loan.goods.downPaymentAmount : 0))
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))

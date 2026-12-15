@@ -171,6 +171,12 @@ public class LndLoan : AuditableEntity
     /// <summary>INSURANCE_PREMIUM_AMOUNT (15 Dec 2026): the premium Credit enters when the finance needs insurance; it goes into the claim.</summary>
     public decimal? InsurancePremiumAmount { get; set; }
 
+    /// <summary>
+    /// INSURANCE_TIMING_CODE (15 Dec 2026), Credit's choice: UPFRONT (paid with the upfront claim) or SPREAD (equal parts on every
+    /// instalment, owed to the insurer as each bill is paid). Empty: UPFRONT.
+    /// </summary>
+    public string? InsuranceTimingCode { get; set; }
+
     public string? ClaimStatusCode { get; set; }
 
     public string? ClaimGlTranSetId { get; set; }

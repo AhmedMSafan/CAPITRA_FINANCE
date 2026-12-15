@@ -29728,6 +29728,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("INSURANCE_PREMIUM_AMOUNT");
 
+                    b.Property<string>("InsuranceTimingCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("INSURANCE_TIMING_CODE");
+
                     b.Property<string>("InterestMethodCode")
                         .IsRequired()
                         .HasMaxLength(20)

@@ -88,7 +88,9 @@ public sealed class LndDisclosureService(ICapitraDbContext db, IClock clock)
             foreach (var i in saved)
             {
                 balance -= i.PrincipalDueAmount;
-                lines.Add(new LndDisclosureLineDto(i.InstallmentNo, i.DueDate, i.PrincipalDueAmount, i.InterestDueAmount, i.PrincipalDueAmount + i.InterestDueAmount, Money.Round(balance, 2)));
+                // the instalment the customer pays: with its insurance part when Credit spread the premium over the bills (15 Dec 2026)
+                lines.Add(new LndDisclosureLineDto(i.InstallmentNo, i.DueDate, i.PrincipalDueAmount, i.InterestDueAmount,
+                    i.PrincipalDueAmount + i.InterestDueAmount + i.InsuranceDueAmount, Money.Round(balance, 2)));
             }
         }
 

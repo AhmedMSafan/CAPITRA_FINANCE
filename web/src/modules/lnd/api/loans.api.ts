@@ -65,6 +65,8 @@ export type CfTerms = {
   isPrepaymentAllowed: boolean; prepaymentRecalcCode: string; prepaymentFeePct: number; earlySettlementFeePct: number; earlyPaymentWindow: string | null
   /** The insurance premium, paid upfront with the claim (15 Dec 2026). */
   insurancePremiumAmount: number | null
+  /** How the insurance is paid (15 Dec 2026): UPFRONT with the claim, or SPREAD in equal parts over the instalments. */
+  insuranceTimingCode: string
   options: { frequencies: Opt[]; interestMethods: Opt[]; dayCounts: Opt[]; lateFeeTypes: Opt[]; lateFeeBases: Opt[]; paymentParts: Opt[]; prepaymentRecalcs: Opt[]; windowUnits: Opt[] }
 }
 /** Credit approval's decision: per charge code its timing and amount (0 waives it), and the margin on the product rate. */
