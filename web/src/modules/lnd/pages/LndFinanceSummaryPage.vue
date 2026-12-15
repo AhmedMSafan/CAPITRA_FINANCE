@@ -142,7 +142,7 @@ function back() {
 const BASIS: Record<string, string> = { ACT_365: 'Actual/365', ACT_360: 'Actual/360', ACT_ACT: 'Actual/Actual', '30_360': '30/360', '30_365': '30/365', '30_ACT': '30/Actual' }
 const HOLIDAY: Record<string, string> = { MODIFIED_FORWARD: 'Next business day (same month)', FORWARD: 'Next business day', BACKWARD: 'Business day before', NONE: 'Keep the date' }
 const ST: Record<FinanceSummaryInstallment['statusCode'], string> = {
-  PAID_EARLY: 'Paid early', PAID_ON_TIME: 'Paid on time', PAID_LATE: 'Paid late', PART_PAID: 'Part paid', OVERDUE: 'Overdue', NOT_DUE: 'Not due',
+  PAID_EARLY: 'Paid early', PAID_ON_TIME: 'Paid on time', PAID_LATE: 'Paid late', PART_PAID: 'Part paid', OVERDUE: 'Overdue', NOT_DUE: 'Not due', RESCHEDULED: 'Rescheduled',
 }
 const s = ref<FinanceSummary | null>(null)
 const tab = ref<'o' | 's'>('o')

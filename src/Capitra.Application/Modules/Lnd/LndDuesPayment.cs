@@ -1,15 +1,18 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Application.Modules.Adm.Products;
+using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Fct;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Col;
+using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
+using C = Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
 namespace Capitra.Application.Modules.Lnd;
@@ -17,33 +20,43 @@ namespace Capitra.Application.Modules.Lnd;
 /// <summary>One bill in a Pay bills plan: what this payment gives it and whether it is then paid in full.</summary>
 public sealed record LndPlanBillDto(int InstallmentNo, int Count, DateOnly DueDate, decimal Interest, decimal Principal, decimal Other, decimal Total, bool Full);
 
+/// <summary>One instalment of the new schedule of a Pay &amp; reschedule.</summary>
+public sealed record LndPlanLineDto(int No, DateOnly DueDate, decimal Principal, decimal Interest, decimal Total);
+
 /// <summary>
-/// How a payment of this amount would pay a finance (13 Dec 2026, pay-preview): BILLS pays bills in date order at their exact amounts
-/// (the last one may be part paid, in the payment order); PRINCIPAL pays the overdue bills, then interest to date, the prepayment fee, and
-/// the rest reduces the principal, which is rescheduled (lower instalment or shorter term). Used is what the payment takes.
+/// How a payment of this amount would pay a finance (Ahmed, 15 Dec 2026, Preview 3): BILLS pays bills in date order at their exact
+/// amounts; RESCHEDULE pays the dues and the interest to date, the fee, and the rest (with any interest paid in advance) reduces the
+/// principal, which starts a new schedule; PAYOFF pays everything and closes the finance. Used is what the payment takes.
+/// The New* fields are the new schedule's shape, filled with the finance's own when not given.
 /// </summary>
 public sealed record LndFinancePlanDto(
-    string Mode, decimal Amount, decimal Used, IReadOnlyList<LndPlanBillDto> Bills, decimal OverdueAmount, decimal InterestToDate, decimal FeePct,
-    decimal FeeAmount, decimal PrincipalReduced, decimal PrincipalAfter, string RecalcCode, int NewCount, decimal? NewInstalment, DateOnly? NewFirstDue,
-    string? Problem);
+    string Mode, decimal Amount, decimal Used, IReadOnlyList<LndPlanBillDto> Bills, decimal DuesAmount, decimal InterestToDate, decimal FeePct,
+    decimal FeeAmount, decimal PrincipalReduced, decimal InterestCredit, decimal PrincipalAfter, IReadOnlyList<LndPlanLineDto> NewSchedule,
+    int NewCount, string NewFrequency, string NewScheduleType, DateOnly? NewFirstDue, string NewHolidayRule, decimal RatePct,
+    decimal PayoffPrincipal, decimal PayoffTotal, bool InWindow, string? Problem);
 
-/// <summary>Plan request: the finance, the mode, the reschedule shape (PRINCIPAL) and the amount.</summary>
-public sealed record LndFinancePlanRequest(long LoanId, string? Mode, string? RecalcCode, string? InterestOption, decimal Amount);
+/// <summary>Plan request: the finance, the mode, the amount and, for RESCHEDULE, the new schedule's shape.</summary>
+public sealed record LndFinancePlanRequest(long LoanId, string? Mode, decimal Amount, int? NewCount = null, string? NewFrequency = null,
+    string? NewScheduleType = null, DateOnly? NewFirstDue = null, string? NewHolidayRule = null);
 
 /// <summary>Pay a finance from the customer's payment sources (Collection › Pay Customer Dues), an amount from each.</summary>
-public sealed record LndPayFinanceDto(long ClientId, long LoanId, string? Mode, string? RecalcCode, string? InterestOption, IReadOnlyList<ColSourcePartDto>? Sources);
+public sealed record LndPayFinanceDto(long ClientId, long LoanId, string? Mode, IReadOnlyList<ColSourcePartDto>? Sources, int? NewCount = null,
+    string? NewFrequency = null, string? NewScheduleType = null, DateOnly? NewFirstDue = null, string? NewHolidayRule = null);
 
 /// <summary>
-/// Paying instalments from the customer's payment sources (agreed with Ahmed, 13 Dec 2026). Money already received sits in 230104
+/// Paying a finance from the customer's payment sources (agreed with Ahmed, 13 and 15 Dec 2026). Money already received sits in 230104
 /// Customer Unallocated Receipts; a payment posts the finance's rule LND_RECEIPT once, its bank line taking 230104, and the customer
-/// account goes down. Interest on a principal prepayment: interest to date first (option 4); the other options come later.
+/// account goes down. Interest paid in advance is a credit: it moves to the principal (a debit on interest receivable).
 /// </summary>
 public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay businessDay, AdmProductEventRuleService rules, ProductActionPosting posting,
-    LndLoanService loans)
+    LndLoanService loans, IModuleSettings settings)
 {
     public const string Bills = "BILLS";
-    public const string Principal = "PRINCIPAL";
-    public const string InterestFirst = "INTEREST_FIRST";
+    public const string Reschedule = "RESCHEDULE";
+    public const string Payoff = "PAYOFF";
+
+    /// <summary>The new schedule's shape (Pay &amp; reschedule).</summary>
+    public sealed record Shape(int? Count, string? Frequency, string? ScheduleType, DateOnly? FirstDue, string? HolidayRule);
 
     public async Task<LndFinancePlanDto> PlanAsync(LndFinancePlanRequest r, CancellationToken ct)
     {
@@ -51,28 +64,63 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             ?? throw new NotFoundException($"Finance {r.LoanId} was not found.");
         var schedule = (await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == r.LoanId).OrderBy(x => x.InstallmentNo).ToListAsync(ct))
             .Select(Copy).ToList();
-        return Plan(loan, schedule, Mode(r.Mode), Recalc(r.RecalcCode, loan), r.Amount, await businessDay.TodayAsync(ct)).Dto;
+        var shape = new Shape(r.NewCount, r.NewFrequency, r.NewScheduleType, r.NewFirstDue, r.NewHolidayRule);
+        var plan = Plan(loan, schedule, Mode(r.Mode), shape, r.Amount, await businessDay.TodayAsync(ct), await BusinessCalendar.LoadAsync(db, ct));
+        return await AgeCheckAsync(loan, plan.Dto, ct);
     }
 
-    private static string Mode(string? mode) => string.Equals((mode ?? "").Trim(), Principal, StringComparison.OrdinalIgnoreCase) ? Principal : Bills;
-
-    private static string Recalc(string? code, LndLoan loan)
+    private static string Mode(string? mode) => (mode ?? "").Trim().ToUpperInvariant() switch
     {
-        var c = (code ?? "").Trim();
-        return string.Equals(c, "REDUCE_TERM", StringComparison.OrdinalIgnoreCase) ? "REDUCE_TERM"
-            : string.Equals(c, "REDUCE_INSTALMENT", StringComparison.OrdinalIgnoreCase) ? "REDUCE_INSTALMENT" : loan.PrepaymentRecalcCode;
+        Reschedule => Reschedule,
+        Payoff => Payoff,
+        _ => Bills,
+    };
+
+    /// <summary>A new schedule may not end after the customer's maximum age (the same check as a new finance).</summary>
+    private async Task<LndFinancePlanDto> AgeCheckAsync(LndLoan loan, LndFinancePlanDto dto, CancellationToken ct)
+    {
+        if (dto.Mode != Reschedule || dto.Problem is not null || dto.NewSchedule.Count == 0) return dto;
+        var maxAge = await settings.IntAsync(C.LndCfMaxAgeAtEnd, ct);
+        var nationalId = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.NationalId).FirstOrDefaultAsync(ct);
+        var end = dto.NewSchedule[^1].DueDate;
+        return maxAge > 0 && LndCfEligibility.BirthDate(nationalId) is { } birth && LndCfEligibility.Age(birth, end) > maxAge
+            ? dto with { Problem = $"The customer would be {LndCfEligibility.Age(birth, end)} at the last instalment ({end:dd MMM yyyy}); the maximum is {maxAge}." }
+            : dto;
     }
 
-    /// <summary>The plan, worked out on the schedule given (changed in place): the lines paid and the prepayment quote, if any.</summary>
-    private static (LndFinancePlanDto Dto, List<LndAllocationLine> Lines, LndPrepayment.Quote? Quote) Plan(
-        LndLoan loan, List<LndInstallment> schedule, string mode, string recalc, decimal amount, DateOnly today)
+    /// <summary>
+    /// The plan, worked out on the schedule given (changed in place): the lines paid and, for RESCHEDULE, the new instalments.
+    /// </summary>
+    internal static (LndFinancePlanDto Dto, List<LndAllocationLine> Lines, List<LndInstallment> NewInstalments) Plan(
+        LndLoan loan, List<LndInstallment> schedule, string mode, Shape shape, decimal amount, DateOnly today, BusinessCalendar cal)
     {
         var order = LndProductTerms.Parts(loan.PaymentOrder);
         var count = schedule.Count;
-        LndFinancePlanDto Fail(string p) => new(mode, amount, 0, [], 0, 0, loan.PrepaymentFeePct, 0, 0, 0, recalc, 0, null, null, p);
-        if (loan.StatusCode != St.Active) return (Fail("Only an active finance can be paid here."), [], null);
-        if (amount <= 0) return (Fail("Enter the amounts to use."), [], null);
-        var owed = schedule.Where(i => i.StatusCode != "PAID")
+        var live = schedule.Where(i => i.StatusCode != LndEod.Rescheduled).OrderBy(i => i.InstallmentNo).ToList();
+        var future = live.Where(i => i.DueDate > today).ToList();
+        var inWindow = LndProductTerms.InWindow(loan.EarlyPaymentWindow, loan.MaturityDate, today);
+
+        // the shape the new schedule takes unless the user changes it: the finance's own, over the instalments left
+        var nCount = shape.Count ?? Math.Max(1, future.Count);
+        var nFrequency = string.IsNullOrWhiteSpace(shape.Frequency) ? loan.RepaymentFrequencyCode : shape.Frequency.Trim().ToUpperInvariant();
+        var nType = string.IsNullOrWhiteSpace(shape.ScheduleType) ? loan.InterestMethodCode : shape.ScheduleType.Trim().ToUpperInvariant();
+        var nRule = string.IsNullOrWhiteSpace(shape.HolidayRule) ? loan.HolidayRuleCode : shape.HolidayRule.Trim().ToUpperInvariant();
+        var nFirst = shape.FirstDue ?? (future.Count > 0 ? LndEod.Ends(future[0]) : (DateOnly?)null);
+        if (nFirst is { } f0 && f0 <= today) nFirst = LndSchedule.DueDate(today, 1, LndSchedule.IsFrequency(nFrequency) ? nFrequency : "1_MONTH");
+
+        // the payoff, always shown
+        var payoff = LndPrepayment.Make(loan, schedule, LndPrepayment.Settle, null, today);
+
+        LndFinancePlanDto Dto(decimal used, IReadOnlyList<LndPlanBillDto> bills, decimal dues, decimal interest, decimal feePct, decimal fee,
+            decimal reduced, decimal credit, decimal after, IReadOnlyList<LndPlanLineDto> lines, string? problem) =>
+            new(mode, amount, used, bills, dues, interest, feePct, fee, reduced, credit, after, lines, nCount, nFrequency, nType, nFirst, nRule,
+                loan.AnnualRatePct, payoff.PrincipalAmount, payoff.Problem is null ? payoff.TotalAmount : 0, inWindow, problem);
+        (LndFinancePlanDto, List<LndAllocationLine>, List<LndInstallment>) Fail(string p) =>
+            (Dto(0, [], 0, 0, 0, 0, 0, 0, 0, [], p), [], []);
+
+        if (loan.StatusCode != St.Active) return Fail("Only an active finance can be paid here.");
+        if (amount <= 0 && mode != Payoff) return Fail("Enter the amounts to use.");
+        var owed = schedule.Where(i => i.StatusCode is not ("PAID" or LndEod.Rescheduled))
             .Select(i => new LndInstallmentOwed(i.InstallmentId, i.InstallmentNo, i.DueDate, LndReceiptService.Owed(i))).ToList();
 
         if (mode == Bills)
@@ -86,45 +134,110 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
                     g.Where(x => x.PartCode == "PRINCIPAL").Sum(x => x.Amount), g.Where(x => x.PartCode is not ("INTEREST" or "PRINCIPAL")).Sum(x => x.Amount),
                     g.Sum(x => x.Amount), i.StatusCode == "PAID");
             }).OrderBy(b => b.InstallmentNo).ToList();
-            var dto = new LndFinancePlanDto(mode, amount, amount - left, bills, 0, 0, loan.PrepaymentFeePct, 0, 0,
-                schedule.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), recalc, 0, null, null,
-                left > 0 ? $"The finance owes {amount - left:#,0.00} in all; use no more than that." : null);
-            return (dto, [.. lines], null);
+            var dto = Dto(amount - left, bills, 0, 0, 0, 0, 0, 0, schedule.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount), [],
+                left > 0 ? $"The finance has {amount - left:#,0.00} due in all; use no more than that." : null);
+            return (dto, [.. lines], []);
         }
 
-        // PRINCIPAL: the overdue bills (and today's) first, then interest to date, the fee and the principal
-        if (!loan.IsPrepaymentAllowed) return (Fail("The finance's product does not allow paying principal early."), [], null);
+        if (mode == Payoff)
+        {
+            if (payoff.Problem is not null) return Fail(payoff.Problem);
+            if (amount + 0.005m < payoff.TotalAmount)
+                return (Dto(0, [], payoff.DuesAmount, payoff.InterestToDate, inWindow ? 0 : loan.EarlySettlementFeePct, payoff.FeeAmount, payoff.PrincipalAmount, 0, 0, [],
+                    $"The payoff is {payoff.TotalAmount:#,0.00}; use exactly that."), [], []);
+            var lines = LndReceiptService.Settle(loan, schedule, payoff, today);
+            return (Dto(payoff.TotalAmount, [], payoff.DuesAmount, payoff.InterestToDate, inWindow ? 0 : loan.EarlySettlementFeePct, payoff.FeeAmount,
+                payoff.PrincipalAmount, 0, 0, [], null), lines, []);
+        }
+
+        // RESCHEDULE (Pay & reschedule): 1. everything due by today
+        if (!loan.IsPrepaymentAllowed) return Fail("The finance's product does not allow Pay & reschedule.");
         var (dueLines, rest) = LndAllocator.Allocate(owed, order, amount, today);
         Apply(schedule, dueLines, today);
-        var overdue = amount - rest;
+        var dues = amount - rest;
         if (schedule.Any(i => i.DueDate <= today && LndReceiptService.Owed(i).Values.Sum() > 0))
-            return (Fail($"The amount does not cover the bills due ({overdue:#,0.00} used of more). Pay the bills first."), [], null);
-        var keep = loan.PrepaymentRecalcCode;
-        loan.PrepaymentRecalcCode = recalc;
-        try
+            return Fail($"The amount does not cover the dues to today ({dues:#,0.00} used of more). Pay the bills first.");
+        var (current, start) = LndPrepayment.CurrentPeriod(live, loan.DisbursementDate, today, loan.RescheduledOn);
+        if (current is null || future.Count == 0) return Fail("No instalment is left to reschedule. Use Pay off.");
+
+        // 2. interest to date: the current period's interest earned less the interest paid on it and later (paid in advance = a credit)
+        var interestLines = new List<LndAllocationLine>();
+        foreach (var i in future)
         {
-            var probe = LndPrepayment.Make(loan, schedule, LndPrepayment.Prepay, 0.01m, today);
-            if (probe.Problem is not null) return (Fail(probe.Problem), [], null);
-            var pct = loan.PrepaymentFeePct / 100m;
-            var p = Math.Floor((rest - probe.InterestToDate) / (1 + pct) * 100m) / 100m;
-            if (p <= 0) return (Fail($"After the bills due and the interest to date ({probe.InterestToDate:#,0.00}) nothing is left for the principal."), [], null);
-            if (p >= probe.PrincipalNotDue)
-                return (Fail($"That pays all the principal left ({probe.PrincipalNotDue:#,0.00}). Use less, or settle the finance."), [], null);
-            var q = LndPrepayment.Make(loan, schedule, LndPrepayment.Prepay, p, today);
-            while (q.Problem is null && q.TotalAmount > rest && p > 0.01m) q = LndPrepayment.Make(loan, schedule, LndPrepayment.Prepay, p -= 0.01m, today);
-            if (q.Problem is not null) return (Fail(q.Problem), [], null);
-            var lines = dueLines.Concat(LndReceiptService.Prepay(schedule, q, today)).ToList();
-            var after = q.PrincipalNotDue - q.PrincipalAmount;
-            var dto = new LndFinancePlanDto(mode, amount, overdue + q.TotalAmount, [], overdue, q.InterestToDate, loan.PrepaymentFeePct, q.FeeAmount,
-                q.PrincipalAmount, after, recalc, q.NewSchedule.Count, q.NewSchedule.Count > 1 ? q.NewSchedule[1].Total : q.NewSchedule.Count == 1 ? q.NewSchedule[0].Total : null,
-                q.NewSchedule.Count > 0 ? q.NewSchedule[0].DueDate : null, null);
-            return (dto, lines, q);
+            var d = i == current ? LndPrepayment.Earned(i, start, today) - i.InterestPaidAmount
+                : LndEod.Ends(i) > today ? -i.InterestPaidAmount : i.InterestDueAmount - i.InterestPaidAmount;
+            if (d != 0) interestLines.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "INTEREST", d));
         }
-        finally
+        var interest = interestLines.Sum(l => l.Amount);
+        var credit = Math.Max(0, -interest);
+        var cash = rest - Math.Max(0, interest);
+
+        // 3. the fee, on the extra principal only, none inside the early payment window
+        var feePct = inWindow ? 0 : loan.PrepaymentFeePct;
+        var pct = feePct / 100m;
+        var p = Math.Floor(cash / (1 + pct) * 100m) / 100m;
+        var fee = R(p * pct);
+        while (p > 0 && p + fee > cash) fee = R((p -= 0.01m) * pct);
+        if (p <= 0)
+            return Fail($"Nothing is left for the principal after the dues ({dues:#,0.00}) and the interest to date ({Math.Max(0, interest):#,0.00}).");
+
+        // 4. the principal reduction (the extra principal and the interest credit) on the instalments left, in date order
+        var notDue = future.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount);
+        var reduced = p + credit;
+        var after = notDue - reduced;
+        if (after <= 0) return Fail($"That pays all the principal left ({notDue:#,0.00}). Use Pay off.");
+        var principalLines = new List<LndAllocationLine>();
+        var toCut = reduced;
+        foreach (var i in future)
         {
-            loan.PrepaymentRecalcCode = keep;
+            var take = Math.Min(toCut, i.PrincipalDueAmount - i.PrincipalPaidAmount);
+            if (take <= 0) continue;
+            principalLines.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "PRINCIPAL", take));
+            toCut -= take;
         }
+
+        // 5. the new schedule
+        if (nCount is < 1 or > 600) return Fail("Enter the number of instalments (1 to 600).");
+        if (!LndSchedule.IsFrequency(nFrequency)) return Fail("Choose how often the customer pays.");
+        if (!LndSchedule.ScheduleTypes.Contains(nType)) return Fail("Choose the schedule type.");
+        if (!LndSchedule.HolidayRules.Contains(nRule)) return Fail("Choose the holiday rule.");
+        if (nFirst is not { } first || first <= today) return Fail("The first due date must be after today.");
+        var built = LndSchedule.BuildCount(after, nCount, nFrequency, nType, loan.AnnualRatePct, first).ToList();
+        if (nType != "FLAT")
+        {
+            // the first period runs from today, not a whole period
+            var full = first.DayNumber - LndSchedule.DueDate(first, 0, nFrequency).DayNumber;
+            var days = first.DayNumber - today.DayNumber;
+            if (full > 0 && days != full) built[0] = built[0] with { Interest = R(built[0].Interest * days / full) };
+        }
+        var lastNo = schedule.Max(i => i.InstallmentNo);
+        var fresh = built.Select((l, k) => new LndInstallment
+        {
+            LoanId = loan.LoanId, InstallmentNo = lastNo + k + 1, InterestDate = l.DueDate,
+            DueDate = LndSchedule.PayDate(l.DueDate, nRule, cal.IsBusinessDay, cal.OnOrAfter, cal.OnOrBefore),
+            OpeningPrincipalAmount = l.OpeningPrincipal, PrincipalDueAmount = l.Principal, InterestDueAmount = l.Interest,
+            ClosingPrincipalAmount = l.ClosingPrincipal, StatusCode = "DUE",
+        }).ToList();
+
+        // the old instalments left are closed at what is paid on them and kept as Rescheduled
+        var lines2 = dueLines.Concat(interestLines).Concat(principalLines).ToList();
+        foreach (var l in interestLines.Concat(principalLines)) LndReplay.Pay(future.First(i => i.InstallmentId == l.InstallmentId), l.PartCode, l.Amount);
+        foreach (var i in future)
+        {
+            i.PrincipalDueAmount = i.PrincipalPaidAmount;
+            i.InterestDueAmount = i.InterestPaidAmount;
+            i.ChargesDueAmount = i.ChargesPaidAmount;
+            i.InsuranceDueAmount = i.InsurancePaidAmount;
+            i.LateFeeDueAmount = i.LateFeePaidAmount;
+            i.StatusCode = LndEod.Rescheduled;
+            i.PaidDate = today;
+        }
+        var preview = fresh.Select((i, k) => new LndPlanLineDto(k + 1, i.DueDate, i.PrincipalDueAmount, i.InterestDueAmount,
+            i.PrincipalDueAmount + i.InterestDueAmount)).ToList();
+        return (Dto(dues + Math.Max(0, interest) + p + fee, [], dues, interest, feePct, fee, reduced, credit, after, preview, null), lines2, fresh);
     }
+
+    private static decimal R(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
 
     private static void Apply(List<LndInstallment> schedule, IEnumerable<LndAllocationLine> lines, DateOnly today)
     {
@@ -149,8 +262,6 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var parts = (dto.Sources ?? []).Where(x => x.Amount is > 0).ToList();
         if (parts.Count == 0) throw new BusinessRuleException("Enter the amount to use from at least one payment source.");
         if (parts.Select(x => x.RepaymentSourceId).Distinct().Count() != parts.Count) throw new BusinessRuleException("A payment source is used twice.");
-        if (!string.Equals((dto.InterestOption ?? InterestFirst).Trim(), InterestFirst, StringComparison.OrdinalIgnoreCase))
-            throw new BusinessRuleException("Only \"Pay interest first\" is available for now.");
         await using var tx = await db.BeginTransactionAsync(ct);
         var loan = await db.Set<LndLoan>().FirstOrDefaultAsync(x => x.LoanId == dto.LoanId, ct) ?? throw new NotFoundException($"Finance {dto.LoanId} was not found.");
         if (loan.ClientId != dto.ClientId) throw new BusinessRuleException("The finance belongs to another customer.");
@@ -174,32 +285,53 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
 
         var schedule = await db.Set<LndInstallment>().Where(x => x.LoanId == loan.LoanId).OrderBy(x => x.InstallmentNo).ToListAsync(ct);
         var mode = Mode(dto.Mode);
-        var (plan, lines, quote) = Plan(loan, schedule, mode, Recalc(dto.RecalcCode, loan), amount, today);
+        var shape = new Shape(dto.NewCount, dto.NewFrequency, dto.NewScheduleType, dto.NewFirstDue, dto.NewHolidayRule);
+        var (plan0, lines, fresh) = Plan(loan, schedule, mode, shape, amount, today, await BusinessCalendar.LoadAsync(db, ct));
+        var plan = await AgeCheckAsync(loan, plan0, ct);
         if (plan.Problem is not null) throw new BusinessRuleException(plan.Problem);
         if (amount - plan.Used > 0.01m) throw new BusinessRuleException($"This pays {plan.Used:#,0.00}; use exactly that from the payment sources.");
         var used = plan.Used;
 
-        if (mode == Principal && quote is not null)
+        if (mode == Reschedule)
         {
-            // the instalments left after the rebuild
-            foreach (var extra in schedule.Where(i => i.DueDate > today).Skip(quote.NewSchedule.Count).ToList())
-            {
-                db.Set<LndInstallment>().Remove(extra);
-                schedule.Remove(extra);
-            }
-            loan.InstallmentCount = schedule.Count;
-            loan.MaturityDate = schedule[^1].DueDate;
-            if (plan.RecalcCode == "REDUCE_INSTALMENT" && plan.NewInstalment is { } ni) loan.InstallmentAmount = ni;
-            loan.TotalInterestAmount = schedule.Sum(i => i.InterestDueAmount);
+            // the new schedule after the old one (kept as Rescheduled); the finance takes its shape
+            db.Set<LndInstallment>().AddRange(fresh);
+            loan.RescheduledOn = today;
+            loan.InstallmentCount = fresh.Count;
+            loan.MaturityDate = fresh[^1].DueDate;
+            loan.InstallmentAmount = fresh.Count > 1 ? fresh[1].PrincipalDueAmount + fresh[1].InterestDueAmount : fresh[0].PrincipalDueAmount + fresh[0].InterestDueAmount;
+            loan.TotalInterestAmount = schedule.Sum(i => i.InterestDueAmount) + fresh.Sum(i => i.InterestDueAmount);
+            loan.RepaymentFrequencyCode = plan.NewFrequency;
+            loan.InterestMethodCode = plan.NewScheduleType;
+            loan.HolidayRuleCode = plan.NewHolidayRule;
         }
 
         // the allocations, each line split over the sources in the order entered; the sources and their receipts
         var queue = new Queue<(ColRepaymentSource Source, ColRepaymentTransaction Txn, decimal Left)>(picked.Select(x => (x.Source, x.Txn, x.Amount)));
         var current = queue.Dequeue();
         var perTxn = new Dictionary<long, decimal>();
-        foreach (var l in lines)
+        foreach (var l in lines.Where(l => l.Amount < 0))
+            db.Set<LndAllocation>().Add(new LndAllocation
+            {
+                RepaymentTxnId = current.Txn.RepaymentTxnId, LoanId = loan.LoanId, InstallmentId = l.InstallmentId, PartCode = l.PartCode, AllocatedAmount = l.Amount,
+                ValueDate = today,
+            });
+        // what a negative line gives back (interest paid in advance) is not paid by the sources: it pays the next lines
+        var credit = -lines.Where(l => l.Amount < 0).Sum(l => l.Amount);
+        foreach (var l in lines.Where(l => l.Amount > 0))
         {
             var rest = l.Amount;
+            if (credit > 0)
+            {
+                var c = Math.Min(credit, rest);
+                db.Set<LndAllocation>().Add(new LndAllocation
+                {
+                    RepaymentTxnId = current.Txn.RepaymentTxnId, LoanId = loan.LoanId, InstallmentId = l.InstallmentId, PartCode = l.PartCode, AllocatedAmount = c,
+                    ValueDate = today,
+                });
+                credit -= c;
+                rest -= c;
+            }
             while (rest > 0)
             {
                 if (current.Left <= 0) current = queue.Dequeue();
@@ -236,7 +368,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var paid = LndReceiptService.Parts.ToDictionary(p => p, p => lines.Where(l => l.PartCode == p).Sum(l => l.Amount));
         var glLines = LndReceiptService.Lines(rule, paid, [(ColCustomerAccountBook.ReceiptsGlAccount, used)], 0, 0, null, plan.FeeAmount);
         var refs = string.Join(", ", picked.Select(x => x.Txn.RepaymentNumber).Distinct());
-        var what = mode == Principal ? "principal paid early" : "bills paid";
+        var what = mode switch { Reschedule => "paid and rescheduled", Payoff => "paid off", _ => "bills paid" };
         var doc = new ProductActionDocument("LND_RECEIPT", loan.LoanId.ToString(CultureInfo.InvariantCulture), loan.LoanNumber, today, loan.CurrencyCode,
             $"Finance {loan.LoanNumber}: {what} {used:#,0.00} from {refs}");
         string gl;
@@ -255,12 +387,17 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
                 txn.RepaymentTxnId, txn.RepaymentNumber, $"Finance paid · {loan.LoanNumber}", gl, ct);
         db.Set<LndLoanEvent>().Add(new LndLoanEvent
         {
-            LoanId = loan.LoanId, EventCode = mode == Principal ? "PREPAYMENT" : "RECEIPT", EventDate = today, EventAmount = used, GlTranSetId = gl,
-            SourceDocumentType = "COL_REPAYMENT", SourceDocumentId = picked[0].Txn.RepaymentTxnId,
-            Notes = mode == Principal
-                ? $"From {refs}: bills due {plan.OverdueAmount:#,0.00}, interest to date {plan.InterestToDate:#,0.00}, fee {plan.FeeAmount:#,0.00}, principal {plan.PrincipalReduced:#,0.00} paid early. "
-                    + $"{(plan.RecalcCode == "REDUCE_TERM" ? "Shorter term" : "Lower instalment")}: {plan.NewCount} instalments left."
-                : $"From {refs}: {plan.Bills.Count} bill(s) paid, " + string.Join(", ", plan.Bills.Select(b => $"{b.InstallmentNo} {b.Total:#,0.00}{(b.Full ? "" : " (part)")}")) + ".",
+            LoanId = loan.LoanId, EventCode = mode switch { Reschedule => "RESCHEDULE", Payoff => "SETTLEMENT", _ => "RECEIPT" }, EventDate = today,
+            EventAmount = used, GlTranSetId = gl, SourceDocumentType = "COL_REPAYMENT", SourceDocumentId = picked[0].Txn.RepaymentTxnId,
+            Notes = mode switch
+            {
+                Reschedule => $"From {refs}: dues {plan.DuesAmount:#,0.00}, interest to date {plan.InterestToDate:#,0.00}, fee {plan.FeeAmount:#,0.00}, "
+                    + $"principal reduced {plan.PrincipalReduced:#,0.00}. New schedule: {plan.NewCount} instalments of {LndSchedule.FrequencyLabel(plan.NewFrequency)}, "
+                    + $"{plan.PrincipalAfter:#,0.00} principal, first due {plan.NewFirstDue:dd MMM yyyy}.",
+                Payoff => $"From {refs}: paid off {used:#,0.00} (dues {plan.DuesAmount:#,0.00}, principal {plan.PayoffPrincipal:#,0.00}, "
+                    + $"interest to date {plan.InterestToDate:#,0.00}, fee {plan.FeeAmount:#,0.00}).",
+                _ => $"From {refs}: {plan.Bills.Count} bill(s) paid, " + string.Join(", ", plan.Bills.Select(b => $"{b.InstallmentNo} {b.Total:#,0.00}{(b.Full ? "" : " (part)")}")) + ".",
+            },
         });
         await db.SaveChangesAsync(ct);
         foreach (var txn in picked.Select(x => x.Txn).Distinct())
@@ -270,11 +407,14 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
         }
         await db.SaveChangesAsync(ct);
-        if (schedule.All(x => x.StatusCode == "PAID"))
-            await loans.ChangeStatusAsync(loan.LoanId, St.Closed, $"Fully repaid from {refs}.", null, ct);
+        if (mode != Reschedule && schedule.All(x => x.StatusCode is "PAID" or LndEod.Rescheduled))
+            await loans.ChangeStatusAsync(loan.LoanId, St.Closed, mode == Payoff ? $"Paid off from {refs}." : $"Fully repaid from {refs}.", null, ct);
         await tx.CommitAsync(ct);
-        return mode == Principal
-            ? $"Finance {loan.LoanNumber}: {plan.PrincipalReduced:#,0.00} principal paid early ({gl}); {plan.NewCount} instalments left."
-            : $"Finance {loan.LoanNumber}: {used:#,0.00} paid on {plan.Bills.Count} bill(s) ({gl}).";
+        return mode switch
+        {
+            Reschedule => $"Finance {loan.LoanNumber}: {plan.PrincipalReduced:#,0.00} principal reduced ({gl}); new schedule of {plan.NewCount} instalments.",
+            Payoff => $"Finance {loan.LoanNumber}: paid off {used:#,0.00} ({gl}) and closed.",
+            _ => $"Finance {loan.LoanNumber}: {used:#,0.00} paid on {plan.Bills.Count} bill(s) ({gl}).",
+        };
     }
 }

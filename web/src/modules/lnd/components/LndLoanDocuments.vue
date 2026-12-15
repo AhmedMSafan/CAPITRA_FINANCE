@@ -49,7 +49,7 @@ import { loansApi, type LoanDocument } from '../api/loans.api'
 const props = defineProps<{ loanId: number; version: number }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const TYPES: [string, string][] = [['DELIVERY_NOTE', 'Signed delivery note'], ['CONTRACT', 'Contract'], ['DOWN_PAYMENT_RECEIPT', 'Down payment receipt'], ['OTHER', 'Other']]
+const TYPES: [string, string][] = [['DELIVERY_NOTE', 'Signed delivery note'], ['NEW_SCHEDULE', 'Signed new schedule'], ['CONTRACT', 'Contract'], ['DOWN_PAYMENT_RECEIPT', 'Down payment receipt'], ['OTHER', 'Other']]
 const typeName = (code: string) => TYPES.find((t) => t[0] === code)?.[1] ?? code
 const docs = ref<LoanDocument[]>([])
 const busy = ref(false)
@@ -146,5 +146,5 @@ onBeforeUnmount(freePictures)
 .ld-fn { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: #10223a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ld-type { display: inline-block; margin-top: 3px; border-radius: 6px; padding: 1px 7px; font-size: 11.5px; font-weight: 700; background: #eef1f3; color: #34495a; }
 .ld-type.t-down_payment_receipt { background: #e8f0fd; color: #1f5bb8; }
-.ld-type.t-delivery_note { background: #e7f5ee; color: #146b43; }
+.ld-type.t-delivery_note, .ld-type.t-new_schedule { background: #e7f5ee; color: #146b43; }
 </style>

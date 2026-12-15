@@ -63,6 +63,9 @@ public class LndLoan : AuditableEntity
 
     public DateOnly MaturityDate { get; set; }
 
+    /// <summary>RESCHEDULED_ON (15 Dec 2026): the day of the last Pay &amp; reschedule; the new schedule's first period starts on it.</summary>
+    public DateOnly? RescheduledOn { get; set; }
+
     // ---- terms copied from the product version
     public string RepaymentFrequencyCode { get; set; } = string.Empty;
 

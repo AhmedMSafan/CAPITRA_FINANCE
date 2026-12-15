@@ -185,7 +185,7 @@ export type CfFunding = { currencyCode: string; accounts: CfFundingAccount[]; li
 /** The finance summary (13 Dec 2026): balances, interest, delinquency, schedule, payments, booking and every instalment. */
 export type FinanceSummaryInstallment = {
   installmentNo: number; dueDate: string; interestDate: string; principal: number; interest: number; lateFee: number; totalDue: number; paid: number
-  paidDate: string | null; days: number | null; statusCode: 'PAID_EARLY' | 'PAID_ON_TIME' | 'PAID_LATE' | 'PART_PAID' | 'OVERDUE' | 'NOT_DUE'
+  paidDate: string | null; days: number | null; statusCode: 'PAID_EARLY' | 'PAID_ON_TIME' | 'PAID_LATE' | 'PART_PAID' | 'OVERDUE' | 'NOT_DUE' | 'RESCHEDULED'
 }
 export type FinanceSummary = {
   loanId: number; loanNumber: string; clientName: string; goods: string | null; statusCode: string; statusLabel: string; asOf: string

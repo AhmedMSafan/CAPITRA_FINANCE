@@ -141,8 +141,10 @@ public static class LndEod
     public static (LndInstallment? Installment, decimal Amount) DailyInterest(IReadOnlyList<LndInstallment> schedule, LndLoan loan, DateOnly day)
     {
         var previous = loan.DisbursementDate;
-        foreach (var i in schedule.OrderBy(x => x.InstallmentNo))
+        foreach (var i in schedule.Where(x => x.StatusCode != Rescheduled).OrderBy(x => x.InstallmentNo))
         {
+            // after a Pay & reschedule the new schedule's first period starts on that day (15 Dec 2026)
+            if (loan.RescheduledOn is { } r && r > previous && Ends(i) > r) previous = r;
             var end = Ends(i);
             if (day >= previous && day < end)
             {
@@ -160,6 +162,9 @@ public static class LndEod
         return (null, 0);
     }
 
+    /// <summary>An instalment replaced by a Pay &amp; reschedule (15 Dec 2026): kept for history, closed at what was paid on it.</summary>
+    public const string Rescheduled = "RESCHEDULED";
+
     /// <summary>Where the instalment's interest period ends: its interest date (the schedule's own date), the due date when none is set.</summary>
     public static DateOnly Ends(LndInstallment i) => i.InterestDate == default ? i.DueDate : i.InterestDate;
 
@@ -168,7 +173,7 @@ public static class LndEod
 
     /// <summary>The instalments whose period is over (due date reached) but not fully accrued: a day was missed; they take the rest.</summary>
     public static IEnumerable<(LndInstallment Installment, decimal Amount)> CatchUp(IEnumerable<LndInstallment> schedule, DateOnly day) =>
-        schedule.Where(i => Ends(i) <= day && i.InterestAccruedAmount < i.InterestDueAmount).Select(i => (i, i.InterestDueAmount - i.InterestAccruedAmount));
+        schedule.Where(i => (Ends(i) <= day || i.StatusCode == Rescheduled) && i.InterestAccruedAmount < i.InterestDueAmount).Select(i => (i, i.InterestDueAmount - i.InterestAccruedAmount));
 
     public static decimal Owed(LndInstallment i, bool withLateFee = true) =>
         i.PrincipalDueAmount - i.PrincipalPaidAmount + i.InterestDueAmount - i.InterestPaidAmount + i.ChargesDueAmount - i.ChargesPaidAmount

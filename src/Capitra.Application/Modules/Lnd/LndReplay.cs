@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Lnd;
+﻿using Capitra.Domain.Modules.Lnd;
 
 namespace Capitra.Application.Modules.Lnd;
 
@@ -35,6 +35,7 @@ public static class LndReplay
     /// <summary>The instalment's status from what it still owes: PAID (on the day given), PART_PAID or DUE.</summary>
     public static void SetStatus(LndInstallment i, DateOnly? paidOn)
     {
+        if (i.StatusCode == LndEod.Rescheduled) return; // replaced by a Pay & reschedule: stays as it is
         var rest = LndReceiptService.Owed(i).Values.Sum();
         var paid = i.PrincipalPaidAmount + i.InterestPaidAmount + i.ChargesPaidAmount + i.InsurancePaidAmount + i.LateFeePaidAmount;
         i.StatusCode = rest == 0 ? "PAID" : paid > 0 ? "PART_PAID" : "DUE";
