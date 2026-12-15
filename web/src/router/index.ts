@@ -238,7 +238,14 @@ const router = createRouter({
           props: (route) => ({ code: String(route.params.code).toUpperCase() }),
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Module Settings' }
         },
-        // Admin > Module Setup: one page per module with its setup (11 Dec 2026)
+        // Admin > Core Services (15 Dec 2026): the services every business line uses
+        {
+          path: 'admin/core-services',
+          name: 'adm-core-services',
+          component: () => import('@/modules/adm/pages/CoreServicesPage.vue'),
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Module Setup' }
+        },
+        // one core service's setup, or a business line's Line parameters (11 Dec 2026; 15 Dec 2026)
         {
           path: 'admin/setup/:code([a-z]+)',
           name: 'adm-module',
