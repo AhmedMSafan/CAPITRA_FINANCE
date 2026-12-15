@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Crm.CfSuppliers;
@@ -21,7 +21,7 @@ public sealed record LndLoanDocumentDto(long DocumentId, string? DocumentTypeCod
 public sealed class LndLoanDocumentService(ICapitraDbContext db, ICurrentUser currentUser)
 {
     public const long MaxFileBytes = 20 * 1024 * 1024;
-    public static readonly string[] DocumentTypes = ["DELIVERY_NOTE", "CONTRACT", "DOWN_PAYMENT_RECEIPT", "OTHER"];
+    public static readonly string[] DocumentTypes = ["DELIVERY_NOTE", "NEW_SCHEDULE", "CONTRACT", "DOWN_PAYMENT_RECEIPT", "OTHER"];
 
     private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -18,7 +18,7 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     public Task<ColDuesDto> Dues(long clientId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
         dues.GetAsync(clientId, cancellationToken, from, to);
 
-    /// <summary>How an amount would pay a finance: Pay bills (in date order) or Pay principal (reschedule), nothing saved.</summary>
+    /// <summary>How an amount would pay a finance: Pay bills, Pay &amp; reschedule or Pay off, nothing saved.</summary>
     [HttpPost("dues/finance-plan")]
     [HasPermission(Permissions.Collection.View)]
     public Task<LndFinancePlanDto> FinancePlan(LndFinancePlanRequest request, CancellationToken cancellationToken) => finances.PlanAsync(request, cancellationToken);

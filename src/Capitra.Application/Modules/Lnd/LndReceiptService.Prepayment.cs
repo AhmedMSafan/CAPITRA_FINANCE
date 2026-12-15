@@ -150,8 +150,8 @@ public sealed partial class LndReceiptService
         foreach (var l in lines) LndReplay.Pay(byId[l.InstallmentId], l.PartCode, l.Amount);
         // the interest of the current period earned by today; interest paid in advance on the current and later periods comes back
         // (a negative allocation), so the payoff is lower (14 Dec 2026)
-        var (current, start) = LndPrepayment.CurrentPeriod(schedule.OrderBy(x => x.InstallmentNo).ToList(), loan.DisbursementDate, day);
-        foreach (var i in schedule.Where(i => i.DueDate > day))
+        var (current, start) = LndPrepayment.CurrentPeriod(schedule.OrderBy(x => x.InstallmentNo).ToList(), loan.DisbursementDate, day, loan.RescheduledOn);
+        foreach (var i in schedule.Where(i => i.DueDate > day && i.StatusCode != LndEod.Rescheduled))
         {
             var interest = i == current ? LndPrepayment.Earned(i, start, day) - i.InterestPaidAmount
                 : LndEod.Ends(i) > day ? -i.InterestPaidAmount : 0;

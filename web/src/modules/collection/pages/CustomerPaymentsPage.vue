@@ -36,7 +36,7 @@
     </section>
 
     <div v-if="data" class="cp-grid">
-      <section class="fx-card">
+      <section class="fx-card cp-dues">
         <div class="cp-h"><h2>{{ tr('Dues') }}</h2><span class="cp-sub">{{ tr('choose one · instalments are paid in order') }}</span></div>
         <div class="fx-table-wrap">
           <table class="fx-table">
@@ -109,26 +109,12 @@
             </tbody>
           </table>
         </div>
-        <!-- a finance: the plan worked out by the server for the amounts entered (13 Dec 2026, pay-preview) -->
+        <!-- a finance: the plan worked out by the server for the amounts entered (15 Dec 2026, Preview 3) -->
         <div v-if="canEdit && due && isFinance" class="cp-pay">
-          <template v-if="mode === 'PRINCIPAL'">
-            <b>{{ tr('Interest to date') }}</b>
-            <div class="cp-opts">
-              <label v-for="o in INTEREST" :key="o[0]" class="cp-o" :class="{ on: o[0] === 'INTEREST_FIRST', off: o[0] !== 'INTEREST_FIRST' }"
-                     :title="o[0] === 'INTEREST_FIRST' ? undefined : tr('coming next')">
-                <input type="radio" name="interest" :checked="o[0] === 'INTEREST_FIRST'" :disabled="o[0] !== 'INTEREST_FIRST'">{{ tr(o[1]) }}
-                <small v-if="o[0] === 'INTEREST_FIRST'">({{ tr('default') }})</small><small v-else>({{ tr('coming next') }})</small></label>
-            </div>
-            <b>{{ tr('Reschedule') }}</b>
-            <div class="cp-opts">
-              <label v-for="o in RECALC" :key="o[0]" class="cp-o" :class="{ on: recalc === o[0] }">
-                <input v-model="recalc" type="radio" name="recalc" :value="o[0]" :disabled="busy">{{ tr(o[1]) }}</label>
-            </div>
-          </template>
           <div v-if="planBusy" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Working out...') }}</div>
           <template v-else-if="plan">
             <p v-if="plan.problem" class="cp-late">{{ tr(plan.problem) }}</p>
-            <template v-else-if="plan.mode === 'BILLS'">
+            <template v-if="plan.mode === 'BILLS' && !plan.problem">
               <table class="cp-plan"><tbody>
                 <tr v-for="b in plan.bills" :key="b.installmentNo">
                   <td>{{ tr('Bill') }} {{ b.installmentNo }}/{{ b.count }} · {{ formatDate(b.dueDate) }}</td>
@@ -138,19 +124,29 @@
               </tbody></table>
               <div class="cp-row"><span>{{ tr('Schedule') }}</span><b>{{ tr('unchanged · accrual follows the schedule') }}</b></div>
             </template>
-            <template v-else>
-              <div class="cp-row"><span>{{ tr('Overdue bills (paid first)') }}</span><b>{{ formatAmount(plan.overdueAmount) }}</b></div>
-              <div class="cp-row"><span>{{ tr('Interest to date (last due date → today)') }}</span><b>{{ formatAmount(plan.interestToDate) }}</b></div>
-              <div class="cp-row"><span>{{ tr('Prepayment fee') }} {{ plan.feePct }}%</span><b>{{ formatAmount(plan.feeAmount) }}</b></div>
-              <div class="cp-row"><span>{{ tr('Principal reduced') }}</span><b>{{ formatAmount(plan.principalReduced) }}</b></div>
-              <div class="cp-row"><span>{{ tr('Principal after') }}</span><b>{{ formatAmount(plan.principalAfter) }}</b></div>
-              <div class="cp-row"><span>{{ tr('New schedule') }} ({{ tr(RECALC.find((r) => r[0] === plan!.recalcCode)?.[1] ?? '') }})</span>
-                <b>{{ plan.newCount }} × {{ formatAmount(plan.newInstalment ?? 0) }}{{ plan.newFirstDue ? ` ${tr('from')} ${formatDate(plan.newFirstDue)}` : '' }}</b></div>
+            <template v-else-if="plan.mode === 'RESCHEDULE' && !plan.problem">
+              <h3 class="cp-does">{{ tr('What the payment does') }}</h3>
+              <div class="cp-line"><span>{{ tr('Dues to today') }}</span><b>{{ formatAmount(plan.duesAmount) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Interest to date') }}<template v-if="plan.interestToDate < 0"> ({{ tr('paid in advance') }})</template></span>
+                <b :class="{ 'cp-neg': plan.interestToDate < 0 }">{{ formatAmount(plan.interestToDate) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Pay & reschedule fee') }} ({{ plan.feePct }}%)</span><b>{{ formatAmount(plan.feeAmount) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Principal reduction') }}<template v-if="plan.interestCredit > 0"> ({{ formatAmount(round(plan.principalReduced - plan.interestCredit)) }} + {{ formatAmount(plan.interestCredit) }} {{ tr('credit') }})</template></span>
+                <b>{{ formatAmount(plan.principalReduced) }}</b></div>
+              <div class="cp-line cp-tot"><span>{{ tr('Principal for the new schedule') }}</span><b>{{ formatAmount(plan.principalAfter) }}</b></div>
+            </template>
+            <template v-if="plan.mode === 'PAYOFF'">
+              <div class="cp-line"><span>{{ tr('Dues to today') }}</span><b>{{ formatAmount(plan.duesAmount) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Principal') }}</span><b>{{ formatAmount(plan.payoffPrincipal) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Interest to date') }}</span><b :class="{ 'cp-neg': plan.interestToDate < 0 }">{{ formatAmount(plan.interestToDate) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Early settlement fee') }} ({{ tr(plan.inWindow ? 'inside the window' : 'outside the window') }}, {{ plan.feePct }}%)</span><b>{{ formatAmount(plan.feeAmount) }}</b></div>
+              <div class="cp-line cp-tot"><span>{{ tr('Pay off') }}</span><b>{{ formatAmount(plan.payoffTotal) }}</b></div>
             </template>
           </template>
-          <div class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr(mode === 'PRINCIPAL' ? 'one entry · fee income, interest receivable, principal' : "one entry · Dr 230104 Customer receipts / Cr the finance's receivables") }}</span></div>
-          <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPayFinance" @click="payFinance">
-            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}{{ mode === 'PRINCIPAL' ? ' ' + tr('and reschedule') : '' }}</button>
+          <template v-if="mode !== 'RESCHEDULE'">
+            <div v-if="mode === 'BILLS'" class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr("one entry · Dr 230104 Customer receipts / Cr the finance's receivables") }}</span></div>
+            <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPayFinance" @click="payFinance">
+              <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}{{ mode === 'PAYOFF' ? ' ' + tr('and close the finance') : '' }}</button>
+          </template>
         </div>
         <div v-else-if="canEdit && due" class="cp-pay">
           <div class="cp-row"><span>{{ tr('Due') }} {{ due.reference }} {{ tr('outstanding') }}</span><b>{{ formatAmount(due.outstandingAmount) }}</b></div>
@@ -159,6 +155,49 @@
           <div class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr('one entry · Dr 230104 Customer receipts / Cr the claim') }}</span></div>
           <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPay" @click="pay">
             <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}</button>
+        </div>
+      </section>
+
+      <!-- Pay & reschedule: the new schedule, as if the finance started today on the principal left (15 Dec 2026, Preview 3) -->
+      <section v-if="canEdit && due && isFinance && mode === 'RESCHEDULE'" class="fx-card cp-ns">
+        <div class="cp-h"><h2><span class="fa fa-calendar" aria-hidden="true"></span> {{ tr('New schedule') }}</h2></div>
+        <div class="cp-nsf">
+          <label class="cp-f"><small>{{ tr('Number of instalments') }} <b>*</b></small>
+            <input v-model.number="shape.newCount" class="fx-search" type="number" min="1" max="600" step="1" :disabled="busy"></label>
+          <div class="cp-f"><small>{{ tr('Repay every') }} <b>*</b></small>
+            <div class="cp-pair">
+              <input v-model.number="every" class="fx-search" type="number" min="1" step="1" :disabled="busy" :aria-label="tr('Repay every')">
+              <select v-model="unit" class="fx-select" :disabled="busy" :aria-label="tr('Unit')">
+                <option v-for="u in UNITS" :key="u[0]" :value="u[0]">{{ tr(u[1]) }}</option>
+              </select>
+            </div></div>
+          <label class="cp-f"><small>{{ tr('Schedule type') }} <b>*</b></small>
+            <select v-model="shape.newScheduleType" class="fx-select" :disabled="busy">
+              <option v-for="(t, k) in SCHEDULE_TYPES" :key="k" :value="k">{{ tr(t) }}</option>
+            </select></label>
+          <label class="cp-f"><small>{{ tr('First due date') }} <b>*</b></small>
+            <input v-model="shape.newFirstDue" class="fx-search" type="date" :disabled="busy"></label>
+          <label class="cp-f"><small>{{ tr('Holiday rule') }} <b>*</b></small>
+            <select v-model="shape.newHolidayRule" class="fx-select" :disabled="busy">
+              <option v-for="h in HOLIDAY_RULES" :key="h[0]" :value="h[0]">{{ tr(h[1]) }}</option>
+            </select></label>
+          <div class="cp-f"><small>{{ tr('Yearly rate (contract)') }}</small>
+            <div class="cp-lock"><b>{{ plan ? plan.ratePct.toFixed(2) : '—' }}%</b><span class="fa fa-lock" aria-hidden="true"></span></div></div>
+        </div>
+        <div v-if="plan && !plan.problem && plan.newSchedule.length" class="fx-table-wrap">
+          <table class="fx-table">
+            <thead><tr><th>#</th><th>{{ tr('Due date') }}</th><th class="fx-r">{{ tr('Principal') }}</th><th class="fx-r">{{ tr('Interest') }}</th><th class="fx-r">{{ tr('Instalment') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="l in plan.newSchedule" :key="l.no" class="cp-nohand"><td>{{ l.no }}</td><td>{{ formatDate(l.dueDate) }}</td>
+                <td class="fx-r">{{ formatAmount(l.principal) }}</td><td class="fx-r">{{ formatAmount(l.interest) }}</td><td class="fx-r">{{ formatAmount(l.total) }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cp-pay">
+          <p class="cp-note">{{ tr('The old unpaid instalments stay in history as') }} <b>{{ tr('Rescheduled') }}</b>. {{ tr('Age limit checked. Print the new schedule for the customer to sign.') }}</p>
+          <p v-if="plan && !plan.problem" class="cp-note">{{ glText }}</p>
+          <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPayFinance" @click="payFinance">
+            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }} {{ tr('and reschedule') }}</button>
         </div>
       </section>
     </div>
@@ -179,7 +218,8 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { eodApi } from '@/modules/eod/api/eod.api'
-import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinancePlan, type Option } from '../api/collection.api'
+import { SCHEDULE_TYPES, joinCode, splitCode } from '@/modules/lnd/frequency'
+import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinancePlan, type NewShape, type Option } from '../api/collection.api'
 import { messageOf } from './collection'
 
 const route = useRoute()
@@ -189,13 +229,15 @@ const fromWorkspace = route.query.clientId != null && route.query.cfLoanId == nu
 const fromLending = route.query.cfLoanId != null
 
 const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment' }
-const MODES: { key: 'BILLS' | 'PRINCIPAL'; label: string; hint: string }[] = [
-  { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the last one may be part paid (late fee → interest → principal)' },
-  { key: 'PRINCIPAL', label: 'Pay principal', hint: 'Interest to date first, the rest reduces the principal; the finance is rescheduled' },
+type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF'
+const MODES: { key: Mode; label: string; hint: string }[] = [
+  { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the schedule does not change.' },
+  { key: 'RESCHEDULE', label: 'Pay & reschedule', hint: 'Dues and interest to date; the rest reduces the principal; a new schedule starts.' },
+  { key: 'PAYOFF', label: 'Pay off', hint: 'Pays everything due today and closes the finance.' },
 ]
-const INTEREST: [string, string][] = [['INTEREST_FIRST', 'Pay interest first'], ['FIRST_BILL', 'Add to the first new bill'], ['CLAIM', 'Separate claim'],
-  ['CAPITALIZE', 'Capitalize on principal']]
-const RECALC: [string, string][] = [['REDUCE_INSTALMENT', 'Same term, lower instalment'], ['REDUCE_TERM', 'Same instalment, shorter term']]
+const UNITS: [string, string][] = [['WEEK', 'Week'], ['MONTH', 'Month'], ['YEAR', 'Year']]
+const HOLIDAY_RULES: [string, string][] = [['MODIFIED_FORWARD', 'Next business day (same month)'], ['FORWARD', 'Next business day'],
+  ['BACKWARD', 'Business day before'], ['NONE', 'Keep the date']]
 const SOURCES: Record<string, string> = { CHEQUE: 'Collected cheques', BANK_TRANSFER: 'Bank transfer', CREDIT_BALANCE: 'Credit balance' }
 
 const customers = ref<Option[]>([])
@@ -209,9 +251,18 @@ const busy = ref(false)
 const businessDate = ref<string | null>(null)
 const from = ref('')
 const to = ref('')
-// a finance (13 Dec 2026): Pay bills or Pay principal, the reschedule shape, and the server's plan for the amounts entered
-const mode = ref<'BILLS' | 'PRINCIPAL'>('BILLS')
-const recalc = ref('REDUCE_INSTALMENT')
+// a finance (15 Dec 2026): Pay bills, Pay & reschedule (with the new schedule's shape) or Pay off, and the server's plan for the amounts entered
+const mode = ref<Mode>('BILLS')
+const EMPTY: NewShape = { newCount: null, newFrequency: null, newScheduleType: null, newFirstDue: null, newHolidayRule: null }
+const shape = ref<NewShape>({ ...EMPTY })
+const every = computed<number | null>({
+  get: () => splitCode(shape.value.newFrequency, 'MONTH').n,
+  set: (n) => { shape.value.newFrequency = joinCode(n, unit.value) || null },
+})
+const unit = computed<string>({
+  get: () => splitCode(shape.value.newFrequency, 'MONTH').unit,
+  set: (u) => { shape.value.newFrequency = joinCode(every.value ?? 1, u) },
+})
 const plan = ref<FinancePlan | null>(null)
 const planBusy = ref(false)
 
@@ -252,29 +303,47 @@ const canPay = computed(() => !busy.value && !!due.value && allocated.value > 0 
 const canPayFinance = computed(() => !busy.value && !planBusy.value && isFinance.value && allocated.value > 0 && !!plan.value && !plan.value.problem
   && Math.abs(plan.value.used - allocated.value) < 0.01 && !(data.value?.sources ?? []).some(over))
 
-// the plan follows the finance, the mode, the reschedule shape and the amounts (a short pause after typing)
+/** "GL · one entry: Dr 230104 Customer receipts … / Cr 120801 Principal …" for a Pay & reschedule */
+const glText = computed(() => {
+  const p = plan.value
+  if (!p) return ''
+  const dr = [`Dr 230104 ${tr('Customer receipts')} ${formatAmount(p.used)}`]
+  if (p.interestCredit > 0) dr.push(`Dr 120804 ${tr('Interest receivable')} ${formatAmount(p.interestCredit)}`)
+  const cr = [`Cr 120801 ${tr('Principal')} ${formatAmount(p.principalReduced)}`]
+  if (p.interestToDate > 0) cr.push(`Cr 120804 ${tr('Interest receivable')} ${formatAmount(p.interestToDate)}`)
+  if (p.duesAmount > 0) cr.push(`Cr ${tr('the bills due')} ${formatAmount(p.duesAmount)}`)
+  if (p.feeAmount > 0) cr.push(`Cr 410805 ${tr('Fee income')} ${formatAmount(p.feeAmount)}`)
+  return `${tr('GL')} · ${tr('one entry')}: ${dr.join(' · ')} / ${cr.join(' · ')}`
+})
+
+// the plan follows the finance, the mode, the new schedule's shape and the amounts (a short pause after typing)
 let planTimer: ReturnType<typeof setTimeout> | undefined
-watch([dueKey, mode, recalc, allocated], () => {
+watch([dueKey, mode, shape, allocated], () => {
   clearTimeout(planTimer)
   plan.value = null
-  if (!isFinance.value || allocated.value <= 0) return
+  if (!isFinance.value || (allocated.value <= 0 && mode.value !== 'PAYOFF')) return
   planBusy.value = true
   planTimer = setTimeout(async () => {
     try {
-      plan.value = await claimPaymentApi.financePlan(due.value!.loanId!, mode.value, recalc.value, allocated.value)
+      const p = await claimPaymentApi.financePlan(due.value!.loanId!, mode.value, allocated.value, shape.value)
+      plan.value = p
+      // the shape starts as the finance's own; Pay off fills the sources with the payoff when nothing is entered
+      if (p.mode === 'RESCHEDULE' && shape.value.newCount == null)
+        shape.value = { newCount: p.newCount, newFrequency: p.newFrequency, newScheduleType: p.newScheduleType, newFirstDue: p.newFirstDue, newHolidayRule: p.newHolidayRule }
+      if (p.mode === 'PAYOFF' && allocated.value <= 0 && p.payoffTotal > 0) fill(p.payoffTotal)
     } catch (e) {
       showError(messageOf(e))
     } finally {
       planBusy.value = false
     }
   }, 350)
-})
+}, { deep: true })
 
 async function payFinance() {
   if (clientId.value == null || !due.value?.loanId || !canPayFinance.value) return
   busy.value = true
   try {
-    const r = await claimPaymentApi.payFinance(clientId.value, due.value.loanId, mode.value, recalc.value, parts.value)
+    const r = await claimPaymentApi.payFinance(clientId.value, due.value.loanId, mode.value, parts.value, mode.value === 'RESCHEDULE' ? shape.value : EMPTY)
     showSuccess(r.message)
     dueKey.value = null
     use.value = {}
@@ -298,12 +367,18 @@ function choose(d: Due) {
   dueKey.value = key(d)
   use.value = {}
   mode.value = 'BILLS'
+  shape.value = { ...EMPTY }
 }
 
 // the due's outstanding, oldest source first
 function allocateFull() {
-  if (!due.value || !data.value) return
-  let left = dueTotal.value
+  if (due.value) fill(dueTotal.value)
+}
+
+// an amount over the sources, oldest source first
+function fill(amount: number) {
+  if (!data.value) return
+  let left = amount
   const next: Record<number, number | null> = {}
   for (const s of data.value.sources) {
     const take = round(Math.min(left, s.availableAmount))
@@ -385,7 +460,7 @@ onMounted(async () => {
 .cp-due { color: #b4570e; }
 .cp-od { color: #b42318; }
 .cp-top .cp-d { width: 150px; }
-.cp-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px 4px; }
+.cp-modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 12px 16px 4px; }
 .cp-mode { display: flex; gap: 9px; align-items: flex-start; padding: 9px 12px; border: 2px solid #e3e8ec; border-radius: 10px; background: #fff; text-align: start; font: inherit; color: #10223a; cursor: pointer; }
 .cp-mode.on { border-color: #0f6e6e; background: #E6F3F4; }
 .cp-mode small { display: block; color: #2b3d4f; font-size: 12.5px; }
@@ -400,6 +475,16 @@ onMounted(async () => {
 .cp-plan { width: 100%; border-collapse: collapse; }
 .cp-plan td { padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #e3e8ec; }
 .cp-acc { color: #0f6e6e; }
+.cp-dues { grid-row: span 2; }
+.cp-does { margin: 4px 0 2px; font-size: 15px; color: #0f6e6e; }
+.cp-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #dfe5ea; font-size: 14px; color: #10223a; }
+.cp-line.cp-tot { border-top: 2px solid #10223a; border-bottom: 0; margin-top: 4px; font-size: 16px; font-weight: 700; }
+.cp-neg { color: #b42318; }
+.cp-nsf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px 16px; }
+.cp-pair { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; }
+.cp-pair .fx-search, .cp-pair .fx-select { height: 36px; width: 100%; min-width: 0; }
+.cp-lock { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border: 1px solid #dfe5ea; border-radius: 8px; background: #f1f4f6; color: #10223a; }
+.cp-note { margin: 0; font-size: 13px; color: #2b3d4f; }
 .cp-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
 @media (max-width: 1100px) { .cp-grid { grid-template-columns: 1fr; } }
 .cp-h { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--fin-line, #e3e8ec); }

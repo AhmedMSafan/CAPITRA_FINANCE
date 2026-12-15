@@ -28,7 +28,7 @@ export const lndRoutes: RouteRecordRaw[] = [
   },
   {
     // a finance's customer documents: key facts, early settlement quote, statement, clearance letter (9 Dec 2026)
-    path: 'lnd/loans/:loanId(\\d+)/document/:kind(key-facts|payoff|statement|clearance)', name: 'lnd-document', component: () => import('./pages/LndDocumentPage.vue'),
+    path: 'lnd/loans/:loanId(\\d+)/document/:kind(key-facts|payoff|statement|clearance|schedule)', name: 'lnd-document', component: () => import('./pages/LndDocumentPage.vue'),
     props: (r) => ({ loanId: Number(r.params.loanId), kind: String(r.params.kind) }), meta: meta('Finance documents')
   }
 ]

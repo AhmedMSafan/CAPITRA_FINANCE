@@ -45,9 +45,9 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
         static decimal Total(LndInstallment i) => i.PrincipalDueAmount + i.InterestDueAmount + i.ChargesDueAmount + i.InsuranceDueAmount + i.LateFeeDueAmount;
         static decimal Paid(LndInstallment i) => i.PrincipalPaidAmount + i.InterestPaidAmount + i.ChargesPaidAmount + i.InsurancePaidAmount + i.LateFeePaidAmount;
         // days of an instalment against its due date: paid in full (minus early), else late so far once due
-        int? Days(LndInstallment i) => i.StatusCode == "PAID" && i.PaidDate is { } p ? p.DayNumber - i.DueDate.DayNumber
+        int? Days(LndInstallment i) => i.StatusCode == LndEod.Rescheduled ? null : i.StatusCode == "PAID" && i.PaidDate is { } p ? p.DayNumber - i.DueDate.DayNumber
             : i.DueDate < today ? today.DayNumber - i.DueDate.DayNumber : null;
-        string Status(LndInstallment i) => i.StatusCode == "PAID"
+        string Status(LndInstallment i) => i.StatusCode == LndEod.Rescheduled ? LndEod.Rescheduled : i.StatusCode == "PAID"
             ? (Days(i) is < 0 ? "PAID_EARLY" : Days(i) is > 0 ? "PAID_LATE" : "PAID_ON_TIME")
             : i.DueDate < today ? "OVERDUE" : i.StatusCode == "PART_PAID" ? "PART_PAID" : "NOT_DUE";
 
@@ -57,7 +57,7 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
         var overdue = s.Where(i => i.DueDate < today && LndEod.Owed(i) > 0).ToList();
         var daysLate = LndEod.DaysLate(s, today);
         var delays = rows.Select(r => r.Days ?? 0).Where(d => d > 0).ToList();
-        var next = s.FirstOrDefault(i => i.StatusCode != "PAID" && i.DueDate >= today);
+        var next = s.FirstOrDefault(i => i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled && i.DueDate >= today);
         // the payoff and its parts (Financing Balances, 14 Dec 2026): principal owed; interest overdue plus interest to date (below zero when
         // paid in advance); the fees overdue (charges, insurance, late fees) plus the settlement fee
         decimal? payoff = null, payoffP = null, payoffI = null, payoffF = null;
@@ -104,7 +104,7 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
             daysLate, Bucket(daysLate), overdue.Count, overdue.Sum(i => LndEod.Owed(i)), s.Sum(i => i.LateFeeDueAmount), s.Sum(i => i.LateFeePaidAmount),
             loan.IsNonAccrual, loan.IsWriteOffProposed, delays.Count == 0 ? 0 : delays.Max(), delays.Count(d => d < 30), delays.Count(d => d >= 30),
             delays.Count(d => d >= 60), delays.Count(d => d >= 90), delays.Count(d => d >= 120),
-            s.Count(i => i.StatusCode == "PAID"), s.Count, loan.InstallmentAmount, next?.DueDate, next is null ? null : LndEod.Owed(next), loan.FirstDueDate,
+            s.Count(i => i.StatusCode == "PAID"), s.Count(i => i.StatusCode != LndEod.Rescheduled), loan.InstallmentAmount, next?.DueDate, next is null ? null : LndEod.Owed(next), loan.FirstDueDate,
             loan.MaturityDate, loan.PrincipalAmount, loan.TermMonths, s.Sum(i => i.InterestDueAmount),
             payments.Count, allocations.Sum(a => a.AllocatedAmount), Part("PRINCIPAL"), Part("INTEREST"),
             allocations.Where(a => a.PartCode is not ("PRINCIPAL" or "INTEREST")).Sum(a => a.AllocatedAmount),

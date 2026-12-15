@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Domain.Modules.Col;
@@ -48,7 +48,7 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
             .Select(x => new { x.LoanId, x.LoanNumber, x.InstallmentCount }).ToListAsync(ct);
         var ids = loans.Select(x => x.LoanId).ToList();
         var bills = await db.Set<LndInstallment>().AsNoTracking()
-            .Where(i => ids.Contains(i.LoanId) && i.StatusCode != "PAID" && (i.DueDate < today || (i.DueDate >= start && (to == null || i.DueDate <= to))))
+            .Where(i => ids.Contains(i.LoanId) && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled && (i.DueDate < today || (i.DueDate >= start && (to == null || i.DueDate <= to))))
             .ToListAsync(ct);
         foreach (var i in bills)
         {
@@ -83,7 +83,7 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
     public async Task<IReadOnlyList<FctOptionDto>> CustomersWithInstalmentsAsync(CancellationToken ct) =>
         (await (from l in db.Set<LndLoan>().AsNoTracking()
                join c in db.Set<CrmClient>() on l.ClientId equals c.ClientId
-               where l.StatusCode == LndLoanService.Statuses.Active && db.Set<LndInstallment>().Any(i => i.LoanId == l.LoanId && i.StatusCode != "PAID")
+               where l.StatusCode == LndLoanService.Statuses.Active && db.Set<LndInstallment>().Any(i => i.LoanId == l.LoanId && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled)
                select new { c.ClientId, c.ClientName }).Distinct().ToListAsync(ct))
             .Select(x => new FctOptionDto(x.ClientId.ToString(System.Globalization.CultureInfo.InvariantCulture), x.ClientName)).ToList();
 

@@ -236,7 +236,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
             Notes = $"{txn.RepaymentNumber}: applied {allocated:#,0.00}" + (left > 0 ? $", kept as credit {left:#,0.00}." : "."),
         });
         await db.SaveChangesAsync(cancellationToken);
-        if (installments.Values.All(x => x.StatusCode == "PAID"))
+        if (installments.Values.All(x => x.StatusCode is "PAID" or LndEod.Rescheduled))
             await loans.ChangeStatusAsync(loanId, St.Closed, $"Fully repaid by {txn.RepaymentNumber}.", null, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return txn.RepaymentTxnId;
@@ -459,7 +459,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
     private async Task<List<LndInstallmentOwed>> OwedAsync(long loanId, bool track, CancellationToken cancellationToken)
     {
         var q = track ? db.Set<LndInstallment>() : db.Set<LndInstallment>().AsNoTracking();
-        return [.. (await q.Where(x => x.LoanId == loanId && x.StatusCode != "PAID").OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken))
+        return [.. (await q.Where(x => x.LoanId == loanId && x.StatusCode != "PAID" && x.StatusCode != LndEod.Rescheduled).OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken))
             .Select(i => new LndInstallmentOwed(i.InstallmentId, i.InstallmentNo, i.DueDate, Owed(i)))];
     }
 

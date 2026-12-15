@@ -87,6 +87,16 @@
         </table></div>
       </template>
 
+      <!-- New schedule after a Pay & reschedule (15 Dec 2026): printed for the customer to sign; the signed copy is added to the documents -->
+      <template v-if="kind === 'schedule'">
+        <div class="fx-table-wrap"><table class="fx-table ld-sched">
+          <thead><tr><th>#</th><th>{{ tr('Due date') }}</th><th>{{ tr('Principal') }}</th><th>{{ tr('Interest') }}</th><th>{{ tr('Instalment') }}</th><th>{{ tr('Balance') }}</th></tr></thead>
+          <tbody><tr v-for="(i, k) in newSchedule" :key="i.installmentNo"><td>{{ k + 1 }}</td><td>{{ i.dueDate }}</td><td>{{ money(i.principalDue) }}</td><td>{{ money(i.interestDue) }}</td>
+            <td>{{ money(i.principalDue + i.interestDue) }}</td><td>{{ money(i.closingPrincipal) }}</td></tr></tbody>
+        </table></div>
+        <p class="ld-sign">{{ tr('I agree to the new schedule of this finance.') }}<span>{{ tr('Customer signature') }}: ____________________</span></p>
+      </template>
+
       <!-- Clearance letter: only for a closed finance with nothing left due -->
       <template v-if="kind === 'clearance'">
         <p class="ld-lead">{{ tr('To whom it may concern,') }}</p>
@@ -112,10 +122,10 @@ import { todayIso } from '@/shared/format/datetime'
 import { loansApi, type Disclosure, type Installment, type Loan, type PrepaymentQuote } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number; kind: string }>()
-const TITLES: Record<string, string> = { 'key-facts': 'Key facts', payoff: 'Early settlement quote', statement: 'Statement', clearance: 'Clearance letter' }
+const TITLES: Record<string, string> = { 'key-facts': 'Key facts', payoff: 'Early settlement quote', statement: 'Statement', clearance: 'Clearance letter', schedule: 'New schedule' }
 const STATUS: Record<string, string> = {
   ACTIVE: 'Active', CLOSED: 'Closed', APPROVED: 'Approved', IN_APPROVAL: 'In approval', WRITTEN_OFF: 'Written off', PAID: 'Paid', PARTIALLY_PAID: 'Partly paid', PARTIAL: 'Partly paid',
-  DUE: 'Due', OVERDUE: 'Overdue', PENDING: 'Not due yet', REJECTED: 'Rejected', CANCELLED: 'Cancelled'
+  DUE: 'Due', RESCHEDULED: 'Rescheduled', OVERDUE: 'Overdue', PENDING: 'Not due yet', REJECTED: 'Rejected', CANCELLED: 'Cancelled'
 }
 const loan = ref<Loan | null>(null)
 const facts = ref<Disclosure | null>(null)
@@ -123,6 +133,12 @@ const quote = ref<PrepaymentQuote | null>(null)
 const today = todayIso()
 const money = (n: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
 const sum = (k: keyof Pick<Installment, 'totalDue' | 'totalPaid'>) => (loan.value?.installments ?? []).reduce((s, i) => s + i[k], 0)
+/** The schedule in force: the instalments after the last Pay & reschedule. */
+const newSchedule = computed(() => {
+  const all = loan.value?.installments ?? []
+  const last = all.reduce((m, i, k) => (i.statusCode === 'RESCHEDULED' ? k : m), -1)
+  return all.slice(last + 1)
+})
 const paidCount = computed(() => (loan.value?.installments ?? []).filter((i) => i.statusCode === 'PAID').length)
 const closedOn = computed(() => {
   const closed = (loan.value?.history ?? []).filter((h) => h.toStatusCode === 'CLOSED')
@@ -132,7 +148,7 @@ const closedOn = computed(() => {
 const problem = computed(() => {
   const l = loan.value
   if (!l) return null
-  if (props.kind === 'clearance' && (l.statusCode !== 'CLOSED' || l.installments.some((i) => i.statusCode !== 'PAID')))
+  if (props.kind === 'clearance' && (l.statusCode !== 'CLOSED' || l.installments.some((i) => i.statusCode !== 'PAID' && i.statusCode !== 'RESCHEDULED')))
     return 'A clearance letter is issued only once the finance is fully paid and closed.'
   if (props.kind === 'payoff' && l.statusCode !== 'ACTIVE') return 'An early settlement quote is for an active finance.'
   if (props.kind === 'payoff' && quote.value?.problem) return quote.value.problem

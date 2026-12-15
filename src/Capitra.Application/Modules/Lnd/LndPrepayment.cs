@@ -28,11 +28,13 @@ public static class LndPrepayment
         decimal PrincipalNotDue, int? CurrentInstallmentNo, IReadOnlyList<LndScheduleLine> NewSchedule, string? Problem);
 
     /// <summary>The instalment whose period runs today (the first one due after today) and the day its period started.</summary>
-    public static (LndInstallment? Current, DateOnly Start) CurrentPeriod(IReadOnlyList<LndInstallment> schedule, DateOnly disbursement, DateOnly day)
+    public static (LndInstallment? Current, DateOnly Start) CurrentPeriod(IReadOnlyList<LndInstallment> schedule, DateOnly disbursement, DateOnly day,
+        DateOnly? rescheduledOn = null)
     {
         var start = disbursement;
-        foreach (var i in schedule.OrderBy(x => x.InstallmentNo))
+        foreach (var i in schedule.Where(x => x.StatusCode != LndEod.Rescheduled).OrderBy(x => x.InstallmentNo))
         {
+            if (rescheduledOn is { } r && r > start && LndEod.Ends(i) > r) start = r;
             if (LndEod.Ends(i) > day) return (i, start);
             start = LndEod.Ends(i);
         }
@@ -56,7 +58,7 @@ public static class LndPrepayment
     /// paid on the current and later periods. Below zero when interest was paid in advance: it then lowers the payoff.
     /// </summary>
     public static decimal SettleInterest(IReadOnlyList<LndInstallment> schedule, LndInstallment? current, DateOnly start, DateOnly day) =>
-        current is null ? 0 : Earned(current, start, day) - schedule.Where(i => i.DueDate > day && LndEod.Ends(i) > day).Sum(i => i.InterestPaidAmount);
+        current is null ? 0 : Earned(current, start, day) - schedule.Where(i => i.StatusCode != LndEod.Rescheduled && i.DueDate > day && LndEod.Ends(i) > day).Sum(i => i.InterestPaidAmount);
 
     public static decimal Dues(IEnumerable<LndInstallment> schedule, DateOnly day) =>
         schedule.Where(i => i.DueDate <= day).Sum(i => LndReceiptService.Owed(i).Values.Sum());
@@ -70,13 +72,14 @@ public static class LndPrepayment
         var ordered = schedule.OrderBy(x => x.InstallmentNo).ToList();
         var dues = Dues(ordered, day);
         var notDue = PrincipalNotDue(ordered, day);
-        var (current, start) = CurrentPeriod(ordered, loan.DisbursementDate, day);
+        var (current, start) = CurrentPeriod(ordered, loan.DisbursementDate, day, loan.RescheduledOn);
         var toDate = current is null ? 0 : InterestToDate(current, start, day);
         Quote Fail(string problem) => new(kind, day, dues, toDate, 0, 0, 0, notDue, current?.InstallmentNo, [], problem);
 
         var early = !LndProductTerms.InWindow(loan.EarlyPaymentWindow, loan.MaturityDate, day);
         if (loan.StatusCode != "ACTIVE") return Fail("Only an active loan can be prepaid or settled.");
-        if (!loan.IsPrepaymentAllowed) return Fail("The loan's product does not allow paying early.");
+        // paying off is always allowed (15 Dec 2026); the product's switch is for Pay & reschedule
+        if (kind != Settle && !loan.IsPrepaymentAllowed) return Fail("The finance's product does not allow Pay & reschedule.");
         if (kind == Settle)
         {
             // inside the early payment window before maturity paying off is not early: no fee (15 Dec 2026)

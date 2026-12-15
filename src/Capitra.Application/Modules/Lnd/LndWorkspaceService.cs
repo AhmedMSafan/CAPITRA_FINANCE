@@ -97,7 +97,7 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, LndReceiptService 
         {
             var s = schedules[x.l.LoanId].OrderBy(i => i.InstallmentNo).ToList();
             var open = x.l.StatusCode == St.Active;
-            var next = open ? s.FirstOrDefault(i => i.DueDate > today && i.StatusCode != "PAID") : null;
+            var next = open ? s.FirstOrDefault(i => i.DueDate > today && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled) : null;
             return new LndWsLoanDto(x.l.LoanId, x.l.LoanNumber, x.ProductCode, x.ProductNameEn, x.l.LicenceCode, x.l.StatusCode, x.l.PrincipalAmount,
                 open ? s.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount) : 0,
                 open ? LndPrepayment.Dues(s, today) : 0,

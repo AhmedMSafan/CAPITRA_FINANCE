@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
@@ -50,7 +50,7 @@ public sealed class LndReceiptReversalService(ICapitraDbContext db, IClock clock
         var p = await PlanAsync(loanId, txnId, cancellationToken);
         db.DiscardChanges();
         return new LndReversalPreviewDto(p.Txn.RepaymentTxnId, p.Txn.RepaymentNumber, p.Recovery ? "RECOVERY" : "RECEIPT", p.Txn.ReceiptAmount, p.Txn.AllocatedAmount,
-            p.Blocked, p.Loan.StatusCode == St.Closed && p.Schedule.Any(i => i.StatusCode != "PAID"),
+            p.Blocked, p.Loan.StatusCode == St.Closed && p.Schedule.Any(i => i.StatusCode is not ("PAID" or LndEod.Rescheduled)),
             [.. p.Later.Zip(p.Replay).Select(x => new LndReplayPreviewDto(x.First.RepaymentTxnId, x.First.RepaymentNumber, x.First.ValueDate, x.First.ReceiptAmount,
                 x.First.AllocatedAmount, x.Second.Allocated, x.First.ReceiptAmount - x.First.AllocatedAmount, x.First.ReceiptAmount - x.Second.Allocated))]);
     }
@@ -104,7 +104,7 @@ public sealed class LndReceiptReversalService(ICapitraDbContext db, IClock clock
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        if (p.Loan.StatusCode == St.Closed && p.Schedule.Any(i => i.StatusCode != "PAID"))
+        if (p.Loan.StatusCode == St.Closed && p.Schedule.Any(i => i.StatusCode is not ("PAID" or LndEod.Rescheduled)))
             await loans.ChangeStatusAsync(loanId, St.Active, Cut($"Receipt {t.RepaymentNumber} reversed: the loan owes again.", 500), null, cancellationToken);
         await tx.CommitAsync(cancellationToken);
     }
@@ -115,7 +115,7 @@ public sealed class LndReceiptReversalService(ICapitraDbContext db, IClock clock
         var loan = await db.Set<LndLoan>().SingleOrDefaultAsync(x => x.LoanId == loanId, cancellationToken)
             ?? throw new NotFoundException($"Loan {loanId} was not found.");
         if (await db.Set<LndLoanEvent>().AsNoTracking().AnyAsync(x => x.LoanId == loanId && x.SourceDocumentId == txnId
-                && (x.EventCode == "PREPAYMENT" || x.EventCode == "SETTLEMENT"), cancellationToken))
+                && (x.EventCode == "PREPAYMENT" || x.EventCode == "SETTLEMENT" || x.EventCode == "RESCHEDULE"), cancellationToken))
             throw new BusinessRuleException("A part prepayment or early settlement changed the schedule and cannot be reversed here.");
         var ev = await db.Set<LndLoanEvent>().AsNoTracking()
             .Where(x => x.LoanId == loanId && x.SourceDocumentId == txnId && (x.EventCode == "RECEIPT" || x.EventCode == "RECOVERY")).FirstOrDefaultAsync(cancellationToken)
@@ -128,6 +128,8 @@ public sealed class LndReceiptReversalService(ICapitraDbContext db, IClock clock
             : loan.StatusCode == St.WrittenOff && !recovery ? "The loan is written off: only recoveries received after the write-off can be reversed."
             : loan.StatusCode is not (St.Active or St.Closed or St.WrittenOff) ? $"The loan is {loan.StatusCode.ToLowerInvariant()}."
             : await CreditUsedByAsync(txnId, cancellationToken) is { } user ? $"The credit kept by {txn.RepaymentNumber} was used by receipt {user}. Reverse {user} first."
+            : loan.RescheduledOn is { } rs && rs >= txn.ValueDate
+                ? $"The finance was rescheduled on {rs:dd MMM yyyy}, after this receipt: it cannot be reversed here."
             : await EarlyPaidSinceAsync(loanId, txn.ValueDate, cancellationToken)
                 ? "A part prepayment or early settlement was made on or after this receipt's value date and rebuilt the schedule: it cannot be reversed here."
             : null;

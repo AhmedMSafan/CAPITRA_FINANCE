@@ -29660,6 +29660,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("REPAYMENT_FREQUENCY_CODE");
 
+                    b.Property<DateOnly?>("RescheduledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("RESCHEDULED_ON");
+
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")

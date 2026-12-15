@@ -216,12 +216,16 @@ export type ClaimSource = {
 /** Customer Payments by dues (12 Dec 2026): a factoring claim (FCT) or a consumer finance claim (CF, id = the finance); instalments later */
 export type Due = { kind: 'FCT' | 'CF' | 'INST'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
   outstandingAmount: number; statusCode: string; loanId: number | null; interestDate: string | null }
-/** How an amount would pay a finance (13 Dec 2026): Pay bills (BILLS) or Pay principal (PRINCIPAL), nothing saved */
+/** The new schedule's shape of a Pay & reschedule; empty fields take the finance's own */
+export type NewShape = { newCount: number | null; newFrequency: string | null; newScheduleType: string | null; newFirstDue: string | null; newHolidayRule: string | null }
+/** How an amount would pay a finance (15 Dec 2026): Pay bills, Pay & reschedule or Pay off, nothing saved */
 export type FinancePlan = {
-  mode: 'BILLS' | 'PRINCIPAL'; amount: number; used: number
+  mode: 'BILLS' | 'RESCHEDULE' | 'PAYOFF'; amount: number; used: number
   bills: { installmentNo: number; count: number; dueDate: string; interest: number; principal: number; other: number; total: number; full: boolean }[]
-  overdueAmount: number; interestToDate: number; feePct: number; feeAmount: number; principalReduced: number; principalAfter: number; recalcCode: string
-  newCount: number; newInstalment: number | null; newFirstDue: string | null; problem: string | null
+  duesAmount: number; interestToDate: number; feePct: number; feeAmount: number; principalReduced: number; interestCredit: number; principalAfter: number
+  newSchedule: { no: number; dueDate: string; principal: number; interest: number; total: number }[]
+  newCount: number; newFrequency: string; newScheduleType: string; newFirstDue: string | null; newHolidayRule: string; ratePct: number
+  payoffPrincipal: number; payoffTotal: number; inWindow: boolean; problem: string | null
 }
 /** Customer Payments History (13 Dec 2026): one payment of a due (one GL entry) with each payment source it used */
 export type PaymentHistory = {
@@ -234,10 +238,10 @@ export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[
 export const claimPaymentApi = {
   dues: (clientId: number, from?: string | null, to?: string | null) =>
     http.get<Dues>(`${base}/claims/dues/${clientId}?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
-  financePlan: (loanId: number, mode: string, recalcCode: string, amount: number) =>
-    http.post<FinancePlan>(`${base}/claims/dues/finance-plan`, { loanId, mode, recalcCode, interestOption: 'INTEREST_FIRST', amount }),
-  payFinance: (clientId: number, loanId: number, mode: string, recalcCode: string, sources: { repaymentSourceId: number; amount: number }[]) =>
-    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay-finance`, { clientId, loanId, mode, recalcCode, interestOption: 'INTEREST_FIRST', sources }),
+  financePlan: (loanId: number, mode: string, amount: number, shape: NewShape) =>
+    http.post<FinancePlan>(`${base}/claims/dues/finance-plan`, { loanId, mode, amount, ...shape }),
+  payFinance: (clientId: number, loanId: number, mode: string, sources: { repaymentSourceId: number; amount: number }[], shape: NewShape) =>
+    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay-finance`, { clientId, loanId, mode, sources, ...shape }),
   payments: (from: string | null, to: string | null) =>
     http.get<PaymentHistory[]>(`${base}/claims/payments?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
   /** one due from one or more sources, an amount from each; one GL entry */
