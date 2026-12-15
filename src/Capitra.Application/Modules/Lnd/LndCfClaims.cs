@@ -45,8 +45,8 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         if (loan.ClaimStatusCode is not null) throw new BusinessRuleException("The claim is already created.");
         var saved = await db.Set<LndLoanCharge>().AsNoTracking().Where(x => x.LoanId == loan.LoanId).ToListAsync(ct);
         var (charges, down) = LndCfFinanceRules.ClaimAmounts(saved, loan.DownPaymentCollectorCode, loan.DownPaymentAmount);
-        // the insurance premium Credit entered (15 Dec 2026): paid upfront with the claim, owed to the insurer
-        var insurance = loan.IsInsuranceRequired ? Money.Round(loan.InsurancePremiumAmount ?? 0, 2) : 0;
+        // the insurance premium Credit entered (15 Dec 2026): paid upfront with the claim, owed to the insurer, unless Credit spread it over the bills
+        var insurance = LndCfFinanceRules.ClaimInsurance(loan);
         var today = await businessDay.TodayAsync(ct);
         loan.ClaimChargesAmount = charges;
         loan.ClaimDownPaymentAmount = down;

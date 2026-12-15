@@ -1177,6 +1177,8 @@ export const AR: Record<string, string> = {
   'limit': 'المسموح',
   'Signed key facts': 'البيانات الأساسية الموقعة',
   'Fixed for the whole term': 'ثابت طوال المدة',
+  'Spread over bills': 'موزع على الأقساط',
+  'on each bill, paid to the insurer as each bill is paid (230803)': 'على كل قسط، يُستحق لشركة التأمين عند سداد كل قسط (230803)',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

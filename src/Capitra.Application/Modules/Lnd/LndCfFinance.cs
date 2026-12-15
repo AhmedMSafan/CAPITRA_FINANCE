@@ -31,6 +31,24 @@ public static class LndCfFinanceRules
 {
     public const string WorkflowCode = "CF_FINANCE";
 
+    /// <summary>The insurance premium (15 Dec 2026): paid with the upfront claim, or spread in equal parts over the instalments.</summary>
+    public const string InsuranceUpfront = "UPFRONT";
+    public const string InsuranceSpread = "SPREAD";
+
+    /// <summary>The premium the upfront claim takes: all of it, unless Credit spread it over the instalments.</summary>
+    public static decimal ClaimInsurance(LndLoan l) =>
+        l.IsInsuranceRequired && l.InsuranceTimingCode != InsuranceSpread ? Money.Round(l.InsurancePremiumAmount ?? 0, 2) : 0;
+
+    /// <summary>The premium in equal parts over the instalments, to the piastre; the last part takes what rounding leaves.</summary>
+    public static decimal[] SpreadInsurance(decimal premium, int count)
+    {
+        if (count <= 0 || premium <= 0) return new decimal[Math.Max(count, 0)];
+        var part = Math.Floor(premium / count * 100) / 100;
+        var parts = Enumerable.Repeat(part, count).ToArray();
+        parts[^1] = Money.Round(premium - part * (count - 1), 2);
+        return parts;
+    }
+
     public const string Credit = "CF_CREDIT";
     public const string Charges = "CF_CHARGES";
     public const string Schedule = "CF_SCHEDULE";
@@ -108,7 +126,7 @@ public static class LndCfFinanceRules
         l.PrepaymentRecalcCode, l.PrepaymentFeePct, l.EarlySettlementFeePct,
         new LndProductOptionsDto(LndProductTerms.Frequencies, LndProductTerms.InterestMethods, LndProductTerms.DayCounts, LndProductTerms.LateFeeTypes,
             LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits), l.EarlyPaymentWindow,
-        l.InsurancePremiumAmount);
+        l.InsurancePremiumAmount, l.InsuranceTimingCode ?? InsuranceUpfront);
 
     /// <summary>
     /// Applies Credit's values to the finance (a value left out stays): checked like the product's terms, the down payment against the
@@ -143,6 +161,7 @@ public static class LndCfFinanceRules
         var term = t.TermMonths ?? l.TermMonths;
         // the insurance premium (15 Dec 2026): an amount, paid upfront with the claim; none when the finance needs no insurance
         var premium = v.IsInsuranceRequired ? Money.Round(t.InsurancePremiumAmount ?? l.InsurancePremiumAmount ?? 0, 2) : 0;
+        var insuranceTiming = C(t.InsuranceTimingCode ?? l.InsuranceTimingCode ?? InsuranceUpfront);
 
         var e = LndProductTerms.Check(v);
         var minDown = Money.Round(price * (l.SupplierMinDownPaymentPct ?? 0) / 100m, 2);
@@ -151,6 +170,7 @@ public static class LndCfFinanceRules
         if (term is < 1 or > 120) e["termMonths"] = ["The term must be from 1 to 120 months."];
         if (v.IsInsuranceRequired && premium <= 0) e["insurancePremiumAmount"] = ["Enter the insurance premium: the finance needs life and disability insurance."];
         else if (premium < 0) e["insurancePremiumAmount"] = ["The insurance premium cannot be negative."];
+        if (insuranceTiming is not (InsuranceUpfront or InsuranceSpread)) e["insuranceTimingCode"] = ["Choose how the insurance is paid: upfront claim or spread over bills."];
         if (e.Count > 0) throw new BusinessValidationException(e);
 
         // what changed, for the history
@@ -166,6 +186,8 @@ public static class LndCfFinanceRules
         if (down != Money.Round(l.DownPaymentAmount ?? 0, 2)) changes.Add($"down payment {l.DownPaymentAmount:#,0.00} → {down:#,0.00}");
         if (term != l.TermMonths) changes.Add($"term {l.TermMonths} → {term} months");
         if (premium != Money.Round(l.InsurancePremiumAmount ?? 0, 2)) changes.Add($"insurance premium {l.InsurancePremiumAmount ?? 0:#,0.00} → {premium:#,0.00}");
+        if (insuranceTiming != (l.InsuranceTimingCode ?? InsuranceUpfront))
+            changes.Add($"insurance {(l.InsuranceTimingCode ?? InsuranceUpfront).ToLowerInvariant()} → {insuranceTiming.ToLowerInvariant()}");
         changes.AddRange(LndProductTerms.Diff(before, v).Select(c => $"{c.Field.ToLowerInvariant()} {c.OldValue} → {c.NewValue}"));
 
         l.DownPaymentAmount = down;
@@ -183,6 +205,7 @@ public static class LndCfFinanceRules
         l.PaymentOrder = v.PaymentOrder;
         l.IsInsuranceRequired = v.IsInsuranceRequired;
         l.InsurancePremiumAmount = premium;
+        l.InsuranceTimingCode = insuranceTiming;
         l.IsPrepaymentAllowed = v.IsPrepaymentAllowed;
         l.PrepaymentRecalcCode = v.PrepaymentRecalcCode;
         l.PrepaymentFeePct = v.PrepaymentFeePct;
@@ -286,7 +309,7 @@ public sealed record LndCfTermsDto(
     string InterestMethodCode, decimal AnnualRatePct, string DayCountCode, string LateFeeTypeCode, decimal? LateFeeRatePct, decimal? LateFeeFlatAmount,
     string LateFeeBaseCode, int LateFeeGraceDays, IReadOnlyList<string> PaymentOrder, bool IsInsuranceRequired, bool IsPrepaymentAllowed,
     string PrepaymentRecalcCode, decimal PrepaymentFeePct, decimal EarlySettlementFeePct, LndProductOptionsDto Options, string? EarlyPaymentWindow = null,
-    decimal? InsurancePremiumAmount = null);
+    decimal? InsurancePremiumAmount = null, string InsuranceTimingCode = LndCfFinanceRules.InsuranceUpfront);
 
 /// <summary>Credit's values for the finance; a value left out stays as it is.</summary>
 public sealed record LndCfTermsRequest(
@@ -294,7 +317,7 @@ public sealed record LndCfTermsRequest(
     decimal? AnnualRatePct = null, string? DayCountCode = null, string? LateFeeTypeCode = null, decimal? LateFeeRatePct = null,
     decimal? LateFeeFlatAmount = null, string? LateFeeBaseCode = null, int? LateFeeGraceDays = null, IReadOnlyList<string>? PaymentOrder = null,
     bool? IsInsuranceRequired = null, bool? IsPrepaymentAllowed = null, string? PrepaymentRecalcCode = null, decimal? PrepaymentFeePct = null,
-    decimal? EarlySettlementFeePct = null, string? EarlyPaymentWindow = null, decimal? InsurancePremiumAmount = null);
+    decimal? EarlySettlementFeePct = null, string? EarlyPaymentWindow = null, decimal? InsurancePremiumAmount = null, string? InsuranceTimingCode = null);
 
 /// <summary>
 /// ACCEPT or REJECT. At Credit approval: ChargeTimings and ChargeAmounts are Credit's decision per charge code (PAID_UPFRONT or
@@ -577,12 +600,16 @@ public sealed class LndCfFinanceWorkflowHandler(
         var installments = LndLoanService.Installments(loan.LoanId, lines).ToList();
         foreach (var i in installments)
             i.DueDate = LndSchedule.PayDate(i.InterestDate, loan.HolidayRuleCode, calendar.IsBusinessDay, calendar.OnOrAfter, calendar.OnOrBefore);
+        // insurance spread over the bills (15 Dec 2026): equal parts on every instalment, owed to the insurer as each is paid
+        var insurance = loan.IsInsuranceRequired && loan.InsuranceTimingCode == LndCfFinanceRules.InsuranceSpread
+            ? LndCfFinanceRules.SpreadInsurance(Money.Round(loan.InsurancePremiumAmount ?? 0, 2), installments.Count) : new decimal[installments.Count];
+        for (var n = 0; n < installments.Count; n++) installments[n].InsuranceDueAmount = insurance[n];
         db.Set<LndInstallment>().RemoveRange(await db.Set<LndInstallment>().Where(x => x.LoanId == loan.LoanId).ToListAsync(ct));
         db.Set<LndInstallment>().AddRange(installments);
         loan.DisbursementDate = start;
         loan.FirstDueDate = installments[0].DueDate;
         loan.InstallmentCount = lines.Count;
-        loan.InstallmentAmount = lines[0].Total;
+        loan.InstallmentAmount = lines[0].Total + insurance[0];
         loan.TotalInterestAmount = lines.Sum(x => x.Interest);
         loan.MaturityDate = installments[^1].DueDate;
         return lines;
