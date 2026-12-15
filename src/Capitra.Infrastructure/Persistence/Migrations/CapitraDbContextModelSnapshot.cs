@@ -4111,6 +4111,86 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("CMC_MAIL_SERVERS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Col.ColChqChargePayment", b =>
+                {
+                    b.Property<long>("ChargePaymentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("CHARGE_PAYMENT_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ChargePaymentId"));
+
+                    b.Property<long>("ChargeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CHARGE_ID");
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CLIENT_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("GlTranSetId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("GL_TRAN_SET_ID");
+
+                    b.Property<bool>("IsReversed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_REVERSED");
+
+                    b.Property<decimal>("PaymentAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PAYMENT_AMOUNT");
+
+                    b.Property<DateOnly>("PaymentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("PAYMENT_DATE");
+
+                    b.Property<long>("RepaymentSourceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("REPAYMENT_SOURCE_ID");
+
+                    b.Property<long>("RepaymentTxnId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("REPAYMENT_TXN_ID");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("ChargePaymentId")
+                        .HasName("PK_COL_CHQ_CHARGE_PAYMENTS");
+
+                    b.HasIndex("ChargeId")
+                        .HasDatabaseName("IX_COL_CHQ_CHARGE_PAYMENTS_CHARGE_ID");
+
+                    b.HasIndex("GlTranSetId")
+                        .HasDatabaseName("IX_COL_CHQ_CHARGE_PAYMENTS_GL_TRAN_SET_ID");
+
+                    b.ToTable("COL_CHQ_CHARGE_PAYMENTS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColCollectionBatch", b =>
                 {
                     b.Property<long>("CollectionBatchId")
@@ -4497,6 +4577,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("AMOUNT");
 
+                    b.Property<long?>("ChargeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CHARGE_ID");
+
                     b.Property<long>("ClientId")
                         .HasColumnType("bigint")
                         .HasColumnName("CLIENT_ID");
@@ -4531,7 +4615,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("KIND_CODE");
 
-                    b.Property<long>("LoanId")
+                    b.Property<long?>("LoanId")
                         .HasColumnType("bigint")
                         .HasColumnName("LOAN_ID");
 

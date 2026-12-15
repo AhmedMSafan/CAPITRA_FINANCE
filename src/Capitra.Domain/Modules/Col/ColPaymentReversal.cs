@@ -1,10 +1,10 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Col;
 
 /// <summary>
 /// COL_PAYMENT_REVERSALS (Ahmed, 15 Dec 2026, Preview 7): a request to reverse a payment made in Collection › Pay Customer Dues, of a
-/// finance (KIND_CODE FIN) or of a consumer finance claim (CF), identified by its GL transaction set. One user asks with a reason, another
+/// finance (KIND_CODE FIN), of a consumer finance claim (CF) or of a returned cheque charge (CHQ, 15 Dec 2026: LOAN_ID empty, CHARGE_ID set), identified by its GL transaction set. One user asks with a reason, another
 /// approves (the reversal is done then) or rejects; the one who asked can withdraw it while it waits.
 /// </summary>
 public class ColPaymentReversal : AuditableEntity
@@ -13,7 +13,9 @@ public class ColPaymentReversal : AuditableEntity
 
     public string KindCode { get; set; } = string.Empty;
 
-    public long LoanId { get; set; }
+    public long? LoanId { get; set; }
+
+    public long? ChargeId { get; set; }
 
     public long ClientId { get; set; }
 

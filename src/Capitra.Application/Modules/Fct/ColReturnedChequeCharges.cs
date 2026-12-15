@@ -162,6 +162,11 @@ public sealed class ColReturnedChequeCharges(ICapitraDbContext db, IModuleSettin
             txn.AllocatedAmount += amount;
             await ColCustomerAccountBook.MoveAsync(db, clientId, today, -amount, ColCustomerAccountBook.ReturnedChequeChargePayment, txn.RepaymentTxnId,
                 txn.RepaymentNumber, $"Returned cheque charge paid · cheque {cheque.ChequeNo}", ts, ct);
+            db.Add(new ColChqChargePayment
+            {
+                ChargeId = charge.ChargeId, ClientId = clientId, RepaymentSourceId = source.RepaymentSourceId, RepaymentTxnId = txn.RepaymentTxnId,
+                PaymentDate = today, PaymentAmount = amount, GlTranSetId = ts,
+            });
         }
         charge.RecoveryAmount = (charge.RecoveryAmount ?? 0) + total;
         if (charge.RecoveryAmount >= charge.ChargeAmount) charge.RecoveryAt = clock.UtcNow;
