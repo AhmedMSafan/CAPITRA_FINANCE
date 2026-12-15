@@ -115,7 +115,7 @@ onMounted(async () => {
     :can-edit="hasPermission('ADM.PRODUCT.EDIT')"
   >
     <template #actions>
-      <RouterLink v-if="params" :to="{ name: 'adm-module', params: { code: params.code.toLowerCase() } }" class="fx-btn"><i class="pi pi-sliders-h"></i><span>{{ tr('Line parameters') }}</span></RouterLink>
+      <RouterLink v-if="params" :to="line === 'CONSUMER_FINANCE' ? { name: 'adm-cf-line-parameters' } : { name: 'adm-module', params: { code: params.code.toLowerCase() } }" class="fx-btn"><i class="pi pi-sliders-h"></i><span>{{ tr('Line parameters') }}</span></RouterLink>
       <RouterLink v-if="line === 'CONSUMER_FINANCE'" to="/admin/reference-data/goods-category" class="fx-btn"><i class="pi pi-shopping-cart"></i><span>{{ tr('Goods Categories') }}</span></RouterLink>
       <RouterLink :to="{ name: 'adm-products' }" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Back') }}</span></RouterLink>
     </template>
