@@ -10,7 +10,11 @@ namespace Capitra.Application.Modules.Lnd;
 
 /// <summary>What New Finance needs for the income check: the customer's instalments with us and the limit in force.</summary>
 public sealed record LndIncomeCheckDto(decimal OurInstalments, decimal? LimitPct, decimal? MonthlyIncomeAmount = null,
-    decimal? OtherLendersInstalmentsAmount = null, DateOnly? IncomeVerifiedDate = null, int VerifyMonths = 6, bool IsVerificationOld = false);
+    decimal? OtherLendersInstalmentsAmount = null, DateOnly? IncomeVerifiedDate = null, int VerifyMonths = 6, bool IsVerificationOld = false,
+    IReadOnlyList<LndIncomeCheckFinanceDto>? Finances = null);
+
+/// <summary>One of the customer's other finances counted in the DBR (16 Dec 2026): its instalment and, when it runs, the next one due.</summary>
+public sealed record LndIncomeCheckFinanceDto(long LoanId, string LoanNumber, string StatusCode, decimal InstallmentAmount, DateOnly? NextDueDate);
 
 /// <summary>
 /// FRA income check (Ahmed, 15 Dec 2026): all of a customer's monthly finance instalments (this finance, our other finances and other
@@ -40,8 +44,15 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
             .Select(x => new { x.MonthlyIncomeAmount, x.OtherLendersInstalmentsAmount, x.IncomeVerifiedDate }).FirstOrDefaultAsync(ct);
         var months = await settings.IntAsync(ModuleSettingCatalog.Codes.LndIncomeVerifyMonths, ct);
         var old = c?.IncomeVerifiedDate is { } d && d.AddMonths(months) < LndLoanService.CairoToday(clock);
-        return new(await OursAsync(clientId, loanId, ct), await LimitAsync(ct), c?.MonthlyIncomeAmount, c?.OtherLendersInstalmentsAmount, c?.IncomeVerifiedDate,
-            months, old);
+        var finances = await db.Set<LndLoan>().AsNoTracking()
+            .Where(x => x.ClientId == clientId && x.LoanId != loanId && Counted.Contains(x.StatusCode))
+            .OrderBy(x => x.LoanNumber)
+            .Select(x => new LndIncomeCheckFinanceDto(x.LoanId, x.LoanNumber, x.StatusCode, x.InstallmentAmount,
+                db.Set<LndInstallment>().Where(i => i.LoanId == x.LoanId && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled)
+                    .Min(i => (DateOnly?)i.DueDate)))
+            .ToListAsync(ct);
+        return new(finances.Sum(x => x.InstallmentAmount), await LimitAsync(ct), c?.MonthlyIncomeAmount, c?.OtherLendersInstalmentsAmount,
+            c?.IncomeVerifiedDate, months, old, finances);
     }
 
     /// <summary>

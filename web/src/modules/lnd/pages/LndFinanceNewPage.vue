@@ -108,12 +108,37 @@
               <tr><td class="cfl-l">{{ tr('Our other active finances') }}</td><td class="cfl-v">{{ check ? money(check.ourInstalments) : '—' }}</td></tr>
               <tr><td class="cfl-l">{{ tr('Other lenders') }}</td><td class="cfl-v">{{ others === null ? '—' : money(others) }}</td></tr>
               <tr><td class="cfl-l">{{ tr('This finance (about)') }}</td><td class="cfl-v">{{ indicative ? money(indicative.installmentAmount) : '—' }}</td></tr>
-              <tr><td class="cfl-l"><b>{{ tr('Total monthly instalments') }}</b></td><td class="cfl-v"><b>{{ totalInstalments === null ? '—' : money(totalInstalments) }}</b></td></tr>
-              <tr><td class="cfl-l"><b>DBR</b></td><td class="cfl-v">
+              <!-- drill-down (16 Dec 2026): a click shows how the total and the DBR are worked out -->
+              <tr class="nf-drill" :class="{ on: drill }" :title="tr('Show how it is calculated')" @click="drill = !drill">
+                <td class="cfl-l"><b>{{ tr('Total monthly instalments') }}</b></td><td class="cfl-v"><b>{{ totalInstalments === null ? '—' : money(totalInstalments) }}</b></td></tr>
+              <tr class="nf-drill" :class="{ on: drill }" :title="tr('Show how it is calculated')" @click="drill = !drill"><td class="cfl-l"><b>DBR</b></td><td class="cfl-v">
                 <span v-if="share !== null && check?.limitPct != null" class="nf-share" :class="share > check.limitPct ? 'over' : 'ok'">
                   {{ share.toFixed(1) }}% · {{ tr(share > check.limitPct ? 'over the' : 'within the') }} {{ check.limitPct }}% {{ tr('limit') }}</span>
                 <template v-else>—</template></td></tr>
             </tbody></table>
+            <div v-if="drill && check" class="nf-calc">
+              <h4><span class="fa fa-search-plus" aria-hidden="true"></span> {{ tr('Total monthly instalments: how it is made') }}</h4>
+              <table><tbody>
+                <tr v-for="f in check.finances ?? []" :key="f.loanId">
+                  <td><RouterLink :to="{ name: 'lnd-loan', params: { loanId: f.loanId } }" target="_blank">{{ f.loanNumber }}</RouterLink>
+                    · {{ tr(STATUS_LABELS[f.statusCode] ?? f.statusCode) }}<template v-if="f.nextDueDate"> · {{ tr('next due') }} {{ formatDate(f.nextDueDate) }}</template></td>
+                  <td class="n">{{ money(f.installmentAmount) }}</td></tr>
+                <tr v-if="!(check.finances ?? []).length"><td class="nf-muted">{{ tr('No other finances with us') }}</td><td class="n">0.00</td></tr>
+                <tr class="sub"><td>{{ tr('Our other finances') }}</td><td class="n">{{ money(check.ourInstalments) }}</td></tr>
+                <tr><td>{{ tr('Other lenders (entered)') }}</td><td class="n">{{ others === null ? '—' : money(others) }}</td></tr>
+                <tr><td>{{ tr('This finance (about)') }}<template v-if="indicative"> · {{ indicative.installmentCount }} × {{ money(indicative.installmentAmount) }} {{ tr('at') }} {{ indicative.annualRatePct }}%</template></td>
+                  <td class="n">{{ indicative ? money(indicative.installmentAmount) : '—' }}</td></tr>
+                <tr class="tot"><td>{{ tr('Total monthly instalments') }}</td><td class="n">{{ totalInstalments === null ? '—' : money(totalInstalments) }}</td></tr>
+              </tbody></table>
+              <h4><span class="fa fa-calculator" aria-hidden="true"></span> DBR</h4>
+              <template v-if="share !== null && totalInstalments !== null">
+                <p>{{ money(totalInstalments) }} ÷ {{ money(Number(form.monthlyIncomeAmount) || 0) }} ({{ tr('verified income') }}) × 100 = <b>{{ share.toFixed(1) }}%</b></p>
+                <p v-if="check.limitPct != null">{{ tr('Limit') }}: {{ check.limitPct }}% →
+                  <b :class="share > check.limitPct ? 'bad' : 'good'">{{ share > check.limitPct ? `${tr('over by')} ${(share - check.limitPct).toFixed(1)} ${tr('points')}` : tr('within the limit') }}</b></p>
+                <p v-if="check.limitPct">{{ tr('Income needed for this total') }}: <b>{{ money(Math.round(totalInstalments / check.limitPct * 10000) / 100) }}</b></p>
+              </template>
+              <p v-else class="nf-muted">{{ tr('Enter the item, the term and the verified income to see the DBR.') }}</p>
+            </div>
           </div>
           <div v-if="supplier" class="cfl-box">
             <h3>{{ tr('Supplier agreement') }}</h3>
@@ -191,6 +216,8 @@ const form = reactive<LoanRequest>({
 
 // FRA income check: the customer's instalments with us come from the server; the share is worked out as the data is typed
 const check = ref<IncomeCheck | null>(null)
+const drill = ref(false)
+const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Active', APPROVED: 'Approved', IN_APPROVAL: 'In approval' }
 const others = computed(() => (form.otherLendersInstalmentsAmount === null || form.otherLendersInstalmentsAmount === undefined || String(form.otherLendersInstalmentsAmount) === ''
   ? null : Number(form.otherLendersInstalmentsAmount) || 0))
 const totalInstalments = computed(() => (check.value && indicative.value && others.value !== null
@@ -314,6 +341,21 @@ onMounted(async () => {
 .nf-hint { display: block; margin-top: 3px; font-weight: 400; }
 .nf-old { margin: 0; padding: 8px 14px; background: #fdf6ea; color: #9a5b13; font-weight: 600; }
 .nf-from { margin: 0; padding: 8px 14px; }
+.nf-drill { cursor: zoom-in; }
+.nf-drill td { text-decoration: underline dotted #2b4c7e; text-underline-offset: 4px; }
+.nf-drill:hover td, .nf-drill.on td { background: #eef2f8; }
+.nf-drill.on { cursor: zoom-out; }
+.nf-calc { margin: 0; padding: 12px 16px 14px; border-top: 2px solid #2b4c7e; background: #f7f9fc; color: #1f2937; }
+.nf-calc h4 { margin: 4px 0 8px; color: #2b4c7e; font-size: 14px; }
+.nf-calc table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.nf-calc td { padding: 5px 0; border-bottom: 1px solid #e3e8f0; }
+.nf-calc td.n { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nf-calc tr.sub td { font-weight: 700; }
+.nf-calc tr.tot td { font-weight: 800; border-top: 2px solid #2b4c7e; border-bottom: 0; }
+.nf-calc p { margin: 4px 0; }
+.nf-calc .bad { color: #b4231a; }
+.nf-calc .good { color: #146b43; }
+.nf-muted { color: #5b6472; }
 .nf-share { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; }
 .nf-share.ok { background: #e6f4ec; color: #146b43; }
 .nf-share.over { background: #fdecea; color: #b4231a; }
