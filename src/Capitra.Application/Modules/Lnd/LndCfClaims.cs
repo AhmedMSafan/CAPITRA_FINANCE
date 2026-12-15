@@ -163,7 +163,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
                               from s in ss.DefaultIfEmpty()
                               join t in db.Set<ColRepaymentTransaction>() on p.RepaymentTxnId equals t.RepaymentTxnId into ts
                               from t in ts.DefaultIfEmpty()
-                              where p.LoanId == loanId
+                              where p.LoanId == loanId && !p.IsReversed
                               orderby p.ClaimPaymentId
                               select new FctClaimPaymentDto(p.ClaimPaymentId, t == null ? "-" : t.RepaymentNumber, s == null ? p.PaymentMethodCode : s.SourceType,
                                   p.PaymentReference, p.PaymentDate, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
@@ -354,7 +354,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         var payments = await (from p in db.Set<LndCfClaimPayment>().AsNoTracking()
                               join t in db.Set<ColRepaymentTransaction>().AsNoTracking() on p.RepaymentTxnId equals t.RepaymentTxnId into ts
                               from t in ts.DefaultIfEmpty()
-                              where p.LoanId == loanId
+                              where p.LoanId == loanId && !p.IsReversed
                               orderby p.ClaimPaymentId
                               select new LndCfClaimPaymentDto(p.ClaimPaymentId, p.PaymentDate, p.PaymentAmount, p.ChargesAmount, p.DownPaymentAmount,
                                   t == null ? null : t.RepaymentNumber, p.PaymentMethodCode, p.PaymentReference, p.GlTranSetId, p.CreatedBy, p.CreatedAt,

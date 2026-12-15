@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Gl.Journals;
+﻿using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl.Setup;
 using Capitra.Application.Modules.Adm.Lookups;
@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Lnd.LndCfFundingService>();
         services.AddScoped<Modules.Lnd.LndFinanceSummaryService>();
         services.AddScoped<Modules.Lnd.LndDuesPaymentService>();
+        services.AddScoped<Modules.Fct.ColPaymentReversalService>();
         services.AddScoped<Modules.Lnd.LndCfControls>();
         services.AddScoped<Modules.Lnd.LndDisclosureService>();
         services.AddScoped<Modules.Lnd.LndCfEligibilityCheck>();

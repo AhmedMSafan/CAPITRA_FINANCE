@@ -379,6 +379,9 @@ public class LndCfClaimPayment : AuditableEntity
     /// <summary>The part of the payment that paid the insurance premium (owed to the insurer, 230803).</summary>
     public decimal InsuranceAmount { get; set; }
 
+    /// <summary>IS_REVERSED (15 Dec 2026): the payment was reversed; it no longer counts.</summary>
+    public bool IsReversed { get; set; }
+
     /// <summary>Our bank account the money came into; only on payments recorded on the claim before payments moved to Collection.</summary>
     public long? BankAccountId { get; set; }
 
