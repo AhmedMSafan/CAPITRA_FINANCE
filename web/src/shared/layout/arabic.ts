@@ -1187,6 +1187,17 @@ export const AR: Record<string, string> = {
   'months ago, please verify again.': 'شهر، يرجى التحقق مرة أخرى.',
   'From the customer record': 'من بيانات العميل',
   'verified on': 'تم التحقق في',
+  'DBR (debt burden ratio)': 'نسبة عبء الدين (DBR)',
+  'Income (DBR)': 'الدخل (نسبة عبء الدين)',
+  "Other lenders' instalments / month": 'أقساط جهات أخرى شهرياً',
+  "The share of the customer's monthly income that goes to finance instalments. FRA limit: 50%.": 'نسبة الدخل الشهري للعميل التي تذهب إلى أقساط التمويل. حد الرقابة المالية: 50%.',
+  'our other finances': 'تمويلاتنا الأخرى',
+  'other lenders': 'جهات أخرى',
+  'this finance': 'هذا التمويل',
+  'verified monthly income': 'الدخل الشهري المُتحقق منه',
+  "Our other finances are added automatically (active and in approval). Other lenders come from the customer's statements.": 'تُضاف تمويلاتنا الأخرى تلقائياً (القائمة وتحت الموافقة). أقساط الجهات الأخرى من كشوف حساب العميل.',
+  'Maximum DBR': 'الحد الأقصى لنسبة عبء الدين',
+  'Debt burden ratio: all instalments with the new one, as a share of verified monthly income.': 'نسبة عبء الدين: كل الأقساط مع القسط الجديد كنسبة من الدخل الشهري المُتحقق منه.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

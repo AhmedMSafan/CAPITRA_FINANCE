@@ -30,7 +30,7 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
         var total = thisInstalment + ours + others;
         var share = Share(total, income);
         return share <= limitPct ? null
-            : $"The customer's monthly instalments ({total:#,0.00}) are {share:0.#}% of the verified monthly income ({income:#,0.00}), over the {limitPct:0.##}% limit (FRA).";
+            : $"DBR {share:0.#}% is over the {limitPct:0.##}% limit (FRA): monthly instalments {total:#,0.00} against a verified monthly income of {income:#,0.00}.";
     }
 
     /// <summary>New Finance: our instalments, the limit, and what the customer record holds (16 Dec 2026), old when verified too long ago.</summary>
@@ -69,7 +69,7 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
     {
         if (loan.MonthlyIncomeAmount is not { } income) return null;
         var limit = await LimitAsync(ct)
-            ?? throw new BusinessRuleException("The parameter 'Maximum instalments to income' has no approved value (CF Line parameters).");
+            ?? throw new BusinessRuleException("The parameter 'Maximum DBR' has no approved value (CF Line parameters).");
         return Problem(loan.InstallmentAmount, await OursAsync(loan.ClientId, loan.LoanId, ct), loan.OtherLendersInstalmentsAmount ?? 0, income, limit);
     }
 }

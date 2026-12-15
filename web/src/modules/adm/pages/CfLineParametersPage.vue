@@ -136,7 +136,7 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
     S('LND.CF_MIN_AGE', 'Minimum age', 'Younger than this today cannot take a finance.', 'fa-birthday-cake'),
     S('LND.CF_MAX_AGE_AT_END', 'Maximum age at the last instalment', 'Older than this on the last due date cannot take a finance.', 'fa-hourglass-end'),
     S('LND.CF_BLOCK_OVERDUE', 'No new finance while one is overdue', 'A customer with an overdue instalment cannot start a new finance.', 'fa-ban'),
-    P(['LND.MAX_INSTALMENT_INCOME_PCT'], 'Maximum instalments to income', 'All instalments with the new one, as a share of verified monthly income.', 'fa-balance-scale', true),
+    P(['LND.MAX_INSTALMENT_INCOME_PCT'], 'Maximum DBR', 'Debt burden ratio: all instalments with the new one, as a share of verified monthly income.', 'fa-balance-scale', true),
     S('LND.INCOME_VERIFY_MONTHS', 'Verify the income again after', 'New Finance warns when the customer\'s income was verified longer ago than this.', 'fa-calendar-check-o')
   ] },
   { title: 'Controls', sub: 'approvals and checks', icon: 'fa-lock', tone: 't-navy', rows: [

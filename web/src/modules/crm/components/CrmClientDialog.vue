@@ -157,14 +157,18 @@
 
               <!-- FRA income check (Ahmed, 16 Dec 2026): New Finance starts from these and saves back what it used -->
               <div class="cd-sec">
-                <h3><span class="cd-ic cd-ic--amber"><span class="fa fa-money" aria-hidden="true"></span></span>{{ tr('Income (FRA check)') }}</h3>
-                <div class="cd-grid">
+                <h3><span class="cd-ic cd-ic--amber"><span class="fa fa-money" aria-hidden="true"></span></span>{{ tr('Income (DBR)') }}<HelpTip :title="tr('DBR (debt burden ratio)')">
+                  <p>{{ tr('The share of the customer\'s monthly income that goes to finance instalments. FRA limit: 50%.') }}</p>
+                <code>DBR = ({{ tr('our other finances') }} + {{ tr('other lenders') }} + {{ tr('this finance') }}) ÷ {{ tr('verified monthly income') }} × 100</code>
+                <p>{{ tr('Our other finances are added automatically (active and in approval). Other lenders come from the customer\'s statements.') }}</p>
+                </HelpTip></h3>
+                <div class="cd-grid cd-grid--bottom">
                   <label class="cd-f">
                     <span>{{ tr('Verified monthly income') }} ({{ tr('EGP') }})</span>
                     <span class="cd-in"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="form.monthlyIncomeAmount" type="number" min="0" step="any" dir="ltr"></span>
                   </label>
                   <label class="cd-f">
-                    <span>{{ tr("Other lenders' monthly instalments") }} ({{ tr('EGP') }})</span>
+                    <span>{{ tr("Other lenders' instalments / month") }} ({{ tr('EGP') }})</span>
                     <span class="cd-in"><span class="fa fa-bank" aria-hidden="true"></span><input v-model.number="form.otherLendersInstalmentsAmount" type="number" min="0" step="any" dir="ltr"></span>
                   </label>
                   <label class="cd-f">
@@ -319,6 +323,7 @@
 </template>
 
 <script setup lang="ts">
+import HelpTip from '@/shared/components/HelpTip.vue'
 import { computed, defineComponent, h, nextTick, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -653,6 +658,7 @@ watch(visible, async (open) => {
 .cd-span3 { grid-column: 1 / -1; }
 .cd-f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--cd-ink2); }
 .cd-f em { color: #b42318; font-style: normal; }
+.cd-grid--bottom .cd-f { justify-content: flex-end; }
 .cd-in { position: relative; height: 42px; border: 1px solid var(--cd-line); border-radius: 9px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #fff; }
 .cd-in:focus-within { border-color: var(--cd-teal); box-shadow: 0 0 0 3px rgba(15, 110, 110, .12); }
 .cd-in > .fa { color: #5d6e7c; flex: none; }

@@ -71,11 +71,11 @@
           </div>
           <!-- FRA income check (Ahmed, 15 Dec 2026): all monthly instalments cannot be over the limit of the verified income -->
           <div class="cfl-box">
-            <h3>{{ tr('Income check (FRA)') }}</h3>
+            <h3>{{ tr('Income (DBR)') }}</h3>
             <table class="cfl-rows"><tbody>
               <tr><td class="cfl-l">{{ tr('Verified monthly income') }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('monthlyIncomeAmount')">
                 <input v-model.number="form.monthlyIncomeAmount" type="number" min="0" step="any" class="fx-search"></td></tr>
-              <tr><td class="cfl-l">{{ tr('Other lenders\' monthly instalments') }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('otherLendersInstalmentsAmount')">
+              <tr><td class="cfl-l">{{ tr("Other lenders' instalments / month") }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('otherLendersInstalmentsAmount')">
                 <input v-model.number="form.otherLendersInstalmentsAmount" type="number" min="0" step="any" class="fx-search">
                 <small class="c3-muted nf-hint">{{ tr('Banks and other finance companies; 0 if none') }}</small></td></tr>
             </tbody></table>
@@ -99,13 +99,17 @@
               {{ tr('Indicative only: Credit decides the charges, and the schedule is built at the Schedule and contract step.') }}</p>
           </div>
           <div class="cfl-box">
-            <h3>{{ tr('Instalments to income') }}</h3>
+            <h3>{{ tr('DBR (debt burden ratio)') }}<HelpTip :title="tr('DBR (debt burden ratio)')">
+                <p>{{ tr('The share of the customer\'s monthly income that goes to finance instalments. FRA limit: 50%.') }}</p>
+                <code>DBR = ({{ tr('our other finances') }} + {{ tr('other lenders') }} + {{ tr('this finance') }}) ÷ {{ tr('verified monthly income') }} × 100</code>
+                <p>{{ tr('Our other finances are added automatically (active and in approval). Other lenders come from the customer\'s statements.') }}</p>
+              </HelpTip></h3>
             <table class="cfl-rows"><tbody>
               <tr><td class="cfl-l">{{ tr('Our other active finances') }}</td><td class="cfl-v">{{ check ? money(check.ourInstalments) : '—' }}</td></tr>
               <tr><td class="cfl-l">{{ tr('Other lenders') }}</td><td class="cfl-v">{{ others === null ? '—' : money(others) }}</td></tr>
               <tr><td class="cfl-l">{{ tr('This finance (about)') }}</td><td class="cfl-v">{{ indicative ? money(indicative.installmentAmount) : '—' }}</td></tr>
               <tr><td class="cfl-l"><b>{{ tr('Total monthly instalments') }}</b></td><td class="cfl-v"><b>{{ totalInstalments === null ? '—' : money(totalInstalments) }}</b></td></tr>
-              <tr><td class="cfl-l">{{ tr('Share of income') }}</td><td class="cfl-v">
+              <tr><td class="cfl-l"><b>DBR</b></td><td class="cfl-v">
                 <span v-if="share !== null && check?.limitPct != null" class="nf-share" :class="share > check.limitPct ? 'over' : 'ok'">
                   {{ share.toFixed(1) }}% · {{ tr(share > check.limitPct ? 'over the' : 'within the') }} {{ check.limitPct }}% {{ tr('limit') }}</span>
                 <template v-else>—</template></td></tr>
@@ -136,6 +140,7 @@
 
 <script setup lang="ts">
 import CfRulesButton from '../components/CfRulesButton.vue'
+import HelpTip from '@/shared/components/HelpTip.vue'
 import '../components/cf-layout.css'
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
