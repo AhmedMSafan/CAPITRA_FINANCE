@@ -16,7 +16,7 @@
       </div>
     </div>
     <div class="cs-grid">
-      <RouterLink v-for="h in CORE_SERVICES" :key="h.code" class="cs-card" :to="{ name: 'adm-module', params: { code: h.code.toLowerCase() } }">
+      <RouterLink v-for="h in CORE_SERVICES" :key="h.code" class="cs-card" :to="h.direct && h.links[0] ? h.links[0].to : { name: 'adm-module', params: { code: h.code.toLowerCase() } }">
         <i class="cs-ic" :class="h.icon" aria-hidden="true"></i>
         <span class="cs-t"><b>{{ tr(h.title) }}</b><small>{{ tr(h.description) }}</small></span>
         <span class="fa fa-chevron-right cs-go" aria-hidden="true"></span>
