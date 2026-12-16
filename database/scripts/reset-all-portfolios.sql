@@ -265,6 +265,8 @@ TRUNCATE TABLE "GL_CLOSE_PERIOD_LOCKS" RESTART IDENTITY CASCADE;
 
 --GL tran set IDs: every module starts again at CAP-<module>-<year>-00000001 (the module rows are kept)
 UPDATE "GL_TRAN_SET_SEQUENCES" SET "LAST_NO" = 0, "ROW_VERSION" = "ROW_VERSION" + 1;
+-- the old Consumer Finance counters LND ("Retail Lending") and CFL, replaced by each product's own code (CGF), 16 Dec 2026
+DELETE FROM "GL_TRAN_SET_SEQUENCES" WHERE "MODULE_CODE" IN ('LND', 'CFL');
 
 --Consumer finance suppliers (Ahmed, 28 Nov 2026): approved (ACTIVE) suppliers are kept as they are, with their documents,
 --terms, term changes and change requests; their finished approval run is gone with the workflow instances. Applications not
