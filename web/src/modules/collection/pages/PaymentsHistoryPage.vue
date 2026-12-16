@@ -118,9 +118,9 @@ import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { claimPaymentApi, type PaymentHistory, type ReversalPreview } from '../api/collection.api'
 import { messageOf } from './collection'
 
-const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', FIN: 'Finance payment', CHQ: 'Returned cheque charge' }
+const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', FIN: 'Finance payment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
 /** What a payment paid: its label and icon */
-const WHAT: Record<string, [string, string]> = { BILLS: ['Pay bills', 'fa-list'], RESCHEDULE: ['Pay & reschedule', 'fa-refresh'], PAYOFF: ['Pay off', 'fa-flag-checkered'], CHQ_CHARGE: ['Returned cheque charge', 'fa-undo'] }
+const WHAT: Record<string, [string, string]> = { BILLS: ['Pay bills', 'fa-list'], RESCHEDULE: ['Pay & reschedule', 'fa-refresh'], PAYOFF: ['Pay off', 'fa-flag-checkered'], CHQ_CHARGE: ['Returned cheque charge', 'fa-undo'], LEGAL_FEE: ['Legal fee', 'fa-gavel'] }
 const STEP_ICON: Record<string, string> = { MONEY: 'fa-university', GL: 'fa-book', SCHEDULE: 'fa-calendar', BILLS: 'fa-list', FINANCE: 'fa-unlock', CLAIM: 'fa-flag-o', CHARGE: 'fa-undo' }
 const me = getUser()?.userName ?? ''
 const canEdit = hasPermission('COLLECTION.EDIT')
@@ -231,6 +231,7 @@ onMounted(async () => {
 .ph-gl { color: #0f6e6e; font-weight: 600; white-space: nowrap; }
 .ph-type.t-fin { background: #eef2f8; color: #2b4c7e; }
 .ph-type.t-chq { background: #fdf6ea; color: #9a5b13; }
+.ph-type.t-lgl { background: #f6eee6; color: #9a5b13; }
 .ph-st { display: inline-flex; flex-direction: column; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .ph-st small { font-weight: 600; }
 .ph-st.ok { background: #e8f6ee; color: #146b43; }

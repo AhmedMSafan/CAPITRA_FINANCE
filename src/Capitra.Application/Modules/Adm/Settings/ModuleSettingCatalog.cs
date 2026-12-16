@@ -71,6 +71,10 @@ public static class ModuleSettingCatalog
 
         public const string ColBankTransferApproval = "COL.BANK_TRANSFER_APPROVAL";
         public const string ColProofOfPayment = "COL.PROOF_OF_PAYMENT";
+        public const string ColAutoRemindDueSoon = "COL.AUTO_REMIND_DUE_SOON";
+        public const string ColAutoRemindOverdue = "COL.AUTO_REMIND_OVERDUE";
+        public const string ColAutoRemindRepeatDays = "COL.AUTO_REMIND_REPEAT_DAYS";
+        public const string ColAutoRemindStopDays = "COL.AUTO_REMIND_STOP_DAYS";
     }
 
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
@@ -79,7 +83,7 @@ public static class ModuleSettingCatalog
         new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
-        new("COL", "Collection", "Bank transfers, returned cheques and the rules for contacting customers.", "fa-money"),
+        new("COL", "Collection", "Bank transfers, returned cheques, the rules for contacting customers and the automatic reminders.", "fa-money"),
         new("CHW", "Cheques Wallet", "The settings of the clients' cheques in custody (none yet).", "fa-folder-open-o"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
         new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
@@ -113,6 +117,17 @@ public static class ModuleSettingCatalog
         new("COL", Codes.LndColRemindDays, "Contacting customers", "Remind before the instalment date",
             "The customer is shown on the Collections Worklist (Due soon) this many days before the instalment date, to be "
             + "reminded. 0: only overdue finances are shown.", ModuleSettingType.WholeNumber, "3", 0, 30, "days"),
+        // automatic email reminders by End of Day (Ahmed, 17 Dec 2026, Preview 12)
+        new("COL", Codes.ColAutoRemindDueSoon, "Automatic reminders (email)", "Email a reminder before the instalment date",
+            "Sent by End of Day to customers whose instalment is Due soon (the \"Remind before the instalment date\" days). Customers with no email in "
+            + "CRM are skipped.", ModuleSettingType.YesNo, "true"),
+        new("COL", Codes.ColAutoRemindOverdue, "Automatic reminders (email)", "Email a reminder when a bill is overdue",
+            "Sent by End of Day the day after the due date.", ModuleSettingType.YesNo, "true"),
+        new("COL", Codes.ColAutoRemindRepeatDays, "Automatic reminders (email)", "Repeat the overdue reminder every",
+            "Days between two overdue reminders while the finance stays late. 0: once only.", ModuleSettingType.WholeNumber, "7", 0, 60, "days"),
+        new("COL", Codes.ColAutoRemindStopDays, "Automatic reminders (email)", "Stop automatic reminders after",
+            "Days late after which only collectors contact the customer (and none once the finance is in legal).",
+            ModuleSettingType.WholeNumber, "60", 1, 365, "days late"),
         new("EOD", Codes.EodHolidayInterest, "Weekends and holidays", "Interest of weekends and holidays",
             "The business day that accrues the interest and fees of the days the business is closed. Days of the next month are always accrued in that month.",
             ModuleSettingType.Choice, "BEFORE",

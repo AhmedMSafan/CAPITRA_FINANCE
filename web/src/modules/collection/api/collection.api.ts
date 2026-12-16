@@ -235,6 +235,8 @@ export type FinancePlan = {
   newSchedule: { no: number; dueDate: string; principal: number; interest: number; total: number }[]
   newCount: number; newFrequency: string; newScheduleType: string; newFirstDue: string | null; newHolidayRule: string; ratePct: number
   payoffPrincipal: number; payoffTotal: number; inWindow: boolean; problem: string | null
+  /** an approved Collections settlement (17 Dec 2026): Pay off pays what is still to pay on it and the rest is waived */
+  settlementId?: number | null; settlementAmount?: number; settlementPaid?: number; settlementWaived?: number; settlementPayBy?: string | null
 }
 /** Customer Payments History (13 Dec 2026): one payment of a due (one GL entry) with each payment source it used */
 export type PaymentHistory = {

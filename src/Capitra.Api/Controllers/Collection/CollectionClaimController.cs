@@ -84,6 +84,7 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     public async Task<IReadOnlyList<FctOptionDto>> Customers(CancellationToken cancellationToken) =>
         (await claims.CustomersWithOpenClaimsAsync(cancellationToken)).Concat(await cfClaims.CustomersWithOpenClaimsAsync(cancellationToken))
             .Concat(await dues.CustomersWithInstalmentsAsync(cancellationToken)).Concat(await dues.CustomersWithChequeChargesAsync(cancellationToken))
+            .Concat(await dues.CustomersWithLegalFeesAsync(cancellationToken))
             .DistinctBy(x => x.Value).OrderBy(x => x.Label, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>A customer's open consumer finance claims (Ahmed, 27 Nov 2026: paid here like the factoring claims).</summary>

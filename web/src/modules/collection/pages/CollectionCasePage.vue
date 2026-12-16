@@ -43,6 +43,7 @@
               <button type="button" class="cl-btn" @click="changing = false">{{ tr('Cancel') }}</button>
             </span>
           </div>
+          <div v-if="legal?.inLegal"><small>{{ tr('Legal') }}</small><span class="cl-b cl-pb">{{ tr('In legal') }}</span></div>
         </div>
       </div>
 
@@ -81,6 +82,113 @@
               </tbody>
             </table>
           </div>
+
+          <!-- Phase 2 (Preview 10): a settlement, approved by a second user in the Inbox -->
+          <div v-if="st?.canPropose" class="cl-card cl-tl">
+            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-balance-scale"></span></div><h2>{{ tr('Propose a settlement') }}</h2></div>
+            <table class="cl-t">
+              <thead><tr><th>{{ tr('Pay off today') }}</th><th class="cl-rr">{{ tr('Due') }}</th><th class="cl-rr">{{ tr('Waive') }}</th><th class="cl-rr">{{ tr('To pay') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="p in parts" :key="p.key">
+                  <td>{{ tr(p.name) }}</td><td class="cl-rr">{{ formatAmount(p.due) }}</td>
+                  <td class="cl-rr"><input v-model.number="waive[p.key]" class="cl-in cl-wv" type="number" min="0" :max="p.due" step="0.01" :aria-label="`${tr('Waive')} ${tr(p.name)}`"></td>
+                  <td class="cl-rr">{{ formatAmount(r2(p.due - (waive[p.key] || 0))) }}</td>
+                </tr>
+                <tr class="cl-tot"><td>{{ tr('Total') }}</td><td class="cl-rr">{{ formatAmount(st.payoff.total) }}</td><td class="cl-rr">{{ formatAmount(waiveTotal) }}</td>
+                  <td class="cl-rr">{{ formatAmount(r2(st.payoff.total - waiveTotal)) }}</td></tr>
+              </tbody>
+            </table>
+            <div class="cl-form">
+              <label class="cl-f"><small>{{ tr('Pay by') }} <b>*</b></small><input v-model="sf.payBy" class="cl-in" type="date" :min="c.today"></label>
+              <label class="cl-f"><small>{{ tr('Paid in') }}</small>
+                <select v-model="sf.paidIn" class="cl-in">
+                  <option v-for="(n, k) in paidInNames" :key="k" :value="k">{{ tr(n) }}</option>
+                </select>
+              </label>
+              <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><input v-model="sf.reason" class="cl-in" maxlength="500"></label>
+              <div class="cl-info">
+                <span class="fa fa-info-circle" aria-hidden="true"></span>
+                {{ tr('A second user approves it. Paid in full by the date: the finance is closed and the waived') }} {{ formatAmount(waiveTotal) }}
+                {{ tr('is posted. Not paid: it expires and nothing is waived.') }}
+              </div>
+              <div class="cl-act">
+                <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !sf.payBy || !sf.reason.trim()" @click="propose">
+                  <span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send for approval') }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Phase 2 (Preview 11): the legal case, kept by a Collections supervisor -->
+          <template v-if="legal?.case">
+            <div class="cl-card cl-br">
+              <div class="cl-ch"><div class="cl-ci"><span class="fa fa-gavel"></span></div><h2>{{ tr('Legal case') }}</h2>
+                <button v-if="legal.canEdit && !editing" type="button" class="cl-btn" style="margin-left:auto" @click="startEdit">
+                  <span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
+              </div>
+              <div class="cl-stages">
+                <span v-for="(g, i) in legal.stages" :key="g.code" :class="{ on: i === stageAt, done: i < stageAt }">{{ tr(g.name) }}</span>
+              </div>
+              <div v-if="!editing" class="cl-form">
+                <div class="cl-f"><small>{{ tr('Case type') }}</small><b>{{ legal.case.caseTypeName }}</b></div>
+                <div class="cl-f"><small>{{ tr('Case number') }}</small><b>{{ legal.case.caseNumber || '—' }}</b></div>
+                <div class="cl-f"><small>{{ tr('Court') }}</small><b>{{ legal.case.courtName || '—' }}</b></div>
+                <div class="cl-f"><small>{{ tr('Lawyer') }}</small><b>{{ legal.case.lawyerName }}</b></div>
+                <div class="cl-f"><small>{{ tr('Sent to legal') }}</small><b>{{ formatDate(legal.case.sentDate) }} · {{ legal.case.sentByName }}</b></div>
+                <div class="cl-f"><small>{{ tr('Filed') }}</small><b>{{ legal.case.filedDate ? formatDate(legal.case.filedDate) : '—' }}</b></div>
+                <div class="cl-f"><small>{{ tr('Amount claimed') }}</small><b>{{ legal.case.amountClaimed == null ? '—' : formatAmount(legal.case.amountClaimed) }}</b></div>
+                <div class="cl-f"><small>{{ tr('Next hearing') }}</small>
+                  <b :class="{ 'cl-hot': legal.case.nextHearingDate }">{{ legal.case.nextHearingDate ? formatDate(legal.case.nextHearingDate) : '—' }}</b></div>
+              </div>
+              <div v-else class="cl-form">
+                <label class="cl-f"><small>{{ tr('Stage') }} <b>*</b></small>
+                  <select v-model="ef.stageCode" class="cl-in"><option v-for="g in legal.stages" :key="g.code" :value="g.code">{{ tr(g.name) }}</option></select></label>
+                <label class="cl-f"><small>{{ tr('Case type') }} <b>*</b></small>
+                  <select v-model="ef.caseTypeCode" class="cl-in"><option v-for="o in withCurrent(legal.caseTypes, legal.case.caseTypeCode, legal.case.caseTypeName)" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
+                <label class="cl-f"><small>{{ tr('Case number') }}</small><input v-model="ef.caseNumber" class="cl-in" maxlength="100"></label>
+                <label class="cl-f"><small>{{ tr('Court') }}</small><input v-model="ef.courtName" class="cl-in" maxlength="200"></label>
+                <label class="cl-f"><small>{{ tr('Lawyer') }} <b>*</b></small>
+                  <select v-model="ef.lawyerCode" class="cl-in"><option v-for="o in withCurrent(legal.lawyers, legal.case.lawyerCode, legal.case.lawyerName)" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
+                <label class="cl-f"><small>{{ tr('Filed') }}</small><input v-model="ef.filedDate" class="cl-in" type="date" :max="c.today"></label>
+                <label class="cl-f"><small>{{ tr('Amount claimed') }}</small><input v-model.number="ef.amountClaimed" class="cl-in" type="number" min="0" step="0.01"></label>
+                <label class="cl-f"><small>{{ tr('Next hearing') }}</small><input v-model="ef.nextHearingDate" class="cl-in" type="date"></label>
+                <div class="cl-act">
+                  <button type="button" class="cl-btn" @click="editing = false">{{ tr('Cancel') }}</button>
+                  <button type="button" class="cl-btn cl-btn--pri" :disabled="saving" @click="saveLegal"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="cl-card cl-br">
+              <div class="cl-ch"><div class="cl-ci"><span class="fa fa-money"></span></div><h2>{{ tr('Legal fees') }}</h2>
+                <button v-if="legal.canEdit && !addingFee" type="button" class="cl-btn" style="margin-left:auto" @click="addingFee = true">
+                  <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add fee') }}</button>
+              </div>
+              <table class="cl-t">
+                <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Fee') }}</th><th class="cl-rr">{{ tr('Amount') }}</th><th>{{ tr('Charged to') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="f in legal.case.fees" :key="f.feeId">
+                    <td>{{ formatDate(f.feeDate) }}</td><td>{{ f.feeName }}</td><td class="cl-rr">{{ formatAmount(f.amount) }}</td>
+                    <td><span class="cl-b" :class="f.chargedToCode === 'CUSTOMER' ? 'cl-po' : 'cl-b3'">{{ tr(f.chargedToCode === 'CUSTOMER' ? 'Customer' : 'Our expense') }}</span></td>
+                  </tr>
+                  <tr v-if="!legal.case.fees.length"><td colspan="4" class="cl-empty">{{ tr('No fees yet') }}</td></tr>
+                  <tr v-else class="cl-tot"><td colspan="2">{{ tr('Total') }}</td><td class="cl-rr">{{ formatAmount(feesTotalLegal) }}</td><td></td></tr>
+                </tbody>
+              </table>
+              <div v-if="addingFee" class="cl-form">
+                <label class="cl-f"><small>{{ tr('Date') }}</small><input v-model="ff.feeDate" class="cl-in" type="date" :max="c.today"></label>
+                <label class="cl-f"><small>{{ tr('Fee') }} <b>*</b></small><input v-model="ff.feeName" class="cl-in" maxlength="200"></label>
+                <label class="cl-f"><small>{{ tr('Amount') }} <b>*</b></small><input v-model.number="ff.amount" class="cl-in" type="number" min="0" step="0.01"></label>
+                <label class="cl-f"><small>{{ tr('Charged to') }} <b>*</b></small>
+                  <select v-model="ff.chargedTo" class="cl-in"><option value="CUSTOMER">{{ tr('Customer') }}</option><option value="COMPANY">{{ tr('Our expense') }}</option></select></label>
+                <div class="cl-act">
+                  <button type="button" class="cl-btn" @click="addingFee = false">{{ tr('Cancel') }}</button>
+                  <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !ff.feeName.trim() || !ff.amount" @click="saveFee">
+                    <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
 
         <div>
@@ -178,6 +286,87 @@
             </div>
           </div>
 
+          <div v-if="st?.settlements.length" class="cl-card cl-tl">
+            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-list"></span></div><h2>{{ tr('Settlements') }}</h2></div>
+            <table class="cl-t">
+              <thead><tr><th>{{ tr('Proposed') }}</th><th class="cl-rr">{{ tr('To pay') }}</th><th class="cl-rr">{{ tr('Waived') }}</th><th>{{ tr('Pay by') }}</th><th>{{ tr('Status') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="x in st.settlements" :key="x.settlementId" :title="x.decisionComment || x.reason">
+                  <td>{{ dm(x.proposedDate) }} · {{ firstName(x.proposedByName) }}</td><td class="cl-rr">{{ formatAmount(x.settlementAmount) }}</td>
+                  <td class="cl-rr">{{ formatAmount(x.statusCode === 'PAID' ? x.waivedAmount : x.waiveAmount) }}</td><td>{{ formatDate(x.payByDate) }}</td>
+                  <td><span class="cl-b" :class="settlementClass[x.statusCode]">{{ tr(settlementNames[x.statusCode] ?? x.statusCode) }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- the approver opens the customer collection page from the Inbox task (COL_SETTLEMENT_APPROVAL) -->
+          <div v-if="pending && task && task.workflowCode === 'COL_SETTLEMENT_APPROVAL'" class="cl-card cl-n">
+            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-inbox"></span></div><h2>{{ tr("Approver's Inbox task") }}</h2></div>
+            <div class="cl-form">
+              <div class="cl-f cl-wide"><small>{{ tr('Settlement') }}</small>
+                <b>{{ c.loanNumber }} · {{ c.clientName }} · {{ st?.daysLate ?? c.daysLate }} {{ tr('days late') }}</b>
+                <div class="cl-sub">
+                  {{ tr('Pay') }} {{ formatAmount(pending.settlementAmount) }} {{ tr('by') }} {{ formatDate(pending.payByDate) }} · {{ tr('waive') }} {{ formatAmount(pending.waiveAmount) }}<template v-if="waivedParts(pending)"> ({{ waivedParts(pending) }})</template>
+                  · {{ tr(paidInNames[pending.paidInCode] ?? pending.paidInCode) }} · {{ tr('proposed by') }} {{ pending.proposedByName }}
+                </div>
+                <div class="cl-sub">{{ pending.reason }}</div>
+              </div>
+              <label class="cl-f cl-wide"><small>{{ tr('Comment') }}</small><input v-model="decision" class="cl-in" maxlength="1000" :placeholder="tr('Required to reject')"></label>
+              <div v-if="!taskOpen" class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span> {{ tr('Claim and start the task from the inbox first.') }}</div>
+              <div class="cl-act">
+                <button type="button" class="cl-btn" style="color:#b4231a" :disabled="saving || !taskOpen || !decision.trim()" @click="decide(false)">
+                  <span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
+                <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !taskOpen" @click="decide(true)">
+                  <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="legal?.case" class="cl-card cl-br">
+            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-calendar"></span></div><h2>{{ tr('Hearings') }}</h2>
+              <button v-if="legal.canEdit && !addingHearing" type="button" class="cl-btn" style="margin-left:auto" @click="addingHearing = true">
+                <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add hearing') }}</button>
+            </div>
+            <table class="cl-t">
+              <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('What happened') }}</th><th>{{ tr('Next') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="h in legal.case.hearings" :key="h.hearingId">
+                  <td>{{ formatDate(h.hearingDate) }}</td><td>{{ h.outcome }}</td><td>{{ h.nextHearingDate ? formatDate(h.nextHearingDate) : '' }}</td>
+                </tr>
+                <tr v-if="upcoming"><td>{{ formatDate(upcoming) }}</td><td class="cl-sub">— {{ tr('upcoming') }} —</td><td></td></tr>
+                <tr v-if="!legal.case.hearings.length && !upcoming"><td colspan="3" class="cl-empty">{{ tr('No hearings yet') }}</td></tr>
+              </tbody>
+            </table>
+            <div v-if="addingHearing" class="cl-form">
+              <label class="cl-f"><small>{{ tr('Date') }} <b>*</b></small><input v-model="hf.date" class="cl-in" type="date"></label>
+              <label class="cl-f"><small>{{ tr('Next') }}</small><input v-model="hf.next" class="cl-in" type="date"></label>
+              <label class="cl-f cl-wide"><small>{{ tr('What happened') }} <b>*</b></small><input v-model="hf.outcome" class="cl-in" maxlength="500"></label>
+              <div class="cl-act">
+                <button type="button" class="cl-btn" @click="addingHearing = false">{{ tr('Cancel') }}</button>
+                <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !hf.date || !hf.outcome.trim()" @click="saveHearing">
+                  <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="legal?.canSend" class="cl-card cl-n">
+            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-share"></span></div><h2>{{ tr('Send to legal') }}</h2></div>
+            <div class="cl-form">
+              <label class="cl-f"><small>{{ tr('Case type') }} <b>*</b></small>
+                <select v-model="lf.caseType" class="cl-in"><option value="">—</option><option v-for="o in legal.caseTypes" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
+              <label class="cl-f"><small>{{ tr('Lawyer') }} <b>*</b></small>
+                <select v-model="lf.lawyer" class="cl-in"><option value="">—</option><option v-for="o in legal.lawyers" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
+              <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><input v-model="lf.reason" class="cl-in" maxlength="500"></label>
+              <div class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span>
+                {{ tr('A Collections supervisor sends a finance to legal. It stays on the worklist with "In legal"; collectors can still log contacts.') }}</div>
+              <div class="cl-act">
+                <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !lf.caseType || !lf.lawyer || !lf.reason.trim()" @click="sendToLegal">
+                  <span class="fa fa-gavel" aria-hidden="true"></span>{{ tr('Send to legal') }}</button>
+              </div>
+            </div>
+          </div>
+
           <div class="cl-card cl-a">
             <div class="cl-ch"><div class="cl-ci"><span class="fa fa-history"></span></div><h2>{{ tr('Contact history') }}</h2></div>
             <div class="cs-tl">
@@ -205,9 +394,17 @@ import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
-import { bucketClass, DUE_SOON, dueIn, channelIcons, collectionsApi, dm, promiseClass, promiseNames, waNumber, type ColCase } from '../api/collections.api'
+import { useRoute, useRouter } from 'vue-router'
+import { workflowService } from '@/modules/wfe/services/workflowService'
+import type { WorkflowInboxTask } from '@/modules/wfe/models/workflow'
+import {
+  bucketClass, DUE_SOON, dueIn, channelIcons, collectionsApi, dm, paidInNames, promiseClass, promiseNames, settlementClass, settlementNames, waNumber,
+  type ColCase, type ColLegal, type ColOption, type ColSettlement, type ColSettlements
+} from '../api/collections.api'
 
 const props = defineProps<{ loanId: number }>()
+const route = useRoute()
+const router = useRouter()
 
 const c = ref<ColCase | null>(null)
 const loading = ref(false)
@@ -284,10 +481,150 @@ function dot(kind: string): { icon: string; style: string } {
   return { icon: channelIcons[kind.replace('CONTACT:', '')] ?? 'fa-comment', style: 'background:#eef2f8;color:#2b4c7e' }
 }
 
+// ---------------------------------------------------------------- Phase 2: settlement (Preview 10) and legal case (Preview 11)
+
+const st = ref<ColSettlements | null>(null)
+const legal = ref<ColLegal | null>(null)
+const task = ref<WorkflowInboxTask | null>(null)
+const r2 = (v: number) => Math.round(v * 100) / 100
+const firstName = (n: string) => n.split(' ')[0]
+
+type PartKey = 'principal' | 'interest' | 'lateFee' | 'charges'
+const waive = reactive<Record<PartKey, number>>({ principal: 0, interest: 0, lateFee: 0, charges: 0 })
+const sf = reactive({ payBy: '', paidIn: 'ONE', reason: '' })
+const parts = computed(() => {
+  const p = st.value?.payoff
+  if (!p) return []
+  return [
+    { key: 'principal' as PartKey, name: 'Principal', due: p.principal }, { key: 'interest' as PartKey, name: 'Interest due', due: p.interest },
+    { key: 'lateFee' as PartKey, name: 'Late fees', due: p.lateFee }, { key: 'charges' as PartKey, name: 'Charges and insurance', due: p.charges }
+  ]
+})
+const waiveTotal = computed(() => r2(parts.value.reduce((t, p) => t + (Number(waive[p.key]) || 0), 0)))
+const pending = computed(() => st.value?.settlements.find((x) => x.statusCode === 'PENDING') ?? null)
+const taskOpen = computed(() => task.value?.status === 'IN_PROGRESS' || task.value?.status === 'CLAIMED')
+const decision = ref('')
+
+/** interest 2,000.00, late fees 2,142.02: the parts the settlement waives */
+function waivedParts(x: ColSettlement): string {
+  const names: [number, string][] = [[x.waive.principal, 'principal'], [x.waive.interest, 'interest'], [x.waive.lateFee, 'late fees'], [x.waive.charges, 'charges and insurance']]
+  return names.filter(([v]) => v > 0).map(([v, n]) => `${tr(n)} ${formatAmount(v)}`).join(', ')
+}
+
+async function propose() {
+  saving.value = true
+  try {
+    st.value = await collectionsApi.propose(props.loanId, {
+      payByDate: sf.payBy || null, paidInCode: sf.paidIn, reason: sf.reason.trim(), principalWaive: Number(waive.principal) || 0,
+      interestWaive: Number(waive.interest) || 0, lateFeeWaive: Number(waive.lateFee) || 0, chargesWaive: Number(waive.charges) || 0
+    })
+    Object.assign(waive, { principal: 0, interest: 0, lateFee: 0, charges: 0 })
+    Object.assign(sf, { payBy: '', paidIn: 'ONE', reason: '' })
+    notice.value = tr('Settlement sent for approval.')
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function decide(approve: boolean) {
+  if (!pending.value || !task.value) return
+  saving.value = true
+  try {
+    notice.value = tr((await collectionsApi.decide(props.loanId, pending.value.settlementId, task.value.inboxId, approve, decision.value.trim() || null)).message)
+    // after an approval, back to the user's inbox
+    await router.push({ name: 'workflow-inbox' })
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    saving.value = false
+  }
+}
+
+const stageAt = computed(() => (legal.value?.stages ?? []).findIndex((g) => g.code === legal.value?.case?.stageCode))
+const feesTotalLegal = computed(() => (legal.value?.case?.fees ?? []).reduce((t, f) => t + f.amount, 0))
+/** the next hearing, while no hearing of that day is recorded */
+const upcoming = computed(() => {
+  const k = legal.value?.case
+  return k?.nextHearingDate && !k.hearings.some((h) => h.hearingDate === k.nextHearingDate) ? k.nextHearingDate : null
+})
+/** the list with the case's own value kept when it is no longer active */
+const withCurrent = (list: ColOption[], code: string, name: string) => (list.some((o) => o.code === code) ? list : [{ code, name }, ...list])
+
+const editing = ref(false)
+const ef = reactive({ stageCode: '', caseTypeCode: '', lawyerCode: '', caseNumber: '', courtName: '', filedDate: '', amountClaimed: null as number | null, nextHearingDate: '' })
+function startEdit() {
+  const k = legal.value?.case
+  if (!k) return
+  Object.assign(ef, {
+    stageCode: k.stageCode, caseTypeCode: k.caseTypeCode, lawyerCode: k.lawyerCode, caseNumber: k.caseNumber ?? '', courtName: k.courtName ?? '',
+    filedDate: k.filedDate ?? '', amountClaimed: k.amountClaimed, nextHearingDate: k.nextHearingDate ?? ''
+  })
+  editing.value = true
+}
+
+async function legalCall(run: () => Promise<ColLegal>, done: string) {
+  saving.value = true
+  try {
+    legal.value = await run()
+    notice.value = tr(done)
+    return true
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+    return false
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveLegal() {
+  const k = legal.value?.case
+  if (!k) return
+  if (await legalCall(() => collectionsApi.updateLegal(props.loanId, k.legalCaseId, {
+    stageCode: ef.stageCode, caseTypeCode: ef.caseTypeCode, lawyerCode: ef.lawyerCode, caseNumber: ef.caseNumber.trim() || null,
+    courtName: ef.courtName.trim() || null, filedDate: ef.filedDate || null, amountClaimed: ef.amountClaimed == null || String(ef.amountClaimed) === '' ? null : Number(ef.amountClaimed),
+    nextHearingDate: ef.nextHearingDate || null
+  }), 'Legal case saved.')) editing.value = false
+}
+
+const addingFee = ref(false)
+const ff = reactive({ feeDate: '', feeName: '', amount: null as number | null, chargedTo: 'CUSTOMER' })
+async function saveFee() {
+  const k = legal.value?.case
+  if (!k || !ff.amount) return
+  if (await legalCall(() => collectionsApi.addFee(props.loanId, k.legalCaseId, ff.feeDate || null, ff.feeName.trim(), Number(ff.amount), ff.chargedTo), 'Fee added.')) {
+    Object.assign(ff, { feeDate: '', feeName: '', amount: null, chargedTo: 'CUSTOMER' })
+    addingFee.value = false
+  }
+}
+
+const addingHearing = ref(false)
+const hf = reactive({ date: '', outcome: '', next: '' })
+async function saveHearing() {
+  const k = legal.value?.case
+  if (!k) return
+  if (await legalCall(() => collectionsApi.addHearing(props.loanId, k.legalCaseId, hf.date, hf.outcome.trim(), hf.next || null), 'Hearing added.')) {
+    Object.assign(hf, { date: '', outcome: '', next: '' })
+    addingHearing.value = false
+  }
+}
+
+const lf = reactive({ caseType: '', lawyer: '', reason: '' })
+async function sendToLegal() {
+  if (await legalCall(() => collectionsApi.sendToLegal(props.loanId, lf.caseType, lf.lawyer, lf.reason.trim()), 'Sent to legal.'))
+    Object.assign(lf, { caseType: '', lawyer: '', reason: '' })
+}
+
 async function load() {
   loading.value = true
   try {
-    c.value = await collectionsApi.get(props.loanId)
+    const inboxId = Number(route.query.inboxId)
+    const [one, settlements, legalCase] = await Promise.all([collectionsApi.get(props.loanId), collectionsApi.settlements(props.loanId), collectionsApi.legal(props.loanId)])
+    c.value = one
+    st.value = settlements
+    legal.value = legalCase
+    if (Number.isFinite(inboxId) && inboxId > 0) task.value = await workflowService.getTask(inboxId)
     if (form.promiseAmount == null) form.promiseAmount = c.value.overdueAmount || c.value.dueSoonAmount
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)

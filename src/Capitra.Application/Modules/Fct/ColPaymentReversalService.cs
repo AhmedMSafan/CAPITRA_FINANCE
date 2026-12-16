@@ -131,6 +131,9 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
                 .Select(x => x.GlTranSetId).FirstOrDefaultAsync(ct);
             return last != t.Gl ? "A later payment of this claim exists. Reverse that one first." : null;
         }
+        // a settlement waived the rest of the finance (Collections, 17 Dec 2026): the payments it counted cannot be undone
+        if (await db.Set<ColSettlement>().AnyAsync(x => x.LoanId == t.Loan.LoanId && x.StatusCode == LndSettlementService.Paid && x.ClosedDate >= t.Date, ct))
+            return $"Finance {t.Loan.LoanNumber} was closed by a settlement; its payments cannot be reversed.";
         if (t.Undo is null) return "This payment was made before payments could be reversed; it cannot be reversed here.";
         if (t.Loan.StatusCode is not (St.Active or St.Closed)) return $"Finance {t.Loan.LoanNumber} is {t.Loan.StatusCode.ToLowerInvariant()}.";
         var later = await db.Set<LndLoanEvent>().Where(x => x.LoanId == t.Loan.LoanId && x.LoanEventId > t.Event!.LoanEventId && PaymentEvents.Contains(x.EventCode))

@@ -32,7 +32,7 @@ public sealed record ColWorkRowDto(
     long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientName, string? Mobile, int DaysLate, string Bucket,
     decimal OverdueAmount, int OverdueBills, DateTime? LastContactAt, string? LastContactChannel, string? LastContactOutcome,
     decimal? PromiseAmount, DateOnly? PromiseDate, string? PromiseStatus, string? Collector, string? CollectorName, string? NextActionCode,
-    DateOnly? NextActionDate, int? DueInDays = null);
+    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false);
 
 public sealed record ColBucketCountDto(string Bucket, int Count, decimal Amount);
 
@@ -198,6 +198,10 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
                 cs?.CollectorUserName is { } u ? names.GetValueOrDefault(u, u) : null, cs?.NextActionCode, cs?.NextActionDate,
                 soon ? -days : null));
         }
+        // in legal (Phase 2): still on the worklist, marked
+        var legal = (await db.Set<ColLegalCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.StageCode != "CLOSED").Select(x => x.LoanId)
+            .ToListAsync(ct)).ToHashSet();
+        rows = [.. rows.Select(r => legal.Contains(r.LoanId) ? r with { InLegal = true } : r)];
         // broken promises first, then the next action that is due soonest, then the most days late
         return [.. rows.OrderBy(r => r.PromiseStatus == "BROKEN" ? 0 : 1).ThenBy(r => r.NextActionDate ?? DateOnly.MaxValue)
             .ThenByDescending(r => r.DaysLate)];
@@ -288,8 +292,10 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
                 promise is null ? null : $"{promise.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} by {promise.PayByDate.ToString("dd MMM", CultureInfo.InvariantCulture)}",
                 x.Note,
             }.Where(t => !string.IsNullOrWhiteSpace(t)));
-            list.Add(new ColHistoryDto(x.ContactAt, "CONTACT:" + x.ChannelCode, $"{Name(Channels, x.ChannelCode)} · {OutcomeName(x.ChannelCode, x.OutcomeCode)}",
-                detail.Length == 0 ? null : detail, names.GetValueOrDefault(x.CreatedBy, x.CreatedBy)));
+            // an automatic reminder (Phase 2) was sent by End of Day
+            list.Add(new ColHistoryDto(x.ContactAt, "CONTACT:" + x.ChannelCode,
+                $"{Name(Channels, x.ChannelCode)} · {OutcomeName(x.ChannelCode, x.OutcomeCode)}{(x.ReminderCode is null ? "" : " (automatic)")}",
+                detail.Length == 0 ? null : detail, x.ReminderCode is null ? names.GetValueOrDefault(x.CreatedBy, x.CreatedBy) : "End of Day"));
         }
         foreach (var p in promises.Where(p => p.StatusCode != "OPEN" && p.ClosedDate is not null))
             list.Add(new ColHistoryDto(p.ClosedDate!.Value.ToDateTime(TimeOnly.MinValue), "PROMISE:" + p.StatusCode,
@@ -474,6 +480,120 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         var list = tranSets.OfType<string>().Distinct().ToList();
         return list.Count == 0 ? [] : [.. await db.Set<ColPaymentReversal>().AsNoTracking()
             .Where(x => x.StatusCode == ColPaymentReversalService.Approved && list.Contains(x.PaymentGlTranSetId)).Select(x => x.PaymentGlTranSetId).ToListAsync(ct)];
+    }
+
+    // ---------------------------------------------------------------- automatic email reminders (End of Day)
+
+    public const string DueSoonReminder = "DUE_SOON";
+    public const string OverdueReminder = "OVERDUE";
+
+    /// <summary>The Collection settings of the automatic reminders.</summary>
+    public sealed record ReminderSettings(bool DueSoon, bool Overdue, int RepeatDays, int StopDays, int RemindDays);
+
+    /// <summary>
+    /// The reminder a finance gets on the day, or null (Ahmed, 17 Dec 2026, Preview 12). Overdue (days late from 1 up to the stop days): once
+    /// for each time it falls late, then again every repeat days (0: once). Not late, with a bill falling due within the reminder days: once
+    /// for that bill. lastDueSoon and lastOverdue are the days the last automatic reminders of each kind were sent.
+    /// </summary>
+    public static string? ReminderDue(ReminderSettings s, DateOnly day, int daysLate, DateOnly? oldestLateDue, DateOnly? nextDue,
+        DateOnly? lastDueSoon, DateOnly? lastOverdue)
+    {
+        if (daysLate > 0)
+        {
+            if (!s.Overdue || daysLate > s.StopDays || oldestLateDue is not { } late) return null;
+            if (lastOverdue is not { } last || last < late) return OverdueReminder;
+            return s.RepeatDays > 0 && day.DayNumber - last.DayNumber >= s.RepeatDays ? OverdueReminder : null;
+        }
+        if (!s.DueSoon || s.RemindDays <= 0 || nextDue is not { } next || next < day || next.DayNumber - day.DayNumber > s.RemindDays) return null;
+        return lastDueSoon is { } sent && sent >= next.AddDays(-s.RemindDays) ? null : DueSoonReminder;
+    }
+
+    /// <summary>The ready reminder, in English and Arabic (the same text collectors send by hand).</summary>
+    public static (string Subject, string English, string Arabic) ReminderText(string kind, string clientName, string loanNumber, decimal amount, DateOnly? dueDate)
+    {
+        var a = amount.ToString("#,0.00", CultureInfo.InvariantCulture);
+        if (kind == OverdueReminder)
+            return ($"CAPITRA Finance · payment reminder · {loanNumber}",
+                $"Dear {clientName}, this is a reminder from CAPITRA Finance that {a} EGP is overdue on your finance {loanNumber}. Please pay at your "
+                + "earliest convenience or reply to this message. Thank you.",
+                $"السيد/السيدة {clientName}، نذكركم من كابيترا للتمويل بأن مبلغ {a} جنيه متأخر السداد على تمويلكم رقم {loanNumber}. يرجى السداد في أقرب وقت أو "
+                + "الرد على هذه الرسالة. شكرًا لكم.");
+        var d = dueDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "";
+        return ($"CAPITRA Finance · instalment reminder · {loanNumber}",
+            $"Dear {clientName}, this is a reminder from CAPITRA Finance that your instalment of {a} EGP on your finance {loanNumber} is due on {d}. Thank you.",
+            $"السيد/السيدة {clientName}، نذكركم من كابيترا للتمويل بأن قسطكم بمبلغ {a} جنيه على تمويلكم رقم {loanNumber} مستحق في {d}. شكرًا لكم.");
+    }
+
+    /// <summary>
+    /// End of Day: emails the reminders due on the day through the Communication Center's mail server and logs each as Email · Sent with its
+    /// reminder kind. Skipped: customers with no email in CRM, finances in legal, and customers already at the contacts a week (the reminder
+    /// waits). Returns (sent, skipped, failed, the reason when no mail server is set up).
+    /// </summary>
+    public async Task<(int Sent, int Skipped, int Failed, string? Stopped)> RemindAsync(DateOnly day, CancellationToken ct)
+    {
+        var s = new ReminderSettings(await settings.BoolAsync(ModuleSettingCatalog.Codes.ColAutoRemindDueSoon, ct),
+            await settings.BoolAsync(ModuleSettingCatalog.Codes.ColAutoRemindOverdue, ct),
+            await settings.IntAsync(ModuleSettingCatalog.Codes.ColAutoRemindRepeatDays, ct), await settings.IntAsync(ModuleSettingCatalog.Codes.ColAutoRemindStopDays, ct),
+            await settings.IntAsync(ModuleSettingCatalog.Codes.LndColRemindDays, ct));
+        if (!s.DueSoon && !s.Overdue) return (0, 0, 0, null);
+        var last = day.AddDays(Math.Max(0, s.RemindDays));
+        var bills = (await (from i in db.Set<LndInstallment>().AsNoTracking()
+                            join l in db.Set<LndLoan>().AsNoTracking() on i.LoanId equals l.LoanId
+                            where l.StatusCode == St.Active && i.DueDate <= last && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled
+                            select i).ToListAsync(ct)).Where(i => LndEod.Owed(i) > 0).GroupBy(i => i.LoanId).ToList();
+        if (bills.Count == 0) return (0, 0, 0, null);
+        var ids = bills.Select(g => g.Key).ToList();
+        var loans = await (from l in db.Set<LndLoan>().AsNoTracking()
+                           join c in db.Set<CrmClient>().AsNoTracking() on l.ClientId equals c.ClientId
+                           where ids.Contains(l.LoanId)
+                           select new { l.LoanId, l.LoanNumber, l.ClientId, c.ClientName, c.Email }).ToDictionaryAsync(x => x.LoanId, ct);
+        var legal = (await db.Set<ColLegalCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.StageCode != "CLOSED").Select(x => x.LoanId)
+            .ToListAsync(ct)).ToHashSet();
+        var sentBefore = (await db.Set<ColCollectionContact>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.ReminderCode != null)
+                .Select(x => new { x.LoanId, x.ReminderCode, x.ContactAt }).ToListAsync(ct))
+            .GroupBy(x => (x.LoanId, x.ReminderCode!)).ToDictionary(g => g.Key, g => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(g.Max(x => x.ContactAt), Cairo)));
+        var maxWeek = await settings.IntAsync(ModuleSettingCatalog.Codes.LndColMaxContactsWeek, ct);
+        int sent = 0, skipped = 0, failed = 0;
+        foreach (var g in bills)
+        {
+            var l = loans[g.Key];
+            var late = g.Where(i => i.DueDate < day).ToList();
+            var coming = g.Where(i => i.DueDate >= day).OrderBy(i => i.DueDate).ToList();
+            var kind = ReminderDue(s, day, late.Count == 0 ? 0 : day.DayNumber - late.Min(i => i.DueDate).DayNumber, late.Count == 0 ? null : late.Min(i => i.DueDate),
+                coming.Count == 0 ? null : coming[0].DueDate, sentBefore.TryGetValue((g.Key, DueSoonReminder), out var ds) ? ds : null,
+                sentBefore.TryGetValue((g.Key, OverdueReminder), out var od) ? od : null);
+            if (kind is null) continue;
+            if (string.IsNullOrWhiteSpace(l.Email) || legal.Contains(g.Key))
+            {
+                skipped++;
+                continue;
+            }
+            var weekStart = clock.UtcNow.AddDays(-7);
+            var contacts = await db.Set<ColCollectionContact>().AsNoTracking()
+                .CountAsync(x => x.ClientId == l.ClientId && x.ContactAt >= weekStart && x.ChannelCode != "LETTER", ct);
+            if (contacts >= maxWeek)
+            {
+                skipped++;
+                continue;
+            }
+            var shown = kind == OverdueReminder ? late : coming.Where(i => i.DueDate == coming[0].DueDate).ToList();
+            var (subject, english, arabic) = ReminderText(kind, l.ClientName, l.LoanNumber, shown.Sum(i => LndEod.Owed(i)), coming.Count == 0 ? null : coming[0].DueDate);
+            var (status, _) = await email.SendAsync(l.Email!.Trim(), subject, english, arabic, ct);
+            if (status == "NOT_CONFIGURED") return (sent, skipped, failed, "No mail server is set up in the Communication Center: no reminders were sent.");
+            if (status != "SENT")
+            {
+                failed++;
+                continue;
+            }
+            db.Set<ColCollectionContact>().Add(new ColCollectionContact
+            {
+                LoanId = l.LoanId, ClientId = l.ClientId, ChannelCode = "EMAIL", OutcomeCode = "SENT", Note = $"Subject: {subject}", ContactAt = clock.UtcNow,
+                ReminderCode = kind,
+            });
+            await db.SaveChangesAsync(ct);
+            sent++;
+        }
+        return (sent, skipped, failed, null);
     }
 
     // ---------------------------------------------------------------- dashboard

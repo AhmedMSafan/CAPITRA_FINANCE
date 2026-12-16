@@ -1,6 +1,6 @@
 /* Collections Phase 1 (Previews 8 and 9, 16 Dec 2026): green main; navy, amber and brown accents; red only for broken / overdue. */
 .cl { --cl-green: #146b43; --cl-green2: #e6f4ec; --cl-navy: #2b4c7e; --cl-navy2: #eef2f8; --cl-amber: #c27a12; --cl-amber2: #fdf6ea;
-  --cl-brown: #9a5b13; --cl-brown2: #f6eee6; --cl-red: #b4231a; --cl-red2: #fdecea; --cl-ink: #10223a; --cl-ink2: #2b3d4f; --cl-line: #e3e8ec;
+  --cl-brown: #9a5b13; --cl-brown2: #f6eee6; --cl-teal: #0f6e6e; --cl-teal2: #e3f1f1; --cl-red: #b4231a; --cl-red2: #fdecea; --cl-ink: #10223a; --cl-ink2: #2b3d4f; --cl-line: #e3e8ec;
   color: var(--cl-ink); }
 .cl-head { display: flex; align-items: center; gap: 12px; margin: 6px 0 14px; }
 .cl-hic { width: 44px; height: 44px; border-radius: 10px; background: var(--cl-green2); color: var(--cl-green); display: grid; place-items: center; font-size: 20px; flex: none; }
@@ -22,6 +22,7 @@
 .cl-a .cl-ti, .cl-a .cl-ci { background: var(--cl-amber2); color: var(--cl-amber); }
 .cl-r .cl-ti { background: var(--cl-red2); color: var(--cl-red); }
 .cl-br .cl-ti, .cl-br .cl-ci { background: var(--cl-brown2); color: var(--cl-brown); }
+.cl-tl .cl-ci { background: var(--cl-teal2); color: var(--cl-teal); }
 .cl-card { background: #fff; border: 1px solid var(--cl-line); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
 .cl-bar { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--cl-line); flex-wrap: wrap; }
 .cl-chip { border: 1px solid var(--cl-line); border-radius: 99px; padding: 5px 12px; font-weight: 600; font-size: 13px; background: #fff; cursor: pointer; color: var(--cl-ink); font-family: inherit; }
@@ -53,3 +54,18 @@
 .cl-ci { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; flex: none; }
 .cl-empty { padding: 18px 16px; color: var(--cl-ink2); text-align: center; }
 @media (max-width: 1100px) { .cl-tiles { grid-template-columns: repeat(2, 1fr); } }
+
+/* Phase 2 (Previews 10 and 11, 17 Dec 2026): settlement (teal) and legal case (brown) */
+.cl-form { padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.cl-f small { display: block; font-size: 12.5px; color: var(--cl-ink2); font-weight: 600; margin-bottom: 3px; }
+.cl-f small b { color: var(--cl-red); }
+.cl-f .cl-in { width: 100%; }
+.cl-wide { grid-column: 1 / 3; }
+.cl-info { grid-column: 1 / 3; background: var(--cl-amber2); color: #6b4a08; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.cl-act { grid-column: 1 / 3; display: flex; gap: 10px; justify-content: flex-end; }
+.cl-tot td { font-weight: 800; border-bottom: 0; }
+.cl-wv { width: 110px; text-align: right; }
+.cl-stages { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 16px; }
+.cl-stages span { border: 1px solid var(--cl-line); border-radius: 99px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; color: var(--cl-ink2); }
+.cl-stages span.on { background: var(--cl-brown); border-color: var(--cl-brown); color: #fff; }
+.cl-stages span.done { background: var(--cl-brown2); color: var(--cl-brown); border-color: #ecd9c4; }

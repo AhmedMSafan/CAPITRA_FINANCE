@@ -12,6 +12,10 @@ export type ModuleHub = { code: string; title: string; description: string; icon
 const rules = (productCode: string, text: string): ModuleLink =>
   ({ title: 'Accounting rules', text, icon: 'fa-sitemap', to: { path: '/admin/product-event-rules', query: { productCode } }, perm: 'ADM.PRODUCT.VIEW' })
 
+// a list kept in Reference Data (Admin › Reference Data › the list)
+const lookup = (name: string, title: string, text: string, icon: string): ModuleLink =>
+  ({ title, text, icon, to: { name: 'adm-lookup', params: { lookupName: name } } })
+
 const settings = (code: string, title: string, text: string): ModuleLink =>
   ({ title, text, icon: 'fa-sliders', to: { name: 'adm-module-settings-one', params: { code: code.toLowerCase() } }, perm: 'ADM.SETTINGS.VIEW' })
 
@@ -45,10 +49,13 @@ export const MODULE_HUBS: ModuleHub[] = [
   {
     // Collection and the Cheques Wallet are separate, each with its own product and journal source (Ahmed, 16 Dec 2026)
     kind: 'CORE', code: 'COL', title: 'Collection', icon: 'pi pi-wallet',
-    description: 'Bank transfers, returned cheques, the rules for contacting customers and their GL entries.',
+    description: 'Bank transfers, returned cheques, the rules for contacting customers, legal cases and their GL entries.',
     links: [
-      settings('COL', 'Collection Settings', 'Bank transfers, returned cheques and the rules for contacting customers.'),
-      rules('COLLECTION', 'The GL entries of cheques collected, bank transfers and returned cheque charges.')
+      settings('COL', 'Collection Settings', 'Bank transfers, returned cheques, the rules for contacting customers and the automatic reminders.'),
+      rules('COLLECTION', 'The GL entries of cheques collected, bank transfers, returned cheque charges and legal fees.'),
+      // the lists of the legal cases (Collections Phase 2, 17 Dec 2026)
+      lookup('lawyer', 'Lawyers', 'The lawyers a finance is sent to: external lawyers and the legal department.', 'fa-briefcase'),
+      lookup('legal-case-type', 'Legal case types', 'Returned cheque, breach of contract, trust receipt ...', 'fa-gavel')
     ]
   },
   {

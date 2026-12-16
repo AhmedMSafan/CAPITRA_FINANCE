@@ -30,6 +30,8 @@ public static class DependencyInjection
         services.AddScoped<Modules.Eod.IEodJob, Modules.Lnd.LndDailyEodJob>();
         services.AddScoped<Modules.Eod.IEodJob, Modules.Scr.ScrInvoicesEodJob>();
         services.AddScoped<Modules.Eod.IEodJob, Modules.Trs.TrsInterestEodJob>();
+        services.AddScoped<Modules.Eod.IEodJob, Modules.Fct.ColSettlementsEodJob>();
+        services.AddScoped<Modules.Eod.IEodJob, Modules.Fct.ColRemindersEodJob>();
         services.AddScoped<Modules.Lnd.LndWriteOffService>();
         services.AddScoped<Modules.Lnd.LndReceiptReversalService>();
         services.AddScoped<Modules.Lnd.LndWorkspaceService>();
@@ -86,6 +88,9 @@ public static class DependencyInjection
         services.AddScoped<Modules.Lnd.LndDuesPaymentService>();
         services.AddScoped<Modules.Fct.ColPaymentReversalService>();
         services.AddScoped<Modules.Fct.ColCollectionsService>();
+        services.AddScoped<Modules.Lnd.LndSettlementService>();
+        services.AddScoped<Modules.Fct.ColSettlementService>();
+        services.AddScoped<Modules.Fct.ColLegalService>();
         services.AddScoped<Modules.Lnd.LndCfControls>();
         services.AddScoped<Modules.Lnd.LndDisclosureService>();
         services.AddScoped<Modules.Lnd.LndCfEligibilityCheck>();

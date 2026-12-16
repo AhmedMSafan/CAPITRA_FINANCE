@@ -25,6 +25,8 @@ public static class ProductActions
     public const string CfClaimPayment = "CF_CLAIM_PAYMENT";
     public const string ReturnedChequeCharge = "CHQ_RETURN_CHARGE";
     public const string ReturnedChequeChargePayment = "CHQ_RETURN_CHARGE_PAYMENT";
+    public const string LegalFee = "COL_LEGAL_FEE";
+    public const string LegalFeePayment = "COL_LEGAL_FEE_PAYMENT";
 
     /// <summary>The consumer finance product (goods bought from a supplier on finance).</summary>
     public const string ConsumerFinanceProduct = "CONSUMER_GOODS_FINANCE";
@@ -53,6 +55,17 @@ public static class ProductActions
             + "(230104) and recovers our bank charge expense.",
             "COL", ["PAYMENT_AMOUNT"], "3100", "COLLECTION",
             "Collection › Pay Customer Dues › Pay (a returned cheque charge)"),
+        // legal cases (Ahmed, 17 Dec 2026, Collections Phase 2)
+        new(LegalFee, "COLLECTION", "Legal fee", "أتعاب ومصروفات قضائية",
+            "Collections, the customer collection page: Add fee on a legal case. FEE_AMOUNT is the court or lawyer fee, our legal expense, due to "
+            + "the lawyer or court (paid out by Treasury). Charged to the customer: it is also a due of the customer in Pay Customer Dues.",
+            "COL", ["FEE_AMOUNT"], "3100", "COLLECTION",
+            "Collection › Collections Worklist › the customer collection page › Legal fees › Add fee"),
+        new(LegalFeePayment, "COLLECTION", "Legal fee payment", "سداد المصروفات القضائية",
+            "Collection › Pay Customer Dues: Pay on a legal fee charged to the customer. PAYMENT_AMOUNT is paid from the customer's unallocated "
+            + "receipts (230104) and recovers our legal expense.",
+            "COL", ["PAYMENT_AMOUNT"], "3100", "COLLECTION",
+            "Collection › Pay Customer Dues › Pay (a legal fee)"),
         new(BankTransferReceipt, "COLLECTION", "Bank transfer receipt", "استلام تحويل بنكي",
             "Collection and Repayments, New Bank Transfer: Save, or Approve when Collection Settings ask for a second user. The customer's money is in our "
             + "current account at the bank (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",

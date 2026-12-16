@@ -32,6 +32,8 @@ export type ColWorkRow = {
   nextActionDate: string | null
   /** set when the finance is not overdue but has a bill falling due within the reminder days: days until it */
   dueInDays?: number | null
+  /** a legal case not closed (Phase 2): still on the worklist */
+  inLegal?: boolean
 }
 
 export type ColBucketCount = { bucket: string; count: number; amount: number }
@@ -129,6 +131,102 @@ export type ColDashboard = {
   collectors: ColCollectorStat[]
 }
 
+// ---------------------------------------------------------------- Phase 2 (Previews 10 and 11, 17 Dec 2026)
+
+/** the pay-off parts on the books; charges = charges and insurance */
+export type ColPayoffParts = { principal: number; interest: number; lateFee: number; charges: number; total: number }
+
+export type ColSettlement = {
+  settlementId: number
+  proposedDate: string
+  proposedBy: string
+  proposedByName: string
+  payByDate: string
+  paidInCode: string
+  reason: string
+  due: ColPayoffParts
+  waive: ColPayoffParts
+  settlementAmount: number
+  waiveAmount: number
+  statusCode: string
+  decidedByName: string | null
+  decidedAt: string | null
+  decisionComment: string | null
+  paidAmount: number
+  waivedAmount: number
+  closedDate: string | null
+  workflowInstanceId: number | null
+}
+
+export type ColSettlements = {
+  payoff: ColPayoffParts
+  canPropose: boolean
+  proposeBlocked: string | null
+  settlements: ColSettlement[]
+  daysLate: number
+  me: string
+}
+
+export type ColSettlementPropose = {
+  payByDate: string | null
+  paidInCode: string
+  reason: string
+  principalWaive: number
+  interestWaive: number
+  lateFeeWaive: number
+  chargesWaive: number
+}
+
+export type ColLegalHearing = { hearingId: number; hearingDate: string; outcome: string; nextHearingDate: string | null }
+export type ColLegalFee = { feeId: number; feeDate: string; feeName: string; amount: number; chargedToCode: string; paidAmount: number; glTranSetId: string | null }
+
+export type ColLegalCase = {
+  legalCaseId: number
+  stageCode: string
+  caseTypeCode: string
+  caseTypeName: string
+  lawyerCode: string
+  lawyerName: string
+  reason: string
+  sentDate: string
+  sentByName: string
+  caseNumber: string | null
+  courtName: string | null
+  filedDate: string | null
+  amountClaimed: number | null
+  nextHearingDate: string | null
+  closedDate: string | null
+  hearings: ColLegalHearing[]
+  fees: ColLegalFee[]
+}
+
+export type ColLegal = {
+  case: ColLegalCase | null
+  inLegal: boolean
+  canSend: boolean
+  canEdit: boolean
+  caseTypes: ColOption[]
+  lawyers: ColOption[]
+  stages: ColOption[]
+}
+
+export type ColLegalUpdate = {
+  stageCode: string
+  caseTypeCode: string
+  lawyerCode: string
+  caseNumber: string | null
+  courtName: string | null
+  filedDate: string | null
+  amountClaimed: number | null
+  nextHearingDate: string | null
+}
+
+export const settlementNames: Record<string, string> = {
+  PENDING: 'Waiting for approval', APPROVED: 'Approved', PAID: 'Paid', REJECTED: 'Rejected', EXPIRED: 'Expired'
+}
+export const settlementClass: Record<string, string> = { PENDING: 'cl-po', APPROVED: 'cl-pk', PAID: 'cl-pk', REJECTED: 'cl-pb', EXPIRED: 'cl-pb' }
+export const paidInNames: Record<string, string> = { ONE: 'One payment', UP_TO_3: 'Up to 3 payments by the date' }
+
 const base = '/api/collection/collections'
 
 export const collectionsApi = {
@@ -138,7 +236,19 @@ export const collectionsApi = {
   saveContact: (dto: ColContactSave) => http.post<ColCase>(`${base}/contacts`, dto),
   sendEmail: (dto: ColEmailSend) => http.post<ColCase>(`${base}/contacts/email`, dto),
   assign: (loanIds: number[], collectorUserName: string | null) =>
-    http.post<{ message: string }>(`${base}/assign`, { loanIds, collectorUserName })
+    http.post<{ message: string }>(`${base}/assign`, { loanIds, collectorUserName }),
+  settlements: (loanId: number) => http.get<ColSettlements>(`${base}/${loanId}/settlements`),
+  propose: (loanId: number, dto: ColSettlementPropose) => http.post<ColSettlements>(`${base}/${loanId}/settlements`, dto),
+  decide: (loanId: number, settlementId: number, inboxId: number, approve: boolean, comment: string | null) =>
+    http.post<{ message: string }>(`${base}/${loanId}/settlements/${settlementId}/decide`, { inboxId, approve, comment }),
+  legal: (loanId: number) => http.get<ColLegal>(`${base}/${loanId}/legal`),
+  sendToLegal: (loanId: number, caseTypeCode: string, lawyerCode: string, reason: string) =>
+    http.post<ColLegal>(`${base}/${loanId}/legal`, { caseTypeCode, lawyerCode, reason }),
+  updateLegal: (loanId: number, caseId: number, dto: ColLegalUpdate) => http.put<ColLegal>(`${base}/${loanId}/legal/${caseId}`, dto),
+  addHearing: (loanId: number, caseId: number, hearingDate: string, outcome: string, nextHearingDate: string | null) =>
+    http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/hearings`, { hearingDate, outcome, nextHearingDate }),
+  addFee: (loanId: number, caseId: number, feeDate: string | null, feeName: string, amount: number, chargedToCode: string) =>
+    http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/fees`, { feeDate, feeName, amount, chargedToCode })
 }
 
 /** An Egyptian mobile (0100 123 4567) in the international form wa.me needs (201001234567). */

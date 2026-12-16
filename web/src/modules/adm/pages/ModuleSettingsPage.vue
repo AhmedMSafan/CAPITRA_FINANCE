@@ -31,7 +31,7 @@
 
           <div v-if="!groups.length" class="fx-empty"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('No settings yet.') }}</div>
           <section v-for="g in groups" :key="g.name" class="c3-panel">
-            <header class="c3-panel-head"><h3><span class="fa" :class="module.icon" aria-hidden="true"></span>{{ tr(g.name) }}</h3></header>
+            <header class="c3-panel-head"><h3><span class="fa" :class="GROUP_ICONS[g.name] ?? module.icon" aria-hidden="true"></span>{{ tr(g.name) }}</h3></header>
             <div class="ms-list">
               <article v-for="s in g.settings" :key="s.code" class="ms-row" :class="{ 'ms-row--child': s.shownWhen, 'ms-row--pending': s.pendingValue !== null }">
                 <div class="ms-text">
@@ -158,6 +158,9 @@ const pageTitle = computed(() => hubOf(props.code)?.links.find((l) => typeof l.t
   ?? `${hubTitle.value} Settings`)
 const module = computed(() => data.value?.modules.find((m) => m.code === tab.value) ?? null)
 const history = computed(() => (data.value?.history ?? []).filter((h) => h.code.startsWith(`${props.code}.`)))
+
+/** A group with its own icon (Preview 12, 17 Dec 2026); the others take the module's. */
+const GROUP_ICONS: Record<string, string> = { 'Automatic reminders (email)': 'fa-envelope' }
 
 /** The module's settings by group, in the catalog's order; a setting that depends on a yes/no one is shown only while that one is Yes. */
 const groups = computed(() => {

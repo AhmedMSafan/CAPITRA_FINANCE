@@ -7,11 +7,12 @@ namespace Capitra.Api.Controllers.Collection;
 
 /// <summary>
 /// Collections (Phase 1, 16 Dec 2026): the worklist of overdue finances, the customer collection page, contacts and promises to pay, assigning
-/// collectors and the dashboard. Reading needs COLLECTION.VIEW, logging a contact COLLECTION.WORK, assigning COLLECTION.ASSIGN.
+/// collectors and the dashboard; Phase 2 (17 Dec 2026): settlements and legal cases. Reading needs COLLECTION.VIEW, logging a contact and
+/// proposing a settlement COLLECTION.WORK, assigning and keeping legal cases COLLECTION.ASSIGN; a settlement is approved from the Inbox task.
 /// </summary>
 [ApiController]
 [Route("api/collection/collections")]
-public sealed class CollectionCasesController(ColCollectionsService collections) : ControllerBase
+public sealed class CollectionCasesController(ColCollectionsService collections, ColSettlementService settlements, ColLegalService legal) : ControllerBase
 {
     [HttpGet("worklist")]
     [HasPermission(Permissions.Collection.View)]
@@ -42,4 +43,45 @@ public sealed class CollectionCasesController(ColCollectionsService collections)
         var n = await collections.AssignAsync(dto, cancellationToken);
         return new ColMessageDto(string.IsNullOrWhiteSpace(dto.CollectorUserName) ? $"{n} finance(s) unassigned." : $"{n} finance(s) assigned.");
     }
+
+    // ---------------------------------------------------------------- settlements (Phase 2)
+
+    [HttpGet("{loanId:long}/settlements")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<ColSettlementsDto> Settlements(long loanId, CancellationToken cancellationToken) => settlements.GetAsync(loanId, cancellationToken);
+
+    [HttpPost("{loanId:long}/settlements")]
+    [HasPermission(Permissions.Collection.Work)]
+    public Task<ColSettlementsDto> Propose(long loanId, ColSettlementProposeDto dto, CancellationToken cancellationToken) =>
+        settlements.ProposeAsync(loanId, dto, cancellationToken);
+
+    [HttpPost("{loanId:long}/settlements/{settlementId:long}/decide")]
+    [HasPermission(Permissions.Collection.View)]
+    public async Task<ColMessageDto> Decide(long loanId, long settlementId, ColSettlementDecisionDto dto, CancellationToken cancellationToken) =>
+        new(await settlements.DecideAsync(loanId, settlementId, dto, cancellationToken));
+
+    // ---------------------------------------------------------------- legal cases (Phase 2)
+
+    [HttpGet("{loanId:long}/legal")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<ColLegalDto> Legal(long loanId, CancellationToken cancellationToken) => legal.GetAsync(loanId, cancellationToken);
+
+    [HttpPost("{loanId:long}/legal")]
+    [HasPermission(Permissions.Collection.Assign)]
+    public Task<ColLegalDto> SendToLegal(long loanId, ColLegalSendDto dto, CancellationToken cancellationToken) => legal.SendAsync(loanId, dto, cancellationToken);
+
+    [HttpPut("{loanId:long}/legal/{caseId:long}")]
+    [HasPermission(Permissions.Collection.Assign)]
+    public Task<ColLegalDto> UpdateLegal(long loanId, long caseId, ColLegalUpdateDto dto, CancellationToken cancellationToken) =>
+        legal.UpdateAsync(loanId, caseId, dto, cancellationToken);
+
+    [HttpPost("{loanId:long}/legal/{caseId:long}/hearings")]
+    [HasPermission(Permissions.Collection.Assign)]
+    public Task<ColLegalDto> AddHearing(long loanId, long caseId, ColLegalHearingAddDto dto, CancellationToken cancellationToken) =>
+        legal.AddHearingAsync(loanId, caseId, dto, cancellationToken);
+
+    [HttpPost("{loanId:long}/legal/{caseId:long}/fees")]
+    [HasPermission(Permissions.Collection.Assign)]
+    public Task<ColLegalDto> AddFee(long loanId, long caseId, ColLegalFeeAddDto dto, CancellationToken cancellationToken) =>
+        legal.AddFeeAsync(loanId, caseId, dto, cancellationToken);
 }
