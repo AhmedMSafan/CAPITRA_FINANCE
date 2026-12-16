@@ -79,7 +79,7 @@ public static class ModuleSettingCatalog
         new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
-        new("COL", "Collection", "Bank transfer approval and proof of payment.", "fa-money"),
+        new("COL", "Collection", "Bank transfers, returned cheques and the rules for contacting customers.", "fa-money"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
         new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
     ];
@@ -92,6 +92,26 @@ public static class ModuleSettingCatalog
         new("COL", Codes.ColProofOfPayment, "Bank transfers", "Proof of payment is required",
             "Yes: a transfer cannot be saved without the deposit slip or bank advice.",
             ModuleSettingType.YesNo, "true"),
+        // returned cheques (Ahmed, 15 Dec 2026; moved to Collection Settings 16 Dec 2026): the bank's charge is ours; the customer may be asked to pay it back
+        new("COL", Codes.LndReturnedChequeCharge, "Returned cheques", "Returned cheque charge",
+            "The bank's charge for a cheque that comes back bounced or rejected, booked as our bank charge when the result is applied. 0: no charge.",
+            ModuleSettingType.Number, "50", 0, 100000, "EGP"),
+        new("COL", Codes.LndReturnedChequeRecover, "Returned cheques", "Recover the returned cheque charge from the customer",
+            "Yes: the charge is also a due of the customer in Pay Customer Dues. No: it stays our expense.",
+            ModuleSettingType.YesNo, "true"),
+        // contacting customers (Ahmed, 16 Dec 2026, consumer protection; moved to Collection Settings the same day): a contact outside them is refused
+        new("COL", Codes.LndColCallFromHour, "Contacting customers", "Calls allowed from",
+            "The first hour of the day a customer may be called or visited (Cairo time).", ModuleSettingType.WholeNumber, "9", 0, 23, "o'clock"),
+        new("COL", Codes.LndColCallToHour, "Contacting customers", "Calls allowed until",
+            "Calls and visits must end before this hour (Cairo time).", ModuleSettingType.WholeNumber, "21", 1, 24, "o'clock"),
+        new("COL", Codes.LndColMaxCallsDay, "Contacting customers", "Calls a day per customer",
+            "The most calls to one customer in a day.", ModuleSettingType.WholeNumber, "3", 1, 20, "calls"),
+        new("COL", Codes.LndColMaxContactsWeek, "Contacting customers", "Contacts a week per customer",
+            "The most contacts with one customer in 7 days (calls, SMS, WhatsApp and visits; letters are not counted).",
+            ModuleSettingType.WholeNumber, "10", 1, 50, "contacts"),
+        new("COL", Codes.LndColRemindDays, "Contacting customers", "Remind before the instalment date",
+            "The customer is shown on the Collections Worklist (Due soon) this many days before the instalment date, to be "
+            + "reminded. 0: only overdue finances are shown.", ModuleSettingType.WholeNumber, "3", 0, 30, "days"),
         new("EOD", Codes.EodHolidayInterest, "Weekends and holidays", "Interest of weekends and holidays",
             "The business day that accrues the interest and fees of the days the business is closed. Days of the next month are always accrued in that month.",
             ModuleSettingType.Choice, "BEFORE",
@@ -168,13 +188,6 @@ public static class ModuleSettingCatalog
         new("LND", Codes.LndCfWaitForClaim, "Controls", "Wait for the claim before the schedule",
             "Yes: Schedule and contract waits until the upfront claim (charges, insurance, down payment) is paid. No: it goes on; the claim stays a customer due.",
             ModuleSettingType.YesNo, "true"),
-        // returned cheques (Ahmed, 15 Dec 2026): the bank's charge is ours; the customer may be asked to pay it back
-        new("LND", Codes.LndReturnedChequeCharge, "Collections", "Returned cheque charge",
-            "The bank's charge for a cheque that comes back bounced or rejected, booked as our bank charge when the result is applied. 0: no charge.",
-            ModuleSettingType.Number, "50", 0, 100000, "EGP"),
-        new("LND", Codes.LndReturnedChequeRecover, "Collections", "Recover the returned cheque charge from the customer",
-            "Yes: the charge is also a due of the customer in Pay Customer Dues. No: it stays our expense.",
-            ModuleSettingType.YesNo, "true"),
         // FRA income check (Ahmed, 16 Dec 2026)
         new("LND", Codes.LndIncomeVerifyMonths, "Controls", "Verify the income again after",
             "New Finance warns when the customer's income was verified longer ago than this.",
@@ -183,19 +196,6 @@ public static class ModuleSettingCatalog
             "New Finance and Credit approval: stop, or warn and continue (the warning goes to the finance's history).",
             ModuleSettingType.Choice, "STOP",
             Choices: [new("STOP", "Stop the workflow"), new("WARN", "Warn and continue")]),
-        // collections contact rules (Ahmed, 16 Dec 2026, consumer protection): a contact outside them is refused
-        new("LND", Codes.LndColCallFromHour, "Collections", "Calls allowed from",
-            "Collections: the first hour of the day a customer may be called or visited (Cairo time).", ModuleSettingType.WholeNumber, "9", 0, 23, "o'clock"),
-        new("LND", Codes.LndColCallToHour, "Collections", "Calls allowed until",
-            "Collections: calls and visits must end before this hour (Cairo time).", ModuleSettingType.WholeNumber, "21", 1, 24, "o'clock"),
-        new("LND", Codes.LndColMaxCallsDay, "Collections", "Calls a day per customer",
-            "Collections: the most calls to one customer in a day.", ModuleSettingType.WholeNumber, "3", 1, 20, "calls"),
-        new("LND", Codes.LndColMaxContactsWeek, "Collections", "Contacts a week per customer",
-            "Collections: the most contacts with one customer in 7 days (calls, SMS, WhatsApp and visits; letters are not counted).",
-            ModuleSettingType.WholeNumber, "10", 1, 50, "contacts"),
-        new("LND", Codes.LndColRemindDays, "Collections", "Remind before the instalment date",
-            "Collections: the customer is shown on the Collections Worklist (Due soon) this many days before the instalment date, to be "
-            + "reminded. 0: only overdue finances are shown.", ModuleSettingType.WholeNumber, "3", 0, 30, "days"),
     ];
 
     public static ModuleSettingDefinition? Find(string code) => All.FirstOrDefault(x => x.Code == code);

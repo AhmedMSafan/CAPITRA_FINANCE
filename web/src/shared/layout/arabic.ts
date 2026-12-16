@@ -1330,6 +1330,16 @@ export const AR: Record<string, string> = {
   'Bill due soon': 'قسط مستحق قريبًا',
   'Remind before the instalment date': 'التذكير قبل تاريخ القسط',
   'Days before the instalment date the customer shows on the Collections Worklist (Due soon). 0: only overdue finances.': 'عدد الأيام قبل تاريخ القسط التي يظهر فيها العميل في قائمة عمل التحصيل (مستحق قريبًا). 0: التمويلات المتأخرة فقط.',
+  'Bank transfers, returned cheques and the rules for contacting customers.': 'التحويلات البنكية والشيكات المرتدة وقواعد التواصل مع العملاء.',
+  'Returned cheques': 'الشيكات المرتدة',
+  'Contacting customers': 'التواصل مع العملاء',
+  'The first hour of the day a customer may be called or visited (Cairo time).': 'أول ساعة في اليوم يُسمح فيها بالاتصال بالعميل أو زيارته (بتوقيت القاهرة).',
+  'Calls and visits must end before this hour (Cairo time).': 'يجب أن تنتهي المكالمات والزيارات قبل هذه الساعة (بتوقيت القاهرة).',
+  'The most calls to one customer in a day.': 'أقصى عدد مكالمات لعميل واحد في اليوم.',
+  'The most contacts with one customer in 7 days (calls, SMS, WhatsApp and visits; letters are not counted).': 'أقصى عدد مرات تواصل مع عميل واحد خلال 7 أيام (مكالمات ورسائل نصية وواتساب وزيارات؛ لا تُحتسب الخطابات).',
+  'The customer is shown on the Collections Worklist (Due soon) this many days before the instalment date, to be reminded. 0: only overdue finances are shown.': 'يظهر العميل في قائمة عمل التحصيل (مستحق قريبًا) قبل تاريخ القسط بهذا العدد من الأيام لتذكيره. 0: تظهر التمويلات المتأخرة فقط.',
+  "The bank's charge for a cheque that comes back bounced or rejected, booked as our bank charge when the result is applied. 0: no charge.": 'عمولة البنك على الشيك المرتد أو المرفوض، تُسجل كمصروف بنكي علينا عند تطبيق النتيجة. 0: بدون عمولة.',
+  'Yes: the charge is also a due of the customer in Pay Customer Dues. No: it stays our expense.': 'نعم: تصبح العمولة أيضًا مستحقة على العميل في سداد مستحقات العملاء. لا: تبقى مصروفًا علينا.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

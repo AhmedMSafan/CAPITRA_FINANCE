@@ -156,15 +156,6 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
     P(['LND.PROVISION_BUCKET_1_PCT', 'LND.PROVISION_BUCKET_2_PCT', 'LND.PROVISION_BUCKET_3_PCT', 'LND.PROVISION_BUCKET_4_PCT', 'LND.PROVISION_BUCKET_5_PCT'],
       'Provision rate by bucket', 'Bucket 1 · 2 · 3 · 4 · 5.', 'fa-pie-chart', true, 'Bucket')
   ] },
-  { title: 'Collections', sub: 'returned cheques, contact rules', icon: 'fa-money', tone: 't-green', rows: [
-    S('LND.RETURNED_CHEQUE_CHARGE', 'Returned cheque charge', 'The bank\'s charge for a bounced or rejected cheque, booked as our bank charge. 0: no charge.', 'fa-undo'),
-    S('LND.RETURNED_CHEQUE_RECOVER', 'Recover the returned cheque charge from the customer', 'Yes: the charge is also a due in Pay Customer Dues. No: it stays our expense.', 'fa-reply'),
-    S('LND.COL_CALL_FROM_HOUR', 'Calls allowed from', 'Hour of the day (Cairo time) from which collectors may call or visit a customer.', 'fa-clock-o'),
-    S('LND.COL_CALL_TO_HOUR', 'Calls allowed until', 'Hour of the day until which collectors may call or visit a customer.', 'fa-clock-o'),
-    S('LND.COL_MAX_CALLS_DAY', 'Calls a day per customer', 'The most calls to one customer in one day.', 'fa-phone'),
-    S('LND.COL_MAX_CONTACTS_WEEK', 'Contacts a week per customer', 'The most contacts with one customer in 7 days (calls, SMS, WhatsApp, visits; letters are not counted).', 'fa-shield'),
-    S('LND.COL_REMIND_DAYS', 'Remind before the instalment date', 'Days before the instalment date the customer shows on the Collections Worklist (Due soon). 0: only overdue finances.', 'fa-bell-o')
-  ] }
 ]
 
 const me = (getUser()?.userName ?? '').toLowerCase()

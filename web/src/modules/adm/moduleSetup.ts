@@ -5,7 +5,8 @@ import type { RouteLocationRaw } from 'vue-router'
 
 export type ModuleLink = { title: string; text: string; icon: string; to: RouteLocationRaw; perm?: string }
 /** kind CORE: a core service (Admin › Core Services); LINE: a business line's parameters, with the line it belongs to. */
-export type ModuleHub = { code: string; title: string; description: string; icon: string; links: ModuleLink[]; kind: 'CORE' | 'LINE'; line?: string }
+// direct: the card opens its one setup screen at once, with no page in between (Collection, Ahmed, 16 Dec 2026)
+export type ModuleHub = { code: string; title: string; description: string; icon: string; links: ModuleLink[]; kind: 'CORE' | 'LINE'; line?: string; direct?: boolean }
 
 // a core module's accounting rules: the rules of its record in ADM_PRODUCTS
 const rules = (productCode: string, text: string): ModuleLink =>
@@ -39,8 +40,9 @@ export const MODULE_HUBS: ModuleHub[] = [
     ]
   },
   {
-    kind: 'CORE', code: 'COL', title: 'Collection', icon: 'pi pi-wallet', description: 'Bank transfer approval and proof of payment.',
-    links: [settings('COL', 'Collection Settings', 'Bank transfer approval and proof of payment.')]
+    kind: 'CORE', code: 'COL', title: 'Collection', icon: 'pi pi-wallet', direct: true,
+    description: 'Bank transfers, returned cheques and the rules for contacting customers.',
+    links: [settings('COL', 'Collection Settings', 'Bank transfers, returned cheques and the rules for contacting customers.')]
   },
   {
     kind: 'CORE', code: 'GL', title: 'General ledger', icon: 'pi pi-book', description: 'GL settings, chart of accounts, periods and journal sources.',

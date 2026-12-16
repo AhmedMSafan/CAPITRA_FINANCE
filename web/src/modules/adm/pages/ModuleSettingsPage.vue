@@ -147,8 +147,12 @@ const busy = ref(false)
 // one module per page (Ahmed, 11 Dec 2026): its settings, or its history
 const props = defineProps<{ code: string }>()
 const tab = ref(props.code)
-const hubTitle = computed(() => hubOf(props.code)?.title ?? data.value?.modules.find((m) => m.code === props.code)?.title ?? props.code)
-const hubLink = computed(() => (hubOf(props.code) ? { name: 'adm-module', params: { code: props.code.toLowerCase() } } : { name: 'adm-home' }))
+// a service whose card opens this page directly goes back to Core Services
+const direct = computed(() => !!hubOf(props.code)?.direct)
+const hubTitle = computed(() => direct.value ? 'Core Services'
+  : hubOf(props.code)?.title ?? data.value?.modules.find((m) => m.code === props.code)?.title ?? props.code)
+const hubLink = computed(() => direct.value ? { name: 'adm-core-services' }
+  : hubOf(props.code) ? { name: 'adm-module', params: { code: props.code.toLowerCase() } } : { name: 'adm-home' })
 const pageTitle = computed(() => hubOf(props.code)?.links.find((l) => typeof l.to === 'object' && 'name' in l.to && l.to.name === 'adm-module-settings-one')?.title
   ?? `${hubTitle.value} Settings`)
 const module = computed(() => data.value?.modules.find((m) => m.code === tab.value) ?? null)
