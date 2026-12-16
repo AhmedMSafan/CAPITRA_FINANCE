@@ -19,7 +19,8 @@ public sealed class UserDirectory(CapitraDbContext db) : IUserDirectory
 
     public async Task<IReadOnlyList<DirectoryUser>> UsersWithPermissionAsync(string permission, CancellationToken ct)
     {
-        var ids = await GrantedAsync(permission, ct);
+        // given the permission itself: a role with all permissions ("*") does not make its users collectors (Ahmed, 16 Dec 2026)
+        var ids = await GrantedAsync(permission, ct, withAll: false);
         return [.. (await ActiveUsersAsync(ct)).Where(u => ids.Contains(u.UserId))];
     }
 
@@ -30,9 +31,9 @@ public sealed class UserDirectory(CapitraDbContext db) : IUserDirectory
     }
 
     /// <summary>The ids of the users granted the permission (or all, "*"), through a role or a claim of their own.</summary>
-    private async Task<HashSet<string>> GrantedAsync(string permission, CancellationToken ct)
+    private async Task<HashSet<string>> GrantedAsync(string permission, CancellationToken ct, bool withAll = true)
     {
-        string[] values = [permission, Capitra.Application.Security.Permissions.All];
+        string[] values = withAll ? [permission, Capitra.Application.Security.Permissions.All] : [permission];
         var byRole = await (from ur in db.UserRoles.AsNoTracking()
                             join rc in db.RoleClaims.AsNoTracking() on ur.RoleId equals rc.RoleId
                             where rc.ClaimType == "permission" && values.Contains(rc.ClaimValue)
