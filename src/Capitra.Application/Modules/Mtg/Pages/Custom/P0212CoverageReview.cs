@@ -241,7 +241,7 @@ public sealed class P0212CovDecision(ICapitraDbContext db, MtgWorkflowSteps step
             throw new ApexProcessException("ORA-20621: Invalid coverage review decision.");
         var newStatus = action == "ACCEPT" ? "COVERAGE_REVIEW_ACCEPTED" : "COVERAGE_REVIEW_REJECTED";
         if (!await db.Set<MtgLkpPortfolioStatus>().AnyAsync(s => s.StatusCode == newStatus, ct))
-            throw new ApexProcessException("ORA-20625: Status " + newStatus + " is missing. Run the v67 database script (FINOVA_v67_COVERAGE_REVIEW.sql) first.");
+            throw new ApexProcessException("ORA-20625: Status " + newStatus + " is missing from the mortgage application statuses.");
         var task = portfolioId is null ? null
             : await steps.OpenTaskAsync(portfolioId.Value, "COVERAGE", MtgAjax.Long(request.Item("P212_TASK_ID")), ct, like: true, exclude: "CHEQUE", page: 212);
         if (task is null)

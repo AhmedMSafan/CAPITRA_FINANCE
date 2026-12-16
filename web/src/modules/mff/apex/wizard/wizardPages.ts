@@ -214,7 +214,7 @@ export const wizardPages: WizardPage[] = [
         "kind": "html",
         "table": null,
         "pk": null,
-        "html": "<div class=\"mff-list-hero\"><div class=\"mff-list-title\"><div><h1>Upload Fund File</h1><p>Import cases received from the Mortgage Finance Fund into the FINOVA staging area.</p></div><div class=\"mff-list-tag\">Fund Intake</div></div></div>",
+        "html": "<div class=\"mff-list-hero\"><div class=\"mff-list-title\"><div><h1>Upload Fund File</h1><p>Import cases received from the Mortgage Finance Fund into the CAPITRA staging area.</p></div><div class=\"mff-list-tag\">Fund Intake</div></div></div>",
         "hideHeader": true,
         "cls": "t-Region--removeHeader t-Region--noPadding mff-page-hero",
         "staticId": "mff-page-hero"

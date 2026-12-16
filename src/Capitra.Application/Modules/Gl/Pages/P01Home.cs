@@ -86,13 +86,13 @@ public sealed class P01Home(ICapitraDbContext db, ICurrentUser currentUser, IClo
         <section class="wx-hero wh-hero"><div>
         """);
         h.AppendLine($$"""
-        <span class="wx-eyebrow"><i></i>FINOVA General Ledger</span>
+        <span class="wx-eyebrow"><i></i>CAPITRA General Ledger</span>
         """);
         h.AppendLine($$"""
         <h1><span id="whGreet">Welcome back</span>, <em>{{E(user)}}</em></h1>
         """);
         h.AppendLine($$"""
-        <p>Maintain the chart of accounts, control accounting periods and follow every entry the FINOVA modules post to the ledger.</p>
+        <p>Maintain the chart of accounts, control accounting periods and follow every entry the CAPITRA modules post to the ledger.</p>
         """);
         h.AppendLine($$"""
         <div class="wh-cta"><a class="wx-btn wx-btn--hot" href="{{U(2)}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/></svg><span>Chart of accounts</span></a><a class="wx-btn wx-btn--ghost" href="{{U(30)}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Accounting periods</span></a><button type="button" class="wx-btn wx-btn--ghost" data-flow><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h6a3 3 0 0 0 3-3V8"/></svg><span>How journals work</span></button></div>
@@ -320,7 +320,7 @@ public sealed class P01Home(ICapitraDbContext db, ICurrentUser currentUser, IClo
         <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
         """);
         h.AppendLine($$"""
-        <div><h3>Accounting events</h3><p>Events raised by the FINOVA modules.</p></div>
+        <div><h3>Accounting events</h3><p>Events raised by the CAPITRA modules.</p></div>
         """);
         h.AppendLine($$"""
         <div class="wh-foot"><span>Events</span></div>

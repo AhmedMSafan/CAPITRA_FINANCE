@@ -54,7 +54,7 @@ public sealed class P0001Home(IApexSqlReader reader, ICurrentUser currentUser) :
         <section class="wx-hero wh-hero"><div>
         """);
         h.AppendLine($$"""
-        <span class="wx-eyebrow"><i></i>FINOVA Cheques Wallet</span>
+        <span class="wx-eyebrow"><i></i>CAPITRA Cheques Wallet</span>
         """);
         h.AppendLine($$"""
         <h1><span id="whGreet">Welcome back</span>, <em>{{E(user)}}</em></h1>

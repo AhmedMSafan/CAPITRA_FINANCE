@@ -229,7 +229,7 @@ public sealed class P0213ChqDecision(ICapitraDbContext db, MtgWorkflowSteps step
             throw new ApexProcessException("ORA-20721: Invalid cheque coverage decision.");
         var newStatus = action == "ACCEPT" ? "CHEQUE_COVERAGE_ACCEPTED" : "CHEQUE_COVERAGE_REJECTED";
         if (!await db.Set<MtgLkpPortfolioStatus>().AnyAsync(s => s.StatusCode == newStatus, ct))
-            throw new ApexProcessException("ORA-20725: Status " + newStatus + " is missing. Run the v80 database script (FINOVA_v80_CHEQUE_COVERAGE.sql) first.");
+            throw new ApexProcessException("ORA-20725: Status " + newStatus + " is missing from the mortgage application statuses.");
         var task = portfolioId is null ? null
             : await steps.OpenTaskAsync(portfolioId.Value, "CHEQUE", MtgAjax.Long(request.Item("P213_TASK_ID")), ct, like: true, page: 213);
         if (task is null)

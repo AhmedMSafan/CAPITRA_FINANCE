@@ -294,7 +294,7 @@ public sealed class P0215BoardDecision(ICapitraDbContext db, MtgWorkflowSteps st
             throw new ApexProcessException("ORA-20920: A comment is required for the board decision.");
         var newStatus = action == "ACCEPT" ? "BOARD_REVIEW_ACCEPTED" : "BOARD_REVIEW_REJECTED";
         if (!await db.Set<MtgLkpPortfolioStatus>().AnyAsync(s => s.StatusCode == newStatus, ct))
-            throw new ApexProcessException("ORA-20925: Status " + newStatus + " is missing. Run the v86 database script (FINOVA_v86_BOARD_REVIEW.sql) first.");
+            throw new ApexProcessException("ORA-20925: Status " + newStatus + " is missing from the mortgage application statuses.");
         var task = portfolioId is null ? null
             : await steps.OpenTaskAsync(portfolioId.Value, "BOARD", MtgAjax.Long(request.Item("P215_TASK_ID")), ct, like: true, page: 215);
         if (task is null)

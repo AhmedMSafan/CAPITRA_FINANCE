@@ -15,7 +15,7 @@ public sealed class LndDailyEodJob(LndEodService eod, ICapitraDbContext db) : IE
 {
     public string JobCode => "LND_DAILY";
     public string ModuleCode => "LND";
-    public string NameEn => "Retail Lending: daily accrual and arrears";
+    public string NameEn => "Consumer Finance: daily accrual and arrears";
     public string NameAr => "التمويل الاستهلاكي: الاستحقاق اليومي والمتأخرات";
     public string DescriptionEn => "Customer credit balances pay what fell due; interest accrues; late fees after the grace days; late finances move into or out of "
         + "non-accrual and suspense; finances late beyond the write-off days are proposed for write-off; GL posts each product's rule LND_EOD.";
@@ -28,7 +28,7 @@ public sealed class LndDailyEodJob(LndEodService eod, ICapitraDbContext db) : IE
         var day = context.BusinessDate;
         var lastDone = await eod.LastDoneAsync(cancellationToken);
         if (lastDone is { } d && d >= day)
-            return await OutcomeAsync(day, "Done already in Retail Lending.", cancellationToken);
+            return await OutcomeAsync(day, "Done already in Consumer Finance.", cancellationToken);
 
         var from = lastDone?.AddDays(1) ?? day;
         for (var x = from; x <= day; x = x.AddDays(1))

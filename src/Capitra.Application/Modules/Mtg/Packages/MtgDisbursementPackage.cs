@@ -729,7 +729,7 @@ public sealed class MtgDisbursementPackage(
         foreach (var f in g.Ch)
         {
             if (f.Problem is not null && !f.Entered)
-                g.Blk.Add("Charge " + f.Name + ": " + f.Problem + ". Set it on Admin Setup > Product Event Rules (rule " + g.Plan.RuleCode + ") or enter the amount.");
+                g.Blk.Add("Charge " + f.Name + ": " + f.Problem + ". Set it in Admin > Business Lines > Mortgage > the product's Accounting rules (rule " + g.Plan.RuleCode + ") or enter the amount.");
             if (f.Amount != 0 && f.Timing != "DEDUCT_FROM_DISBURSEMENT")
                 g.Blk.Add("Charge " + f.Name + " has charge timing " + f.Timing + " on product event rule " + g.Plan.RuleCode
                           + ". The disbursement deducts its charges from the amount paid to the developer, so its timing must be DEDUCT_FROM_DISBURSEMENT.");
@@ -770,7 +770,7 @@ public sealed class MtgDisbursementPackage(
         var problems = new List<string>();
         if (plan is null)
             problems.Add("Product event rule " + ruleCode + " of product " + AdmProduct.MortgagePortfolioPurchasingCode + " is missing, inactive or not in effect on "
-                         + D(g.Disb) + ". Check it on Admin Setup > Product Event Rules, or the rule of the Disbursement step in the workflow designer.");
+                         + D(g.Disb) + ". Check it in Admin > Business Lines > Mortgage > the product's Accounting rules, or the rule of the Disbursement step in the workflow designer.");
         else
         {
             foreach (var f in g.Ch.Where(x => x.Amount != 0))

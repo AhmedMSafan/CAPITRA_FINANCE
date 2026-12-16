@@ -398,7 +398,7 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
         }
         if (plan is null)
             return new LndCfChargesDto([], financed, 0, 0, financed,
-                $"Product {productCode} has no active rule {ruleCode} today. Add it in Admin Setup > Product Catalog > {productCode} > Rules.");
+                $"Product {productCode} has no active rule {ruleCode} today. Add it in Admin > Business Lines > Consumer Finance > the product's Accounting rules.");
         return LndCfCharges.Work(plan.Charges, Money.Round(loan.GoodsPriceAmount ?? 0, 2), downPayment, timings, amounts);
     }
 
@@ -414,7 +414,7 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
         db.Set<LndLoanCharge>().RemoveRange(old);
         var (productCode, _, _, plan, ruleCode) = await PlanAsync(loan, ct);
         if (plan is null)
-            throw new BusinessRuleException($"Product {productCode} has no active rule {ruleCode} today. Add it in Admin Setup > Product Catalog > {productCode} > Rules.");
+            throw new BusinessRuleException($"Product {productCode} has no active rule {ruleCode} today. Add it in Admin > Business Lines > Consumer Finance > the product's Accounting rules.");
         var work = LndCfCharges.Work(plan.Charges, Money.Round(loan.GoodsPriceAmount ?? 0, 2), Money.Round(loan.DownPaymentAmount ?? 0, 2), timings, amounts);
         if (work.Problem is not null) throw new BusinessRuleException(work.Problem);
         db.Set<LndLoanCharge>().AddRange(work.Charges.Select(c => new LndLoanCharge

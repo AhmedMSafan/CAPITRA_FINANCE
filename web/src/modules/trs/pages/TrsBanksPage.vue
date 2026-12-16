@@ -644,9 +644,9 @@ const hasGl = computed(() => !!(bank.value && (bank.value.principal.code || bank
 const glLabel = (g: TrsGlBalance) => (g.code ? `GL ${g.code} ${g.name ?? ''}` : tr('GL account not set'))
 const glRows = computed(() => bank.value
   ? [{ what: 'Liability · tranches received, not repaid yet', gl: bank.value.principal },
-      { what: 'Liability · interest owed, not paid yet', gl: bank.value.interestPayable },
+      { what: 'Liability · interest due, not paid yet', gl: bank.value.interestPayable },
       { what: 'P&L · cost of the bank\'s money, this year', gl: bank.value.interestExpenseYtd },
-      { what: 'Liability · limit fees owed, not paid yet', gl: bank.value.feesPayable },
+      { what: 'Liability · limit fees due, not paid yet', gl: bank.value.feesPayable },
       // Asset · our current accounts at this bank: their own balances, by GL (the GL itself may hold other banks' accounts too)
       ...[...new Set(bank.value.accounts.map((x) => x.glCode).filter((c): c is string => !!c))].map((code) => {
         const mine = bank.value!.accounts.filter((x) => x.glCode === code)
