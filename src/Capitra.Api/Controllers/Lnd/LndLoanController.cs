@@ -13,6 +13,12 @@ public sealed class LndLoanController(LndLoanService loans, LndCfFinanceService 
     LndFinanceSummaryService summary, LndIncomeCheck income) : ControllerBase
 {
     /// <summary>FRA income check on New Finance: the customer's monthly instalments with us (other than this finance) and the limit.</summary>
+    /// <summary>Credit approval: the DBR with the values on the screen (16 Dec 2026), nothing saved.</summary>
+    [HttpPost("{loanId:long}/cf-dbr")]
+    [HasPermission(Permissions.Lnd.LoanEdit)]
+    public Task<LndIncomeCheckDto> CfDbr(long loanId, LndCfCompleteRequest request, CancellationToken cancellationToken) =>
+        income.CreditPreviewAsync(loanId, request, cancellationToken);
+
     [HttpGet("income-check")]
     [HasPermission(Permissions.Lnd.LoanEdit)]
     public Task<LndIncomeCheckDto> IncomeCheck([FromQuery] long clientId, [FromQuery] long? loanId, CancellationToken cancellationToken) =>

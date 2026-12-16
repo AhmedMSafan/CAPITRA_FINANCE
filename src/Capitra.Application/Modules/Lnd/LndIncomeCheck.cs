@@ -1,4 +1,5 @@
 ﻿using Capitra.Application.Abstractions;
+using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Domain.Modules.Crm;
@@ -21,8 +22,46 @@ public sealed record LndIncomeCheckFinanceDto(long LoanId, string LoanNumber, st
 /// lenders) cannot be more than LND.MAX_INSTALMENT_INCOME_PCT of the verified monthly income. Entered on New Finance; Credit approval cannot
 /// be accepted while it is over. Our other finances are those active or still in their workflow (in approval or approved).
 /// </summary>
-public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters parameters, IClock clock, IModuleSettings settings)
+public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters parameters, IClock clock, IModuleSettings settings, LndCfChargesPlanner planner)
 {
+    /// <summary>
+    /// This finance's monthly instalment from its terms now (16 Dec 2026): Credit's term, rate and schedule type, on the finance amount, with
+    /// the insurance part when the premium is spread over the bills. Indicative: the schedule is built at Schedule and contract.
+    /// </summary>
+    public static decimal IndicativeInstalment(LndLoan l, DateOnly today)
+    {
+        var lines = LndSchedule.Build(l.PrincipalAmount, l.TermMonths, l.RepaymentFrequencyCode, l.InterestMethodCode, l.AnnualRatePct,
+            LndSchedule.DefaultFirstDueDate(today, l.RepaymentFrequencyCode));
+        if (lines.Count == 0) return 0;
+        var insurance = l.IsInsuranceRequired && l.InsuranceTimingCode == LndCfFinanceRules.InsuranceSpread
+            ? LndCfFinanceRules.SpreadInsurance(Money.Round(l.InsurancePremiumAmount ?? 0, 2), lines.Count)[0] : 0;
+        return Money.Round(lines[0].Total + insurance, 2);
+    }
+
+    /// <summary>
+    /// Credit approval as Credit changes the values (16 Dec 2026): the DBR with the terms, charges and premium on the screen, nothing saved.
+    /// Values that do not pass their checks leave this finance's instalment out (the check on Approve says what is wrong).
+    /// </summary>
+    public async Task<LndIncomeCheckDto> CreditPreviewAsync(long loanId, LndCfCompleteRequest r, CancellationToken ct)
+    {
+        var loan = await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct)
+            ?? throw new NotFoundException($"Finance {loanId} was not found.");
+        var dto = await GetAsync(loan.ClientId, loanId, ct);
+        try
+        {
+            var productRate = await db.Set<LndProductVersion>().Where(x => x.ProductVersionId == loan.ProductVersionId).Select(x => x.AnnualRatePct).SingleAsync(ct);
+            LndCfFinanceRules.ApplyTerms(loan, r.Terms ?? new LndCfTermsRequest(), productRate, r.RateMarginPct);
+            var work = await planner.WorkAsync(loan, r.ChargeTimings, ct, loan.DownPaymentAmount, r.ChargeAmounts);
+            if (work.Problem is not null) return dto with { ThisInstalment = null };
+            loan.PrincipalAmount = work.LoanAmount;
+            return dto with { ThisInstalment = IndicativeInstalment(loan, LndLoanService.CairoToday(clock)) };
+        }
+        catch (BusinessValidationException)
+        {
+            return dto with { ThisInstalment = null };
+        }
+    }
+
     private static readonly string[] Counted = [St.Active, St.Approved, St.InApproval];
 
     /// <summary>The share of income, to one decimal.</summary>
@@ -52,10 +91,9 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
                     .Min(i => (DateOnly?)i.DueDate)))
             .ToListAsync(ct);
         // at Credit approval (16 Dec 2026): this finance's instalment too
-        var self = loanId is null ? null : await db.Set<LndLoan>().AsNoTracking().Where(x => x.LoanId == loanId)
-            .Select(x => new { x.InstallmentAmount, x.LoanNumber }).FirstOrDefaultAsync(ct);
+        var self = loanId is null ? null : await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct);
         return new(finances.Sum(x => x.InstallmentAmount), await LimitAsync(ct), c?.MonthlyIncomeAmount, c?.OtherLendersInstalmentsAmount,
-            c?.IncomeVerifiedDate, months, old, finances, self?.InstallmentAmount, self?.LoanNumber);
+            c?.IncomeVerifiedDate, months, old, finances, self is null ? null : IndicativeInstalment(self, LndLoanService.CairoToday(clock)), self?.LoanNumber);
     }
 
     /// <summary>
@@ -106,6 +144,8 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
         if (loan.MonthlyIncomeAmount is not { } income) return null;
         var limit = await LimitAsync(ct)
             ?? throw new BusinessRuleException("The parameter 'Maximum DBR' has no approved value (CF Line parameters).");
+        // the instalment from the terms and charges Credit is approving (16 Dec 2026), kept as the finance's indicative instalment
+        loan.InstallmentAmount = IndicativeInstalment(loan, LndLoanService.CairoToday(clock));
         return Problem(loan.InstallmentAmount, await OursAsync(loan.ClientId, loan.LoanId, ct), loan.OtherLendersInstalmentsAmount ?? 0, income, limit);
     }
 }

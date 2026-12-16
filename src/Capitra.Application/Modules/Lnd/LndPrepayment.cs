@@ -25,7 +25,14 @@ public static class LndPrepayment
 
     public sealed record Quote(
         string Kind, DateOnly Date, decimal DuesAmount, decimal InterestToDate, decimal PrincipalAmount, decimal FeeAmount, decimal TotalAmount,
-        decimal PrincipalNotDue, int? CurrentInstallmentNo, IReadOnlyList<LndScheduleLine> NewSchedule, string? Problem);
+        decimal PrincipalNotDue, int? CurrentInstallmentNo, IReadOnlyList<LndScheduleLine> NewSchedule, string? Problem, decimal InsuranceNotDue = 0);
+
+    /// <summary>
+    /// The insurance on the bills not yet due and not paid (16 Dec 2026): a premium spread over the bills is owed to the insurer, so paying
+    /// off collects it (it is not waived like later interest and charges).
+    /// </summary>
+    public static decimal InsuranceNotDue(IEnumerable<LndInstallment> schedule, DateOnly day) =>
+        schedule.Where(i => i.DueDate > day && i.StatusCode != LndEod.Rescheduled).Sum(i => i.InsuranceDueAmount - i.InsurancePaidAmount);
 
     /// <summary>The instalment whose period runs today (the first one due after today) and the day its period started.</summary>
     public static (LndInstallment? Current, DateOnly Start) CurrentPeriod(IReadOnlyList<LndInstallment> schedule, DateOnly disbursement, DateOnly day,
@@ -85,7 +92,8 @@ public static class LndPrepayment
             // inside the early payment window before maturity paying off is not early: no fee (15 Dec 2026)
             var fee = early ? R(notDue * loan.EarlySettlementFeePct / 100m) : 0;
             var interest = SettleInterest(ordered, current, start, day);
-            return new Quote(kind, day, dues, interest, notDue, fee, dues + interest + notDue + fee, notDue, current?.InstallmentNo, [], null);
+            var insurance = InsuranceNotDue(ordered, day);
+            return new Quote(kind, day, dues, interest, notDue, fee, dues + interest + notDue + fee + insurance, notDue, current?.InstallmentNo, [], null, insurance);
         }
         if (kind != Prepay) return Fail("Choose a part prepayment or an early settlement.");
         if (current is null) return Fail("No instalment is left to prepay. Use early settlement.");

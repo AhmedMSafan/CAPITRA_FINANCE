@@ -35,7 +35,7 @@
         <p v-if="facts.isIndicative" class="ld-note">{{ tr('Indicative: the schedule is not built yet, so the dates run from today. The figures are confirmed when the schedule is built.') }}</p>
         <div class="ld-big">
           <div><span>{{ tr('Monthly instalment') }}</span><b>{{ money(facts.instalmentAmount) }}</b><small>{{ facts.instalmentCount }} {{ tr('instalments') }}</small></div>
-          <div><span>{{ tr('Total you pay') }}</span><b>{{ money(facts.totalPayableAmount) }}</b><small>{{ tr('instalments and upfront fees') }}</small></div>
+          <div><span>{{ tr('Total you pay') }}</span><b>{{ money(facts.totalPayableAmount) }}</b><small>{{ tr('instalments, upfront fees and insurance') }}</small></div>
           <div><span>{{ tr('Cost of the finance') }}</span><b>{{ money(facts.costOfCreditAmount) }}</b><small>{{ tr('interest and fees') }}</small></div>
           <div class="hl"><span>{{ tr('Effective annual rate') }}</span><b>{{ facts.effectiveAnnualRatePct }}%</b><small>{{ tr('Flat rate') }} {{ facts.flatRatePct }}% {{ tr('a year') }}</small></div>
         </div>

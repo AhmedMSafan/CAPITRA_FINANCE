@@ -106,9 +106,13 @@ public sealed class LndDisclosureService(ICapitraDbContext db, IClock clock)
             "PCT_DAILY" => $"{loan.LateFeeRatePct:0.##}% a day on the overdue amount, after {loan.LateFeeGraceDays} grace days",
             _ => $"{loan.LateFeeRatePct:0.##}% of the overdue amount, after {loan.LateFeeGraceDays} grace days",
         };
+        // the insurance premium (16 Dec 2026): the customer pays it too, upfront or spread over the bills; it is owed to the insurer, so it is
+        // in what the customer pays but not in the cost of credit or the rates
+        var premium = loan.IsInsuranceRequired ? Money.Round(loan.InsurancePremiumAmount ?? 0, 2) : 0;
+        var spread = loan.InsuranceTimingCode == LndCfFinanceRules.InsuranceSpread ? premium : 0;
         return new LndDisclosureDto(loan.LoanNumber, client, loan.CurrencyCode, loan.GoodsDescription, loan.MerchantName,
             Money.Round(price, 2), Money.Round(down, 2), financed, Money.Round(upfront, 2), Money.Round(Math.Max(0, loan.PrincipalAmount - financed), 2),
-            loan.PrincipalAmount, f.TotalInterest, f.TotalFees, f.InstalmentsTotal, f.TotalPayable, f.CostOfCredit, loan.TermMonths, lines.Count,
+            loan.PrincipalAmount, f.TotalInterest, f.TotalFees, f.InstalmentsTotal + spread, f.TotalPayable + premium, f.CostOfCredit, loan.TermMonths, lines.Count,
             lines.Count > 0 ? lines[0].Total : 0, lines.Count > 0 ? lines[0].DueDate : start, lines.Count > 0 ? lines[^1].DueDate : start,
             loan.InterestMethodCode, loan.AnnualRatePct, f.FlatRatePct, f.EffectiveAnnualRatePct, lateFee, loan.IsPrepaymentAllowed,
             loan.PrepaymentFeePct, loan.EarlySettlementFeePct, indicative, lines);
