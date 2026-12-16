@@ -11,4 +11,11 @@ public interface IUserDirectory
 
     /// <summary>Every role's name, with or without members.</summary>
     Task<IReadOnlyList<string>> RoleNamesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+
+    /// <summary>The active users granted a permission through a role or directly, or all of them (16 Dec 2026, collectors).</summary>
+    Task<IReadOnlyList<DirectoryUser>> UsersWithPermissionAsync(string permission, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<DirectoryUser>>([]);
+
+    /// <summary>Whether a user is granted a permission, through a role or directly, or all of them.</summary>
+    Task<bool> HasPermissionAsync(string userName, string permission, CancellationToken ct) => Task.FromResult(false);
 }

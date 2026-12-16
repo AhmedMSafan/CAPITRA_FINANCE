@@ -4191,6 +4191,170 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("COL_CHQ_CHARGE_PAYMENTS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Col.ColCollectionCase", b =>
+                {
+                    b.Property<long>("CaseId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("CASE_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("CaseId"));
+
+                    b.Property<DateTime?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ASSIGNED_AT");
+
+                    b.Property<string>("AssignedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("ASSIGNED_BY");
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CLIENT_ID");
+
+                    b.Property<string>("CollectorUserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("COLLECTOR_USER_NAME");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<string>("NextActionCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("NEXT_ACTION_CODE");
+
+                    b.Property<DateOnly?>("NextActionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("NEXT_ACTION_DATE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("CaseId")
+                        .HasName("PK_COL_COLLECTION_CASES");
+
+                    b.HasIndex("LoanId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_COL_COLLECTION_CASES_LOAN_ID");
+
+                    b.HasIndex("CollectorUserName")
+                        .HasDatabaseName("IX_COL_COLLECTION_CASES_COLLECTOR_USER_NAME");
+
+                    b.ToTable("COL_COLLECTION_CASES", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Col.ColCollectionContact", b =>
+                {
+                    b.Property<long>("ContactId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("CONTACT_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ContactId"));
+
+                    b.Property<string>("ChannelCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("CHANNEL_CODE");
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CLIENT_ID");
+
+                    b.Property<DateTime>("ContactAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CONTACT_AT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<string>("NextActionCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("NEXT_ACTION_CODE");
+
+                    b.Property<DateOnly?>("NextActionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("NEXT_ACTION_DATE");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("NOTE");
+
+                    b.Property<string>("OutcomeCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("OUTCOME_CODE");
+
+                    b.Property<long?>("PromiseId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PROMISE_ID");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("ContactId")
+                        .HasName("PK_COL_COLLECTION_CONTACTS");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("IX_COL_COLLECTION_CONTACTS_CLIENT_ID");
+
+                    b.HasIndex("LoanId")
+                        .HasDatabaseName("IX_COL_COLLECTION_CONTACTS_LOAN_ID");
+
+                    b.ToTable("COL_COLLECTION_CONTACTS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColCollectionBatch", b =>
                 {
                     b.Property<long>("CollectionBatchId")
@@ -4747,6 +4911,84 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasName("PK_COL_REPAYMENT_REQUESTS");
 
                     b.ToTable("COL_REPAYMENT_REQUESTS", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Col.ColPromiseToPay", b =>
+                {
+                    b.Property<long>("PromiseId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("PROMISE_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PromiseId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CLIENT_ID");
+
+                    b.Property<DateOnly?>("ClosedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("CLOSED_DATE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<DateOnly>("MadeDate")
+                        .HasColumnType("date")
+                        .HasColumnName("MADE_DATE");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PAID_AMOUNT");
+
+                    b.Property<DateOnly>("PayByDate")
+                        .HasColumnType("date")
+                        .HasColumnName("PAY_BY_DATE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("STATUS_CODE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("PromiseId")
+                        .HasName("PK_COL_PAY_PROMISES");
+
+                    b.HasIndex("LoanId")
+                        .HasDatabaseName("IX_COL_PAY_PROMISES_LOAN_ID");
+
+                    b.ToTable("COL_PAY_PROMISES", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentDocument", b =>
