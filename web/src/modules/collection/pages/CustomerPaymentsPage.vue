@@ -134,7 +134,14 @@
                 <b>{{ formatAmount(plan.principalReduced) }}</b></div>
               <div class="cp-line cp-tot"><span>{{ tr('Principal for the new schedule') }}</span><b>{{ formatAmount(plan.principalAfter) }}</b></div>
             </template>
-            <template v-if="plan.mode === 'PAYOFF'">
+            <!-- an approved Collections settlement: what is still to pay on it, the rest is waived -->
+            <template v-if="plan.mode === 'PAYOFF' && plan.settlementId">
+              <div class="cp-line"><span>{{ tr('Settlement') }} ({{ tr('pay by') }} {{ formatDate(plan.settlementPayBy ?? '') }})</span><b>{{ formatAmount(plan.settlementAmount ?? 0) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Paid since it was proposed') }}</span><b>{{ formatAmount(plan.settlementPaid ?? 0) }}</b></div>
+              <div class="cp-line"><span>{{ tr('Waived') }}</span><b>{{ formatAmount(plan.settlementWaived ?? 0) }}</b></div>
+              <div class="cp-line cp-tot"><span>{{ tr('Pay now') }}</span><b>{{ formatAmount(plan.payoffTotal) }}</b></div>
+            </template>
+            <template v-else-if="plan.mode === 'PAYOFF'">
               <div class="cp-line"><span>{{ tr('Dues to today') }}</span><b>{{ formatAmount(plan.duesAmount) }}</b></div>
               <div class="cp-line"><span>{{ tr('Principal') }}</span><b>{{ formatAmount(plan.payoffPrincipal) }}</b></div>
               <div class="cp-line"><span>{{ tr('Interest to date') }}</span><b :class="{ 'cp-neg': plan.interestToDate < 0 }">{{ formatAmount(plan.interestToDate) }}</b></div>
@@ -228,7 +235,7 @@ const canEdit = hasPermission('COLLECTION.EDIT')
 const fromLending = route.query.cfLoanId != null || route.query.finLoanId != null
 const fromWorkspace = route.query.clientId != null && !fromLending
 
-const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge' }
+const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
 type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF'
 const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the schedule does not change.' },
@@ -499,6 +506,7 @@ onMounted(async () => {
 .cp-type.t-cf { background: #efe9fb; color: #5b3cc4; }
 .cp-type.t-inst { background: #e6f3f3; color: #0f6e6e; }
 .cp-type.t-chq { background: #fdf6ea; color: #9a5b13; }
+.cp-type.t-lgl { background: #f6eee6; color: #9a5b13; }
 tbody tr { cursor: pointer; }
 tr.is-on td { background: #eef7f6; }
 tr.cp-fin td { border-top: 2px solid #0f6e6e; font-weight: 600; cursor: pointer; }

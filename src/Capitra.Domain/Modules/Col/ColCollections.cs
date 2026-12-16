@@ -53,6 +53,9 @@ public class ColCollectionContact : AuditableEntity
 
     /// <summary>The promise to pay made in this contact, if any.</summary>
     public long? PromiseId { get; set; }
+
+    /// <summary>An automatic email reminder sent by End of Day (Phase 2): DUE_SOON or OVERDUE; empty when a collector logged it.</summary>
+    public string? ReminderCode { get; set; }
 }
 
 /// <summary>

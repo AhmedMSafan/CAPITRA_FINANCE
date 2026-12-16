@@ -12,7 +12,8 @@ namespace Capitra.Application.Modules.Fct;
 
 /// <summary>
 /// One due of a customer (Ahmed, 12 Dec 2026, dues-preview): a factoring claim (FCT), a consumer finance claim (CF), an instalment (INST)
-/// or a returned cheque charge (CHQ). Id is the claim's (FCT), the finance's (CF), the instalment's or the charge's (CHQ).
+/// a returned cheque charge (CHQ) or a legal fee charged to the customer (LGL). Id is the claim's (FCT), the finance's (CF), the instalment's,
+/// the charge's (CHQ) or the fee's (LGL).
 /// </summary>
 public sealed record ColDueDto(string Kind, long Id, string Reference, string? Detail, DateOnly DueDate, decimal Amount, decimal PaidAmount,
     decimal OutstandingAmount, string StatusCode, long? LoanId = null, DateOnly? InterestDate = null);
@@ -38,7 +39,7 @@ public sealed record ColPaymentHistoryDto(DateOnly PaymentDate, long ClientId, s
 /// the due's outstanding; part payment allowed), under one GL transaction set.
 /// </summary>
 public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClaimService claims, LndCfClaimService cfClaims,
-    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, ColReturnedChequeCharges returnedCharges)
+    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, ColReturnedChequeCharges returnedCharges, ColLegalService legal)
 {
     public async Task<ColDuesDto> GetAsync(long clientId, CancellationToken ct, DateOnly? from = null, DateOnly? to = null)
     {
@@ -77,6 +78,8 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         }
         // returned cheque charges the customer pays back (15 Dec 2026)
         dues.AddRange(await returnedCharges.DuesAsync(clientId, ct));
+        // legal fees charged to the customer (Collections, 17 Dec 2026)
+        dues.AddRange(await legal.DuesAsync(clientId, ct));
         var balance = await db.Set<ColCustomerAccount>().AsNoTracking().Where(x => x.ClientId == clientId).Select(x => (decimal?)x.BalanceAmount)
             .FirstOrDefaultAsync(ct) ?? 0;
         return new ColDuesDto(balance, [.. dues.OrderBy(x => x.DueDate).ThenBy(x => x.Reference, StringComparer.Ordinal)],
@@ -93,6 +96,9 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
 
     /// <summary>The customers with a returned cheque charge to pay back (15 Dec 2026).</summary>
     public Task<IReadOnlyList<FctOptionDto>> CustomersWithChequeChargesAsync(CancellationToken ct) => returnedCharges.CustomersAsync(ct);
+
+    /// <summary>The customers with a legal fee to pay back (17 Dec 2026).</summary>
+    public Task<IReadOnlyList<FctOptionDto>> CustomersWithLegalFeesAsync(CancellationToken ct) => legal.CustomersAsync(ct);
 
     /// <summary>"Admin fee 2,280.00 · Down payment 4,220.00": what the due is made of.</summary>
     private static string? Lines(FctClaimDto claim, string? fallback) =>
@@ -114,6 +120,7 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         {
             "CF" => (await cfClaims.PayFromSourcesAsync(due.Id, parts, ct)).Message,
             "CHQ" => await returnedCharges.PayAsync(dto.ClientId, due.Id, parts, await businessDay.PostingDateAsync(ct), ct),
+            "LGL" => await legal.PayAsync(dto.ClientId, due.Id, parts, await businessDay.PostingDateAsync(ct), ct),
             _ => (await claims.PayAsync(due.Id, parts, ct)).Message,
         };
         return new ColDuesPaidDto(message, await GetAsync(dto.ClientId, ct));
@@ -163,12 +170,21 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
             .ToListAsync(ct);
         var chqParts = chq.Select(x => new Part("CHQ", x.ChargeId, "Cheque " + x.ChequeNo, x.ClientId, x.ChargeAmount, x.ChargePaymentId, x.PaymentDate, x.PaymentAmount,
             x.RepaymentNumber, null, x.GlTranSetId) { What = "CHQ_CHARGE" });
+        // legal fees paid back (17 Dec 2026)
+        var lgl = await (from p in db.Set<ColLegalFeePayment>().AsNoTracking()
+                         join f in db.Set<ColLegalFee>() on p.FeeId equals f.FeeId
+                         join l in db.Set<LndLoan>() on f.LoanId equals l.LoanId
+                         join t in db.Set<ColRepaymentTransaction>() on p.RepaymentTxnId equals t.RepaymentTxnId
+                         select new { f.FeeId, l.LoanNumber, p.ClientId, f.Amount, p.FeePaymentId, p.PaymentDate, p.PaymentAmount, t.RepaymentNumber, p.GlTranSetId })
+            .ToListAsync(ct);
+        var lglParts = lgl.Select(x => new Part("LGL", x.FeeId, "Legal fee · " + x.LoanNumber, x.ClientId, x.Amount, x.FeePaymentId, x.PaymentDate, x.PaymentAmount,
+            x.RepaymentNumber, null, x.GlTranSetId) { What = "LEGAL_FEE" });
         var reversals = (await db.Set<ColPaymentReversal>().AsNoTracking().Where(x => x.StatusCode == ColPaymentReversalService.Pending
                 || x.StatusCode == ColPaymentReversalService.Approved).OrderBy(x => x.ReversalId).ToListAsync(ct))
             .GroupBy(x => x.PaymentGlTranSetId).ToDictionary(g => g.Key, g => g.Last());
 
         // one payment = one GL entry of one due; paid so far after each, to know a part payment
-        var payments = fct.Concat(cf).Concat(fin).Concat(chqParts)
+        var payments = fct.Concat(cf).Concat(fin).Concat(chqParts).Concat(lglParts)
             .GroupBy(x => (x.Kind, x.DueId, Key: x.GlTranSetId ?? "#" + x.PaymentId))
             .Select(g => (First: g.OrderBy(x => x.PaymentId).First(), Parts: g.OrderBy(x => x.PaymentId).ToList(), Amount: g.Sum(x => x.Amount)))
             .OrderBy(x => x.First.PaymentId).ToList();

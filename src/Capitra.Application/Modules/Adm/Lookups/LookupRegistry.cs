@@ -37,5 +37,8 @@ public static class LookupRegistry
                 NameMaxLength = 100,
                 ShowDescription = true,
             },
+            // Collections legal cases (Ahmed, 17 Dec 2026): kept in Admin > Core Services > Collection
+            LookupDefinition.For<Capitra.Domain.Modules.Col.ColLkpLawyer>("lawyer", "COL", "Lawyers", "") with { NameMaxLength = 200, ShowDescription = true },
+            LookupDefinition.For<Capitra.Domain.Modules.Col.ColLkpLegalCaseType>("legal-case-type", "COL", "Legal Case Types", "") with { NameMaxLength = 100 },
         }.ToDictionary(x => x.LookupName, StringComparer.OrdinalIgnoreCase);
 }

@@ -54,7 +54,8 @@ public sealed record LndFinancePlanDto(
     string Mode, decimal Amount, decimal Used, IReadOnlyList<LndPlanBillDto> Bills, decimal DuesAmount, decimal InterestToDate, decimal FeePct,
     decimal FeeAmount, decimal PrincipalReduced, decimal InterestCredit, decimal PrincipalAfter, IReadOnlyList<LndPlanLineDto> NewSchedule,
     int NewCount, string NewFrequency, string NewScheduleType, DateOnly? NewFirstDue, string NewHolidayRule, decimal RatePct,
-    decimal PayoffPrincipal, decimal PayoffTotal, bool InWindow, string? Problem);
+    decimal PayoffPrincipal, decimal PayoffTotal, bool InWindow, string? Problem, long? SettlementId = null, decimal SettlementAmount = 0,
+    decimal SettlementPaid = 0, decimal SettlementWaived = 0, DateOnly? SettlementPayBy = null);
 
 /// <summary>Plan request: the finance, the mode, the amount and, for RESCHEDULE, the new schedule's shape.</summary>
 public sealed record LndFinancePlanRequest(long LoanId, string? Mode, decimal Amount, int? NewCount = null, string? NewFrequency = null,
@@ -70,7 +71,7 @@ public sealed record LndPayFinanceDto(long ClientId, long LoanId, string? Mode, 
 /// account goes down. Interest paid in advance is a credit: it moves to the principal (a debit on interest receivable).
 /// </summary>
 public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay businessDay, AdmProductEventRuleService rules, ProductActionPosting posting,
-    LndLoanService loans, IModuleSettings settings)
+    LndLoanService loans, IModuleSettings settings, LndSettlementService settlements)
 {
     public const string Bills = "BILLS";
     public const string Reschedule = "RESCHEDULE";
@@ -86,8 +87,32 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var schedule = (await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == r.LoanId).OrderBy(x => x.InstallmentNo).ToListAsync(ct))
             .Select(Copy).ToList();
         var shape = new Shape(r.NewCount, r.NewFrequency, r.NewScheduleType, r.NewFirstDue, r.NewHolidayRule);
-        var plan = Plan(loan, schedule, Mode(r.Mode), shape, r.Amount, await businessDay.TodayAsync(ct), await BusinessCalendar.LoadAsync(db, ct));
+        var today = await businessDay.TodayAsync(ct);
+        var plan = Plan(loan, schedule, Mode(r.Mode), shape, r.Amount, today, await BusinessCalendar.LoadAsync(db, ct));
+        // a finance with an approved settlement (Collections, 17 Dec 2026) is paid off at the settlement's amount
+        if (plan.Dto.Mode == Payoff && loan.StatusCode == St.Active && await settlements.ApprovedAsync(loan.LoanId, ct) is { } settlement)
+            return (await SettlementPlanAsync(loan, schedule, settlement, r.Amount, today, ct)).Dto;
         return await AgeCheckAsync(loan, plan.Dto, ct);
+    }
+
+    /// <summary>
+    /// Pay off of a finance with an approved settlement: what is still to pay on the settlement (its amount less what the finance's payments
+    /// paid since it was proposed), spread over the parts on the books; the rest is waived. The schedule given is not changed.
+    /// </summary>
+    private async Task<(LndFinancePlanDto Dto, LndSettlement.Result Result)> SettlementPlanAsync(LndLoan loan, List<LndInstallment> schedule,
+        ColSettlement settlement, decimal amount, DateOnly today, CancellationToken ct)
+    {
+        var paid = await settlements.PaidSinceAsync(loan.LoanId, settlement.ProposedDate, ct);
+        var toPay = Math.Max(0, settlement.SettlementAmount - paid);
+        var r = LndSettlement.Plan(loan, schedule, LndSettlementService.WaivesOf(settlement), toPay, today);
+        var problem = today > settlement.PayByDate ? $"The settlement had to be paid by {settlement.PayByDate:dd MMM yyyy}; it has expired."
+            : r.Used <= 0 ? "The payments since the settlement was proposed already cover it: End of Day closes the finance."
+            : amount > 0 && Math.Abs(amount - r.Used) > 0.005m ? $"The settlement needs {r.Used:#,0.00} now; use exactly that." : null;
+        var payoff = LndPrepayment.Make(loan, schedule, LndPrepayment.Settle, null, today);
+        var dto = new LndFinancePlanDto(Payoff, amount, r.Used, [], 0, 0, 0, 0, 0, 0, 0, [], 0, loan.RepaymentFrequencyCode, loan.InterestMethodCode, null,
+            loan.HolidayRuleCode, loan.AnnualRatePct, payoff.PrincipalAmount, r.Used, false, problem, settlement.SettlementId, settlement.SettlementAmount, paid,
+            r.Waived.Total, settlement.PayByDate);
+        return (dto, r);
     }
 
     private static string Mode(string? mode) => (mode ?? "").Trim().ToUpperInvariant() switch
@@ -316,8 +341,22 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             loan.TotalInterestAmount, loan.RepaymentFrequencyCode, loan.InterestMethodCode, loan.HolidayRuleCode, loan.StatusCode);
         var mode = Mode(dto.Mode);
         var shape = new Shape(dto.NewCount, dto.NewFrequency, dto.NewScheduleType, dto.NewFirstDue, dto.NewHolidayRule);
-        var (plan0, lines, fresh) = Plan(loan, schedule, mode, shape, amount, today, await BusinessCalendar.LoadAsync(db, ct));
-        var plan = await AgeCheckAsync(loan, plan0, ct);
+        var settlement = mode == Payoff && loan.StatusCode == St.Active ? await settlements.ApprovedAsync(loan.LoanId, ct) : null;
+        LndSettlement.Result? settled = null;
+        LndFinancePlanDto plan;
+        List<LndAllocationLine> lines;
+        List<LndInstallment> fresh;
+        if (settlement is not null)
+        {
+            (plan, settled) = await SettlementPlanAsync(loan, schedule, settlement, amount, today, ct);
+            lines = [.. settled.Paid];
+            fresh = [];
+        }
+        else
+        {
+            (var plan0, lines, fresh) = Plan(loan, schedule, mode, shape, amount, today, await BusinessCalendar.LoadAsync(db, ct));
+            plan = await AgeCheckAsync(loan, plan0, ct);
+        }
         if (plan.Problem is not null) throw new BusinessRuleException(plan.Problem);
         if (amount - plan.Used > 0.01m) throw new BusinessRuleException($"This pays {plan.Used:#,0.00}; use exactly that from the payment sources.");
         var used = plan.Used;
@@ -433,6 +472,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
                 Reschedule => $"From {refs}: dues {plan.DuesAmount:#,0.00}, interest to date {plan.InterestToDate:#,0.00}, fee {plan.FeeAmount:#,0.00}, "
                     + $"principal reduced {plan.PrincipalReduced:#,0.00}. New schedule: {plan.NewCount} instalments of {LndSchedule.FrequencyLabel(plan.NewFrequency)}, "
                     + $"{plan.PrincipalAfter:#,0.00} principal, first due {plan.NewFirstDue:dd MMM yyyy}.",
+                Payoff when settlement is not null => $"From {refs}: settlement {settlement.SettlementId} paid {used:#,0.00}; the rest is waived.",
                 Payoff => $"From {refs}: paid off {used:#,0.00} (dues {plan.DuesAmount:#,0.00}, principal {plan.PayoffPrincipal:#,0.00}, "
                     + $"interest to date {plan.InterestToDate:#,0.00}, fee {plan.FeeAmount:#,0.00}).",
                 _ => $"From {refs}: {plan.Bills.Count} bill(s) paid, " + string.Join(", ", plan.Bills.Select(b => $"{b.InstallmentNo} {b.Total:#,0.00}{(b.Full ? "" : " (part)")}")) + ".",
@@ -450,12 +490,17 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : txn.AllocatedAmount >= held ? "ALLOCATED" : "PARTIALLY_ALLOCATED";
         }
         await db.SaveChangesAsync(ct);
+        // the settlement's payment: what is left is waived and the finance closes
+        if (settlement is not null && settled is not null)
+            await settlements.CompleteAsync(loan, schedule, settlement, settled, today, gl, ct);
         if (mode != Reschedule && schedule.All(x => x.StatusCode is "PAID" or LndEod.Rescheduled))
-            await loans.ChangeStatusAsync(loan.LoanId, St.Closed, mode == Payoff ? $"Paid off from {refs}." : $"Fully repaid from {refs}.", null, ct);
+            await loans.ChangeStatusAsync(loan.LoanId, St.Closed, settlement is not null ? $"Settled from {refs} (settlement {settlement.SettlementId})."
+                : mode == Payoff ? $"Paid off from {refs}." : $"Fully repaid from {refs}.", null, ct);
         await tx.CommitAsync(ct);
         return mode switch
         {
             Reschedule => $"Finance {loan.LoanNumber}: {plan.PrincipalReduced:#,0.00} principal reduced ({gl}); new schedule of {plan.NewCount} instalments.",
+            Payoff when settlement is not null => $"Finance {loan.LoanNumber}: settlement paid {used:#,0.00} ({gl}), {settlement.WaivedAmount:#,0.00} waived, and closed.",
             Payoff => $"Finance {loan.LoanNumber}: paid off {used:#,0.00} ({gl}) and closed.",
             _ => $"Finance {loan.LoanNumber}: {used:#,0.00} paid on {plan.Bills.Count} bill(s) ({gl}).",
         };
