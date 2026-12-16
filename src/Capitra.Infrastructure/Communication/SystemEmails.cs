@@ -21,6 +21,14 @@ public sealed class SystemEmails(IMailTransport transport, MailSettings mail, Ca
         if (!string.IsNullOrEmpty(to) && await db.Set<CmcEmailLog>().AsNoTracking()
                 .AnyAsync(l => l.ToAddress == to && l.KindCode == kind && l.Subject == subject && l.StatusCode == "SENT", ct))
             return "ALREADY_SENT";
+        return (await SendLoggedAsync(to, userId, kind, subject, englishHtml, arabicHtml, ct)).StatusCode;
+    }
+
+    /// <summary>Sends every time (a user's email, e.g. a collection reminder) and returns the log with its status and error.</summary>
+    public async Task<CmcEmailLog> SendLoggedAsync(string? to, string? userId, string kind, string subject, string englishHtml, string arabicHtml,
+        CancellationToken ct)
+    {
+        to = to?.Trim();
 
         var log = new CmcEmailLog { UserId = userId, ToAddress = to ?? string.Empty, KindCode = kind, Subject = subject, AttemptedAt = clock.UtcNow };
         if (string.IsNullOrEmpty(to))
@@ -47,7 +55,7 @@ public sealed class SystemEmails(IMailTransport transport, MailSettings mail, Ca
         }
         db.Add(log);
         await db.SaveChangesAsync(ct);
-        return log.StatusCode;
+        return log;
     }
 
     public static string E(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
