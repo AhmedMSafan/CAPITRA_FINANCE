@@ -39,7 +39,7 @@ public sealed record LndProductVersionSaveDto(
 public sealed record LndProductDecisionDto(string? Notes);
 
 /// <summary>
-/// Administration > Product Catalog > a product's Lending Terms (Ahmed, 27 Nov 2026): a product has one set of terms, with no amount or
+/// Administration > Product Catalog > a product's Consumer Finance Terms (Ahmed, 27 Nov 2026): a product has one set of terms, with no amount or
 /// term limits. An admin changes them (a change is copied from the terms in force), sends the change, and another user approves it; it
 /// applies to new finances from then on (each finance keeps its own copy). Every approved change is the audit trail: field, old and
 /// new value, who asked, who approved, when. Kept as rows of LND_PRODUCT_VERSIONS, not shown as versions.
@@ -193,7 +193,7 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         var p = await db.Set<AdmProduct>().AsNoTracking().SingleOrDefaultAsync(x => x.ProductId == productId, cancellationToken)
             ?? throw new NotFoundException($"Product {productId} was not found.");
         return LndProductTerms.Licences.ContainsKey(p.BusinessLineCode) ? p
-            : throw new BusinessRuleException("Lending terms are only for products of business line Consumer Finance.");
+            : throw new BusinessRuleException("Consumer finance terms are only for products of business line Consumer Finance.");
     }
 
     private async Task<LndProductVersion> VersionAsync(long id, CancellationToken cancellationToken) =>

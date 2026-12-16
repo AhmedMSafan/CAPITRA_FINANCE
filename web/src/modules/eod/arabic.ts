@@ -6,7 +6,7 @@ export const EOD_AR: Record<string, string> = {
   'Run end of day': 'تشغيل إقفال اليوم',
   'Run again': 'إعادة التشغيل',
   'Run in End of Day': 'التشغيل من إقفال اليوم',
-  'Lending end of day': 'إقفال يوم التمويل',
+  'Consumer Finance end of day': 'إقفال يوم التمويل',
   "Lending's part of the night batch: its days, the finances in non-accrual and those proposed for write-off.":
     'جزء التمويل من الإقفال الليلي: أيامه، والتمويلات في عدم الاستحقاق والمقترحة للإعدام.',
   'The night batch of every application: daily accrual, period-end invoices, licence notices and more, day by day.':
@@ -40,7 +40,6 @@ export const EOD_AR: Record<string, string> = {
   'End of day has not run yet.': 'لم يُشغَّل إقفال اليوم بعد.',
   'a job failed. Fix the cause and run again; only the jobs not done run.': 'فشلت مهمة. عالج السبب وأعد التشغيل؛ تعمل المهام غير المنتهية فقط.',
   'these jobs failed. Fix the cause, then run again: only the jobs not done will run.': 'فشلت هذه المهام. عالج السبب ثم أعد التشغيل: تعمل المهام غير المنتهية فقط.',
-  'Retail Lending detail: finances in non-accrual and proposed for write-off': 'تفاصيل التمويل: التمويلات في عدم الاستحقاق والمقترحة للإعدام',
   'Open': 'مفتوح',
   'Waiting': 'في الانتظار',
   'Running': 'قيد التشغيل',

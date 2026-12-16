@@ -189,7 +189,7 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
         {
             if (!nonAccrualDays.TryGetValue(loan.LicenceCode, out var naDays) || !writeOffDays.TryGetValue(loan.LicenceCode, out var woDays))
                 throw new BusinessRuleException($"Finance {loan.LoanNumber}: licence {loan.LicenceCode} has no approved {LndParameterCatalog.Codes.NonAccrualDays} "
-                    + $"or {LndParameterCatalog.Codes.WriteOffDays} on {day:yyyy-MM-dd}. Set them in Consumer Finance > Lending Parameters.");
+                    + $"or {LndParameterCatalog.Codes.WriteOffDays} on {day:yyyy-MM-dd}. Set them in Consumer Finance Parameters.");
             var r = LndEod.Process(loan, [.. schedules[loan.LoanId]], day, naDays, woDays);
             var events = Events(loan, r, day);
             db.Set<LndLoanEvent>().AddRange(events);

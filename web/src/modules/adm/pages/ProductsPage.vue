@@ -122,7 +122,7 @@ onMounted(async () => {
     <template #row-actions="{ row }">
       <button v-if="LENDING.includes(row.businessLineCode)" type="button" class="fx-btn fx-btn--sm pc-actions" :title="tr('Amounts, terms, interest, late fee, payment order and paying early, by version')"
               @click="router.push(`/admin/products/${row.productId}/lending-terms`)">
-        <i class="pi pi-calculator"></i>{{ tr('Lending Terms') }}
+        <i class="pi pi-calculator"></i>{{ tr('Consumer Finance Terms') }}
       </button>
       <button v-if="row.productCode === 'MTG_PORTFOLIO_PURCHASING'" type="button" class="fx-btn fx-btn--sm pc-actions"
               @click="router.push('/admin/products/mortgage-portfolio-purchasing')">

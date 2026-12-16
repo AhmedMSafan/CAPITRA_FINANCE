@@ -64,7 +64,7 @@ export const appMenu: MenuGroup[] = [
     title: 'Consumer Finance',
     icon: 'pi pi-shopping-cart',
     links: [
-      { label: 'Lending Workspace', to: { name: 'lnd-workspace' } },
+      { label: 'Consumer Finance Workspace', to: { name: 'lnd-workspace' } },
       { label: 'Finance Calculator', to: { name: 'tls-loan-calculator' } }
     ]
   },
@@ -89,7 +89,7 @@ export const appMenu: MenuGroup[] = [
     icon: 'pi pi-moon',
     links: [
       { label: 'Run end of day', to: { name: 'eod-home' } },
-      { label: 'Lending end of day', to: { name: 'lnd-eod' } }
+      { label: 'Consumer Finance end of day', to: { name: 'lnd-eod' } }
     ]
   },
   {
@@ -135,7 +135,7 @@ export const appMenu: MenuGroup[] = [
       { label: 'Users', to: '/admin/users', icon: 'pi pi-users' },
       { label: 'Roles', to: '/admin/roles', icon: 'pi pi-shield' },
       { label: 'Reference Data', to: '/admin/reference-data', icon: 'pi pi-list' },
-      { label: 'Lending Parameters', to: { name: 'lnd-parameters' }, icon: 'pi pi-sliders-h' }
+      { label: 'Consumer Finance Parameters', to: { name: 'lnd-parameters' }, icon: 'pi pi-sliders-h' }
     ]
   }
 ]

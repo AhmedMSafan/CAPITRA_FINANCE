@@ -1,4 +1,4 @@
-// The Lending Workspace (api/lnd/customers): the customers, and one customer's loans and payments.
+// The Consumer Finance Workspace (api/lnd/customers): the customers, and one customer's loans and payments.
 import { http } from '@/shared/api/http'
 
 export type LwCustomer = {

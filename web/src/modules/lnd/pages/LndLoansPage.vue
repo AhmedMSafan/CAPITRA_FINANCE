@@ -1,18 +1,18 @@
 <template>
-  <!-- All finances (Ahmed, 28 Nov 2026): opened from the Lending Workspace only; searched by finance no., customer, amount and status.
+  <!-- All finances (Ahmed, 28 Nov 2026): opened from the Consumer Finance Workspace only; searched by finance no., customer, amount and status.
        A new finance starts from a customer's workspace. -->
   <div class="fx fc">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
-          <RouterLink :to="{ name: 'lnd-workspace' }">{{ tr('Lending Workspace') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="{ name: 'lnd-workspace' }">{{ tr('Consumer Finance Workspace') }}</RouterLink><span aria-hidden="true">›</span>
           <b>{{ tr('All finances') }}</b>
         </nav>
         <h1>{{ tr('All finances') }}</h1>
       </div>
       <div class="fx-actions">
-        <RouterLink :to="{ name: 'lnd-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Lending Workspace') }}</RouterLink>
+        <RouterLink :to="{ name: 'lnd-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Consumer Finance Workspace') }}</RouterLink>
       </div>
     </div>
 

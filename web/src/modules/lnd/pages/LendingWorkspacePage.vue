@@ -1,12 +1,12 @@
 <template>
-  <!-- Retail Lending > Lending Workspace (Ahmed, 15 Nov 2026: lending the same way as the Factoring Workspace): the customers with
-       their active loans and principal outstanding. A customer opens the Lending Customer Workspace. -->
+  <!-- Retail Lending > Consumer Finance Workspace (Ahmed, 15 Nov 2026: lending the same way as the Factoring Workspace): the customers with
+       their active loans and principal outstanding. A customer opens the Consumer Finance Customer Workspace. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-users"></span></span>
         <div>
-          <h1>{{ tr('Lending Workspace') }}</h1>
+          <h1>{{ tr('Consumer Finance Workspace') }}</h1>
           <p>{{ tr('Consumer finance customers, their finances and payments.') }}</p>
         </div>
       </div>
@@ -60,7 +60,7 @@
               <td class="fx-r">{{ c.outstandingPrincipal ? money(c.outstandingPrincipal) : '-' }}</td>
               <td><span class="fx-chip" :class="c.isActive ? 'fx-chip--ok' : 'fx-chip--bad'">{{ tr(c.isActive ? 'Active' : 'Inactive') }}</span></td>
               <td class="fx-r">
-                <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="workspace(c.clientId)" :title="tr('Open Lending Customer Workspace')">
+                <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="workspace(c.clientId)" :title="tr('Open Consumer Finance Customer Workspace')">
                   <span class="fa fa-play-circle-o" aria-hidden="true"></span>{{ tr('Process') }}
                 </RouterLink>
               </td>
