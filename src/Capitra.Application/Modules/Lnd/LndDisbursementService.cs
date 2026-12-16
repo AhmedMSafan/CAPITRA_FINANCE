@@ -242,7 +242,7 @@ public sealed class LndDisbursementService(
     {
         var plan = await rules.PlanByCodeAsync(productCode, RuleCode, date, cancellationToken);
         if (plan is null)
-            return (null, [], $"Product {productCode} has no active rule {RuleCode} on {date:yyyy-MM-dd}. Add it in Administration > Product Event Rules: "
+            return (null, [], $"Product {productCode} has no active rule {RuleCode} on {date:yyyy-MM-dd}. Add it in Admin > Business Lines > Consumer Finance > the product's Accounting rules: "
                 + "DR loans receivable PRINCIPAL_AMOUNT, CR the bank account NET_PAYOUT_AMOUNT, and each deducted charge.");
         decimal? BaseOf(string code) => code == "LOAN_AMOUNT" ? principal : null;
         var amounts = plan.Charges.Select(c => (c, ProductEventPosting.Calculate(c, BaseOf, 0))).ToList();

@@ -188,8 +188,8 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
         foreach (var loan in loans)
         {
             if (!nonAccrualDays.TryGetValue(loan.LicenceCode, out var naDays) || !writeOffDays.TryGetValue(loan.LicenceCode, out var woDays))
-                throw new BusinessRuleException($"Loan {loan.LoanNumber}: licence {loan.LicenceCode} has no approved {LndParameterCatalog.Codes.NonAccrualDays} "
-                    + $"or {LndParameterCatalog.Codes.WriteOffDays} on {day:yyyy-MM-dd}. Set them in Retail Lending > Parameters.");
+                throw new BusinessRuleException($"Finance {loan.LoanNumber}: licence {loan.LicenceCode} has no approved {LndParameterCatalog.Codes.NonAccrualDays} "
+                    + $"or {LndParameterCatalog.Codes.WriteOffDays} on {day:yyyy-MM-dd}. Set them in Consumer Finance > Lending Parameters.");
             var r = LndEod.Process(loan, [.. schedules[loan.LoanId]], day, naDays, woDays);
             var events = Events(loan, r, day);
             db.Set<LndLoanEvent>().AddRange(events);
@@ -207,7 +207,7 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
             var amounts = AmountCodes.ToDictionary(c => c, c => g.Sum(x => x.Result.Amounts[c]));
             if (amounts.Values.All(v => v == 0)) continue;
             var plan = await rules.PlanByCodeAsync(product.ProductCode, RuleCode, day, cancellationToken)
-                ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RuleCode}. Add it in Administration > Product Event Rules: "
+                ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RuleCode}. Add it in Admin > Business Lines > Consumer Finance > the product's Accounting rules: "
                     + "DR interest receivable / CR interest income INTEREST_ACCRUED, and the lines of the late fee and suspense (see setup-lending-gl.sql).");
             var lines = Lines(plan, amounts);
             var currency = g.First().Loan.CurrencyCode;

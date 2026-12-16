@@ -1,5 +1,5 @@
 const finovaWorkflowModdle = {
-  name: 'FINOVA Workflow Engine',
+  name: 'CAPITRA Workflow',
   uri: 'http://finova/workflow',
   prefix: 'finova',
   xml: { tagAlias: 'lowerCase' },

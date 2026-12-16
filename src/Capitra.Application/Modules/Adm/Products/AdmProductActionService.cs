@@ -130,9 +130,9 @@ public static class WorkflowStepUses
 {
     private static readonly Dictionary<(string Workflow, string Step), string> Known = new()
     {
-        [("CF_FINANCE", "CF_CHARGES")] = "Retail Lending › Finance page › Charges and claim step › Create claim button (the upfront charges' GL lines)",
-        [("CF_FINANCE", "CF_DELIVERY")] = "Retail Lending › Finance page › Delivery and customer receipt step › Accept (books the finance)",
-        [("CF_FINANCE", "CF_SUPPLIER_PAYMENT")] = "Retail Lending › Finance page › Supplier payment step › Accept (pays the supplier)",
+        [("CF_FINANCE", "CF_CHARGES")] = "Consumer Finance › Finance page › Charges and claim step › Create claim button (the upfront charges' GL lines)",
+        [("CF_FINANCE", "CF_DELIVERY")] = "Consumer Finance › Finance page › Delivery and customer receipt step › Accept (books the finance)",
+        [("CF_FINANCE", "CF_SUPPLIER_PAYMENT")] = "Consumer Finance › Finance page › Supplier payment step › Accept (pays the supplier)",
     };
 
     public static string Of(string workflowCode, string stepCode, string stepName) =>

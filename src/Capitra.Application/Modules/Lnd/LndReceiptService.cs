@@ -210,7 +210,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
 
         // ---- GL
         var plan = await rules.PlanByCodeAsync(product.ProductCode, RuleCode, today, cancellationToken)
-            ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RuleCode}. Add it in Administration > Product Event Rules: "
+            ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RuleCode}. Add it in Admin > Business Lines > Consumer Finance > the product's Accounting rules: "
                 + "DR the bank account BANK_RECEIPT_AMOUNT, DR customer credit CREDIT_USED_AMOUNT, CR each part paid and CR customer credit CREDIT_KEPT_AMOUNT.");
         var paid = Parts.ToDictionary(p => p, p => lines.Where(l => l.PartCode == p).Sum(l => l.Amount));
         var banks = sources.Where(x => x.Type != "CREDIT_BALANCE").GroupBy(x => x.GlAccount!).Select(g => (g.Key, g.Sum(x => x.Amount))).ToList();
@@ -329,7 +329,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
         }
 
         var plan = await rules.PlanByCodeAsync(product.ProductCode, RecoveryRuleCode, today, cancellationToken)
-            ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RecoveryRuleCode}. Add it in Administration > Product Event Rules: "
+            ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RecoveryRuleCode}. Add it in Admin > Business Lines > Consumer Finance > the product's Accounting rules: "
                 + "DR the bank account BANK_RECEIPT_AMOUNT, DR customer credit CREDIT_USED_AMOUNT, CR recovery income RECOVERY_AMOUNT and CR customer credit CREDIT_KEPT_AMOUNT.");
         var banks = sources.Where(x => x.Type != "CREDIT_BALANCE").GroupBy(x => x.GlAccount!).Select(g => (g.Key, g.Sum(x => x.Amount))).ToList();
         var glLines = Lines(plan, new Dictionary<string, decimal>(), banks, creditUsed, kept, recovered);

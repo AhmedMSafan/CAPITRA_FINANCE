@@ -226,7 +226,7 @@ public sealed class P0214FrDecision(ICapitraDbContext db, MtgWorkflowSteps steps
             throw new ApexProcessException("ORA-20821: Invalid financial review decision.");
         var newStatus = action == "ACCEPT" ? "FINANCIAL_REVIEW_ACCEPTED" : "FINANCIAL_REVIEW_REJECTED";
         if (!await db.Set<MtgLkpPortfolioStatus>().AnyAsync(s => s.StatusCode == newStatus, ct))
-            throw new ApexProcessException("ORA-20825: Status " + newStatus + " is missing. Run the v84 database script (FINOVA_v84_FINANCIAL_REVIEW.sql) first.");
+            throw new ApexProcessException("ORA-20825: Status " + newStatus + " is missing from the mortgage application statuses.");
         var task = portfolioId is null ? null
             : await steps.OpenTaskAsync(portfolioId.Value, "FINANCIAL", MtgAjax.Long(request.Item("P214_TASK_ID")), ct, like: true, page: 214);
         if (task is null)

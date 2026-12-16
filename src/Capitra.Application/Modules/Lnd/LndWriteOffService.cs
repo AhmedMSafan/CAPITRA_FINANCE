@@ -141,7 +141,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         if (figures.TotalAmount > 0)
         {
             var plan = await rules.PlanByCodeAsync(product.ProductCode, RuleCode, today, cancellationToken)
-                ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RuleCode}. Add it in Administration > Product Event Rules "
+                ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RuleCode}. Add it in Admin > Business Lines > Consumer Finance > the product's Accounting rules "
                     + "(see setup-lending-gl.sql).");
             var lines = LndGl.Lines(plan, Amounts(figures), AmountCodes, "a write-off");
             var doc = new ProductActionDocument("LND_WRITE_OFF", w.WriteOffId.ToString(CultureInfo.InvariantCulture), $"WO-{loan.LoanNumber}", today,

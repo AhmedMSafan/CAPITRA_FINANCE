@@ -170,7 +170,7 @@ const HELP: Record<string, string> = {
   'Late fees due': 'Late fees charged and not paid.',
   'Early settlement fee': 'The fee if the customer pays off today (none inside the early payment window).',
   'Claim charges': 'The upfront charges in the claim.',
-  'Claim insurance': 'The life and disability insurance premium in the claim, owed to the insurer.',
+  'Claim insurance': 'The life and disability insurance premium in the claim, due to the insurer.',
   'Claim down payment': 'The down payment we take, held for the supplier.',
   'Claim paid': 'What the customer has paid of the claim.',
   'Claim outstanding': 'What is still to be paid of the claim, in Collection › Pay Customer Dues.',

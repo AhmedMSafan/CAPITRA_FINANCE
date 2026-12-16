@@ -44,7 +44,7 @@ public sealed class P0001MortgageApplications(IApexSqlReader reader, WfeInbox in
         var h = new StringBuilder();
         h.AppendLine("<div class=\"fxd\" id=\"fxdHome\">");
         h.AppendLine("<header class=\"fxd-hero\"><div class=\"fxd-row\"><div class=\"fxd-anim\">"
-            + "<div class=\"fxd-eyebrow\"><i></i>" + T("FINOVA Mortgage Finance", "فينوفا للتمويل العقاري") + "</div>"
+            + "<div class=\"fxd-eyebrow\"><i></i>" + T("CAPITRA Mortgage Finance", "كابيترا للتمويل العقاري") + "</div>"
             + "<h1 class=\"fxd-h1\"><span id=\"fxdGreet\" data-finova-en=\"Welcome\" data-finova-ar=\"مرحباً\">Welcome</span>, " + E(name) + "</h1>"
             + "<p class=\"fxd-lead\">" + T("Acquire, assess and approve mortgage portfolios in one place. Here is where things stand today.", "استحواذ وتقييم واعتماد محافظ التمويل العقاري في مكان واحد. إليك الوضع اليوم.") + "</p></div>"
             + "<div class=\"fxd-hero-side fxd-anim d1\"><div class=\"fxd-date\" id=\"fxdDate\"></div><div class=\"fxd-actions\">"

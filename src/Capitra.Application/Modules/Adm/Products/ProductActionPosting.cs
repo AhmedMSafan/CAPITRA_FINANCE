@@ -69,7 +69,7 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
                           where a.ActionCode == def.ActionCode
                           select new { a.ProductEventRuleId, a.IsActive, p.ProductCode }).FirstOrDefaultAsync(ct);
         if (link?.ProductEventRuleId is not { } ruleId || !link.IsActive)
-            throw Fail(-20983, $"No product rule is linked to the action \"{def.ActionNameEn}\". Link one in Admin Setup > Product Catalog > {def.ProductCode} > Actions.");
+            throw Fail(-20983, $"No product rule is linked to the action \"{def.ActionNameEn}\". Link one on product {def.ProductCode}: Admin > Business Lines > the product's Actions, or Admin > Core Services for a core service.");
 
         return await rules.PlanOfRuleAsync(ruleId, date, ct)
             ?? throw Fail(-20984, $"The rule linked to \"{def.ActionNameEn}\" on product {link.ProductCode} is inactive or not in effect on {D(date)}.");

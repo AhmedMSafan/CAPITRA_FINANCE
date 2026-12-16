@@ -336,7 +336,7 @@
         <h3>{{ tr('On accept') }}<CfRulesButton :loan-id="loan.loanId" :step="step.stepCode" :title="`${loan.loanNumber} · ${tr(step.stepName)}`"
           :choices="view ? null : { charges: [], down: null, bank: 0, commission: commissionNow }" /></h3>
         <div class="cfl-tiles">
-          <div class="cfl-tile"><small>{{ tr('Owed to the supplier') }} ({{ tr('Dr') }})</small><b>{{ money(step.supplierDue.payableAmount) }}</b></div>
+          <div class="cfl-tile"><small>{{ tr('Due to the supplier') }} ({{ tr('Dr') }})</small><b>{{ money(step.supplierDue.payableAmount) }}</b></div>
           <div class="cfl-tile"><small>{{ tr('Commission income') }} ({{ tr('Cr') }})</small><b>{{ money(commissionNow) }}</b></div>
           <div class="cfl-tile hl"><small>{{ tr('Net paid to the supplier') }} ({{ tr('Cr') }})</small><b>{{ money(step.supplierDue.payableAmount - commissionNow) }}</b></div>
           <div class="cfl-tile"><small>{{ tr('Pay by') }}</small><b>{{ step.supplierDue.dueDate ?? '—' }}</b></div>
@@ -398,7 +398,7 @@ const HINT: Record<string, string> = {
   CF_CHARGES: 'Create the claim of the upfront charges; once Collection has it paid, accept. Charges added to the schedule are part of the principal.',
   CF_SCHEDULE: 'Once the claim is paid, check the finance amount and term, then accept to build the schedule.',
   CF_DELIVERY: "Record the delivery and the customer's receipt; accepting books the finance.",
-  CF_SUPPLIER_PAYMENT: 'Check what the supplier is owed and its commission, choose where the money comes from (own capital or bank lines), then pay.',
+  CF_SUPPLIER_PAYMENT: 'Check what is due to the supplier and its commission, choose where the money comes from (own capital or bank lines), then pay.',
 }
 const ACCEPT: Record<string, string> = { CF_CREDIT: 'Approve', CF_SCHEDULE: 'Accept', CF_DELIVERY: 'Accept and book', CF_SUPPLIER_PAYMENT: 'Pay the supplier' }
 const ROLE: Record<string, string> = {
