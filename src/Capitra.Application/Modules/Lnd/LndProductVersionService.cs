@@ -193,7 +193,7 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         var p = await db.Set<AdmProduct>().AsNoTracking().SingleOrDefaultAsync(x => x.ProductId == productId, cancellationToken)
             ?? throw new NotFoundException($"Product {productId} was not found.");
         return LndProductTerms.Licences.ContainsKey(p.BusinessLineCode) ? p
-            : throw new BusinessRuleException("Lending terms are only for products of business line Microfinance or Consumer Finance.");
+            : throw new BusinessRuleException("Lending terms are only for products of business line Consumer Finance.");
     }
 
     private async Task<LndProductVersion> VersionAsync(long id, CancellationToken cancellationToken) =>

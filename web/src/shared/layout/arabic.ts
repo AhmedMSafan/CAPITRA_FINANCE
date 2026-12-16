@@ -1366,6 +1366,11 @@ export const AR: Record<string, string> = {
   'The GL entries of cheques collected, bank transfers and returned cheque charges.': 'القيود المحاسبية للشيكات المحصلة والتحويلات البنكية ومصروفات الشيكات المرتدة.',
   'The GL entries of the cheques received in the wallet.': 'القيود المحاسبية للشيكات المستلمة في المحفظة.',
   'The GL entries of treasury: tranches, drawdowns and repayments.': 'القيود المحاسبية للخزينة: الشرائح والسحوبات والسداد.',
+  'Consumer Finance detail: finances in non-accrual and proposed for write-off': 'تفاصيل التمويل الاستهلاكي: التمويلات المتوقفة عن الاستحقاق والمقترحة للإعدام',
+  'Consumer finance: payout, repayments, end of day, write-off and recovery.': 'التمويل الاستهلاكي: الصرف والسداد ونهاية اليوم والإعدام والاسترداد.',
+  'Consumer finance: schedule, payout, payments, paying early, write-off and recovery.': 'التمويل الاستهلاكي: الجدول والصرف والمدفوعات والسداد المبكر والإعدام والاسترداد.',
+  'Consumer finance customers, their finances and payments.': 'عملاء التمويل الاستهلاكي وتمويلاتهم ومدفوعاتهم.',
+  'Lending terms are set for products of business line Consumer Finance.': 'تُحدد شروط التمويل لمنتجات خط أعمال التمويل الاستهلاكي.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

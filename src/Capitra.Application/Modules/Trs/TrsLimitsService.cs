@@ -89,10 +89,10 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
 
     public static readonly IReadOnlyList<TrsOptionDto> BusinessLines =
     [
-        new("FACTORING", "Factoring"), new("REVERSE_FACTORING", "Reverse Factoring"), new("LEASING", "Leasing"),
+        new("FACTORING", "Factoring"), new("REVERSE_FACTORING", "Reverse Factoring"),
         new("MORTGAGE", "Mortgage"), new("SUBSIDIZED_MORTGAGE", "Subsidized Mortgage"),
-        // retail lending (30 Nov 2026): a bank line can fund consumer finance or microfinance, and its rules can exclude or cap them
-        new("CONSUMER_FINANCE", "Consumer Finance"), new("MICROFINANCE", "Microfinance"),
+        // a bank line can fund consumer finance, and its rules can exclude or cap it (Microfinance and Leasing removed 16 Dec 2026)
+        new("CONSUMER_FINANCE", "Consumer Finance"),
     ];
 
     public static readonly IReadOnlyList<TrsOptionDto> FacilityTypes =

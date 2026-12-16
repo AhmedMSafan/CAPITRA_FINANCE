@@ -60,7 +60,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
 
     public static readonly IReadOnlyList<string> Parts = ["LATE_FEE", "CHARGES", "INSURANCE", "INTEREST", "PRINCIPAL"];
 
-    private static readonly string[] LendingLines = [LndProductTerms.BusinessLines.Microfinance, LndProductTerms.BusinessLines.ConsumerFinance];
+    private static readonly string[] LendingLines = [LndProductTerms.BusinessLines.ConsumerFinance];
 
     public async Task<LndReceiptsPageDto> GetAsync(long loanId, bool canReceive, CancellationToken cancellationToken)
     {
@@ -220,7 +220,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
             $"Loan {loan.LoanNumber}: receipt {txn.RepaymentNumber} of {amount:#,0.00}, value date {valueDate:yyyy-MM-dd}");
         try
         {
-            txn.GlTranSetId = await posting.PostLinesAsync(plan, glLines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+            txn.GlTranSetId = await posting.PostLinesAsync(plan, glLines, LndProductTerms.TranSetCodeOf(product),
                 "Loan receipt", "3100", product.BusinessLineCode, doc, cancellationToken);
             txn.IsGlPosted = true;
         }
@@ -337,7 +337,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
             $"Loan {loan.LoanNumber} (written off): recovery {txn.RepaymentNumber} of {amount:#,0.00}, value date {valueDate:yyyy-MM-dd}");
         try
         {
-            txn.GlTranSetId = await posting.PostLinesAsync(plan, glLines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+            txn.GlTranSetId = await posting.PostLinesAsync(plan, glLines, LndProductTerms.TranSetCodeOf(product),
                 "Loan recovery", "3100", product.BusinessLineCode, doc, cancellationToken);
             txn.IsGlPosted = true;
         }

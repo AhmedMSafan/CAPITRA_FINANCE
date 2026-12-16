@@ -235,7 +235,7 @@ public sealed class LndReceiptReversalService(ICapitraDbContext db, IClock clock
             $"Loan {loan.LoanNumber}: receipt {t.RepaymentNumber} applied again after a reversal");
         try
         {
-            return await posting.PostLinesAsync(plan, lines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+            return await posting.PostLinesAsync(plan, lines, LndProductTerms.TranSetCodeOf(product),
                 "Loan receipt replay", "3100", product.BusinessLineCode, doc, cancellationToken);
         }
         catch (ApexProcessException ex)

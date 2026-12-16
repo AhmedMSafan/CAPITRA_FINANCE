@@ -85,7 +85,7 @@ const router = createRouter({
           props: { group: 'collection' },
           meta: { moduleName: 'HOME', functionName: 'Collection and Repayments' }
         },
-        // the Retail Lending card of Home opens the Lending Workspace
+        // the Consumer Finance card of Home opens the Lending Workspace
         { path: 'retail-lending', redirect: { name: 'lnd-workspace' } },
         // the CRM card of Home opens Customers
         { path: 'crm', name: 'home-crm', redirect: { name: 'crm-customers' } },
@@ -102,7 +102,7 @@ const router = createRouter({
         // Treasury: bank limits.
         ...trsRoutes,
         ...txnRoutes,
-        // Retail Lending: microfinance and consumer finance.
+        // Consumer Finance (Microfinance removed 16 Dec 2026).
         ...lndRoutes,
         // Tools: the Loan Calculator.
         ...tlsRoutes,
@@ -280,7 +280,7 @@ const router = createRouter({
           component: () => import('@/modules/adm/pages/MortgagePortfolioPurchasingProductPage.vue'),
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Product Parameters' }
         },
-        // a Microfinance or Consumer Finance product's versioned terms: its Lending Terms row action in the Product Catalog
+        // a Consumer Finance product's versioned terms: its Lending Terms row action in the Product Catalog
         {
           path: 'admin/products/:productId(\\d+)/lending-terms',
           name: 'adm-product-lending-terms',

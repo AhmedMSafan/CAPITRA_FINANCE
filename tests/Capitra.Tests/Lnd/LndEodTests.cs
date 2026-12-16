@@ -13,7 +13,7 @@ public sealed class LndEodTests
 
     private static LndLoan Loan(string feeType = "PCT_DAILY", decimal? rate = 0.1m, decimal? flat = null, int grace = 5) => new()
     {
-        LoanId = 1, LoanNumber = "LN-2026-0000001", StatusCode = "ACTIVE", LicenceCode = "MF", DisbursementDate = Paid,
+        LoanId = 1, LoanNumber = "LN-2026-0000001", StatusCode = "ACTIVE", LicenceCode = "CF", DisbursementDate = Paid,
         LateFeeGraceDays = grace, LateFeeTypeCode = feeType, LateFeeRatePct = rate, LateFeeFlatAmount = flat, LateFeeBaseCode = "OVERDUE_INSTALMENT",
     };
 

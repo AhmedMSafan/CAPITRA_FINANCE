@@ -40,7 +40,7 @@ export type LndParameter = {
 }
 
 export type LndScope = {
-  code: 'MF' | 'CF'
+  code: 'CF'
   title: string
   description: string
   icon: string

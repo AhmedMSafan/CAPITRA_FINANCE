@@ -24,9 +24,11 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
     private const string Branch = "HQ";
     private const string Future = "000";
 
-    /// <summary>Returns the transaction set ID posted; any problem raises an error, so the caller's transaction rolls back.</summary>
-    public Task<string> PostAsync(string actionCode, ProductActionDocument doc, Func<string, decimal?> amountOf, CancellationToken ct) =>
-        PostAsync(actionCode, doc, [(null, amountOf)], ct);
+    /// <summary>Returns the transaction set ID posted; any problem raises an error, so the caller's transaction rolls back.
+    /// moduleCode: the transaction set code to post under instead of the action's (e.g. the finance's own product code).</summary>
+    public Task<string> PostAsync(string actionCode, ProductActionDocument doc, Func<string, decimal?> amountOf, CancellationToken ct,
+        string? moduleCode = null) =>
+        PostAsync(actionCode, doc, [(null, amountOf)], ct, moduleCode: moduleCode);
 
     /// <summary>
     /// The same with the rule's lines filled once per part, each with its own bank account for the rule's bank-account lines
@@ -35,10 +37,10 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
     /// </summary>
     public async Task<string> PostAsync(
         string actionCode, ProductActionDocument doc, IReadOnlyList<(string? BankAccount, Func<string, decimal?> AmountOf)> parts, CancellationToken ct,
-        string? ruleCode = null)
+        string? ruleCode = null, string? moduleCode = null)
     {
         var (def, plan) = await PlanAsync(actionCode, doc.Date, ct, ruleCode);
-        return await PostLinesAsync(plan, Lines(def, plan, parts), def.ModuleCode, def.ActionNameEn, def.CostCenter, def.BusinessLine, doc, ct);
+        return await PostLinesAsync(plan, Lines(def, plan, parts), moduleCode ?? def.ModuleCode, def.ActionNameEn, def.CostCenter, def.BusinessLine, doc, ct);
     }
 
     /// <summary>

@@ -50,7 +50,7 @@ export type LendingProduct = {
   productNameEn: string
   productNameAr: string | null
   businessLineCode: string
-  licenceCode: 'MF' | 'CF'
+  licenceCode: 'CF'
   productTypeCode: string
   isActive: boolean
   versionInForce: number | null

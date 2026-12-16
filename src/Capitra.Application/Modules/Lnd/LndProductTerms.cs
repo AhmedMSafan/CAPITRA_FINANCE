@@ -1,4 +1,5 @@
 ﻿using Capitra.Application.Modules.Crm;
+using Capitra.Application.Common.Exceptions;
 using Capitra.Domain.Modules.Lnd;
 
 namespace Capitra.Application.Modules.Lnd;
@@ -15,9 +16,17 @@ public static class LndProductTerms
 {
     public static class BusinessLines
     {
-        public const string Microfinance = "MICROFINANCE";
         public const string ConsumerFinance = "CONSUMER_FINANCE";
     }
+
+    /// <summary>
+    /// The product's own GL transaction set code (CAP-{code}-...; e.g. CGF for CONSUMER_GOODS_FINANCE, Ahmed, 16 Dec 2026): every product has
+    /// its own, so another product of the line gets another code. LND ("Retail Lending") and CFL are no longer used.
+    /// </summary>
+    public static string TranSetCodeOf(Capitra.Domain.Modules.Adm.AdmProduct product) =>
+        string.IsNullOrWhiteSpace(product.GlTranSetCode)
+            ? throw new BusinessRuleException($"Product {product.ProductCode} has no GL transaction set code. Set it on the product in Admin > Business Lines.")
+            : product.GlTranSetCode.Trim().ToUpperInvariant();
 
     public static class Statuses
     {
@@ -27,10 +36,9 @@ public static class LndProductTerms
         public const string Rejected = "REJECTED";
     }
 
-    /// <summary>The business lines of Retail Lending and the licence (parameter scope) of each.</summary>
+    /// <summary>The lending business line (Consumer Finance; Microfinance was removed 16 Dec 2026) and its licence (parameter scope).</summary>
     public static readonly IReadOnlyDictionary<string, string> Licences = new Dictionary<string, string>
     {
-        [BusinessLines.Microfinance] = LndParameterCatalog.Microfinance,
         [BusinessLines.ConsumerFinance] = LndParameterCatalog.ConsumerFinance,
     };
 

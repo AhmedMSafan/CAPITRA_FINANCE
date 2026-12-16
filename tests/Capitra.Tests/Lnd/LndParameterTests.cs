@@ -6,10 +6,9 @@ using S = Capitra.Application.Modules.Lnd.LndParameterCatalog.Statuses;
 
 namespace Capitra.Tests.Lnd;
 
-/// <summary>Retail Lending > Parameters: the catalog, the value in force on a day and the go-live check.</summary>
+/// <summary>Consumer Finance > Parameters: the catalog, the value in force on a day and the go-live check.</summary>
 public sealed class LndParameterTests
 {
-    private const string Mf = LndParameterCatalog.Microfinance;
     private const string Cf = LndParameterCatalog.ConsumerFinance;
     private static readonly DateOnly Day = new(2026, 12, 1);
 
@@ -47,7 +46,7 @@ public sealed class LndParameterTests
     }
 
     [Theory]
-    [InlineData(C.MaxFinancingAmount, "292,000.00", "292000")]
+    [InlineData(C.CashMaxAmount, "50,000.00", "50000")]
     [InlineData(C.OtpAtSigning, "Yes", "true")]
     [InlineData(C.InsuranceMaxAge, " 65 ", "65")]
     public void A_value_is_stored_in_one_form(string code, string raw, string stored) =>
@@ -57,7 +56,7 @@ public sealed class LndParameterTests
     [InlineData(C.MaxInstalmentIncomePct, "101")]
     [InlineData(C.InsuranceMaxAge, "64.5")]
     [InlineData(C.OtpAtUse, "maybe")]
-    [InlineData(C.GroupMinMembers, "1")]
+    [InlineData(C.MaxInstalmentIncomePct, "0")]
     public void A_value_out_of_its_range_is_refused(string code, string raw) =>
         Assert.NotNull(LndParameterCatalog.Normalize(LndParameterCatalog.Find(code)!, raw).Error);
 
@@ -66,18 +65,18 @@ public sealed class LndParameterTests
     {
         List<LndParameterValue> rows =
         [
-            V(C.MaxFinancingAmount, Mf, "266000", new(2025, 4, 1)),
-            V(C.MaxFinancingAmount, Mf, "292000", new(2026, 1, 15)),
-            V(C.MaxFinancingAmount, Mf, "350000", new(2026, 11, 20), S.Pending),
-            V(C.MaxFinancingAmount, Mf, "300000", new(2026, 11, 25), S.Rejected),
-            V(C.MaxFinancingAmount, Mf, "320000", new(2027, 1, 1)),
-            V(C.MaxFinancingAmount, Cf, "999", new(2025, 1, 1)),
+            V(C.CashMaxAmount, Cf, "40000", new(2025, 4, 1)),
+            V(C.CashMaxAmount, Cf, "50000", new(2026, 1, 15)),
+            V(C.CashMaxAmount, Cf, "70000", new(2026, 11, 20), S.Pending),
+            V(C.CashMaxAmount, Cf, "60000", new(2026, 11, 25), S.Rejected),
+            V(C.CashMaxAmount, Cf, "55000", new(2027, 1, 1)),
+            V(C.MaxInstalmentIncomePct, Cf, "40", new(2025, 1, 1)),
         ];
-        Assert.Equal("266000", LndParameterCatalog.InForce(rows, C.MaxFinancingAmount, Mf, new(2026, 1, 14))!.ValueText);
-        Assert.Equal("292000", LndParameterCatalog.InForce(rows, C.MaxFinancingAmount, Mf, Day)!.ValueText);
-        Assert.Equal("320000", LndParameterCatalog.Next(rows, C.MaxFinancingAmount, Mf, Day)!.ValueText);
-        Assert.Equal("320000", LndParameterCatalog.InForce(rows, C.MaxFinancingAmount, Mf, new(2027, 1, 1))!.ValueText);
-        Assert.Null(LndParameterCatalog.InForce(rows, C.MaxFinancingAmount, Mf, new(2025, 3, 31)));
+        Assert.Equal("40000", LndParameterCatalog.InForce(rows, C.CashMaxAmount, Cf, new(2026, 1, 14))!.ValueText);
+        Assert.Equal("50000", LndParameterCatalog.InForce(rows, C.CashMaxAmount, Cf, Day)!.ValueText);
+        Assert.Equal("55000", LndParameterCatalog.Next(rows, C.CashMaxAmount, Cf, Day)!.ValueText);
+        Assert.Equal("55000", LndParameterCatalog.InForce(rows, C.CashMaxAmount, Cf, new(2027, 1, 1))!.ValueText);
+        Assert.Null(LndParameterCatalog.InForce(rows, C.CashMaxAmount, Cf, new(2025, 3, 31)));
     }
 
     [Fact]
@@ -101,8 +100,8 @@ public sealed class LndParameterTests
         Assert.Equal(2, problems.Count);
         Assert.Contains(problems, p => p.StartsWith("Maximum cash financing per customer", StringComparison.Ordinal));
 
-        // Microfinance has no approved values at all: every one of its parameters is listed
-        Assert.Equal(LndParameterCatalog.Parameters.Count(d => d.Scopes.Contains(Mf)), LndParameterCatalog.Problems(rows, Mf, Day).Count);
+        // no approved values at all: every parameter is listed
+        Assert.Equal(LndParameterCatalog.Parameters.Count(d => d.Scopes.Contains(Cf)), LndParameterCatalog.Problems([], Cf, Day).Count);
     }
 
     [Fact]
@@ -119,7 +118,7 @@ public sealed class LndParameterTests
 
     [Fact]
     public void Values_are_shown_in_words() =>
-        Assert.Equal(["EGP 292,000", "50%", "Yes", "65 years"],
-            new[] { (C.MaxFinancingAmount, "292000"), (C.MaxInstalmentIncomePct, "50"), (C.OtpAtSigning, "true"), (C.InsuranceMaxAge, "65") }
+        Assert.Equal(["EGP 50,000", "50%", "Yes", "65 years"],
+            new[] { (C.CashMaxAmount, "50000"), (C.MaxInstalmentIncomePct, "50"), (C.OtpAtSigning, "true"), (C.InsuranceMaxAge, "65") }
                 .Select(x => LndParameterCatalog.Display(LndParameterCatalog.Find(x.Item1)!, x.Item2)));
 }

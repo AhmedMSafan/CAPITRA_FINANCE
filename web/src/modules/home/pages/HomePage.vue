@@ -75,7 +75,7 @@
     </section>
 
     <div class="fm-sec">
-      <h2>{{ tr(group === 'mortgage' ? 'Mortgage applications' : group === 'collection' ? 'Collection and repayments' : group === 'lending' ? 'Retail lending' : 'Business applications') }}</h2>
+      <h2>{{ tr(group === 'mortgage' ? 'Mortgage applications' : group === 'collection' ? 'Collection and repayments' : group === 'lending' ? 'Consumer Finance' : 'Business applications') }}</h2>
       <router-link v-if="group" to="/" class="fm-back"><span v-html="icon(BACK, 15)"></span>{{ tr('All applications') }}</router-link>
     </div>
     <div class="fm-grid fm-grid--1">
@@ -145,12 +145,12 @@ const apps: App[] = [
     to: '/screening', color: '#E87722', tint: '#FDF0E6',
     icon: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8.5 11l2 2 3.5-4"/>',
     feats: ['Federation Final List', 'Decisions', 'Member companies', 'Screening Portal'] },
-  // Retail Lending (microfinance and consumer finance): its card opens the module's own cards, as Mortgage does
-  { tier: 1, name: 'Retail Lending', short: 'Lending', descr: 'Microfinance and consumer finance: payout, repayments, end of day, write-off and recovery.',
+  // Consumer Finance (Microfinance removed 16 Dec 2026): its card opens the module's own cards, as Mortgage does
+  { tier: 1, name: 'Consumer Finance', short: 'Consumer Finance', descr: 'Consumer finance: payout, repayments, end of day, write-off and recovery.',
     to: '/lending', color: '#7A3E9D', tint: '#F4ECF9',
     icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/><circle cx="17" cy="15" r="1.5"/>',
     feats: ['Lending Workspace', 'Finances', 'End of Day', 'Lending Parameters', 'Finance Calculator'] },
-  { tier: 'lending', name: 'Finances', short: 'Finances', descr: 'Microfinance and consumer finance: schedule, payout, payments, paying early, write-off and recovery.',
+  { tier: 'lending', name: 'Finances', short: 'Finances', descr: 'Consumer finance: schedule, payout, payments, paying early, write-off and recovery.',
     to: '/lnd/loans', color: '#7A3E9D', tint: '#F4ECF9', icon: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>', feats: [] },
   { tier: 'lending', name: 'Lending end of day', short: 'End of Day', descr: 'Lending\'s part of the night batch: its days, the finances in non-accrual and those proposed for write-off.',
     to: '/lnd/eod', color: '#00636D', tint: '#E6F3F4', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', feats: [] },
@@ -236,12 +236,12 @@ onMounted(async () => {
 const firstName = (user?.fullName?.trim() || user?.userName?.trim() || 'CAPITRA User').split(/\s+/)[0]
 const todayLong = new Date().toLocaleDateString(language.value === 'AR' ? 'ar-EG-u-nu-latn' : 'en-GB',
   { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-const MAIN_ORDER = ['Factoring', 'Retail Lending', 'Mortgage', 'Collection and Repayments', 'Screening']
+const MAIN_ORDER = ['Factoring', 'Consumer Finance', 'Mortgage', 'Collection and Repayments', 'Screening']
 const mainApps = computed(() => MAIN_ORDER.map((n) => apps.find((a) => a.tier === 1 && a.name === n)).filter((a): a is App => !!a?.to))
 // each business line's colour, as on its card
 // (matched on the task's module, workflow or entity: LND / LENDING, FCT / FACTORING ...)
 const LINES: { keys: string[]; line: string; color: string }[] = [
-  { keys: ['LND', 'LEND'], line: 'Retail Lending', color: '#7A3E9D' }, { keys: ['FCT', 'FACTOR'], line: 'Factoring', color: '#00636D' },
+  { keys: ['LND', 'LEND'], line: 'Consumer Finance', color: '#7A3E9D' }, { keys: ['FCT', 'FACTOR'], line: 'Factoring', color: '#00636D' },
   { keys: ['SCR', 'SCREEN'], line: 'Screening', color: '#B4570E' }, { keys: ['MTG', 'MFF', 'MORTGAGE'], line: 'Mortgage', color: '#E87722' },
   { keys: ['COL', 'COLLECT'], line: 'Collection', color: '#1E3A5F' }, { keys: ['CRM'], line: 'Customers', color: '#004A52' },
   { keys: ['TRS', 'TREASUR'], line: 'Treasury', color: '#0E7490' }

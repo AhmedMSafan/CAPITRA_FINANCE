@@ -190,7 +190,7 @@ const data = ref<LndParametersPage | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 // the Administration card opens a licence's tab (?tab=CF)
-const asked = String(useRoute().query.tab ?? 'MF').toUpperCase()
+const asked = String(useRoute().query.tab ?? 'CF').toUpperCase()
 const tab = ref(asked === 'HISTORY' ? 'history' : asked)
 
 const tabs = computed(() => [

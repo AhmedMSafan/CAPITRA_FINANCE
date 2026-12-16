@@ -16,7 +16,6 @@ public sealed class GlPeriodSetup(ICapitraDbContext db, ICurrentUser currentUser
     private static readonly (string Source, string BusinessLine, string Role)[] Sources =
     [
         ("GL", "ALL", "GL_MANAGER"),
-        ("LEASING", "LEASING", "LEASING_ACCOUNTING_USER"),
         ("FACTORING", "FACTORING", "FACTORING_ACCOUNTING_USER"),
         ("MORTGAGE", "MORTGAGE", "MORTGAGE_ACCOUNTING_USER"),
         ("TREASURY", "TREASURY", "TREASURY_ACCOUNTING_USER"),

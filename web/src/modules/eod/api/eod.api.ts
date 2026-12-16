@@ -42,7 +42,7 @@ export const STATUS: Record<string, string> = {
 export const STATUS_CHIP: Record<string, string> = {
   OPEN: 'fx-chip--warn', DONE: 'fx-chip--ok', PENDING: 'fx-chip--plain', RUNNING: 'fx-chip--warn', FAILED: 'fx-chip--bad', SKIPPED: 'fx-chip--plain'
 }
-export const MODULES: Record<string, string> = { LND: 'Retail Lending', SCR: 'Screening', TRS: 'Treasury' }
+export const MODULES: Record<string, string> = { LND: 'Consumer Finance', SCR: 'Screening', TRS: 'Treasury' }
 
 const API = '/api/eod'
 

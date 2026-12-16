@@ -7,7 +7,7 @@
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-users"></span></span>
         <div>
           <h1>{{ tr('Lending Workspace') }}</h1>
-          <p>{{ tr('Microfinance and consumer finance customers, their finances and payments.') }}</p>
+          <p>{{ tr('Consumer finance customers, their finances and payments.') }}</p>
         </div>
       </div>
       <div class="lw-top">
