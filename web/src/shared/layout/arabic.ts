@@ -1385,6 +1385,10 @@ export const AR: Record<string, string> = {
   'Liability · limit fees due, not paid yet': 'التزام · رسوم الحد المستحقة لم تُسدد بعد',
   'Bank rule maker-checker, overrides, the source of funds and the GL entries of treasury.': 'تدقيق قواعد البنوك والاستثناءات ومصدر الأموال والقيود المحاسبية للخزينة.',
   'How accounting periods open.': 'طريقة فتح الفترات المحاسبية.',
+  'No settings yet.': 'لا توجد إعدادات بعد.',
+  'Cheques Wallet Settings': 'إعدادات محفظة الشيكات',
+  "The settings of the clients' cheques in custody (none yet).": 'إعدادات شيكات العملاء في الحفظ (لا توجد بعد).',
+  "The settings and GL entries of the clients' cheques in custody.": 'إعدادات وقيود شيكات العملاء في الحفظ.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -32,6 +32,8 @@ type RuleRow = ProductEventRule
 // opened from a product's row (Products by Business Line): that product's rules
 const route = useRoute()
 const productFilter = ref(String(route.query.productId ?? ''))
+// opened by product code (a core service's card): the list waits for the code's product, so all the rules are not shown first
+const ready = ref(!route.query.productCode)
 
 const ruleColumns: CrudColumn<RuleRow>[] = [
   { field: 'productCode', label: 'Product', type: 'code' },
@@ -262,6 +264,7 @@ void (async () => {
   // opened from a core service (Treasury, Cheques Wallet): its record by code
   const byCode = p.find(x => x.productCode === route.query.productCode)
   if (byCode) productFilter.value = String(byCode.productId)
+  ready.value = true
   products.value = p.filter(x => x.isActive).map(x => ({ value: x.productId, label: `${x.productCode} - ${x.productNameEn}` }))
   journalSources.value = so.map(x => ({ value: x.sourceId, label: `${x.sourceCode} - ${x.sourceNameEn}` }))
   journalCategories.value = ca.map(x => ({ value: x.categoryId, label: `${x.categoryCode} - ${x.categoryNameEn}` }))
@@ -273,6 +276,7 @@ void (async () => {
 <template>
   <div class="per">
     <CrudPage
+      v-if="ready"
       title="Product Event Rules"
       description="Define each product's rules, their charges and accounting entries."
       icon="pi pi-sitemap"
