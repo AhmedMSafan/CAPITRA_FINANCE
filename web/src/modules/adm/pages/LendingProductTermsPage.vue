@@ -1,5 +1,5 @@
 <template>
-  <!-- Administration > Product Catalog > a product's Lending Terms (its row action, for products of business line Microfinance or
+  <!-- Administration > Product Catalog > a product's Lending Terms (its row action, for products of business line Consumer Finance;
        Consumer Finance). Ahmed, 27 Nov 2026: one set of terms, no versions and no limits. An admin changes them and sends the change;
        another admin approves it and it applies to new finances from then on (each finance keeps its own copy). Every approved change
        is in the audit trail. -->
@@ -25,7 +25,7 @@
     <section v-else-if="data && !product" class="fx-card lt-none">
       <span class="fa fa-cube" aria-hidden="true"></span>
       <b>{{ tr('This product has no lending terms.') }}</b>
-      <p>{{ tr('Lending terms are set for products of business line Microfinance or Consumer Finance.') }}</p>
+      <p>{{ tr('Lending terms are set for products of business line Consumer Finance.') }}</p>
       <RouterLink :to="{ name: 'adm-products' }" class="fx-btn fx-btn--teal"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
     </section>
 
@@ -226,7 +226,7 @@ import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { lendingProductsApi, type LendingProductsPage, type LendingVersion, type LendingVersionSave, type Option } from '../api/lendingProducts.api'
 
-const LINES: Record<string, string> = { MICROFINANCE: 'Microfinance', CONSUMER_FINANCE: 'Consumer Finance' }
+const LINES: Record<string, string> = { CONSUMER_FINANCE: 'Consumer Finance' }
 // back to the product's business line
 const lineLink = computed(() => (product.value ? { name: 'adm-products-line', params: { line: product.value.businessLineCode } } : { name: 'adm-products' }))
 const me = (getUser()?.userName ?? '').toLowerCase()

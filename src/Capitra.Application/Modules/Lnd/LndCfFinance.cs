@@ -377,7 +377,7 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
         var product = await db.Set<AdmProduct>().AsNoTracking().SingleAsync(x => x.ProductId == loan.ProductId, ct);
         var ruleCode = await RuleCodeAsync(loan, ct, step);
         var plan = await rules.PlanByCodeAsync(product.ProductCode, ruleCode, LndLoanService.CairoToday(clock), ct);
-        var module = string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant();
+        var module = LndProductTerms.TranSetCodeOf(product);
         return (product.ProductCode, product.BusinessLineCode, module, plan, ruleCode);
     }
 

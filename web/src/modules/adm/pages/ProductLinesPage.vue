@@ -37,10 +37,10 @@ import { getLookupValues, type LookupValue } from '../api/lookups.api'
 import { productsApi, type Product } from '../api/products.api'
 
 const ICON: Record<string, string> = {
-  FACTORING: 'fa-file-text-o', CONSUMER_FINANCE: 'fa-shopping-cart', MICROFINANCE: 'fa-users', MORTGAGE: 'fa-home', SCREENING: 'fa-shield', LEASING: 'fa-car'
+  FACTORING: 'fa-file-text-o', CONSUMER_FINANCE: 'fa-shopping-cart', MORTGAGE: 'fa-home', SCREENING: 'fa-shield'
 }
 const TEXT: Record<string, string> = {
-  FACTORING: 'Classic and reverse factoring', CONSUMER_FINANCE: 'Goods bought on finance', MICROFINANCE: 'Small business loans',
+  FACTORING: 'Classic and reverse factoring', CONSUMER_FINANCE: 'Goods bought on finance',
   MORTGAGE: 'Portfolio purchasing', SCREENING: 'Screening, AML and fraud detection'
 }
 const isAr = computed(() => language.value === 'AR')

@@ -61,7 +61,7 @@ export const appMenu: MenuGroup[] = [
     ]
   },
   {
-    title: 'Retail Lending',
+    title: 'Consumer Finance',
     icon: 'pi pi-shopping-cart',
     links: [
       { label: 'Lending Workspace', to: { name: 'lnd-workspace' } },

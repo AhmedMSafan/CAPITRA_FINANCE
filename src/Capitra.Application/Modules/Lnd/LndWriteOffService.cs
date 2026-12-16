@@ -148,7 +148,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
                 loan.CurrencyCode, $"Write-off of loan {loan.LoanNumber}: {w.Reason}");
             try
             {
-                glId = await posting.PostLinesAsync(plan, lines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+                glId = await posting.PostLinesAsync(plan, lines, LndProductTerms.TranSetCodeOf(product),
                     "Loan write-off", "3100", product.BusinessLineCode, doc, cancellationToken);
             }
             catch (ApexProcessException ex)

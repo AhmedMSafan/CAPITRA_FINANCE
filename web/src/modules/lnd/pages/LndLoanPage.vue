@@ -468,7 +468,7 @@ const facts = computed<[string, string][]>(() => {
   return [
     ['Customer', l.clientName],
     ['Product', `${l.productName} · ${tr('Version')} ${l.versionNo}`],
-    ['Licence', tr(l.licenceCode === 'MF' ? 'Microfinance' : 'Consumer Finance')],
+    ['Licence', tr('Consumer Finance')],
     // when the finance was requested (entered), and before the schedule the maturity it would have from today (Ahmed, 10 Dec 2026)
     ['Requested on', formatDate(l.createdAt)],
     ['Financed amount', `${tr('EGP')} ${money(l.principalAmount)}`],

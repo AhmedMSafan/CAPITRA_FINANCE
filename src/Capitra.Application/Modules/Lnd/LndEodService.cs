@@ -216,7 +216,7 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
             string glId;
             try
             {
-                glId = await posting.PostLinesAsync(plan, lines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+                glId = await posting.PostLinesAsync(plan, lines, LndProductTerms.TranSetCodeOf(product),
                     "Loan end of day", "3100", product.BusinessLineCode, doc, cancellationToken);
             }
             catch (ApexProcessException ex)
@@ -273,11 +273,11 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
     public static IReadOnlyList<ProductEventPostingLine> Lines(ProductEventPlan plan, IReadOnlyDictionary<string, decimal> amounts) =>
         LndGl.Lines(plan, amounts, AmountCodes, "end of day");
 
-    /// <summary>A day count parameter for each licence that has one in force (MF, CF); each loan reads its own licence's.</summary>
+    /// <summary>A day count parameter for each licence that has one in force (CF); each loan reads its own licence's.</summary>
     private async Task<Dictionary<string, int>> DaysAsync(string code, DateOnly day, CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, int>();
-        foreach (var scope in new[] { "MF", "CF" })
+        foreach (var scope in new[] { LndParameterCatalog.ConsumerFinance })
             if (await parameters.NumberAsync(code, scope, day, cancellationToken) is { } v) result[scope] = (int)v;
         return result;
     }

@@ -114,7 +114,7 @@ public sealed partial class LndReceiptService
             $"Loan {loan.LoanNumber}: {what} {txn.RepaymentNumber} of {q.TotalAmount:#,0.00}");
         try
         {
-            txn.GlTranSetId = await posting.PostLinesAsync(plan, glLines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+            txn.GlTranSetId = await posting.PostLinesAsync(plan, glLines, LndProductTerms.TranSetCodeOf(product),
                 "Loan " + what, "3100", product.BusinessLineCode, doc, cancellationToken);
             txn.IsGlPosted = true;
         }

@@ -7,6 +7,7 @@ using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Fct;
 using Capitra.Application.Modules.Gl.Journals;
+using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
@@ -247,7 +248,9 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         string gl;
         try
         {
-            gl = await posting.PostAsync(ProductActions.CfClaimPayment, doc, amountOf, ct);
+            // under the finance's own product code (CGF for Consumer Goods Finance)
+            var cfProduct = await db.Set<AdmProduct>().AsNoTracking().FirstAsync(x => x.ProductId == loan.ProductId, ct);
+            gl = await posting.PostAsync(ProductActions.CfClaimPayment, doc, amountOf, ct, LndProductTerms.TranSetCodeOf(cfProduct));
         }
         catch (ApexProcessException ex)
         {

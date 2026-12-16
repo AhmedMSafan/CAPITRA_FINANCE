@@ -91,7 +91,7 @@
                     </tbody>
                   </table>
                   <RouterLink v-if="d.jobs.some((j) => j.jobCode === 'LND_DAILY')" :to="{ name: 'lnd-eod' }" class="eod-detail-link">
-                    <span class="fa fa-external-link" aria-hidden="true"></span>{{ tr('Retail Lending detail: finances in non-accrual and proposed for write-off') }}</RouterLink>
+                    <span class="fa fa-external-link" aria-hidden="true"></span>{{ tr('Consumer Finance detail: finances in non-accrual and proposed for write-off') }}</RouterLink>
                 </td>
               </tr>
             </template>

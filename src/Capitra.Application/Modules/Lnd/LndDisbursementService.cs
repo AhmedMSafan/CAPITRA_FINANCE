@@ -142,7 +142,7 @@ public sealed class LndDisbursementService(
         string ts;
         try
         {
-            ts = await posting.PostLinesAsync(plan!, lines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+            ts = await posting.PostLinesAsync(plan!, lines, LndProductTerms.TranSetCodeOf(product),
                 "Loan disbursement", "3100", product.BusinessLineCode, doc, cancellationToken);
         }
         catch (ApexProcessException ex)

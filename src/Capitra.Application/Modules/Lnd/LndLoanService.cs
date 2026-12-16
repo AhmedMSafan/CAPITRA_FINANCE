@@ -482,11 +482,9 @@ public sealed class LndLoanService(
         e = CheckTerms(version, amount, term, disbursement, first);
         // the products have no limits (Ahmed, 27 Nov 2026); the licence's legal limits per customer still apply to each finance
         var licence = LndProductTerms.Licences[product.BusinessLineCode];
-        if (licence == LndParameterCatalog.Microfinance || product.ProductTypeCode == "CASH_ADVANCE")
-        {
-            var code = licence == LndParameterCatalog.Microfinance ? LndParameterCatalog.Codes.MaxFinancingAmount : LndParameterCatalog.Codes.CashMaxAmount;
-            if (LegalLimit(amount, await parameters.NumberAsync(code, licence, disbursement, cancellationToken)) is { } limitProblem) e["principalAmount"] = [limitProblem];
-        }
+        if (product.ProductTypeCode == "CASH_ADVANCE"
+            && LegalLimit(amount, await parameters.NumberAsync(LndParameterCatalog.Codes.CashMaxAmount, licence, disbursement, cancellationToken)) is { } limitProblem)
+            e["principalAmount"] = [limitProblem];
         if (scenario is not null && e.Count > 0)
             e = new Dictionary<string, string[]> { ["scenarioId"] = [.. e.Values.SelectMany(x => x).Select(x => "Scenario: " + x)] };
         if (e.Count > 0) throw new BusinessValidationException(e);

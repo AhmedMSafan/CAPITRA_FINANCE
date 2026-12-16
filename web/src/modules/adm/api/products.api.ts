@@ -249,7 +249,6 @@ export const AMOUNT_BASES = [
 // the bases each business line works with (Ahmed, 27 Nov 2026): a rule's Rate Applied To lists only its product's line
 export const AMOUNT_BASES_BY_LINE: Record<string, string[]> = {
   CONSUMER_FINANCE: ['GOODS_PRICE', 'FINANCED_AMOUNT'],
-  MICROFINANCE: ['LOAN_AMOUNT'],
   FACTORING: ['DISBURSEMENT_GROSS_INVOICE_AMOUNT', 'DISBURSEMENT_NET_AMOUNT', 'ELIGIBLE_INVOICE_AMOUNT', 'ADVANCE_AMOUNT', 'INVOICE_COUNT',
     'CHEQUE_COUNT', 'TENOR_DAYS', 'APPROVED_LIMIT'],
   MORTGAGE: ['FACE_VALUE', 'PRESENT_VALUE', 'PV_LESS_MARGIN']

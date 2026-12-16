@@ -22,7 +22,7 @@ const RECOURSE: FieldOption[] = [
 ]
 
 // products of these business lines are retail lending products: their terms open from their row
-const LENDING = ['MICROFINANCE', 'CONSUMER_FINANCE']
+const LENDING = ['CONSUMER_FINANCE']
 const props = defineProps<{ line: string }>()
 const router = useRouter()
 const lineInfo = ref<LookupValue | null>(null)

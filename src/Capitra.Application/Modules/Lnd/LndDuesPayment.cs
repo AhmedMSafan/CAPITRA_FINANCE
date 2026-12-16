@@ -413,7 +413,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         string gl;
         try
         {
-            gl = await posting.PostLinesAsync(rule, glLines, string.IsNullOrWhiteSpace(product.GlTranSetCode) ? "LND" : product.GlTranSetCode.Trim().ToUpperInvariant(),
+            gl = await posting.PostLinesAsync(rule, glLines, LndProductTerms.TranSetCodeOf(product),
                 "Finance payment", "3100", product.BusinessLineCode, doc, ct);
         }
         catch (ApexProcessException ex)

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Domain.Modules.Lnd;
 
@@ -18,13 +18,12 @@ public sealed record LndParameterDefinition(
     IReadOnlyDictionary<string, string>? Suggested = null, string? Source = null);
 
 /// <summary>
-/// Retail Lending parameters (design deck "Capitra Retail Lending", agreed with Ahmed 4 Nov 2026, decision 6: all legal figures are
+/// Consumer Finance parameters (design deck "Capitra Retail Lending", agreed with Ahmed 4 Nov 2026, decision 6: all legal figures are
 /// admin settings). The suggested figures come from press summaries of FRA decisions and must be confirmed by compliance against
 /// each decision before they are approved. A product may be stricter than a parameter, never looser.
 /// </summary>
 public static class LndParameterCatalog
 {
-    public const string Microfinance = "MF";
     public const string ConsumerFinance = "CF";
 
     public static class Statuses
@@ -37,13 +36,10 @@ public static class LndParameterCatalog
 
     public static class Codes
     {
-        public const string MaxFinancingAmount = "LND.MAX_FINANCING_AMOUNT";
         public const string MaxInstalmentIncomePct = "LND.MAX_INSTALMENT_INCOME_PCT";
         public const string CashMaxAmount = "LND.CASH_MAX_AMOUNT";
         public const string CashPortfolioMaxPct = "LND.CASH_PORTFOLIO_MAX_PCT";
         public const string MaxCustomerCapitalPct = "LND.MAX_CUSTOMER_CAPITAL_PCT";
-        public const string GroupMinMembers = "LND.GROUP_MIN_MEMBERS";
-        public const string GroupMaxMembers = "LND.GROUP_MAX_MEMBERS";
         public const string OtpAtSigning = "LND.OTP_AT_SIGNING";
         public const string OtpAtUse = "LND.OTP_AT_USE";
         public const string InsuranceMaxAge = "LND.INSURANCE_MAX_AGE";
@@ -64,28 +60,23 @@ public static class LndParameterCatalog
 
     public static readonly IReadOnlyList<LndScopeDefinition> Scopes =
     [
-        new(Microfinance, "Microfinance", "Values for the microfinance licence.", "fa-users"),
         new(ConsumerFinance, "Consumer Finance", "Values for the consumer finance licence.", "fa-shopping-cart"),
     ];
 
-    private static readonly string[] Both = [Microfinance, ConsumerFinance];
-    private static readonly string[] MfOnly = [Microfinance];
+    // Microfinance was removed (Ahmed, 16 Dec 2026): Consumer Finance is the only licence
+    private static readonly string[] Both = [ConsumerFinance];
     private static readonly string[] CfOnly = [ConsumerFinance];
 
     private static Dictionary<string, string> Cf(string v) => new() { [ConsumerFinance] = v };
-    private static Dictionary<string, string> All(string v) => new() { [Microfinance] = v, [ConsumerFinance] = v };
+    private static Dictionary<string, string> All(string v) => new() { [ConsumerFinance] = v };
 
     private const string Summary = "Public summary, to be confirmed against the decision by compliance";
 
     public static readonly IReadOnlyList<LndParameterDefinition> Parameters =
     [
-        new(Codes.MaxFinancingAmount, "Financing limits", "Maximum financing per customer",
-            "No microfinance application can be approved above this amount.",
-            ModuleSettingType.Number, MfOnly, true, 1, 100_000_000, "EGP",
-            new Dictionary<string, string> { [Microfinance] = "292000" }, $"FRA Decision 1 of 2026. {Summary}."),
         new(Codes.MaxInstalmentIncomePct, "Financing limits", "Maximum DBR",
             "Debt burden ratio: all the customer's instalments, with the new one, cannot be more than this share of verified monthly income.",
-            ModuleSettingType.Number, Both, true, 1, 100, "%", Cf("50"), $"FRA consumer finance guide. {Summary}; no public microfinance figure found."),
+            ModuleSettingType.Number, Both, true, 1, 100, "%", Cf("50"), $"FRA consumer finance guide. {Summary}."),
         new(Codes.CashMaxAmount, "Financing limits", "Maximum cash financing per customer",
             "A cash advance cannot be above this amount.",
             ModuleSettingType.Number, CfOnly, true, 1, 100_000_000, "EGP", Cf("50000"), $"FRA consumer finance guide. {Summary}."),
@@ -95,13 +86,6 @@ public static class LndParameterCatalog
         new(Codes.MaxCustomerCapitalPct, "Financing limits", "Maximum exposure to one customer",
             "Financing to one customer cannot be more than this share of the company's capital.",
             ModuleSettingType.Number, CfOnly, true, 0, 100, "% of capital", Cf("10"), $"FRA consumer finance guide. {Summary}."),
-
-        new(Codes.GroupMinMembers, "Group lending", "Minimum members in a group",
-            "A group loan cannot start with fewer members.",
-            ModuleSettingType.WholeNumber, MfOnly, true, 2, 100, "members", null, "No public FRA figure found; compliance to provide."),
-        new(Codes.GroupMaxMembers, "Group lending", "Maximum members in a group",
-            "A group loan cannot have more members.",
-            ModuleSettingType.WholeNumber, MfOnly, true, 2, 100, "members", null, "No public FRA figure found; compliance to provide."),
 
         new(Codes.OtpAtSigning, "Customer protection", "One-time password at signing",
             "Yes: the customer confirms the contract with a code sent to their own phone line, kept as evidence.",
@@ -204,8 +188,6 @@ public static class LndParameterCatalog
         for (var i = 1; i < buckets.Length; i++)
             if (values.TryGetValue(buckets[i - 1], out var low) && values.TryGetValue(buckets[i], out var high) && high <= low)
                 problems.Add($"Bucket {i + 1} must end later than bucket {i}.");
-        if (values.TryGetValue(Codes.GroupMinMembers, out var min) && values.TryGetValue(Codes.GroupMaxMembers, out var max) && min > max)
-            problems.Add("Minimum members in a group cannot be more than the maximum.");
         if (values.TryGetValue(Codes.NonAccrualDays, out var stop) && values.TryGetValue(Codes.WriteOffDays, out var writeOff) && writeOff < stop)
             problems.Add("Write-off cannot be proposed before interest stops accruing.");
         return problems;
