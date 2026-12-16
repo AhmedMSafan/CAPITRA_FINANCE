@@ -6,7 +6,11 @@ export type TxnAccount = {
   accountId: number; bankId: number; bankName: string; accountNo: string; purpose: string | null; currencyCode: string; balance: number
   glCode: string | null; glName: string | null
 }
-export type TxnOptions = { businessDate: string; types: TxnType[]; accounts: TxnAccount[] }
+export type TxnOptions = {
+  businessDate: string; types: TxnType[]; accounts: TxnAccount[]
+  /** What is owed to the insurer now, 230803 (16 Dec 2026). */
+  insurancePayable: number
+}
 export type TxnRow = {
   transactionId: number; transactionNo: string; typeCode: string; typeName: string; accountId: number; bankName: string; accountNo: string
   purpose: string | null; currencyCode: string; amount: number; valueDate: string; reference: string; note: string | null; statusCode: string

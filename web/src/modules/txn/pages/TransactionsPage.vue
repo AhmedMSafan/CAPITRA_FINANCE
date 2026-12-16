@@ -1,7 +1,8 @@
 <template>
   <!-- Transactions (agreed with Ahmed, 13 Dec 2026, trstx-preview): built-in transaction types with fixed GL entries, like T24's Funds
        Transfer. Left: every transaction; right: a new one. Save waits for another user, who approves (the GL is posted and the current
-       account's balance moves) or rejects it with a reason. First type: Capital increase (Dr the current account / Cr 310101). -->
+       account's balance moves) or rejects it with a reason. Types: Capital increase (Dr the current account / Cr 310101); Insurance premium to
+       insurer (16 Dec 2026: Dr 230803 / Cr the current account, not more than 230803 holds). -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
@@ -76,11 +77,14 @@
           </div>
           <div class="tx-two">
             <label class="tx-f"><small>{{ tr('Amount') }} <b>*</b></small>
-              <input v-model.number="form.amount" class="fx-search tx-amt" type="number" min="0" step="0.01" inputmode="decimal"></label>
+              <input v-model.number="form.amount" class="fx-search tx-amt" type="number" min="0" step="0.01" inputmode="decimal">
+              <span v-if="form.typeCode === 'INSURER_PAYMENT'" class="tx-bal" :class="{ 'tx-over': (Number(form.amount) || 0) > (options?.insurancePayable ?? 0) }">
+                {{ tr('Insurance payable now') }} {{ formatAmount(options?.insurancePayable ?? 0) }}</span></label>
             <label class="tx-f"><small>{{ tr('Value date') }}</small>
               <input class="fx-search" type="date" :value="options?.businessDate ?? ''" disabled></label>
           </div>
-          <label class="tx-f"><small>{{ tr('Reference') }} <b>*</b></small><input v-model="form.reference" class="fx-search" maxlength="100"></label>
+          <label class="tx-f"><small>{{ tr('Reference') }} <b>*</b></small><input v-model="form.reference" class="fx-search" maxlength="100"
+            :placeholder="tr(form.typeCode === 'INSURER_PAYMENT' ? 'The insurer\'s invoice or statement number' : 'For example the board resolution')"></label>
           <label class="tx-f"><small>{{ tr('Note') }}</small><input v-model="form.note" class="fx-search" maxlength="500"></label>
           <div v-if="type && account" class="tx-glbox">
             <div><span>{{ tr('Dr') }} {{ dr.code }} {{ dr.name }}</span><b>{{ formatAmount(Number(form.amount) || 0) }}</b></div>
@@ -219,4 +223,5 @@ onMounted(load)
 .tx-glbox { background: #f6faf9; border: 1px solid #d6ebe6; border-radius: 8px; padding: 10px 12px; font-size: 13.5px; }
 .tx-glbox div { display: flex; justify-content: space-between; gap: 10px; }
 .tx-save { justify-content: center; width: 100%; }
+.tx-over { color: #b4231a; font-weight: 700; }
 </style>
