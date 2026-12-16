@@ -61,6 +61,7 @@ public static class ModuleSettingCatalog
         public const string LndColCallToHour = "LND.COL_CALL_TO_HOUR";
         public const string LndColMaxCallsDay = "LND.COL_MAX_CALLS_DAY";
         public const string LndColMaxContactsWeek = "LND.COL_MAX_CONTACTS_WEEK";
+        public const string LndColRemindDays = "LND.COL_REMIND_DAYS";
         public const string LndReturnedChequeRecover = "LND.RETURNED_CHEQUE_RECOVER";
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
@@ -192,6 +193,9 @@ public static class ModuleSettingCatalog
         new("LND", Codes.LndColMaxContactsWeek, "Collections", "Contacts a week per customer",
             "Collections: the most contacts with one customer in 7 days (calls, SMS, WhatsApp and visits; letters are not counted).",
             ModuleSettingType.WholeNumber, "10", 1, 50, "contacts"),
+        new("LND", Codes.LndColRemindDays, "Collections", "Remind before the instalment date",
+            "Collections: the customer is shown on the Collections Worklist (Due soon) this many days before the instalment date, to be "
+            + "reminded. 0: only overdue finances are shown.", ModuleSettingType.WholeNumber, "3", 0, 30, "days"),
     ];
 
     public static ModuleSettingDefinition? Find(string code) => All.FirstOrDefault(x => x.Code == code);

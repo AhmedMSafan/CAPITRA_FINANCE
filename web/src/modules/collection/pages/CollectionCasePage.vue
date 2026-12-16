@@ -19,8 +19,14 @@
           </div>
         </div>
         <div class="cs-facts">
-          <div><small>{{ tr('Days late') }}</small><b>{{ c.daysLate }}</b> <span v-if="c.daysLate" class="cl-b" :class="bucketClass(c.bucket)">{{ c.bucket }}</span></div>
-          <div><small>{{ tr('Overdue') }}</small><b>{{ formatAmount(c.overdueAmount) }}</b></div>
+          <template v-if="!c.daysLate && c.dueInDays != null">
+            <div><small>{{ tr('Next instalment') }}</small><b>{{ dueIn(c.dueInDays) }}</b> <span class="cl-b cl-po">{{ tr(DUE_SOON) }}</span></div>
+            <div><small>{{ tr('Due soon') }}</small><b>{{ formatAmount(c.dueSoonAmount) }}</b></div>
+          </template>
+          <template v-else>
+            <div><small>{{ tr('Days late') }}</small><b>{{ c.daysLate }}</b> <span v-if="c.daysLate" class="cl-b" :class="bucketClass(c.bucket)">{{ c.bucket }}</span></div>
+            <div><small>{{ tr('Overdue') }}</small><b>{{ formatAmount(c.overdueAmount) }}</b></div>
+          </template>
           <div><small>{{ tr('Pay off today') }}</small><b>{{ c.payoffToday == null ? '—' : formatAmount(c.payoffToday) }}</b></div>
           <div>
             <small>{{ tr('Collector') }}</small>
@@ -43,7 +49,7 @@
       <div class="cs-cols">
         <div>
           <div class="cl-card cl-br">
-            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-calendar-times-o"></span></div><h2>{{ tr('Overdue bills') }}</h2>
+            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-calendar-times-o"></span></div><h2>{{ tr(c.daysLate ? 'Overdue bills' : 'Bill due soon') }}</h2>
               <RouterLink class="cl-btn cl-btn--pri" style="margin-left:auto" :to="{ name: 'collection-customer-payments', query: { clientId: c.clientId, cfLoanId: c.loanId } }">
                 <span class="fa fa-credit-card" aria-hidden="true"></span>{{ tr('Pay Customer Dues') }}
               </RouterLink>
@@ -52,11 +58,11 @@
               <thead><tr><th>{{ tr('Bill') }}</th><th>{{ tr('Due') }}</th><th class="cl-rr">{{ tr('Days late') }}</th><th class="cl-rr">{{ tr('Amount') }}</th><th class="cl-rr">{{ tr('Late fee') }}</th></tr></thead>
               <tbody>
                 <tr v-for="b in c.bills" :key="b.installmentNo">
-                  <td>#{{ b.installmentNo }}</td><td>{{ formatDate(b.dueDate) }}</td><td class="cl-rr">{{ b.daysLate }}</td>
+                  <td>#{{ b.installmentNo }}</td><td>{{ formatDate(b.dueDate) }}</td><td class="cl-rr">{{ b.daysLate > 0 ? b.daysLate : dueIn(-b.daysLate) }}</td>
                   <td class="cl-rr">{{ formatAmount(b.amount) }}</td><td class="cl-rr">{{ b.lateFee ? formatAmount(b.lateFee) : '—' }}</td>
                 </tr>
                 <tr v-if="!c.bills.length"><td colspan="5" class="cl-empty">{{ tr('No overdue bills') }}</td></tr>
-                <tr v-else class="cs-tot"><td colspan="3">{{ tr('Total overdue') }}</td><td class="cl-rr">{{ formatAmount(billsTotal) }}</td><td class="cl-rr">{{ formatAmount(feesTotal) }}</td></tr>
+                <tr v-else class="cs-tot"><td colspan="3">{{ tr(c.bills.some((b) => b.daysLate <= 0) ? 'Total' : 'Total overdue') }}</td><td class="cl-rr">{{ formatAmount(billsTotal) }}</td><td class="cl-rr">{{ formatAmount(feesTotal) }}</td></tr>
               </tbody>
             </table>
           </div>
@@ -159,7 +165,7 @@ import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
-import { bucketClass, channelIcons, collectionsApi, dm, promiseClass, promiseNames, waNumber, type ColCase } from '../api/collections.api'
+import { bucketClass, DUE_SOON, dueIn, channelIcons, collectionsApi, dm, promiseClass, promiseNames, waNumber, type ColCase } from '../api/collections.api'
 
 const props = defineProps<{ loanId: number }>()
 
@@ -186,8 +192,14 @@ const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
 const wa = computed(() => {
   const n = waNumber(c.value?.mobile ?? null)
   if (!n || !c.value) return null
-  const text = `Dear ${c.value.clientName}, this is a reminder from CAPITRA Finance that ${formatAmount(c.value.overdueAmount)} EGP is overdue `
-    + `on your finance ${c.value.loanNumber}. Please pay at your earliest convenience or reply to this message. Thank you.`
+  const v = c.value
+  const coming = v.bills.find((b) => b.daysLate <= 0)
+  // overdue: the overdue amount; else the coming instalment and its date (Due soon)
+  const text = v.overdueAmount > 0 || !coming
+    ? `Dear ${v.clientName}, this is a reminder from CAPITRA Finance that ${formatAmount(v.overdueAmount)} EGP is overdue `
+      + `on your finance ${v.loanNumber}. Please pay at your earliest convenience or reply to this message. Thank you.`
+    : `Dear ${v.clientName}, this is a reminder from CAPITRA Finance that your instalment of ${formatAmount(v.dueSoonAmount)} EGP `
+      + `on your finance ${v.loanNumber} is due on ${formatDate(coming.dueDate)}. Thank you.`
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`
 })
 
@@ -202,7 +214,7 @@ async function load() {
   loading.value = true
   try {
     c.value = await collectionsApi.get(props.loanId)
-    if (form.promiseAmount == null) form.promiseAmount = c.value.overdueAmount
+    if (form.promiseAmount == null) form.promiseAmount = c.value.overdueAmount || c.value.dueSoonAmount
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -220,7 +232,7 @@ async function save() {
       nextActionCode: form.nextActionCode || null, nextActionDate: form.nextActionDate || null,
       promiseAmount: promised ? form.promiseAmount : null, promiseDate: promised ? form.promiseDate || null : null
     })
-    Object.assign(form, blank(), { promiseAmount: c.value.overdueAmount })
+    Object.assign(form, blank(), { promiseAmount: c.value.overdueAmount || c.value.dueSoonAmount })
     notice.value = tr('Contact saved.')
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)

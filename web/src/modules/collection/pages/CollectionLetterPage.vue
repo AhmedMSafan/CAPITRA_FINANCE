@@ -32,7 +32,7 @@
       <table class="ld-rows">
         <thead><tr><th>{{ tr('Bill') }}</th><th>{{ tr('Due') }}</th><th>{{ tr('Days late') }}</th><th>{{ tr('Amount') }}</th><th>{{ tr('Late fee') }}</th></tr></thead>
         <tbody>
-          <tr v-for="b in c.bills" :key="b.installmentNo">
+          <tr v-for="b in c.bills.filter((x) => x.daysLate > 0)" :key="b.installmentNo">
             <td>#{{ b.installmentNo }}</td><td>{{ formatDate(b.dueDate) }}</td><td>{{ b.daysLate }}</td>
             <td dir="ltr">{{ formatAmount(b.amount) }}</td><td dir="ltr">{{ b.lateFee ? formatAmount(b.lateFee) : '—' }}</td>
           </tr>

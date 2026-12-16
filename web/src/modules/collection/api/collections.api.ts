@@ -1,6 +1,7 @@
 // Collections Phase 1 (agreed with Ahmed, 16 Dec 2026, Previews 8 and 9): worklist, customer collection page, contacts, promises to pay,
 // assigning collectors and the dashboard (api/collection/collections).
 import { http } from '@/shared/api/http'
+import { tr } from '@/shared/layout/language'
 
 export type ColOption = { code: string; name: string }
 export type ColCollector = { userName: string; name: string }
@@ -27,6 +28,8 @@ export type ColWorkRow = {
   collectorName: string | null
   nextActionCode: string | null
   nextActionDate: string | null
+  /** set when the finance is not overdue but has a bill falling due within the reminder days: days until it */
+  dueInDays?: number | null
 }
 
 export type ColBucketCount = { bucket: string; count: number; amount: number }
@@ -77,6 +80,9 @@ export type ColCase = {
   outcomes: ColOption[]
   actions: ColOption[]
   today: string
+  /** the bill(s) falling due within the reminder days */
+  dueSoonAmount: number
+  dueInDays: number | null
 }
 
 export type ColContactSave = {
@@ -140,10 +146,18 @@ export const promiseNames: Record<string, string> = { OPEN: 'Open', KEPT: 'Kept'
 export const promiseClass: Record<string, string> = { OPEN: 'cl-po', KEPT: 'cl-pk', BROKEN: 'cl-pb' }
 
 /** The bucket's badge colour by its first day: up to 30, 60, 90, after. */
+export const DUE_SOON = 'Due soon'
+
 export function bucketClass(bucket: string): string {
+  if (bucket === DUE_SOON) return 'cl-po'
   if (bucket.endsWith('+')) return 'cl-b4'
   const from = Number(bucket.split('-')[0])
   return from <= 30 ? 'cl-b1' : from <= 60 ? 'cl-b2' : from <= 90 ? 'cl-b3' : 'cl-b4'
+}
+
+/** Due today, Due tomorrow, Due in 3 days */
+export function dueIn(days: number): string {
+  return days <= 0 ? tr('Due today') : days === 1 ? tr('Due tomorrow') : `${tr('Due in')} ${days} ${tr('days')}`
 }
 
 const dayMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: 'short' })

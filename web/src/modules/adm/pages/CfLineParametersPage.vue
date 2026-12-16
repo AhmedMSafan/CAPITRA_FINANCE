@@ -162,7 +162,8 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
     S('LND.COL_CALL_FROM_HOUR', 'Calls allowed from', 'Hour of the day (Cairo time) from which collectors may call or visit a customer.', 'fa-clock-o'),
     S('LND.COL_CALL_TO_HOUR', 'Calls allowed until', 'Hour of the day until which collectors may call or visit a customer.', 'fa-clock-o'),
     S('LND.COL_MAX_CALLS_DAY', 'Calls a day per customer', 'The most calls to one customer in one day.', 'fa-phone'),
-    S('LND.COL_MAX_CONTACTS_WEEK', 'Contacts a week per customer', 'The most contacts with one customer in 7 days (calls, SMS, WhatsApp, visits; letters are not counted).', 'fa-shield')
+    S('LND.COL_MAX_CONTACTS_WEEK', 'Contacts a week per customer', 'The most contacts with one customer in 7 days (calls, SMS, WhatsApp, visits; letters are not counted).', 'fa-shield'),
+    S('LND.COL_REMIND_DAYS', 'Remind before the instalment date', 'Days before the instalment date the customer shows on the Collections Worklist (Due soon). 0: only overdue finances.', 'fa-bell-o')
   ] }
 ]
 
