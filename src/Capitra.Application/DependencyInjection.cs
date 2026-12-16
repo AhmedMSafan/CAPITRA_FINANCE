@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Lnd.LndFinanceSummaryService>();
         services.AddScoped<Modules.Lnd.LndDuesPaymentService>();
         services.AddScoped<Modules.Fct.ColPaymentReversalService>();
+        services.AddScoped<Modules.Fct.ColCollectionsService>();
         services.AddScoped<Modules.Lnd.LndCfControls>();
         services.AddScoped<Modules.Lnd.LndDisclosureService>();
         services.AddScoped<Modules.Lnd.LndCfEligibilityCheck>();

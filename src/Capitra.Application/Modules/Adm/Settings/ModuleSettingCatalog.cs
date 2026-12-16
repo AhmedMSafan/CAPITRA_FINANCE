@@ -57,6 +57,10 @@ public static class ModuleSettingCatalog
         public const string LndReturnedChequeCharge = "LND.RETURNED_CHEQUE_CHARGE";
         public const string LndIncomeVerifyMonths = "LND.INCOME_VERIFY_MONTHS";
         public const string LndDbrOverLimit = "LND.DBR_OVER_LIMIT";
+        public const string LndColCallFromHour = "LND.COL_CALL_FROM_HOUR";
+        public const string LndColCallToHour = "LND.COL_CALL_TO_HOUR";
+        public const string LndColMaxCallsDay = "LND.COL_MAX_CALLS_DAY";
+        public const string LndColMaxContactsWeek = "LND.COL_MAX_CONTACTS_WEEK";
         public const string LndReturnedChequeRecover = "LND.RETURNED_CHEQUE_RECOVER";
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
@@ -178,6 +182,16 @@ public static class ModuleSettingCatalog
             "New Finance and Credit approval: stop, or warn and continue (the warning goes to the finance's history).",
             ModuleSettingType.Choice, "STOP",
             Choices: [new("STOP", "Stop the workflow"), new("WARN", "Warn and continue")]),
+        // collections contact rules (Ahmed, 16 Dec 2026, consumer protection): a contact outside them is refused
+        new("LND", Codes.LndColCallFromHour, "Collections", "Calls allowed from",
+            "Collections: the first hour of the day a customer may be called or visited (Cairo time).", ModuleSettingType.WholeNumber, "9", 0, 23, "o'clock"),
+        new("LND", Codes.LndColCallToHour, "Collections", "Calls allowed until",
+            "Collections: calls and visits must end before this hour (Cairo time).", ModuleSettingType.WholeNumber, "21", 1, 24, "o'clock"),
+        new("LND", Codes.LndColMaxCallsDay, "Collections", "Calls a day per customer",
+            "Collections: the most calls to one customer in a day.", ModuleSettingType.WholeNumber, "3", 1, 20, "calls"),
+        new("LND", Codes.LndColMaxContactsWeek, "Collections", "Contacts a week per customer",
+            "Collections: the most contacts with one customer in 7 days (calls, SMS, WhatsApp and visits; letters are not counted).",
+            ModuleSettingType.WholeNumber, "10", 1, 50, "contacts"),
     ];
 
     public static ModuleSettingDefinition? Find(string code) => All.FirstOrDefault(x => x.Code == code);

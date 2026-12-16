@@ -129,6 +129,12 @@ public static class Permissions
 
         /// <summary>Record bank transfers and apply the bank's cheque results (App 136).</summary>
         public const string Edit = "COLLECTION.EDIT";
+
+        /// <summary>Collections (16 Dec 2026): log contacts and promises to pay on the overdue finances assigned to the user.</summary>
+        public const string Work = "COLLECTION.WORK";
+
+        /// <summary>Collections supervisor: work every overdue finance, assign and reassign them to collectors, see the dashboard.</summary>
+        public const string Assign = "COLLECTION.ASSIGN";
     }
 
     public static class Tls

@@ -1,0 +1,409 @@
+using System.Globalization;
+using Capitra.Application.Abstractions;
+using Capitra.Application.Common.Exceptions;
+using Capitra.Application.Modules.Adm.Calendar;
+using Capitra.Application.Modules.Adm.Settings;
+using Capitra.Application.Modules.Lnd;
+using Capitra.Application.Security;
+using Capitra.Domain.Modules.Col;
+using Capitra.Domain.Modules.Crm;
+using Capitra.Domain.Modules.Lnd;
+using Microsoft.EntityFrameworkCore;
+using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
+
+namespace Capitra.Application.Modules.Fct;
+
+public sealed record ColOptionDto(string Code, string Name);
+
+public sealed record ColCollectorDto(string UserName, string Name);
+
+/// <summary>One overdue finance on the worklist.</summary>
+public sealed record ColWorkRowDto(
+    long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientName, string? Mobile, int DaysLate, string Bucket,
+    decimal OverdueAmount, int OverdueBills, DateTime? LastContactAt, string? LastContactChannel, string? LastContactOutcome,
+    decimal? PromiseAmount, DateOnly? PromiseDate, string? PromiseStatus, string? Collector, string? CollectorName, string? NextActionCode,
+    DateOnly? NextActionDate);
+
+public sealed record ColBucketCountDto(string Bucket, int Count, decimal Amount);
+
+public sealed record ColWorklistDto(
+    DateOnly Today, IReadOnlyList<ColWorkRowDto> Rows, IReadOnlyList<ColBucketCountDto> Buckets, int PromisesDueToday, int BrokenPromises,
+    int NotAssigned, IReadOnlyList<ColCollectorDto> Collectors, bool CanAssign, string Me);
+
+public sealed record ColBillDto(int InstallmentNo, DateOnly DueDate, int DaysLate, decimal Amount, decimal LateFee);
+
+public sealed record ColPromiseDto(long PromiseId, DateOnly MadeDate, string MadeBy, DateOnly PayByDate, decimal Amount, decimal PaidAmount, string StatusCode);
+
+/// <summary>One line of the contact history: a contact, a payment, or a promise kept or broken.</summary>
+public sealed record ColHistoryDto(DateTime At, string Kind, string Title, string? Detail, string By);
+
+public sealed record ColContactRulesDto(int FromHour, int ToHour, int MaxCallsDay, int CallsToday, int MaxContactsWeek, int ContactsWeek);
+
+public sealed record ColCaseDto(
+    long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientNumber, string ClientName, string? Mobile,
+    string? Address, int DaysLate, string Bucket, decimal OverdueAmount, decimal? PayoffToday, string? Collector, string? CollectorName,
+    string? NextActionCode, DateOnly? NextActionDate, IReadOnlyList<ColBillDto> Bills, IReadOnlyList<ColPromiseDto> Promises,
+    IReadOnlyList<ColHistoryDto> History, ColContactRulesDto Rules, bool CanWork, bool CanAssign, IReadOnlyList<ColCollectorDto> Collectors,
+    IReadOnlyList<ColOptionDto> Channels, IReadOnlyList<ColOptionDto> Outcomes, IReadOnlyList<ColOptionDto> Actions, DateOnly Today);
+
+public sealed record ColContactSaveDto(
+    long LoanId, string? ChannelCode, string? OutcomeCode, string? Note, string? NextActionCode, DateOnly? NextActionDate,
+    decimal? PromiseAmount, DateOnly? PromiseDate);
+
+public sealed record ColAssignDto(IReadOnlyList<long>? LoanIds, string? CollectorUserName);
+
+public sealed record ColCollectorStatDto(string? Collector, string Name, int Finances, decimal OverdueAmount, decimal CollectedThisMonth,
+    int PromisesKept, int PromisesBroken);
+
+public sealed record ColDashboardDto(DateOnly Today, IReadOnlyList<ColBucketCountDto> Buckets, int PromisesMade, int PromisesKept,
+    int PromisesBroken, int PromisesOpen, IReadOnlyList<ColCollectorStatDto> Collectors);
+
+/// <summary>
+/// Collections Phase 1 (agreed with Ahmed, 16 Dec 2026, Previews 8 and 9; free tools only). The worklist of overdue finances, assigning
+/// them to collectors, the customer collection page with contacts logged after they happen (call, SMS, WhatsApp, visit, letter),
+/// promises to pay (kept when the finance's payments from the promise day reach the amount, broken the day after the pay-by date), the
+/// contact rules (Collections settings) and the dashboard. A collector (COLLECTION.WORK) works the finances assigned to them and the ones
+/// not assigned; a supervisor (COLLECTION.ASSIGN) works all and assigns.
+/// </summary>
+public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay,
+    IModuleSettings settings, IUserDirectory users, LndFinanceSummaryService summary)
+{
+    public static readonly ColOptionDto[] Channels =
+        [new("CALL", "Call"), new("SMS", "SMS"), new("WHATSAPP", "WhatsApp"), new("VISIT", "Visit"), new("LETTER", "Letter")];
+
+    public static readonly ColOptionDto[] Outcomes =
+    [
+        new("PROMISED", "Reached · promised to pay"), new("REFUSED", "Reached · refused"), new("ASKED_TIME", "Reached · asked for time"),
+        new("NO_ANSWER", "No answer"), new("PHONE_OFF", "Phone off"), new("WRONG_NUMBER", "Wrong number"), new("RELATIVE", "Spoke to a relative"),
+        new("NOT_HOME", "Not at home"), new("SENT", "Message or letter sent"),
+    ];
+
+    public static readonly ColOptionDto[] Actions =
+        [new("CALL", "Call"), new("VISIT", "Visit"), new("LETTER", "Letter"), new("CHECK_PAYMENT", "Check payment"), new("ESCALATE", "Escalate")];
+
+    private static readonly string[] PaymentEvents = ["RECEIPT", "RESCHEDULE", "SETTLEMENT", "PREPAYMENT"];
+    private static readonly TimeZoneInfo Cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+
+    private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
+
+    // ---------------------------------------------------------------- worklist
+
+    public async Task<ColWorklistDto> WorklistAsync(CancellationToken ct)
+    {
+        var today = await businessDay.TodayAsync(ct);
+        await RefreshPromisesAsync(null, today, ct);
+        var rows = await RowsAsync(today, ct);
+        var collectors = await CollectorsAsync(ct);
+        return new ColWorklistDto(today, rows, BucketCounts(rows),
+            rows.Count(r => r.PromiseStatus == "OPEN" && r.PromiseDate == today), rows.Count(r => r.PromiseStatus == "BROKEN"),
+            rows.Count(r => r.Collector is null), collectors, await CanAssignAsync(ct), User);
+    }
+
+    private static List<ColBucketCountDto> BucketCounts(IEnumerable<ColWorkRowDto> rows) =>
+        [.. rows.GroupBy(r => r.Bucket).Select(g => new ColBucketCountDto(g.Key, g.Count(), g.Sum(r => r.OverdueAmount)))
+            .OrderBy(b => b.Bucket.EndsWith('+') ? int.MaxValue : int.Parse(b.Bucket.Split('-')[0], CultureInfo.InvariantCulture))];
+
+    /// <summary>Every active finance with a bill past its due date and not fully paid.</summary>
+    private async Task<List<ColWorkRowDto>> RowsAsync(DateOnly today, CancellationToken ct)
+    {
+        var bills = await (from i in db.Set<LndInstallment>().AsNoTracking()
+                           join l in db.Set<LndLoan>().AsNoTracking() on i.LoanId equals l.LoanId
+                           where l.StatusCode == St.Active && i.DueDate < today && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled
+                           select i).ToListAsync(ct);
+        var overdue = bills.Where(i => LndEod.Owed(i) > 0).GroupBy(i => i.LoanId)
+            .ToDictionary(g => g.Key, g => (Amount: g.Sum(LndEod.Owed), Count: g.Count(), Oldest: g.Min(i => i.DueDate)));
+        var ids = overdue.Keys.ToList();
+        if (ids.Count == 0) return [];
+
+        var loans = await (from l in db.Set<LndLoan>().AsNoTracking()
+                           join c in db.Set<CrmClient>().AsNoTracking() on l.ClientId equals c.ClientId
+                           where ids.Contains(l.LoanId)
+                           select new { l.LoanId, l.LoanNumber, l.GoodsDescription, l.MerchantName, l.ClientId, l.LicenceCode, c.ClientName, c.MobileNumber })
+            .ToListAsync(ct);
+        var cases = await db.Set<ColCollectionCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToDictionaryAsync(x => x.LoanId, ct);
+        var last = (await db.Set<ColCollectionContact>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToListAsync(ct))
+            .GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ContactAt).First());
+        var promises = (await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToListAsync(ct))
+            .GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.PromiseId).First());
+        var names = (await users.ActiveUsersAsync(ct)).ToDictionary(u => u.UserName, u => u.FullName ?? u.UserName, StringComparer.OrdinalIgnoreCase);
+        var ends = new Dictionary<string, IReadOnlyList<int>>();
+
+        var rows = new List<ColWorkRowDto>();
+        foreach (var l in loans)
+        {
+            var o = overdue[l.LoanId];
+            if (!ends.TryGetValue(l.LicenceCode, out var e)) ends[l.LicenceCode] = e = await summary.BucketEndsAsync(l.LicenceCode, today, ct);
+            var days = today.DayNumber - o.Oldest.DayNumber;
+            cases.TryGetValue(l.LoanId, out var cs);
+            last.TryGetValue(l.LoanId, out var lc);
+            promises.TryGetValue(l.LoanId, out var p);
+            rows.Add(new ColWorkRowDto(l.LoanId, l.LoanNumber, l.GoodsDescription, l.MerchantName, l.ClientId, l.ClientName, l.MobileNumber, days,
+                LndFinanceSummaryService.Bucket(days, e), o.Amount, o.Count, lc?.ContactAt, lc?.ChannelCode, lc?.OutcomeCode,
+                p?.Amount, p?.PayByDate, p?.StatusCode, cs?.CollectorUserName,
+                cs?.CollectorUserName is { } u ? names.GetValueOrDefault(u, u) : null, cs?.NextActionCode, cs?.NextActionDate));
+        }
+        // broken promises first, then the next action that is due soonest, then the most days late
+        return [.. rows.OrderBy(r => r.PromiseStatus == "BROKEN" ? 0 : 1).ThenBy(r => r.NextActionDate ?? DateOnly.MaxValue)
+            .ThenByDescending(r => r.DaysLate)];
+    }
+
+    // ---------------------------------------------------------------- assign
+
+    public async Task<int> AssignAsync(ColAssignDto dto, CancellationToken ct)
+    {
+        var ids = (dto.LoanIds ?? []).Distinct().ToList();
+        if (ids.Count == 0) throw new BusinessRuleException("Choose the finances to assign.");
+        var collector = string.IsNullOrWhiteSpace(dto.CollectorUserName) ? null : dto.CollectorUserName.Trim();
+        if (collector is not null && !(await CollectorsAsync(ct)).Any(c => string.Equals(c.UserName, collector, StringComparison.OrdinalIgnoreCase)))
+            throw new BusinessRuleException($"{collector} is not a collector. Give the user the Collector role first.");
+        var now = clock.UtcNow;
+        foreach (var id in ids)
+        {
+            var c = await CaseAsync(id, ct);
+            c.CollectorUserName = collector;
+            c.AssignedBy = User;
+            c.AssignedAt = now;
+        }
+        await db.SaveChangesAsync(ct);
+        return ids.Count;
+    }
+
+    /// <summary>The finance's case, made the first time it is needed.</summary>
+    private async Task<ColCollectionCase> CaseAsync(long loanId, CancellationToken ct)
+    {
+        var c = await db.Set<ColCollectionCase>().FirstOrDefaultAsync(x => x.LoanId == loanId, ct);
+        if (c is not null) return c;
+        var clientId = await db.Set<LndLoan>().Where(x => x.LoanId == loanId).Select(x => (long?)x.ClientId).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException($"Finance {loanId} was not found.");
+        c = new ColCollectionCase { LoanId = loanId, ClientId = clientId };
+        db.Set<ColCollectionCase>().Add(c);
+        return c;
+    }
+
+    // ---------------------------------------------------------------- customer collection page
+
+    public async Task<ColCaseDto> GetAsync(long loanId, CancellationToken ct)
+    {
+        var today = await businessDay.TodayAsync(ct);
+        await RefreshPromisesAsync(loanId, today, ct);
+        var loan = await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct)
+            ?? throw new NotFoundException($"Finance {loanId} was not found.");
+        var client = await db.Set<CrmClient>().AsNoTracking().FirstAsync(x => x.ClientId == loan.ClientId, ct);
+        var s = await summary.GetAsync(loanId, ct);
+        var bills = (await db.Set<LndInstallment>().AsNoTracking()
+                .Where(i => i.LoanId == loanId && i.DueDate < today && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled)
+                .OrderBy(i => i.InstallmentNo).ToListAsync(ct))
+            .Where(i => LndEod.Owed(i) > 0)
+            .Select(i => new ColBillDto(i.InstallmentNo, i.DueDate, today.DayNumber - i.DueDate.DayNumber, LndEod.Owed(i) - (i.LateFeeDueAmount - i.LateFeePaidAmount),
+                i.LateFeeDueAmount - i.LateFeePaidAmount)).ToList();
+        var c = await db.Set<ColCollectionCase>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct);
+        var names = (await users.ActiveUsersAsync(ct)).ToDictionary(u => u.UserName, u => u.FullName ?? u.UserName, StringComparer.OrdinalIgnoreCase);
+        var promises = await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.LoanId == loanId).OrderByDescending(x => x.PromiseId).ToListAsync(ct);
+        var ends = await summary.BucketEndsAsync(loan.LicenceCode, today, ct);
+        var days = bills.Count == 0 ? 0 : bills.Max(b => b.DaysLate);
+        var address = string.Join(", ", new[] { client.AddressLine, client.Governorate }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var canAssign = await CanAssignAsync(ct);
+        return new ColCaseDto(loan.LoanId, loan.LoanNumber, loan.GoodsDescription, loan.MerchantName, client.ClientId, client.ClientNumber,
+            client.ClientName, client.MobileNumber, address.Length == 0 ? null : address, days, LndFinanceSummaryService.Bucket(days, ends),
+            bills.Sum(b => b.Amount + b.LateFee), s.PayoffToday, c?.CollectorUserName,
+            c?.CollectorUserName is { } u ? names.GetValueOrDefault(u, u) : null, c?.NextActionCode, c?.NextActionDate, bills,
+            [.. promises.Select(p => new ColPromiseDto(p.PromiseId, p.MadeDate, names.GetValueOrDefault(p.CreatedBy, p.CreatedBy), p.PayByDate, p.Amount,
+                p.PaidAmount, p.StatusCode))],
+            await HistoryAsync(loanId, promises, names, ct), await RulesAsync(loan.ClientId, ct),
+            canAssign || (await CanWorkAsync(ct) && (c?.CollectorUserName is null || string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase))),
+            canAssign, canAssign ? await CollectorsAsync(ct) : [], Channels, Outcomes, Actions, today);
+    }
+
+    private async Task<List<ColHistoryDto>> HistoryAsync(long loanId, List<ColPromiseToPay> promises, Dictionary<string, string> names, CancellationToken ct)
+    {
+        var list = new List<ColHistoryDto>();
+        var contacts = await db.Set<ColCollectionContact>().AsNoTracking().Where(x => x.LoanId == loanId).ToListAsync(ct);
+        foreach (var x in contacts)
+        {
+            var promise = x.PromiseId is { } pid ? promises.FirstOrDefault(p => p.PromiseId == pid) : null;
+            var detail = string.Join(" · ", new[]
+            {
+                promise is null ? null : $"{promise.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} by {promise.PayByDate.ToString("dd MMM", CultureInfo.InvariantCulture)}",
+                x.Note,
+            }.Where(t => !string.IsNullOrWhiteSpace(t)));
+            list.Add(new ColHistoryDto(x.ContactAt, "CONTACT:" + x.ChannelCode, $"{Name(Channels, x.ChannelCode)} · {Name(Outcomes, x.OutcomeCode)}",
+                detail.Length == 0 ? null : detail, names.GetValueOrDefault(x.CreatedBy, x.CreatedBy)));
+        }
+        foreach (var p in promises.Where(p => p.StatusCode != "OPEN" && p.ClosedDate is not null))
+            list.Add(new ColHistoryDto(p.ClosedDate!.Value.ToDateTime(TimeOnly.MinValue), "PROMISE:" + p.StatusCode,
+                p.StatusCode == "KEPT" ? "Promise kept" : "Promise broken",
+                $"{p.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} by {p.PayByDate.ToString("dd MMM", CultureInfo.InvariantCulture)}"
+                + (p.StatusCode == "BROKEN" ? $" · {p.PaidAmount.ToString("#,0.00", CultureInfo.InvariantCulture)} paid" : ""), "system"));
+        var payments = await db.Set<LndLoanEvent>().AsNoTracking().Where(x => x.LoanId == loanId && PaymentEvents.Contains(x.EventCode))
+            .OrderByDescending(x => x.LoanEventId).Take(20).ToListAsync(ct);
+        var reversed = await ReversedAsync(payments.Select(x => x.GlTranSetId), ct);
+        foreach (var e in payments)
+            list.Add(new ColHistoryDto(e.CreatedAt, "PAYMENT", $"Payment received · {e.EventAmount.ToString("#,0.00", CultureInfo.InvariantCulture)}",
+                (e.GlTranSetId ?? "") + (e.GlTranSetId is not null && reversed.Contains(e.GlTranSetId) ? " · reversed" : ""), "system"));
+        return [.. list.OrderByDescending(x => x.At).Take(60)];
+    }
+
+    private static string Name(ColOptionDto[] list, string code) => list.FirstOrDefault(x => x.Code == code)?.Name ?? code;
+
+    // ---------------------------------------------------------------- log a contact
+
+    public async Task<ColCaseDto> SaveContactAsync(ColContactSaveDto dto, CancellationToken ct)
+    {
+        var channel = (dto.ChannelCode ?? "").Trim().ToUpperInvariant();
+        var outcome = (dto.OutcomeCode ?? "").Trim().ToUpperInvariant();
+        if (!Channels.Any(x => x.Code == channel)) throw new BusinessRuleException("Choose how the customer was contacted.");
+        if (!Outcomes.Any(x => x.Code == outcome)) throw new BusinessRuleException("Choose the outcome.");
+        var action = string.IsNullOrWhiteSpace(dto.NextActionCode) ? null : dto.NextActionCode.Trim().ToUpperInvariant();
+        if (action is not null && !Actions.Any(x => x.Code == action)) throw new BusinessRuleException("Choose the next action from the list.");
+        var today = await businessDay.TodayAsync(ct);
+        if (dto.NextActionDate is { } nd && nd < today) throw new BusinessRuleException("The next action cannot be before today.");
+
+        var loan = await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == dto.LoanId, ct)
+            ?? throw new NotFoundException($"Finance {dto.LoanId} was not found.");
+        var c = await CaseAsync(loan.LoanId, ct);
+        if (!await CanAssignAsync(ct))
+        {
+            if (!await CanWorkAsync(ct)) throw new BusinessRuleException("You are not a collector.");
+            if (c.CollectorUserName is { } owner && !string.Equals(owner, User, StringComparison.OrdinalIgnoreCase))
+                throw new BusinessRuleException($"This finance is assigned to {owner}. Ask a supervisor to reassign it.");
+        }
+
+        // the contact rules (consumer protection): hours for calls and visits, calls a day, contacts a week; letters are not counted
+        var rules = await RulesAsync(loan.ClientId, ct);
+        var hour = TimeZoneInfo.ConvertTimeFromUtc(clock.UtcNow, Cairo).Hour;
+        if (channel is "CALL" or "VISIT" && (hour < rules.FromHour || hour >= rules.ToHour))
+            throw new BusinessRuleException($"Calls and visits are allowed from {rules.FromHour}:00 to {rules.ToHour}:00 only.");
+        if (channel == "CALL" && rules.CallsToday >= rules.MaxCallsDay)
+            throw new BusinessRuleException($"This customer was already called {rules.CallsToday} times today; the most is {rules.MaxCallsDay}.");
+        if (channel != "LETTER" && rules.ContactsWeek >= rules.MaxContactsWeek)
+            throw new BusinessRuleException($"This customer was already contacted {rules.ContactsWeek} times in 7 days; the most is {rules.MaxContactsWeek}.");
+
+        ColPromiseToPay? promise = null;
+        if (outcome == "PROMISED")
+        {
+            if (dto.PromiseAmount is not > 0) throw new BusinessRuleException("Enter the amount the customer promised to pay.");
+            if (decimal.Round(dto.PromiseAmount.Value, 2) != dto.PromiseAmount) throw new BusinessRuleException("The amount can have at most 2 decimals.");
+            if (dto.PromiseDate is not { } by || by < today) throw new BusinessRuleException("Enter the date the customer will pay by (today or later).");
+            if (await db.Set<ColPromiseToPay>().AnyAsync(x => x.LoanId == loan.LoanId && x.StatusCode == "OPEN", ct))
+                throw new BusinessRuleException("This finance already has an open promise to pay; it is kept or broken first.");
+            promise = new ColPromiseToPay { LoanId = loan.LoanId, ClientId = loan.ClientId, MadeDate = today, PayByDate = by, Amount = dto.PromiseAmount.Value };
+            db.Set<ColPromiseToPay>().Add(promise);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var note = (dto.Note ?? "").Trim();
+        // with a promise and no next action given: check the payment on the pay-by date
+        var nextCode = action ?? (promise is null ? null : "CHECK_PAYMENT");
+        var nextDate = dto.NextActionDate ?? promise?.PayByDate;
+        db.Set<ColCollectionContact>().Add(new ColCollectionContact
+        {
+            LoanId = loan.LoanId, ClientId = loan.ClientId, ChannelCode = channel, OutcomeCode = outcome, Note = note.Length == 0 ? null : note[..Math.Min(note.Length, 1000)],
+            ContactAt = clock.UtcNow, NextActionCode = nextCode, NextActionDate = nextDate, PromiseId = promise?.PromiseId,
+        });
+        c.NextActionCode = nextCode;
+        c.NextActionDate = nextDate;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(loan.LoanId, ct);
+    }
+
+    private async Task<ColContactRulesDto> RulesAsync(long clientId, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var local = TimeZoneInfo.ConvertTimeFromUtc(now, Cairo).Date;
+        var dayStart = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Cairo);
+        var weekStart = now.AddDays(-7);
+        var recent = await db.Set<ColCollectionContact>().AsNoTracking().Where(x => x.ClientId == clientId && x.ContactAt >= weekStart)
+            .Select(x => new { x.ChannelCode, x.ContactAt }).ToListAsync(ct);
+        return new ColContactRulesDto(await settings.IntAsync(ModuleSettingCatalog.Codes.LndColCallFromHour, ct),
+            await settings.IntAsync(ModuleSettingCatalog.Codes.LndColCallToHour, ct), await settings.IntAsync(ModuleSettingCatalog.Codes.LndColMaxCallsDay, ct),
+            recent.Count(x => x.ChannelCode == "CALL" && x.ContactAt >= dayStart), await settings.IntAsync(ModuleSettingCatalog.Codes.LndColMaxContactsWeek, ct),
+            recent.Count(x => x.ChannelCode != "LETTER"));
+    }
+
+    // ---------------------------------------------------------------- promises
+
+    /// <summary>
+    /// Open promises (all, or one finance's): kept once the finance's payments from the promise day reach the amount (a reversed payment does
+    /// not count), broken the day after the pay-by date if not.
+    /// </summary>
+    private async Task RefreshPromisesAsync(long? loanId, DateOnly today, CancellationToken ct)
+    {
+        var open = await db.Set<ColPromiseToPay>().Where(x => x.StatusCode == "OPEN" && (loanId == null || x.LoanId == loanId)).ToListAsync(ct);
+        if (open.Count == 0) return;
+        var loans = open.Select(x => x.LoanId).Distinct().ToList();
+        var from = open.Min(x => x.MadeDate);
+        var events = await db.Set<LndLoanEvent>().AsNoTracking()
+            .Where(x => loans.Contains(x.LoanId) && PaymentEvents.Contains(x.EventCode) && x.EventDate >= from)
+            .Select(x => new { x.LoanId, x.EventDate, x.EventAmount, x.GlTranSetId }).ToListAsync(ct);
+        var reversed = await ReversedAsync(events.Select(x => x.GlTranSetId), ct);
+        foreach (var p in open)
+        {
+            var paid = events.Where(e => e.LoanId == p.LoanId && e.EventDate >= p.MadeDate && (e.GlTranSetId is null || !reversed.Contains(e.GlTranSetId)))
+                .OrderBy(e => e.EventDate).ToList();
+            p.PaidAmount = paid.Sum(e => e.EventAmount);
+            if (p.PaidAmount >= p.Amount)
+            {
+                var running = 0m;
+                p.ClosedDate = paid.First(e => (running += e.EventAmount) >= p.Amount).EventDate;
+                p.StatusCode = "KEPT";
+            }
+            else if (today > p.PayByDate)
+            {
+                p.StatusCode = "BROKEN";
+                p.ClosedDate = p.PayByDate.AddDays(1);
+            }
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task<HashSet<string>> ReversedAsync(IEnumerable<string?> tranSets, CancellationToken ct)
+    {
+        var list = tranSets.OfType<string>().Distinct().ToList();
+        return list.Count == 0 ? [] : [.. await db.Set<ColPaymentReversal>().AsNoTracking()
+            .Where(x => x.StatusCode == ColPaymentReversalService.Approved && list.Contains(x.PaymentGlTranSetId)).Select(x => x.PaymentGlTranSetId).ToListAsync(ct)];
+    }
+
+    // ---------------------------------------------------------------- dashboard
+
+    public async Task<ColDashboardDto> DashboardAsync(CancellationToken ct)
+    {
+        var today = await businessDay.TodayAsync(ct);
+        await RefreshPromisesAsync(null, today, ct);
+        var rows = await RowsAsync(today, ct);
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var promises = await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.MadeDate >= monthStart).ToListAsync(ct);
+        var cases = await db.Set<ColCollectionCase>().AsNoTracking().Where(x => x.CollectorUserName != null).ToListAsync(ct);
+        var byLoan = cases.ToDictionary(x => x.LoanId, x => x.CollectorUserName!);
+        var caseLoans = byLoan.Keys.ToList();
+        var paid = await db.Set<LndLoanEvent>().AsNoTracking()
+            .Where(x => caseLoans.Contains(x.LoanId) && PaymentEvents.Contains(x.EventCode) && x.EventDate >= monthStart)
+            .Select(x => new { x.LoanId, x.EventAmount, x.GlTranSetId }).ToListAsync(ct);
+        var reversed = await ReversedAsync(paid.Select(x => x.GlTranSetId), ct);
+        var names = (await users.ActiveUsersAsync(ct)).ToDictionary(u => u.UserName, u => u.FullName ?? u.UserName, StringComparer.OrdinalIgnoreCase);
+
+        var stats = rows.GroupBy(r => r.Collector ?? "").Select(g =>
+        {
+            var who = g.Key.Length == 0 ? null : g.Key;
+            var theirs = byLoan.Where(kv => string.Equals(kv.Value, who, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToHashSet();
+            return new ColCollectorStatDto(who, who is null ? "Not assigned" : names.GetValueOrDefault(who, who), g.Count(), g.Sum(r => r.OverdueAmount),
+                who is null ? 0 : paid.Where(p => theirs.Contains(p.LoanId) && (p.GlTranSetId is null || !reversed.Contains(p.GlTranSetId))).Sum(p => p.EventAmount),
+                promises.Count(p => p.StatusCode == "KEPT" && theirs.Contains(p.LoanId)), promises.Count(p => p.StatusCode == "BROKEN" && theirs.Contains(p.LoanId)));
+        }).OrderBy(s => s.Collector is null ? 1 : 0).ThenBy(s => s.Name).ToList();
+        return new ColDashboardDto(today, BucketCounts(rows), promises.Count, promises.Count(p => p.StatusCode == "KEPT"),
+            promises.Count(p => p.StatusCode == "BROKEN"), promises.Count(p => p.StatusCode == "OPEN"), stats);
+    }
+
+    // ---------------------------------------------------------------- who
+
+    private async Task<IReadOnlyList<ColCollectorDto>> CollectorsAsync(CancellationToken ct)
+    {
+        var list = (await users.UsersWithPermissionAsync(Permissions.Collection.Work, ct))
+            .Concat(await users.UsersWithPermissionAsync(Permissions.Collection.Assign, ct));
+        return [.. list.GroupBy(u => u.UserName, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+            .Select(u => new ColCollectorDto(u.UserName, u.FullName ?? u.UserName)).OrderBy(u => u.Name)];
+    }
+
+    private Task<bool> CanAssignAsync(CancellationToken ct) => users.HasPermissionAsync(User, Permissions.Collection.Assign, ct);
+
+    private Task<bool> CanWorkAsync(CancellationToken ct) => users.HasPermissionAsync(User, Permissions.Collection.Work, ct);
+}

@@ -147,7 +147,7 @@ public sealed class LndFinanceSummaryService(ICapitraDbContext db, BusinessDay b
     }
 
     /// <summary>The bucket ends in force for the licence (bucket 1 to 4); 30 · 60 · 90 when they are not set.</summary>
-    private async Task<IReadOnlyList<int>> BucketEndsAsync(string licence, DateOnly day, CancellationToken ct)
+    public async Task<IReadOnlyList<int>> BucketEndsAsync(string licence, DateOnly day, CancellationToken ct)
     {
         var ends = new List<int>();
         foreach (var code in new[] { LndParameterCatalog.Codes.Bucket1MaxDays, LndParameterCatalog.Codes.Bucket2MaxDays,
