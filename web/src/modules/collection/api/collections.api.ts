@@ -4,6 +4,8 @@ import { http } from '@/shared/api/http'
 import { tr } from '@/shared/layout/language'
 
 export type ColOption = { code: string; name: string }
+/** an outcome of one channel; promise: the customer promised to pay */
+export type ColOutcome = { channel: string; code: string; name: string; promise: boolean }
 export type ColCollector = { userName: string; name: string }
 
 export type ColWorkRow = {
@@ -61,6 +63,7 @@ export type ColCase = {
   clientName: string
   mobile: string | null
   address: string | null
+  email: string | null
   daysLate: number
   bucket: string
   overdueAmount: number
@@ -77,7 +80,7 @@ export type ColCase = {
   canAssign: boolean
   collectors: ColCollector[]
   channels: ColOption[]
-  outcomes: ColOption[]
+  outcomes: ColOutcome[]
   actions: ColOption[]
   today: string
   /** the bill(s) falling due within the reminder days */
@@ -94,6 +97,16 @@ export type ColContactSave = {
   nextActionDate: string | null
   promiseAmount: number | null
   promiseDate: string | null
+}
+
+export type ColEmailSend = {
+  loanId: number
+  subject: string
+  englishText: string
+  arabicText: string
+  note: string | null
+  nextActionCode: string | null
+  nextActionDate: string | null
 }
 
 export type ColCollectorStat = {
@@ -123,6 +136,7 @@ export const collectionsApi = {
   dashboard: () => http.get<ColDashboard>(`${base}/dashboard`),
   get: (loanId: number) => http.get<ColCase>(`${base}/${loanId}`),
   saveContact: (dto: ColContactSave) => http.post<ColCase>(`${base}/contacts`, dto),
+  sendEmail: (dto: ColEmailSend) => http.post<ColCase>(`${base}/contacts/email`, dto),
   assign: (loanIds: number[], collectorUserName: string | null) =>
     http.post<{ message: string }>(`${base}/assign`, { loanIds, collectorUserName })
 }
@@ -135,11 +149,16 @@ export function waNumber(mobile: string | null): string | null {
   return d.startsWith('0') ? `20${d.slice(1)}` : d
 }
 
-export const channelNames: Record<string, string> = { CALL: 'Call', SMS: 'SMS', WHATSAPP: 'WhatsApp', VISIT: 'Visit', LETTER: 'Letter' }
-export const channelIcons: Record<string, string> = { CALL: 'fa-phone', SMS: 'fa-commenting-o', WHATSAPP: 'fa-whatsapp', VISIT: 'fa-home', LETTER: 'fa-envelope-o' }
+export const channelNames: Record<string, string> = { CALL: 'Call', SMS: 'SMS', WHATSAPP: 'WhatsApp', EMAIL: 'Email', VISIT: 'Visit', LETTER: 'Letter' }
+export const channelIcons: Record<string, string> = {
+  CALL: 'fa-phone', SMS: 'fa-commenting-o', WHATSAPP: 'fa-whatsapp', EMAIL: 'fa-at', VISIT: 'fa-home', LETTER: 'fa-envelope-o'
+}
 export const outcomeNames: Record<string, string> = {
   PROMISED: 'Promised to pay', REFUSED: 'Refused', ASKED_TIME: 'Asked for time', NO_ANSWER: 'No answer', PHONE_OFF: 'Phone off',
-  WRONG_NUMBER: 'Wrong number', RELATIVE: 'Spoke to a relative', NOT_HOME: 'Not at home', SENT: 'Message or letter sent'
+  WRONG_NUMBER: 'Wrong number', RELATIVE: 'Spoke to a relative', SENT: 'Sent', REPLIED_PROMISED: 'Replied · promised to pay',
+  REPLIED_ASKED_TIME: 'Replied · asked for time', NOT_DELIVERED: 'Not delivered', BOUNCED: 'Bounced (wrong email)',
+  MET_PROMISED: 'Met · promised to pay', MET_REFUSED: 'Met · refused', MET_ASKED_TIME: 'Met · asked for time', NOT_HOME: 'Not at home',
+  WRONG_ADDRESS: 'Wrong address', POSTED: 'Sent by post', HAND_DELIVERED: 'Delivered by hand', RETURNED: 'Returned (wrong address)'
 }
 export const actionNames: Record<string, string> = { CALL: 'Call', VISIT: 'Visit', LETTER: 'Letter', CHECK_PAYMENT: 'Check payment', ESCALATE: 'Escalate' }
 export const promiseNames: Record<string, string> = { OPEN: 'Open', KEPT: 'Kept', BROKEN: 'Broken' }

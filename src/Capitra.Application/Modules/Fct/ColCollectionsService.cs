@@ -15,6 +15,13 @@ namespace Capitra.Application.Modules.Fct;
 
 public sealed record ColOptionDto(string Code, string Name);
 
+/// <summary>An outcome of a contact by one channel; PROMISE: the customer promised to pay (the promise box is filled).</summary>
+public sealed record ColOutcomeDto(string Channel, string Code, string Name, bool Promise = false);
+
+/// <summary>Send the reminder email through the Communication Center's mail server; the contact is logged as Email · Sent.</summary>
+public sealed record ColEmailSendDto(long LoanId, string? Subject, string? EnglishText, string? ArabicText, string? Note, string? NextActionCode,
+    DateOnly? NextActionDate);
+
 public sealed record ColCollectorDto(string UserName, string Name);
 
 /// <summary>
@@ -44,10 +51,10 @@ public sealed record ColContactRulesDto(int FromHour, int ToHour, int MaxCallsDa
 
 public sealed record ColCaseDto(
     long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientNumber, string ClientName, string? Mobile,
-    string? Address, int DaysLate, string Bucket, decimal OverdueAmount, decimal? PayoffToday, string? Collector, string? CollectorName,
+    string? Address, string? Email, int DaysLate, string Bucket, decimal OverdueAmount, decimal? PayoffToday, string? Collector, string? CollectorName,
     string? NextActionCode, DateOnly? NextActionDate, IReadOnlyList<ColBillDto> Bills, IReadOnlyList<ColPromiseDto> Promises,
     IReadOnlyList<ColHistoryDto> History, ColContactRulesDto Rules, bool CanWork, bool CanAssign, IReadOnlyList<ColCollectorDto> Collectors,
-    IReadOnlyList<ColOptionDto> Channels, IReadOnlyList<ColOptionDto> Outcomes, IReadOnlyList<ColOptionDto> Actions, DateOnly Today,
+    IReadOnlyList<ColOptionDto> Channels, IReadOnlyList<ColOutcomeDto> Outcomes, IReadOnlyList<ColOptionDto> Actions, DateOnly Today,
     decimal DueSoonAmount = 0, int? DueInDays = null);
 
 public sealed record ColContactSaveDto(
@@ -70,17 +77,40 @@ public sealed record ColDashboardDto(DateOnly Today, IReadOnlyList<ColBucketCoun
 /// not assigned; a supervisor (COLLECTION.ASSIGN) works all and assigns.
 /// </summary>
 public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay,
-    IModuleSettings settings, IUserDirectory users, LndFinanceSummaryService summary)
+    IModuleSettings settings, IUserDirectory users, LndFinanceSummaryService summary, ICustomerEmailSender email)
 {
     public static readonly ColOptionDto[] Channels =
-        [new("CALL", "Call"), new("SMS", "SMS"), new("WHATSAPP", "WhatsApp"), new("VISIT", "Visit"), new("LETTER", "Letter")];
-
-    public static readonly ColOptionDto[] Outcomes =
     [
-        new("PROMISED", "Reached · promised to pay"), new("REFUSED", "Reached · refused"), new("ASKED_TIME", "Reached · asked for time"),
-        new("NO_ANSWER", "No answer"), new("PHONE_OFF", "Phone off"), new("WRONG_NUMBER", "Wrong number"), new("RELATIVE", "Spoke to a relative"),
-        new("NOT_HOME", "Not at home"), new("SENT", "Message or letter sent"),
+        new("CALL", "Call"), new("SMS", "SMS"), new("WHATSAPP", "WhatsApp"), new("EMAIL", "Email"), new("VISIT", "Visit"),
+        new("LETTER", "Letter"),
     ];
+
+    /// <summary>Each channel's own outcomes (Ahmed, 16 Dec 2026).</summary>
+    public static readonly ColOutcomeDto[] Outcomes =
+    [
+        new("CALL", "PROMISED", "Promised to pay", true), new("CALL", "REFUSED", "Refused"), new("CALL", "ASKED_TIME", "Asked for time"),
+        new("CALL", "NO_ANSWER", "No answer"), new("CALL", "PHONE_OFF", "Phone off"), new("CALL", "WRONG_NUMBER", "Wrong number"),
+        new("CALL", "RELATIVE", "Spoke to a relative"),
+        .. Message("SMS", "NOT_DELIVERED", "Not delivered"),
+        .. Message("WHATSAPP", "NOT_DELIVERED", "Not delivered"),
+        .. Message("EMAIL", "BOUNCED", "Bounced (wrong email)"),
+        new("VISIT", "MET_PROMISED", "Met · promised to pay", true), new("VISIT", "MET_REFUSED", "Met · refused"),
+        new("VISIT", "MET_ASKED_TIME", "Met · asked for time"), new("VISIT", "NOT_HOME", "Not at home"), new("VISIT", "RELATIVE", "Spoke to a relative"),
+        new("VISIT", "WRONG_ADDRESS", "Wrong address"),
+        new("LETTER", "POSTED", "Sent by post"), new("LETTER", "HAND_DELIVERED", "Delivered by hand"),
+        new("LETTER", "RETURNED", "Returned (wrong address)"),
+    ];
+
+    private static ColOutcomeDto[] Message(string channel, string failCode, string failName) =>
+    [
+        new(channel, "SENT", "Sent"), new(channel, "REPLIED_PROMISED", "Replied · promised to pay", true),
+        new(channel, "REPLIED_ASKED_TIME", "Replied · asked for time"), new(channel, failCode, failName),
+    ];
+
+    /// <summary>The outcome's name (a contact logged before 16 Dec 2026 may have an outcome no longer offered).</summary>
+    private static string OutcomeName(string channel, string code) =>
+        Outcomes.FirstOrDefault(x => x.Channel == channel && x.Code == code)?.Name ?? Outcomes.FirstOrDefault(x => x.Code == code)?.Name
+        ?? code switch { "SENT" => "Sent", "NOT_HOME" => "Not at home", _ => code };
 
     public static readonly ColOptionDto[] Actions =
         [new("CALL", "Call"), new("VISIT", "Visit"), new("LETTER", "Letter"), new("CHECK_PAYMENT", "Check payment"), new("ESCALATE", "Escalate")];
@@ -234,7 +264,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         var address = string.Join(", ", new[] { client.AddressLine, client.Governorate }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var canAssign = await CanAssignAsync(ct);
         return new ColCaseDto(loan.LoanId, loan.LoanNumber, loan.GoodsDescription, loan.MerchantName, client.ClientId, client.ClientNumber,
-            client.ClientName, client.MobileNumber, address.Length == 0 ? null : address, days,
+            client.ClientName, client.MobileNumber, address.Length == 0 ? null : address, client.Email, days,
             days == 0 && coming.Count > 0 ? DueSoon : LndFinanceSummaryService.Bucket(days, ends),
             bills.Where(b => b.DaysLate > 0).Sum(b => b.Amount + b.LateFee), s.PayoffToday, c?.CollectorUserName,
             c?.CollectorUserName is { } u ? names.GetValueOrDefault(u, u) : null, c?.NextActionCode, c?.NextActionDate, bills,
@@ -258,7 +288,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
                 promise is null ? null : $"{promise.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} by {promise.PayByDate.ToString("dd MMM", CultureInfo.InvariantCulture)}",
                 x.Note,
             }.Where(t => !string.IsNullOrWhiteSpace(t)));
-            list.Add(new ColHistoryDto(x.ContactAt, "CONTACT:" + x.ChannelCode, $"{Name(Channels, x.ChannelCode)} · {Name(Outcomes, x.OutcomeCode)}",
+            list.Add(new ColHistoryDto(x.ContactAt, "CONTACT:" + x.ChannelCode, $"{Name(Channels, x.ChannelCode)} · {OutcomeName(x.ChannelCode, x.OutcomeCode)}",
                 detail.Length == 0 ? null : detail, names.GetValueOrDefault(x.CreatedBy, x.CreatedBy)));
         }
         foreach (var p in promises.Where(p => p.StatusCode != "OPEN" && p.ClosedDate is not null))
@@ -279,12 +309,46 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
 
     // ---------------------------------------------------------------- log a contact
 
-    public async Task<ColCaseDto> SaveContactAsync(ColContactSaveDto dto, CancellationToken ct)
+    public Task<ColCaseDto> SaveContactAsync(ColContactSaveDto dto, CancellationToken ct) => LogAsync(dto, null, ct);
+
+    /// <summary>
+    /// Sends the reminder email to the customer's CRM email through the Communication Center's mail server (recorded in its email log)
+    /// and logs the contact as Email · Sent, after the same checks as logging a contact. Not sent: nothing is logged and the reason is shown.
+    /// </summary>
+    public async Task<ColCaseDto> SendEmailAsync(ColEmailSendDto dto, CancellationToken ct)
+    {
+        var subject = (dto.Subject ?? "").Trim();
+        var english = (dto.EnglishText ?? "").Trim();
+        var arabic = (dto.ArabicText ?? "").Trim();
+        if (subject.Length == 0) throw new BusinessRuleException("Enter the email subject.");
+        if (subject.Length > 300) throw new BusinessRuleException("The subject can have at most 300 characters.");
+        if (english.Length == 0 && arabic.Length == 0) throw new BusinessRuleException("Enter the email message.");
+        var to = await (from l in db.Set<LndLoan>().AsNoTracking()
+                        join c in db.Set<CrmClient>().AsNoTracking() on l.ClientId equals c.ClientId
+                        where l.LoanId == dto.LoanId
+                        select c.Email).FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(to)) throw new BusinessRuleException("The customer has no email in CRM.");
+        var note = (dto.Note ?? "").Trim();
+        return await LogAsync(new ColContactSaveDto(dto.LoanId, "EMAIL", "SENT", note.Length == 0 ? $"Subject: {subject}" : $"Subject: {subject} · {note}",
+            dto.NextActionCode, dto.NextActionDate, null, null), async () =>
+        {
+            var (status, error) = await email.SendAsync(to.Trim(), subject, english, arabic, ct);
+            if (status != "SENT")
+                throw new BusinessRuleException(status switch
+                {
+                    "NOT_CONFIGURED" => "The email was not sent: no mail server is set up in the Communication Center.",
+                    _ => $"The email was not sent: {error ?? status}.",
+                });
+        }, ct);
+    }
+
+    private async Task<ColCaseDto> LogAsync(ColContactSaveDto dto, Func<Task>? send, CancellationToken ct)
     {
         var channel = (dto.ChannelCode ?? "").Trim().ToUpperInvariant();
         var outcome = (dto.OutcomeCode ?? "").Trim().ToUpperInvariant();
         if (!Channels.Any(x => x.Code == channel)) throw new BusinessRuleException("Choose how the customer was contacted.");
-        if (!Outcomes.Any(x => x.Code == outcome)) throw new BusinessRuleException("Choose the outcome.");
+        var outcomeDef = Outcomes.FirstOrDefault(x => x.Channel == channel && x.Code == outcome)
+            ?? throw new BusinessRuleException("Choose the outcome.");
         var action = string.IsNullOrWhiteSpace(dto.NextActionCode) ? null : dto.NextActionCode.Trim().ToUpperInvariant();
         if (action is not null && !Actions.Any(x => x.Code == action)) throw new BusinessRuleException("Choose the next action from the list.");
         var today = await businessDay.TodayAsync(ct);
@@ -305,8 +369,11 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         var hour = TimeZoneInfo.ConvertTimeFromUtc(clock.UtcNow, Cairo).Hour;
         if (RuleProblem(channel, hour, rules) is { } problem) throw new BusinessRuleException(problem);
 
+        // the email goes out only once every check has passed
+        if (send is not null) await send();
+
         ColPromiseToPay? promise = null;
-        if (outcome == "PROMISED")
+        if (outcomeDef.Promise)
         {
             if (dto.PromiseAmount is not > 0) throw new BusinessRuleException("Enter the amount the customer promised to pay.");
             if (decimal.Round(dto.PromiseAmount.Value, 2) != dto.PromiseAmount) throw new BusinessRuleException("The amount can have at most 2 decimals.");

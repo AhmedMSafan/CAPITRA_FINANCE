@@ -61,4 +61,22 @@ public sealed class ColCollectionsTests
         Assert.NotNull(ColCollectionsService.RuleProblem("SMS", 10, Rules(contactsWeek: 10)));
         Assert.Null(ColCollectionsService.RuleProblem("LETTER", 10, Rules(callsToday: 3, contactsWeek: 10)));
     }
+
+    [Fact]
+    public void Every_channel_has_its_own_outcomes_and_a_promise_outcome_where_the_customer_can_promise()
+    {
+        foreach (var ch in ColCollectionsService.Channels)
+            Assert.Contains(ColCollectionsService.Outcomes, o => o.Channel == ch.Code);
+        Assert.All(new[] { "CALL", "SMS", "WHATSAPP", "EMAIL", "VISIT" },
+            ch => Assert.Single(ColCollectionsService.Outcomes, o => o.Channel == ch && o.Promise));
+        Assert.DoesNotContain(ColCollectionsService.Outcomes, o => o.Channel == "LETTER" && o.Promise);
+        Assert.Contains(ColCollectionsService.Outcomes, o => o.Channel == "EMAIL" && o.Code == "SENT");
+    }
+
+    [Fact]
+    public void An_email_counts_in_the_contacts_a_week_but_not_the_calling_hours()
+    {
+        Assert.Null(ColCollectionsService.RuleProblem("EMAIL", 23, Rules()));
+        Assert.NotNull(ColCollectionsService.RuleProblem("EMAIL", 10, Rules(contactsWeek: 10)));
+    }
 }

@@ -30,6 +30,11 @@ public sealed class CollectionCasesController(ColCollectionsService collections)
     public Task<ColCaseDto> SaveContact(ColContactSaveDto dto, CancellationToken cancellationToken) =>
         collections.SaveContactAsync(dto, cancellationToken);
 
+    [HttpPost("contacts/email")]
+    [HasPermission(Permissions.Collection.Work)]
+    public Task<ColCaseDto> SendEmail(ColEmailSendDto dto, CancellationToken cancellationToken) =>
+        collections.SendEmailAsync(dto, cancellationToken);
+
     [HttpPost("assign")]
     [HasPermission(Permissions.Collection.Assign)]
     public async Task<ColMessageDto> Assign(ColAssignDto dto, CancellationToken cancellationToken)
