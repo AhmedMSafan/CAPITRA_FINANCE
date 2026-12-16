@@ -1383,6 +1383,8 @@ export const AR: Record<string, string> = {
   'The life and disability insurance premium in the claim, due to the insurer.': 'قسط تأمين الحياة والعجز في المطالبة، المستحق لشركة التأمين.',
   'Liability · interest due, not paid yet': 'التزام · عائد مستحق لم يُسدد بعد',
   'Liability · limit fees due, not paid yet': 'التزام · رسوم الحد المستحقة لم تُسدد بعد',
+  'Bank rule maker-checker, overrides, the source of funds and the GL entries of treasury.': 'تدقيق قواعد البنوك والاستثناءات ومصدر الأموال والقيود المحاسبية للخزينة.',
+  'How accounting periods open.': 'طريقة فتح الفترات المحاسبية.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
