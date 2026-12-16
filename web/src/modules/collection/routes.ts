@@ -18,5 +18,16 @@ export const collectionRoutes: RouteRecordRaw[] = [
   { path: 'collection-repayments/batches', name: 'collection-batches', component: () => import('./pages/CollectionBatchesPage.vue'), meta: meta('Cheque Collection History') },
   { path: 'collection-repayments/batches/:collectionBatchId(\\d+)', name: 'collection-batch', component: () => import('./pages/CollectionBatchPage.vue'), props: (r) => ({ collectionBatchId: Number(r.params.collectionBatchId) }), meta: meta('Cheque Collection History') },
   { path: 'collection-repayments/customer-payments', name: 'collection-customer-payments', component: () => import('./pages/CustomerPaymentsPage.vue'), meta: meta('Pay Customer Dues') },
-  { path: 'collection-repayments/payments-history', name: 'collection-payments-history', component: () => import('./pages/PaymentsHistoryPage.vue'), meta: meta('Customer Payments History') }
+  { path: 'collection-repayments/payments-history', name: 'collection-payments-history', component: () => import('./pages/PaymentsHistoryPage.vue'), meta: meta('Customer Payments History') },
+  // Collections Phase 1 (16 Dec 2026): worklist, customer collection page, demand letter, dashboard
+  { path: 'collection-repayments/collections', name: 'collections-worklist', component: () => import('./pages/CollectionsWorklistPage.vue'), meta: meta('Collections Worklist') },
+  { path: 'collection-repayments/collections/dashboard', name: 'collections-dashboard', component: () => import('./pages/CollectionsDashboardPage.vue'), meta: meta('Collections Dashboard') },
+  {
+    path: 'collection-repayments/collections/:loanId(\\d+)', name: 'collection-case', component: () => import('./pages/CollectionCasePage.vue'),
+    props: (r) => ({ loanId: Number(r.params.loanId) }), meta: meta('Collections Worklist')
+  },
+  {
+    path: 'collection-repayments/collections/:loanId(\\d+)/letter', name: 'collection-letter', component: () => import('./pages/CollectionLetterPage.vue'),
+    props: (r) => ({ loanId: Number(r.params.loanId) }), meta: meta('Collections Worklist')
+  }
 ]

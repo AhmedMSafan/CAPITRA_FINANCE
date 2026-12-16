@@ -271,12 +271,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         // the contact rules (consumer protection): hours for calls and visits, calls a day, contacts a week; letters are not counted
         var rules = await RulesAsync(loan.ClientId, ct);
         var hour = TimeZoneInfo.ConvertTimeFromUtc(clock.UtcNow, Cairo).Hour;
-        if (channel is "CALL" or "VISIT" && (hour < rules.FromHour || hour >= rules.ToHour))
-            throw new BusinessRuleException($"Calls and visits are allowed from {rules.FromHour}:00 to {rules.ToHour}:00 only.");
-        if (channel == "CALL" && rules.CallsToday >= rules.MaxCallsDay)
-            throw new BusinessRuleException($"This customer was already called {rules.CallsToday} times today; the most is {rules.MaxCallsDay}.");
-        if (channel != "LETTER" && rules.ContactsWeek >= rules.MaxContactsWeek)
-            throw new BusinessRuleException($"This customer was already contacted {rules.ContactsWeek} times in 7 days; the most is {rules.MaxContactsWeek}.");
+        if (RuleProblem(channel, hour, rules) is { } problem) throw new BusinessRuleException(problem);
 
         ColPromiseToPay? promise = null;
         if (outcome == "PROMISED")
@@ -337,23 +332,42 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
             .Select(x => new { x.LoanId, x.EventDate, x.EventAmount, x.GlTranSetId }).ToListAsync(ct);
         var reversed = await ReversedAsync(events.Select(x => x.GlTranSetId), ct);
         foreach (var p in open)
-        {
-            var paid = events.Where(e => e.LoanId == p.LoanId && e.EventDate >= p.MadeDate && (e.GlTranSetId is null || !reversed.Contains(e.GlTranSetId)))
-                .OrderBy(e => e.EventDate).ToList();
-            p.PaidAmount = paid.Sum(e => e.EventAmount);
-            if (p.PaidAmount >= p.Amount)
-            {
-                var running = 0m;
-                p.ClosedDate = paid.First(e => (running += e.EventAmount) >= p.Amount).EventDate;
-                p.StatusCode = "KEPT";
-            }
-            else if (today > p.PayByDate)
-            {
-                p.StatusCode = "BROKEN";
-                p.ClosedDate = p.PayByDate.AddDays(1);
-            }
-        }
+            Settle(p, events.Where(e => e.LoanId == p.LoanId && (e.GlTranSetId is null || !reversed.Contains(e.GlTranSetId)))
+                .Select(e => (e.EventDate, e.EventAmount)), today);
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// An open promise against the finance's payments (not reversed): KEPT on the day the payments from MADE_DATE on reach the amount,
+    /// BROKEN the day after PAY_BY_DATE if they did not; else it stays OPEN with what was paid so far.
+    /// </summary>
+    public static void Settle(ColPromiseToPay p, IEnumerable<(DateOnly Date, decimal Amount)> payments, DateOnly today)
+    {
+        var paid = payments.Where(e => e.Date >= p.MadeDate).OrderBy(e => e.Date).ToList();
+        p.PaidAmount = paid.Sum(e => e.Amount);
+        if (p.PaidAmount >= p.Amount)
+        {
+            var running = 0m;
+            p.ClosedDate = paid.First(e => (running += e.Amount) >= p.Amount).Date;
+            p.StatusCode = "KEPT";
+        }
+        else if (today > p.PayByDate)
+        {
+            p.StatusCode = "BROKEN";
+            p.ClosedDate = p.PayByDate.AddDays(1);
+        }
+    }
+
+    /// <summary>Why a contact by this channel is not allowed now under the contact rules, or null; letters are not counted.</summary>
+    public static string? RuleProblem(string channel, int hour, ColContactRulesDto rules)
+    {
+        if (channel is "CALL" or "VISIT" && (hour < rules.FromHour || hour >= rules.ToHour))
+            return $"Calls and visits are allowed from {rules.FromHour}:00 to {rules.ToHour}:00 only.";
+        if (channel == "CALL" && rules.CallsToday >= rules.MaxCallsDay)
+            return $"This customer was already called {rules.CallsToday} times today; the most is {rules.MaxCallsDay}.";
+        if (channel != "LETTER" && rules.ContactsWeek >= rules.MaxContactsWeek)
+            return $"This customer was already contacted {rules.ContactsWeek} times in 7 days; the most is {rules.MaxContactsWeek}.";
+        return null;
     }
 
     private async Task<HashSet<string>> ReversedAsync(IEnumerable<string?> tranSets, CancellationToken ct)
