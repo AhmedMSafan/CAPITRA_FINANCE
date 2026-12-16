@@ -256,7 +256,7 @@ onMounted(load)
 .cs-facts { display: flex; gap: 22px; margin-left: auto; flex-wrap: wrap; }
 .cs-facts small { display: block; color: #2b3d4f; font-size: 12px; }
 .cs-facts b { font-size: 16px; }
-.cs-change { border: 0; background: none; color: #2b3d4f; font-size: 12.5px; cursor: pointer; padding: 0; font-family: inherit; }
+.cs-change { margin-left: 4px; border: 0; background: none; color: #2b3d4f; font-size: 12.5px; cursor: pointer; padding: 0; font-family: inherit; }
 .cs-change:hover { color: #2b4c7e; text-decoration: underline; }
 .cs-assign { display: flex; gap: 6px; align-items: center; }
 .cs-cols { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; }

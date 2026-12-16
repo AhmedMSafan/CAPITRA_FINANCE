@@ -76,6 +76,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.fc-crumbs { display: flex; gap: 6px; align-items: center; }
 .ld-doc { max-width: 900px; margin: 16px auto; padding: 28px 34px; color: #1f2d3a; }
 .ld-head { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #146b43; }
 .ld-brand { font-size: 22px; font-weight: 800; letter-spacing: .5px; color: #146b43; }
