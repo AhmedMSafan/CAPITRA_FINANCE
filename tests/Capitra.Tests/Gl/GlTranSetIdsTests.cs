@@ -31,5 +31,6 @@ public sealed class GlTranSetIdsTests
             l => Assert.Equal(("910101", 80000m, 0m), (l.Account, l.Dr, l.Cr)),
             l => Assert.Equal(("910102", 0m, 80000m), (l.Account, l.Dr, l.Cr)));
         Assert.Contains(ProductActions.All, a => a.ActionCode == ProductActions.ChequeBatchSubmit && a.ModuleCode == "CHW" && a.ProductCode == "CHEQUE_WALLET");
+        Assert.All(ProductActions.All.Where(a => a.ModuleCode == "COL"), a => Assert.Equal("COLLECTION", a.ProductCode));
     }
 }

@@ -38,27 +38,27 @@ public static class ProductActions
             "Cheques Wallet, Cheque Batch page: Submit to wallet. The batch's cheques enter the client wallet.", "CHW",
             ["CHEQUE_AMOUNT"], "3100", "FACTORING",
             "Cheques Wallet › Cheque Batch page › Submit to wallet button"),
-        new(ChequeCollection, "CHEQUE_WALLET", "Cheque collection", "تحصيل الشيكات",
+        new(ChequeCollection, "COLLECTION", "Cheque collection", "تحصيل الشيكات",
             "Collection and Repayments, Cheques Collection page: Apply Bank Results. The collected cheques' money is in the deposit bank account.",
             "COL", ["CHEQUE_AMOUNT"], "3100", "FACTORING",
             "Collection and Repayments › Cheques Collection page › Apply Bank Results button"),
-        // returned cheques (Ahmed, 15 Dec 2026)
-        new(ReturnedChequeCharge, "CHEQUE_WALLET", "Returned cheque charge", "مصروف الشيك المرتد",
+        // returned cheques (Ahmed, 15 Dec 2026). The collection actions belong to product COLLECTION, apart from the Cheques Wallet (16 Dec 2026).
+        new(ReturnedChequeCharge, "COLLECTION", "Returned cheque charge", "مصروف الشيك المرتد",
             "Collection and Repayments, Cheques Collection page: Apply Bank Results with a cheque bounced or rejected. CHARGE_AMOUNT is the bank's "
             + "charge, our bank charge expense, taken from the deposit account (the rule's bank-account line is that account's GL).",
             "COL", ["CHARGE_AMOUNT"], "3100", "FACTORING",
             "Collection and Repayments › Cheques Collection page › Apply Bank Results button (a bounced or rejected cheque)"),
-        new(ReturnedChequeChargePayment, "CHEQUE_WALLET", "Returned cheque charge payment", "سداد مصروف الشيك المرتد",
+        new(ReturnedChequeChargePayment, "COLLECTION", "Returned cheque charge payment", "سداد مصروف الشيك المرتد",
             "Collection › Pay Customer Dues: Pay on a returned cheque charge. PAYMENT_AMOUNT is paid from the customer's unallocated receipts "
             + "(230104) and recovers our bank charge expense.",
             "COL", ["PAYMENT_AMOUNT"], "3100", "FACTORING",
             "Collection › Pay Customer Dues › Pay (a returned cheque charge)"),
-        new(BankTransferReceipt, "CHEQUE_WALLET", "Bank transfer receipt", "استلام تحويل بنكي",
+        new(BankTransferReceipt, "COLLECTION", "Bank transfer receipt", "استلام تحويل بنكي",
             "Collection and Repayments, New Bank Transfer: Save, or Approve when Collection Settings ask for a second user. The customer's money is in our "
             + "current account at the bank (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",
             "COL", ["TRANSFER_AMOUNT"], "3100", "FACTORING",
             "Collection and Repayments › New Bank Transfer › Save, or the approval step's Approve"),
-        new(BankTransferReversal, "CHEQUE_WALLET", "Bank transfer reversal", "عكس تحويل بنكي",
+        new(BankTransferReversal, "COLLECTION", "Bank transfer reversal", "عكس تحويل بنكي",
             "Collection and Repayments, a bank transfer's page: Reverse (and its approval when Collection Settings ask for a second user). The money goes "
             + "back out of our current account and the customer is no longer owed it (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",
             "COL", ["TRANSFER_AMOUNT"], "3100", "FACTORING",
