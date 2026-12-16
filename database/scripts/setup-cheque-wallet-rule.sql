@@ -10,9 +10,9 @@
 --        910101 Cheques Received in Custody      (debit)
 --        910102 Clients' Cheques in Custody      (credit)
 --      FINANCIAL_STATEMENT_CLASS OFF_BALANCE_SHEET: in the trial balance, not in the balance sheet or income statement
---   2. journal category CHW_RECEIVED (source FACTORING)
+--   2. journal category CHW_RECEIVED (source CHEQUE_WALLET)
 --   3. product CHEQUE_WALLET "Cheques Wallet"
---   4. rule CHW_CHEQUES_RECEIVED (journal source FACTORING, category CHW_RECEIVED): Dr 910101 / Cr 910102,
+--   4. rule CHW_CHEQUES_RECEIVED (journal source CHEQUE_WALLET, category CHW_RECEIVED): Dr 910101 / Cr 910102,
 --      amount CHEQUE_AMOUNT (the batch's cheques)
 --   5. the product action CHW_BATCH_SUBMIT "Cheque batch submission" linked to that rule
 -- From then on Submit to the wallet posts these entries under CAP-CHW-<year>-<number>,
@@ -80,10 +80,20 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 2. journal category and business event, source FACTORING
-  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING';
+  -- 2. journal category and business event, source CHEQUE_WALLET
+  -- journal source CHEQUE_WALLET (Collection, Cheques Wallet and Treasury each post under their own source, 16 Dec 2026); copied from FACTORING when missing
+  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'CHEQUE_WALLET';
   IF v_source IS NULL THEN
-    RAISE EXCEPTION 'GL journal source FACTORING is missing. Nothing changed.';
+    INSERT INTO "GL_JOURNAL_SOURCES" ("SOURCE_CODE", "SOURCE_NAME_EN", "SOURCE_NAME_AR", "SOURCE_GROUP_CODE", "DESCRIPTION", "IS_SYSTEM_SOURCE",
+                                      "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED", "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED",
+                                      "IS_DUPLICATE_CHECK", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    SELECT 'CHEQUE_WALLET', 'Cheques Wallet', 'محفظة الشيكات', "SOURCE_GROUP_CODE", 'Cheques Wallet: the clients'' cheques received in custody', "IS_SYSTEM_SOURCE", "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED",
+           "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED", "IS_DUPLICATE_CHECK", true, v_by, now(), 1
+      FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING'
+    RETURNING "SOURCE_ID" INTO v_source;
+  END IF;
+  IF v_source IS NULL THEN
+    RAISE EXCEPTION 'GL journal source CHEQUE_WALLET is missing (and no FACTORING source to copy it from). Nothing changed.';
   END IF;
   INSERT INTO "GL_JOURNAL_CATEGORIES" ("CATEGORY_CODE", "CATEGORY_NAME_EN", "CATEGORY_NAME_AR", "CATEGORY_TYPE", "DEFAULT_SOURCE_ID",
                                        "IS_REVERSAL_REQUIRED", "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED", "IS_ACTIVE", "DESCRIPTION",
@@ -96,13 +106,14 @@ BEGIN
   -- 3. product CHEQUE_WALLET
   SELECT "PRODUCT_ID" INTO v_product FROM "ADM_PRODUCTS" WHERE "PRODUCT_CODE" = 'CHEQUE_WALLET';
   IF v_product IS NULL THEN
-    INSERT INTO "ADM_LKP_BUSINESS_LINES" ("CODE", "NAME_EN", "NAME_AR", "DISPLAY_ORDER", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
-    VALUES ('FACTORING', 'Factoring', 'التخصيم', 2, true, v_by, now(), 1)
+    -- a core service: its own business line, in the database only (inactive: no screen lists it)
+    INSERT INTO "ADM_LKP_BUSINESS_LINES" ("CODE", "NAME_EN", "NAME_AR", "DESCRIPTION", "DISPLAY_ORDER", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    VALUES ('CHEQUE_WALLET', 'Cheques Wallet', 'محفظة الشيكات', 'Core service, not a business line: used by its product in the database only.', 90, false, v_by, now(), 1)
     ON CONFLICT ("CODE") DO NOTHING;
     INSERT INTO "ADM_PRODUCTS" ("PRODUCT_CODE", "PRODUCT_NAME_EN", "PRODUCT_NAME_AR", "BUSINESS_LINE_CODE", "PRODUCT_TYPE_CODE",
-                                "DEFAULT_CURRENCY_CODE", "EFFECTIVE_FROM_DATE", "IS_ACTIVE", "MPP_PV_RATE", "MPP_LATE_FEE_RATE",
+                                "DEFAULT_CURRENCY_CODE", "EFFECTIVE_FROM_DATE", "IS_ACTIVE", "IS_CORE_MODULE", "MPP_PV_RATE", "MPP_LATE_FEE_RATE",
                                 "MPP_RESERVED_AMOUNT_PCT", "MPP_INVESTOR_PAYMENT_PCT", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
-    VALUES ('CHEQUE_WALLET', 'Cheques Wallet', 'محفظة الشيكات', 'FACTORING', 'CHEQUE_WALLET', 'EGP', v_from, true, 0, 0, 0, 0, v_by, now(), 1)
+    VALUES ('CHEQUE_WALLET', 'Cheques Wallet', 'محفظة الشيكات', 'CHEQUE_WALLET', 'CHEQUE_WALLET', 'EGP', v_from, true, true, 0, 0, 0, 0, v_by, now(), 1)
     RETURNING "PRODUCT_ID" INTO v_product;
     RAISE NOTICE 'product CHEQUE_WALLET created';
   END IF;

@@ -1,15 +1,15 @@
 -- =====================================================================================================================
 -- Capitra: GL of the returned cheque charge (Ahmed, 15 Dec 2026).
 -- Run in pgAdmin > Query Tool on CAPITRA_DB after the app has started once. Press F5. Safe to run again: what exists is kept.
--- Needs: setup-collection-gl.sql (product CHEQUE_WALLET, sequence COL, account 230104) and account 510102 Facility Charges.
+-- Needs: setup-collection-gl.sql (product COLLECTION, sequence COL, account 230104) and account 510102 Facility Charges.
 --
 -- Part 1: account 510103 Bank Charges (expense), copied from 510102 Facility Charges (same parent and type).
--- Part 2: journal category COL_CHQ_CHARGE and two rules of product CHEQUE_WALLET, each linked to its action:
+-- Part 2: journal category COL_CHQ_CHARGE and two rules of product COLLECTION (source COLLECTION), each linked to its action:
 --   CHQ_RETURN_CHARGE          "Returned cheque charge"          amount CHARGE_AMOUNT
 --       DR 510103 Bank Charges / CR the deposit bank account (its ERP account code in Treasury)
 --   CHQ_RETURN_CHARGE_PAYMENT  "Returned cheque charge payment"  amount PAYMENT_AMOUNT
 --       DR 230104 Customer Unallocated Receipts / CR 510103 Bank Charges (the expense is recovered)
--- The charge amount and whether the customer pays it back: Admin > Business Lines > Consumer Finance > Line parameters > Collections.
+-- The charge amount and whether the customer pays it back: Admin > Core Services > Collection > Collection Settings.
 -- =====================================================================================================================
 
 DO $$
@@ -63,13 +63,32 @@ BEGIN
   IF v_liab IS NULL THEN
     RAISE EXCEPTION 'Account 230104 Customer Unallocated Receipts is missing. Run setup-charges-payment.sql first. Nothing changed.';
   END IF;
-  SELECT "PRODUCT_ID" INTO v_product FROM "ADM_PRODUCTS" WHERE "PRODUCT_CODE" = 'CHEQUE_WALLET';
+  SELECT "PRODUCT_ID" INTO v_product FROM "ADM_PRODUCTS" WHERE "PRODUCT_CODE" = 'COLLECTION';
   IF v_product IS NULL THEN
-    RAISE EXCEPTION 'Product CHEQUE_WALLET is missing. Run setup-cheque-wallet-rule.sql first. Nothing changed.';
+    -- a core service: its own business line, in the database only (inactive: no screen lists it)
+    INSERT INTO "ADM_LKP_BUSINESS_LINES" ("CODE", "NAME_EN", "NAME_AR", "DESCRIPTION", "DISPLAY_ORDER", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    VALUES ('COLLECTION', 'Collection', 'التحصيل', 'Core service, not a business line: used by its product in the database only.', 90, false, v_by, now(), 1)
+    ON CONFLICT ("CODE") DO NOTHING;
+    INSERT INTO "ADM_PRODUCTS" ("PRODUCT_CODE", "PRODUCT_NAME_EN", "PRODUCT_NAME_AR", "BUSINESS_LINE_CODE", "PRODUCT_TYPE_CODE", "GL_TRAN_SET_CODE",
+                                "DEFAULT_CURRENCY_CODE", "EFFECTIVE_FROM_DATE", "IS_ACTIVE", "IS_CORE_MODULE", "MPP_PV_RATE", "MPP_LATE_FEE_RATE",
+                                "MPP_RESERVED_AMOUNT_PCT", "MPP_INVESTOR_PAYMENT_PCT", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    VALUES ('COLLECTION', 'Collection', 'التحصيل', 'COLLECTION', 'COLLECTION', 'COL', 'EGP', DATE '2020-01-01', true, true, 0, 0, 0, 0, v_by, now(), 1)
+    RETURNING "PRODUCT_ID" INTO v_product;
+    RAISE NOTICE 'product COLLECTION created';
   END IF;
-  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING';
+  -- journal source COLLECTION (Collection, Cheques Wallet and Treasury each post under their own source, 16 Dec 2026); copied from FACTORING when missing
+  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'COLLECTION';
   IF v_source IS NULL THEN
-    RAISE EXCEPTION 'GL journal source FACTORING is missing. Nothing changed.';
+    INSERT INTO "GL_JOURNAL_SOURCES" ("SOURCE_CODE", "SOURCE_NAME_EN", "SOURCE_NAME_AR", "SOURCE_GROUP_CODE", "DESCRIPTION", "IS_SYSTEM_SOURCE",
+                                      "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED", "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED",
+                                      "IS_DUPLICATE_CHECK", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    SELECT 'COLLECTION', 'Collection', 'التحصيل', "SOURCE_GROUP_CODE", 'Collection: cheques collected, bank transfers and returned cheque charges', "IS_SYSTEM_SOURCE", "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED",
+           "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED", "IS_DUPLICATE_CHECK", true, v_by, now(), 1
+      FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING'
+    RETURNING "SOURCE_ID" INTO v_source;
+  END IF;
+  IF v_source IS NULL THEN
+    RAISE EXCEPTION 'GL journal source COLLECTION is missing (and no FACTORING source to copy it from). Nothing changed.';
   END IF;
 
   INSERT INTO "GL_TRAN_SET_SEQUENCES" ("MODULE_CODE", "YEAR_NO", "APP_CODE", "MODULE_NAME_EN", "LAST_NO", "DIGITS", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")

@@ -9,7 +9,7 @@
 -- It sets up:
 --   1. the GL transaction set counter TRS: postings are numbered CAP-TRS-<year>-<number>
 --   2. journal category TRS_DISBURSE under the journal source FACTORING
---   3. product TREASURY_FUNDING "Treasury Funding" (business line FACTORING)
+--   3. product TREASURY "Treasury" (core service; its own business line TREASURY, in the database only)
 --   4. rule TRS_DISBURSE. The bank money comes into our account at that bank and the client is paid from it:
 --        journal 1 (bank drawdown, bank lines only), amount BANK_DRAWDOWN:
 --          DR our account at that bank (its GL account in Bank Limits) / CR bank borrowings (v_borrowings_code)
@@ -19,7 +19,7 @@
 -- Example, net 12,000,000 from Bank A 2,000,000 and Bank B 10,000,000:
 --   journal 1: DR Bank A 2,000,000, DR Bank B 10,000,000 / CR borrowings 12,000,000
 --   journal 2: DR receivable 12,000,000 / CR Bank A 2,000,000, CR Bank B 10,000,000
--- The accounts can be changed later in Admin Setup > Product Catalog > TREASURY_FUNDING > rule TRS_DISBURSE.
+-- The accounts can be changed later in Admin > Core Services > Treasury > Accounting rules: rule TRS_DISBURSE.
 -- Until the action is linked, Execute refuses with a message and saves nothing.
 -- =====================================================================================================================
 DO $$
@@ -52,9 +52,19 @@ BEGIN
   IF v_borr IS NULL THEN
     RAISE EXCEPTION 'GL account % (bank borrowings) was not found. Nothing changed.', v_borrowings_code;
   END IF;
-  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING';
+  -- journal source TREASURY (Collection, Cheques Wallet and Treasury each post under their own source, 16 Dec 2026); copied from FACTORING when missing
+  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'TREASURY';
   IF v_source IS NULL THEN
-    RAISE EXCEPTION 'GL journal source FACTORING is missing. Nothing changed.';
+    INSERT INTO "GL_JOURNAL_SOURCES" ("SOURCE_CODE", "SOURCE_NAME_EN", "SOURCE_NAME_AR", "SOURCE_GROUP_CODE", "DESCRIPTION", "IS_SYSTEM_SOURCE",
+                                      "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED", "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED",
+                                      "IS_DUPLICATE_CHECK", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    SELECT 'TREASURY', 'Treasury', 'الخزينة', "SOURCE_GROUP_CODE", 'Treasury: bank tranches, drawdowns, repayments and interest', "IS_SYSTEM_SOURCE", "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED",
+           "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED", "IS_DUPLICATE_CHECK", true, v_by, now(), 1
+      FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING'
+    RETURNING "SOURCE_ID" INTO v_source;
+  END IF;
+  IF v_source IS NULL THEN
+    RAISE EXCEPTION 'GL journal source TREASURY is missing (and no FACTORING source to copy it from). Nothing changed.';
   END IF;
 
   -- 1. counter
@@ -72,18 +82,19 @@ BEGIN
   SELECT "CATEGORY_ID" INTO v_cat FROM "GL_JOURNAL_CATEGORIES" WHERE "CATEGORY_CODE" = 'TRS_DISBURSE';
 
   -- 3. product
-  SELECT "PRODUCT_ID" INTO v_product FROM "ADM_PRODUCTS" WHERE "PRODUCT_CODE" = 'TREASURY_FUNDING';
+  SELECT "PRODUCT_ID" INTO v_product FROM "ADM_PRODUCTS" WHERE "PRODUCT_CODE" = 'TREASURY';
   IF v_product IS NULL THEN
-    INSERT INTO "ADM_LKP_BUSINESS_LINES" ("CODE", "NAME_EN", "NAME_AR", "DISPLAY_ORDER", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
-    VALUES ('FACTORING', 'Factoring', 'التخصيم', 2, true, v_by, now(), 1)
+    -- a core service: its own business line, in the database only (inactive: no screen lists it)
+    INSERT INTO "ADM_LKP_BUSINESS_LINES" ("CODE", "NAME_EN", "NAME_AR", "DESCRIPTION", "DISPLAY_ORDER", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    VALUES ('TREASURY', 'Treasury', 'الخزينة', 'Core service, not a business line: used by its product in the database only.', 90, false, v_by, now(), 1)
     ON CONFLICT ("CODE") DO NOTHING;
     INSERT INTO "ADM_PRODUCTS" ("PRODUCT_CODE", "PRODUCT_NAME_EN", "PRODUCT_NAME_AR", "BUSINESS_LINE_CODE", "PRODUCT_TYPE_CODE",
-                                "DEFAULT_CURRENCY_CODE", "EFFECTIVE_FROM_DATE", "IS_ACTIVE", "MPP_PV_RATE", "MPP_LATE_FEE_RATE",
+                                "DEFAULT_CURRENCY_CODE", "EFFECTIVE_FROM_DATE", "IS_ACTIVE", "IS_CORE_MODULE", "MPP_PV_RATE", "MPP_LATE_FEE_RATE",
                                 "MPP_RESERVED_AMOUNT_PCT", "MPP_INVESTOR_PAYMENT_PCT", "GL_TRAN_SET_CODE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
-    VALUES ('TREASURY_FUNDING', 'Treasury Funding', 'تمويل الخزينة', 'FACTORING', 'TREASURY_FUNDING', 'EGP', v_from, true, 0, 0, 0, 0,
+    VALUES ('TREASURY', 'Treasury', 'الخزينة', 'TREASURY', 'TREASURY', 'EGP', v_from, true, true, 0, 0, 0, 0,
             CASE WHEN EXISTS (SELECT 1 FROM "ADM_PRODUCTS" WHERE "GL_TRAN_SET_CODE" = 'TRS') THEN NULL ELSE 'TRS' END, v_by, now(), 1)
     RETURNING "PRODUCT_ID" INTO v_product;
-    RAISE NOTICE 'product TREASURY_FUNDING created';
+    RAISE NOTICE 'product TREASURY created';
   END IF;
 
   -- 4. rule and its GL entries

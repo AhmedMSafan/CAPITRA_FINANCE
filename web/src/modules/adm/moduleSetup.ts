@@ -25,7 +25,7 @@ export const MODULE_HUBS: ModuleHub[] = [
     links: [
       { title: 'Banks', text: 'Banks, their default rate, GL accounts and our current accounts.', icon: 'fa-university', to: { name: 'trs-banks' }, perm: 'TRS.VIEW' },
       settings('TRS', 'Treasury Settings', 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.'),
-      rules('TREASURY_FUNDING', 'The GL entries of treasury funding: tranches, drawdowns and repayments.')
+      rules('TREASURY', 'The GL entries of treasury: tranches, drawdowns and repayments.')
     ]
   },
   {
