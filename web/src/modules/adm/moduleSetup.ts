@@ -40,9 +40,13 @@ export const MODULE_HUBS: ModuleHub[] = [
     ]
   },
   {
-    kind: 'CORE', code: 'COL', title: 'Collection', icon: 'pi pi-wallet', direct: true,
-    description: 'Bank transfers, returned cheques and the rules for contacting customers.',
-    links: [settings('COL', 'Collection Settings', 'Bank transfers, returned cheques and the rules for contacting customers.')]
+    // Collection and the Cheques Wallet are separate, each with its own product and journal source (Ahmed, 16 Dec 2026)
+    kind: 'CORE', code: 'COL', title: 'Collection', icon: 'pi pi-wallet',
+    description: 'Bank transfers, returned cheques, the rules for contacting customers and their GL entries.',
+    links: [
+      settings('COL', 'Collection Settings', 'Bank transfers, returned cheques and the rules for contacting customers.'),
+      rules('COLLECTION', 'The GL entries of cheques collected, bank transfers and returned cheque charges.')
+    ]
   },
   {
     kind: 'CORE', code: 'GL', title: 'General ledger', icon: 'pi pi-book', description: 'GL settings, chart of accounts, periods and journal sources.',
@@ -71,7 +75,8 @@ export const MODULE_HUBS: ModuleHub[] = [
   },
   {
     kind: 'CORE', code: 'CHW', title: 'Cheques Wallet', icon: 'pi pi-wallet', description: 'The GL entries of the clients\' cheques in custody.',
-    links: [rules('CHEQUE_WALLET', 'The GL entries of the cheques received, collected and returned.')]
+    direct: true,
+    links: [rules('CHEQUE_WALLET', 'The GL entries of the cheques received in the wallet.')]
   }
 ]
 
