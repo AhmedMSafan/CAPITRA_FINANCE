@@ -80,6 +80,7 @@ public static class ModuleSettingCatalog
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
         new("COL", "Collection", "Bank transfers, returned cheques and the rules for contacting customers.", "fa-money"),
+        new("CHW", "Cheques Wallet", "The settings of the clients' cheques in custody (none yet).", "fa-folder-open-o"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
         new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
     ];

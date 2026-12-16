@@ -29,6 +29,7 @@
         <div v-else-if="module" class="c3-tab">
           <p class="c3-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A change takes effect only after another user approves it. Until then the current value stays in force.') }}</p>
 
+          <div v-if="!groups.length" class="fx-empty"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('No settings yet.') }}</div>
           <section v-for="g in groups" :key="g.name" class="c3-panel">
             <header class="c3-panel-head"><h3><span class="fa" :class="module.icon" aria-hidden="true"></span>{{ tr(g.name) }}</h3></header>
             <div class="ms-list">

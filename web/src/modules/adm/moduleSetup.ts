@@ -73,9 +73,12 @@ export const MODULE_HUBS: ModuleHub[] = [
     ]
   },
   {
-    kind: 'CORE', code: 'CHW', title: 'Cheques Wallet', icon: 'pi pi-wallet', description: 'The GL entries of the clients\' cheques in custody.',
-    direct: true,
-    links: [rules('CHEQUE_WALLET', 'The GL entries of the cheques received in the wallet.')]
+    // like the other core services: its settings and its accounting rules (Ahmed, 17 Dec 2026)
+    kind: 'CORE', code: 'CHW', title: 'Cheques Wallet', icon: 'pi pi-wallet', description: 'The settings and GL entries of the clients\' cheques in custody.',
+    links: [
+      settings('CHW', 'Cheques Wallet Settings', 'The settings of the clients\' cheques in custody (none yet).'),
+      rules('CHEQUE_WALLET', 'The GL entries of the cheques received in the wallet.')
+    ]
   }
 ]
 
