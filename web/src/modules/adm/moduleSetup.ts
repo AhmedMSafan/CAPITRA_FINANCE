@@ -17,13 +17,16 @@ const settings = (code: string, title: string, text: string): ModuleLink =>
 
 export const MODULE_HUBS: ModuleHub[] = [
   {
-    kind: 'CORE', code: 'CRM', title: 'CRM', icon: 'pi pi-users', description: 'Maker-checker, bank account waiting days, KYC warning and review cycles.',
+    // one setup screen: the card opens it directly (Ahmed, 17 Dec 2026)
+    kind: 'CORE', code: 'CRM', title: 'CRM', icon: 'pi pi-users', direct: true,
+    description: 'Maker-checker, bank account waiting days, KYC warning and review cycles.',
     links: [settings('CRM', 'CRM Settings', 'Maker-checker, bank account waiting days, KYC warning and review cycles.')]
   },
   {
-    kind: 'CORE', code: 'TRS', title: 'Treasury', icon: 'pi pi-building-columns', description: 'Banks and their accounts, bank rules, overrides and the source of funds.',
+    // Banks are in the Treasury application, not in its setup (Ahmed, 17 Dec 2026)
+    kind: 'CORE', code: 'TRS', title: 'Treasury', icon: 'pi pi-building-columns',
+    description: 'Bank rule maker-checker, overrides, the source of funds and the GL entries of treasury.',
     links: [
-      { title: 'Banks', text: 'Banks, their default rate, GL accounts and our current accounts.', icon: 'fa-university', to: { name: 'trs-banks' }, perm: 'TRS.VIEW' },
       settings('TRS', 'Treasury Settings', 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.'),
       rules('TREASURY', 'The GL entries of treasury: tranches, drawdowns and repayments.')
     ]
@@ -49,13 +52,9 @@ export const MODULE_HUBS: ModuleHub[] = [
     ]
   },
   {
-    kind: 'CORE', code: 'GL', title: 'General ledger', icon: 'pi pi-book', description: 'GL settings, chart of accounts, periods and journal sources.',
-    links: [
-      settings('GL', 'GL Settings', 'How accounting periods open.'),
-      { title: 'Chart of accounts', text: 'Accounts and their mappings.', icon: 'fa-book', to: '/gl/chart-of-accounts', perm: 'GL.SETUP.VIEW' },
-      { title: 'Accounting periods', text: 'Open and close months.', icon: 'fa-calendar', to: '/gl/accounting-periods', perm: 'GL.SETUP.VIEW' },
-      { title: 'Journal sources', text: 'Where each entry comes from; post at once or wait for approval.', icon: 'fa-exchange', to: '/gl/journal-sources', perm: 'GL.SETUP.VIEW' }
-    ]
+    // the chart of accounts, periods and journal sources are in the Accounting application; the card opens GL Settings (17 Dec 2026)
+    kind: 'CORE', code: 'GL', title: 'General ledger', icon: 'pi pi-book', direct: true, description: 'How accounting periods open.',
+    links: [settings('GL', 'GL Settings', 'How accounting periods open.')]
   },
   {
     kind: 'CORE', code: 'EOD', title: 'End of Day', icon: 'pi pi-moon', description: 'The night batch tasks, weekends and holidays.',
