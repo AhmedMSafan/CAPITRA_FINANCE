@@ -72,12 +72,12 @@ public static class ProductActions
         new(ReverseDrawdown, "TREASURY", "Reverse factoring drawdown", "سحب التخصيم العكسي",
             "Treasury, Treasury Disburse page: Execute of a reverse factoring disbursement. BANK_DRAWDOWN is each bank line: the bank puts it in our "
             + "account at that bank (the rule's bank-account lines). Own funds post nothing here.",
-            "TRS", ["BANK_DRAWDOWN"], "3100", "REVERSE_FACTORING",
+            "TRS", ["BANK_DRAWDOWN"], "3100", "FACTORING",
             "Treasury › Treasury Disburse page › Execute button (reverse factoring disbursement)"),
         new(ReverseTransferConfirm, "TREASURY", "Reverse factoring supplier transfer", "تحويل مورد التخصيم العكسي",
             "Treasury, Treasury Disburse page: Confirm transfer. PAYMENT_AMOUNT is the supplier's transfer, paid from our account (the rule's "
             + "bank-account lines); the buyer owes it at maturity.",
-            "TRS", ["PAYMENT_AMOUNT"], "3100", "REVERSE_FACTORING",
+            "TRS", ["PAYMENT_AMOUNT"], "3100", "FACTORING",
             "Treasury › Treasury Disburse page › Confirm transfer button"),
         // screening billing (Ahmed, 22 Nov 2026): the invoice on its accounting date (the period's last day, issued by the End of Day), its
         // cancellation (the same entry reversed), and each payment received

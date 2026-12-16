@@ -7,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Capitra.Application.Modules.Trs;
 
-/// <summary>What a disbursement is, for the bank rules on a business line, a product or a client segment.</summary>
-public sealed record TrsFundingProfile(string BusinessLine, string? ProductCode, string? Segment)
+/// <summary>
+/// What a disbursement is, for the bank rules on a business line, a product or a client segment. Reverse: reverse factoring, a product of
+/// business line FACTORING (not a business line of its own, Ahmed, 16 Dec 2026).
+/// </summary>
+public sealed record TrsFundingProfile(string BusinessLine, string? ProductCode, string? Segment, bool Reverse = false)
 {
     /// <summary>This profile's member of a rule dimension (BUSINESS_LINE, PRODUCT or CLIENT_SEGMENT); null when not known.</summary>
     public string? Member(string dimension) => dimension switch
@@ -30,13 +33,15 @@ public static class TrsFundingProfiles
 
     public static bool IsDimension(string? subjectTypeCode) => subjectTypeCode is not null && Dimensions.Contains(subjectTypeCode);
 
+    /// <summary>A factoring disbursement's business line.</summary>
+    public const string Factoring = "FACTORING";
+
     /// <summary>
-    /// The business line of a disbursement: reverse factoring when its product's factoring mode is REVERSE (as Invoice Entry decides) or
-    /// the agreement's factoring type says so, otherwise factoring.
+    /// Reverse factoring: its product's factoring mode is REVERSE (as Invoice Entry decides) or the agreement's factoring type says so.
     /// </summary>
-    public static string BusinessLineOf(string? factoringType, string? productFactoringMode = null) =>
+    public static bool IsReverse(string? factoringType, string? productFactoringMode = null) =>
         string.Equals(productFactoringMode, "REVERSE", StringComparison.OrdinalIgnoreCase)
-        || factoringType?.Contains("REVERSE", StringComparison.OrdinalIgnoreCase) == true ? "REVERSE_FACTORING" : "FACTORING";
+        || factoringType?.Contains("REVERSE", StringComparison.OrdinalIgnoreCase) == true;
 
     public static async Task<Dictionary<long, TrsFundingProfile>> LoadAsync(ICapitraDbContext db, IEnumerable<long> disbursementIds,
         CancellationToken cancellationToken)
@@ -56,7 +61,8 @@ public static class TrsFundingProfiles
                               Segment = c == null ? null : c.ClientSegment })
             .ToListAsync(cancellationToken);
         return rows.ToDictionary(x => x.DisbursementId,
-            x => new TrsFundingProfile(BusinessLineOf(x.FactoringType, x.ProductMode), x.ProductCode, string.IsNullOrWhiteSpace(x.Segment) ? null : x.Segment.Trim()));
+            x => new TrsFundingProfile(Factoring, x.ProductCode, string.IsNullOrWhiteSpace(x.Segment) ? null : x.Segment.Trim(),
+                IsReverse(x.FactoringType, x.ProductMode)));
     }
 
     /// <summary>What each consumer finance or microfinance is (30 Nov 2026): its product's business line, its product and the customer's segment.</summary>
@@ -78,10 +84,10 @@ public static class TrsFundingProfiles
             x.ProductCode, string.IsNullOrWhiteSpace(x.Segment) ? null : x.Segment.Trim()));
     }
 
-    /// <summary>"business line Leasing", "product Invoice Discounting", "client segment SME".</summary>
+    /// <summary>"business line Consumer Finance", "product Invoice Discounting", "client segment SME".</summary>
     public static string Describe(string dimension, string? member, IReadOnlyDictionary<string, string> productNames) => dimension switch
     {
-        "BUSINESS_LINE" => $"business line {TrsLimitsService.BusinessLines.FirstOrDefault(x => x.Value == member)?.Label ?? member}",
+        "BUSINESS_LINE" => $"business line {TrsLimitsService.LineLabel(member)}",
         "PRODUCT" => $"product {(member is not null && productNames.TryGetValue(member, out var n) ? n : member)}",
         _ => $"client segment {Segment(member)}",
     };

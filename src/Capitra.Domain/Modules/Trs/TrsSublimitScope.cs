@@ -2,7 +2,7 @@ using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Trs;
 
-/// <summary>TRS_SUBLIMIT_SCOPES: one business line a sublimit may fund (FACTORING, REVERSE_FACTORING, MORTGAGE, ...).</summary>
+/// <summary>TRS_SUBLIMIT_SCOPES: one business line a sublimit may fund (FACTORING, MORTGAGE, CONSUMER_FINANCE, ...).</summary>
 public class TrsSublimitScope : AuditableEntity
 {
     public long ScopeId { get; set; }

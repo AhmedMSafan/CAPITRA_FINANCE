@@ -87,13 +87,20 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     private async Task LoadSettingsAsync(CancellationToken cancellationToken) =>
         ruleMakerChecker = await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsBankRuleMakerChecker, cancellationToken);
 
-    public static readonly IReadOnlyList<TrsOptionDto> BusinessLines =
-    [
-        new("FACTORING", "Factoring"), new("REVERSE_FACTORING", "Reverse Factoring"),
-        new("MORTGAGE", "Mortgage"), new("SUBSIDIZED_MORTGAGE", "Subsidized Mortgage"),
-        // a bank line can fund consumer finance, and its rules can exclude or cap it (Microfinance and Leasing removed 16 Dec 2026)
-        new("CONSUMER_FINANCE", "Consumer Finance"),
-    ];
+    /// <summary>
+    /// The business lines a bank line can fund, read from Admin (Ahmed, 16 Dec 2026: no list of its own): the active lines with an active
+    /// financing product (not a core service's own line, not a service such as screening).
+    /// </summary>
+    public async Task<List<TrsOptionDto>> BusinessLinesAsync(CancellationToken cancellationToken)
+    {
+        var funded = db.Set<AdmProduct>().Where(p => p.IsActive && !p.IsCoreModule && p.ProductTypeCode != "SERVICE").Select(p => p.BusinessLineCode);
+        return await db.Set<AdmLkpBusinessLine>().AsNoTracking().Where(x => x.IsActive && funded.Contains(x.Code)).OrderBy(x => x.DisplayOrder)
+            .Select(x => new TrsOptionDto(x.Code, x.NameEn)).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>A business line's name from its code: CONSUMER_FINANCE is "Consumer Finance".</summary>
+    public static string LineLabel(string? code) => string.IsNullOrWhiteSpace(code) ? ""
+        : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(code.Replace('_', ' ').ToLowerInvariant());
 
     public static readonly IReadOnlyList<TrsOptionDto> FacilityTypes =
     [
@@ -141,7 +148,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
             .Distinct().ToListAsync(cancellationToken);
         var segmentOptions = DefaultSegments.Concat(segments.Where(x => DefaultSegments.All(d => d.Value != x)).Order()
             .Select(x => new TrsOptionDto(x, TrsFundingProfiles.Segment(x)))).ToList();
-        return new TrsLimitsOptionsDto(BusinessLines, FacilityTypes, RuleTypes, SubjectTypes, Bases, BreachActions,
+        return new TrsLimitsOptionsDto(await BusinessLinesAsync(cancellationToken), FacilityTypes, RuleTypes, SubjectTypes, Bases, BreachActions,
             new TrsSubjectOptionsDto(clients, groups, products, segmentOptions));
     }
 
@@ -491,7 +498,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         if (dto.LimitAmount <= 0) Err("limitAmount", "Enter the sublimit amount.");
         if (!PoolTypes.Contains(dto.PoolTypeCode)) Err("poolTypeCode", "Choose dedicated or shared.");
         if (!SublimitStatuses.Contains(dto.StatusCode)) Err("statusCode", "Choose the status.");
-        if (lines.Any(x => BusinessLines.All(o => o.Value != x))) Err("businessLines", "Choose business lines from the list.");
+        var known = await BusinessLinesAsync(cancellationToken);
+        if (lines.Any(x => known.All(o => o.Value != x))) Err("businessLines", "Choose business lines from the list.");
         if (name.Length > 0 && await db.Set<TrsFacilitySublimit>().AnyAsync(x => x.TrancheId == trancheId && x.SublimitName == name && x.SublimitId != sublimitId,
                 cancellationToken))
             Err("sublimitName", "This tranche already has a sublimit with this name.");
@@ -589,7 +597,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         {
             var known = dto.SubjectTypeCode switch
             {
-                "BUSINESS_LINE" => BusinessLines.Any(x => x.Value == member),
+                "BUSINESS_LINE" => (await BusinessLinesAsync(cancellationToken)).Any(x => x.Value == member),
                 "PRODUCT" => await db.Set<AdmProduct>().AnyAsync(x => x.ProductCode == member, cancellationToken),
                 _ => true,
             };

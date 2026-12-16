@@ -116,21 +116,7 @@ BEGIN
     IF v_k = 1 THEN v_rf_receivable_code := v_code; ELSE v_rf_borrowings_code := v_code; END IF;
   END LOOP;
 
-  -- the business line the reverse factoring postings carry
-  FOR v_bl IN SELECT s."COA_SEGMENT_ID", f.* FROM "GL_COA_SEGMENTS" s
-                JOIN "GL_COA_SEGMENT_VALUES" f ON f."COA_SEGMENT_ID" = s."COA_SEGMENT_ID" AND f."VALUE_CODE" = 'FACTORING'
-               WHERE s."SEGMENT_CODE" = 'BUSINESS_LINE'
-                 AND NOT EXISTS (SELECT 1 FROM "GL_COA_SEGMENT_VALUES" r WHERE r."COA_SEGMENT_ID" = s."COA_SEGMENT_ID" AND r."VALUE_CODE" = 'REVERSE_FACTORING')
-  LOOP
-    RAISE NOTICE 'Business line segment value REVERSE_FACTORING will be added (copy of FACTORING)';
-    IF v_apply THEN
-      INSERT INTO "GL_COA_SEGMENT_VALUES" ("COA_SEGMENT_ID", "VALUE_CODE", "VALUE_NAME_EN", "VALUE_NAME_AR", "DESCRIPTION", "PARENT_VALUE_ID", "IS_SUMMARY",
-                                           "IS_POSTING_ALLOWED", "IS_ENABLED", "EFFECTIVE_START_DATE", "SORT_ORDER", "REFERENCE_BUSINESS_LINE_CODE",
-                                           "CREATED_BY", "CREATED_AT", "ROW_VERSION")
-      VALUES (v_bl."COA_SEGMENT_ID", 'REVERSE_FACTORING', 'Reverse Factoring', 'التخصيم العكسي', 'Reverse factoring', v_bl."PARENT_VALUE_ID", false, true, true,
-              v_bl."EFFECTIVE_START_DATE", v_bl."SORT_ORDER" + 1, 'REVERSE_FACTORING', v_by, now(), 1);
-    END IF;
-  END LOOP;
+  -- reverse factoring postings carry business line FACTORING (reverse factoring is a product, not a business line, 16 Dec 2026)
 
   IF NOT v_apply THEN
     RAISE NOTICE 'Preview only. Nothing was changed. Set v_apply := true and run again to create the accounts and the rules.';

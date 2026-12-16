@@ -32,15 +32,15 @@ public sealed class TrsFundingRuleTests
     [Fact]
     public void A_profile_gives_its_member_of_each_dimension()
     {
-        var p = new TrsFundingProfile("REVERSE_FACTORING", "RF_STD", "SME");
-        Assert.Equal("REVERSE_FACTORING", p.Member("BUSINESS_LINE"));
+        var p = new TrsFundingProfile("FACTORING", "RF_STD", "SME", Reverse: true);
+        Assert.Equal("FACTORING", p.Member("BUSINESS_LINE"));
         Assert.Equal("RF_STD", p.Member("PRODUCT"));
         Assert.Equal("SME", p.Member("CLIENT_SEGMENT"));
         Assert.Null(p.Member("DEBTOR"));
-        Assert.Equal("REVERSE_FACTORING", TrsFundingProfiles.BusinessLineOf("Reverse Factoring"));
-        Assert.Equal("FACTORING", TrsFundingProfiles.BusinessLineOf(null));
-        Assert.Equal("REVERSE_FACTORING", TrsFundingProfiles.BusinessLineOf("Factoring", "REVERSE"));  // the product decides, as at Invoice Entry
-        Assert.Equal("FACTORING", TrsFundingProfiles.BusinessLineOf("Factoring", "CLASSIC"));
+        Assert.True(TrsFundingProfiles.IsReverse("Reverse Factoring"));
+        Assert.False(TrsFundingProfiles.IsReverse(null));
+        Assert.True(TrsFundingProfiles.IsReverse("Factoring", "REVERSE"));  // the product decides, as at Invoice Entry
+        Assert.False(TrsFundingProfiles.IsReverse("Factoring", "CLASSIC"));
     }
 
     [Fact]
