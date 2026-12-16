@@ -44,7 +44,7 @@ public sealed class ColPromiseToPayConfiguration : IEntityTypeConfiguration<ColP
 {
     public void Configure(EntityTypeBuilder<ColPromiseToPay> builder)
     {
-        builder.ToTable("COL_PROMISES_TO_PAY");
+        builder.ToTable("COL_PAY_PROMISES");
         builder.HasKey(x => x.PromiseId);
         builder.HasIndex(x => x.LoanId);
 

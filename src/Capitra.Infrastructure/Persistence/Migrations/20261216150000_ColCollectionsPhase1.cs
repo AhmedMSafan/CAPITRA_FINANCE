@@ -8,7 +8,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Collections Phase 1 (Ahmed, 16 Dec 2026, Previews 8 and 9): COL_COLLECTION_CASES (the collector and the next action of an overdue
-    /// finance), COL_COLLECTION_CONTACTS (calls, SMS, WhatsApp, visits and letters logged by the collector) and COL_PROMISES_TO_PAY; the
+    /// finance), COL_COLLECTION_CONTACTS (calls, SMS, WhatsApp, visits and letters logged by the collector) and COL_PAY_PROMISES; the
     /// roles Collector (COLLECTION.VIEW + WORK) and Collections supervisor (+ ASSIGN).
     /// </summary>
     public partial class ColCollectionsPhase1 : Migration
@@ -35,7 +35,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     ROW_VERSION = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table => table.PrimaryKey("PK_COL_COLLECTION_CASES", x => x.CASE_ID));
-            migrationBuilder.CreateIndex(name: "IX_COL_COLLECTION_CASES_LOAN_ID", table: "COL_COLLECTION_CASES", column: "LOAN_ID", unique: true);
+            migrationBuilder.CreateIndex(name: "UQ_COL_COLLECTION_CASES_LOAN_ID", table: "COL_COLLECTION_CASES", column: "LOAN_ID", unique: true);
             migrationBuilder.CreateIndex(name: "IX_COL_COLLECTION_CASES_COLLECTOR_USER_NAME", table: "COL_COLLECTION_CASES", column: "COLLECTOR_USER_NAME");
             migrationBuilder.CreateTable(
                 name: "COL_COLLECTION_CONTACTS",
@@ -62,7 +62,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
             migrationBuilder.CreateIndex(name: "IX_COL_COLLECTION_CONTACTS_CLIENT_ID", table: "COL_COLLECTION_CONTACTS", column: "CLIENT_ID");
             migrationBuilder.CreateIndex(name: "IX_COL_COLLECTION_CONTACTS_LOAN_ID", table: "COL_COLLECTION_CONTACTS", column: "LOAN_ID");
             migrationBuilder.CreateTable(
-                name: "COL_PROMISES_TO_PAY",
+                name: "COL_PAY_PROMISES",
                 columns: table => new
                 {
                     PROMISE_ID = table.Column<long>(type: "bigint", nullable: false)
@@ -81,8 +81,8 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     UPDATED_AT = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     ROW_VERSION = table.Column<int>(type: "integer", nullable: false)
                 },
-                constraints: table => table.PrimaryKey("PK_COL_PROMISES_TO_PAY", x => x.PROMISE_ID));
-            migrationBuilder.CreateIndex(name: "IX_COL_PROMISES_TO_PAY_LOAN_ID", table: "COL_PROMISES_TO_PAY", column: "LOAN_ID");
+                constraints: table => table.PrimaryKey("PK_COL_PAY_PROMISES", x => x.PROMISE_ID));
+            migrationBuilder.CreateIndex(name: "IX_COL_PAY_PROMISES_LOAN_ID", table: "COL_PAY_PROMISES", column: "LOAN_ID");
 
             // the two roles (agreed 16 Dec 2026): Collector works the finances assigned to them; Collections supervisor also assigns
             migrationBuilder.Sql("""
@@ -105,7 +105,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.DropTable(name: "COL_COLLECTION_CASES");
             migrationBuilder.DropTable(name: "COL_COLLECTION_CONTACTS");
-            migrationBuilder.DropTable(name: "COL_PROMISES_TO_PAY");
+            migrationBuilder.DropTable(name: "COL_PAY_PROMISES");
             migrationBuilder.Sql("""
                 DELETE FROM "SEC_ROLE_CLAIMS" WHERE "ROLE_ID" IN (SELECT "ROLE_ID" FROM "SEC_ROLES" WHERE "NORMALIZED_ROLE_NAME" IN ('COLLECTOR', 'COLLECTIONS SUPERVISOR'));
                 DELETE FROM "SEC_USER_ROLES" WHERE "ROLE_ID" IN (SELECT "ROLE_ID" FROM "SEC_ROLES" WHERE "NORMALIZED_ROLE_NAME" IN ('COLLECTOR', 'COLLECTIONS SUPERVISOR'));

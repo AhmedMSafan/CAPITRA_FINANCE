@@ -56,7 +56,7 @@ public class ColCollectionContact : AuditableEntity
 }
 
 /// <summary>
-/// COL_PROMISES_TO_PAY: the customer promised to pay AMOUNT by PAY_BY_DATE. Kept once the finance's payments from MADE_DATE on reach the
+/// COL_PAY_PROMISES: the customer promised to pay AMOUNT by PAY_BY_DATE. Kept once the finance's payments from MADE_DATE on reach the
 /// amount; broken the day after PAY_BY_DATE if not. STATUS_CODE OPEN, KEPT or BROKEN; CLOSED_DATE the day it was kept or broken.
 /// </summary>
 public class ColPromiseToPay : AuditableEntity

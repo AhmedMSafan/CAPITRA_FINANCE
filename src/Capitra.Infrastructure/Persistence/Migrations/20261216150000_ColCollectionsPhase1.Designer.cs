@@ -4262,7 +4262,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LoanId")
                         .IsUnique()
-                        .HasDatabaseName("IX_COL_COLLECTION_CASES_LOAN_ID");
+                        .HasDatabaseName("UQ_COL_COLLECTION_CASES_LOAN_ID");
 
                     b.HasIndex("CollectorUserName")
                         .HasDatabaseName("IX_COL_COLLECTION_CASES_COLLECTOR_USER_NAME");
@@ -4985,12 +4985,12 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("UPDATED_BY");
 
                     b.HasKey("PromiseId")
-                        .HasName("PK_COL_PROMISES_TO_PAY");
+                        .HasName("PK_COL_PAY_PROMISES");
 
                     b.HasIndex("LoanId")
-                        .HasDatabaseName("IX_COL_PROMISES_TO_PAY_LOAN_ID");
+                        .HasDatabaseName("IX_COL_PAY_PROMISES_LOAN_ID");
 
-                    b.ToTable("COL_PROMISES_TO_PAY", (string)null);
+                    b.ToTable("COL_PAY_PROMISES", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentDocument", b =>
