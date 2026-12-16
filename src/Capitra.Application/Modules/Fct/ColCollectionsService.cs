@@ -111,7 +111,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
                            where l.StatusCode == St.Active && i.DueDate < today && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled
                            select i).ToListAsync(ct);
         var overdue = bills.Where(i => LndEod.Owed(i) > 0).GroupBy(i => i.LoanId)
-            .ToDictionary(g => g.Key, g => (Amount: g.Sum(LndEod.Owed), Count: g.Count(), Oldest: g.Min(i => i.DueDate)));
+            .ToDictionary(g => g.Key, g => (Amount: g.Sum(i => LndEod.Owed(i)), Count: g.Count(), Oldest: g.Min(i => i.DueDate)));
         var ids = overdue.Keys.ToList();
         if (ids.Count == 0) return [];
 
