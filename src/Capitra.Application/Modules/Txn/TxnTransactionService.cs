@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Calendar;
@@ -18,7 +18,8 @@ public sealed record TxnTypeDto(string Code, string Name, string GlCode, string?
 public sealed record TxnAccountDto(long AccountId, long BankId, string BankName, string AccountNo, string? Purpose, string CurrencyCode, decimal Balance,
     string? GlCode, string? GlName);
 
-public sealed record TxnOptionsDto(DateOnly BusinessDate, IReadOnlyList<TxnTypeDto> Types, IReadOnlyList<TxnAccountDto> Accounts);
+public sealed record TxnOptionsDto(DateOnly BusinessDate, IReadOnlyList<TxnTypeDto> Types, IReadOnlyList<TxnAccountDto> Accounts,
+    decimal InsurancePayable = 0);
 
 public sealed record TxnRowDto(long TransactionId, string TransactionNo, string TypeCode, string TypeName, long AccountId, string BankName, string AccountNo,
     string? Purpose, string CurrencyCode, decimal Amount, DateOnly ValueDate, string Reference, string? Note, string StatusCode, string CreatedBy,
@@ -37,13 +38,25 @@ public sealed class TxnTransactionService(ICapitraDbContext db, ICurrentUser cur
     GlTranSetIds tranSetIds, GlPostingApi gl)
 {
     public const string CapitalIncrease = "CAPITAL_INCREASE";
+    public const string InsurerPayment = "INSURER_PAYMENT";
+    private const string InsurancePayableGl = "230803";
     private const string Pending = "PENDING_APPROVAL";
 
     /// <summary>The built-in types: code, name, the GL account on the other side, money into the current account or out of it.</summary>
     private static readonly (string Code, string Name, string GlCode, bool IsMoneyIn)[] Types =
     [
         (CapitalIncrease, "Capital increase", "310101", true),
+        // the insurance premiums collected from customers, paid to the insurer (16 Dec 2026): Dr 230803 Insurance payable / Cr the current account
+        (InsurerPayment, "Insurance premium to insurer", InsurancePayableGl, false),
     ];
+
+    /// <summary>What is owed to the insurer now: the posted credit balance of 230803 Insurance payable.</summary>
+    public async Task<decimal> InsurancePayableAsync(CancellationToken ct) =>
+        await (from i in db.Set<GlPostingBalanceImpact>()
+               join c in db.Set<GlAccountCombination>() on i.AccountCombinationId equals c.AccountCombinationId
+               join a in db.Set<GlAccount>() on c.AccountId equals a.AccountId
+               where i.ImpactStatus == "APPLIED" && a.AccountCode == InsurancePayableGl
+               select (decimal?)(i.AccountedCr - i.AccountedDr)).SumAsync(ct) ?? 0;
 
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -55,7 +68,7 @@ public sealed class TxnTransactionService(ICapitraDbContext db, ICurrentUser cur
         var names = await GlNamesAsync(codes, ct);
         return new TxnOptionsDto(await businessDay.TodayAsync(ct),
             [.. Types.Select(t => new TxnTypeDto(t.Code, t.Name, t.GlCode, names.GetValueOrDefault(t.GlCode), t.IsMoneyIn))],
-            [.. accounts.Select(a => a with { GlName = a.GlCode is null ? null : names.GetValueOrDefault(a.GlCode) })]);
+            [.. accounts.Select(a => a with { GlName = a.GlCode is null ? null : names.GetValueOrDefault(a.GlCode) })], await InsurancePayableAsync(ct));
     }
 
     public async Task<IReadOnlyList<TxnRowDto>> ListAsync(CancellationToken ct)
@@ -77,7 +90,8 @@ public sealed class TxnTransactionService(ICapitraDbContext db, ICurrentUser cur
         if (dto.Amount <= 0) throw new BusinessRuleException("The amount must be more than zero.");
         if (decimal.Round(dto.Amount, 2) != dto.Amount) throw new BusinessRuleException("The amount can have at most 2 decimals.");
         var reference = (dto.Reference ?? "").Trim();
-        if (reference.Length == 0) throw new BusinessRuleException("Enter the reference (for example the board resolution).");
+        if (reference.Length == 0) throw new BusinessRuleException(type.Code == InsurerPayment ? "Enter the reference: the insurer's invoice or statement number." : "Enter the reference (for example the board resolution).");
+        await CheckInsurerAsync(type.Code, dto.Amount, null, ct);
         var account = await db.Set<TrsBankAccount>().AsNoTracking().FirstOrDefaultAsync(x => x.AccountId == dto.AccountId && x.IsActive, ct)
             ?? throw new BusinessRuleException("Choose an active current account.");
         if (string.IsNullOrWhiteSpace(account.ErpAccountCode)) throw new BusinessRuleException("The current account has no GL account. Set it in Treasury › Banks.");
@@ -109,6 +123,7 @@ public sealed class TxnTransactionService(ICapitraDbContext db, ICurrentUser cur
         if (!account.IsActive) throw new BusinessRuleException("The current account is no longer active.");
         if (string.IsNullOrWhiteSpace(account.ErpAccountCode)) throw new BusinessRuleException("The current account has no GL account. Set it in Treasury › Banks.");
         await EnsureGlAsync(type.GlCode, ct);
+        await CheckInsurerAsync(type.Code, t.Amount, t.TransactionId, ct);
         var bank = await db.Set<TrsBank>().AsNoTracking().Where(x => x.BankId == account.BankId).Select(x => x.BankNameEn).FirstAsync(ct);
 
         var date = await businessDay.PostingDateAsync(ct);
@@ -181,6 +196,23 @@ public sealed class TxnTransactionService(ICapitraDbContext db, ICurrentUser cur
         var list = codes.Select(c => c.Trim()).Distinct().ToList();
         return (await db.Set<GlAccount>().AsNoTracking().Where(x => list.Contains(x.AccountCode)).Select(x => new { x.AccountCode, x.AccountNameEn }).ToListAsync(ct))
             .GroupBy(x => x.AccountCode).ToDictionary(g => g.Key, g => g.First().AccountNameEn);
+    }
+
+    /// <summary>
+    /// Paying the insurer (16 Dec 2026): not more than 230803 holds, less the other insurer payments waiting for approval (on approval, this
+    /// one is left out of them).
+    /// </summary>
+    private async Task CheckInsurerAsync(string typeCode, decimal amount, long? self, CancellationToken ct)
+    {
+        if (typeCode != InsurerPayment) return;
+        var payable = await InsurancePayableAsync(ct);
+        var waiting = await db.Set<TxnTransaction>().Where(x => x.TypeCode == InsurerPayment && x.StatusCode == Pending && x.TransactionId != self)
+            .SumAsync(x => (decimal?)x.Amount, ct) ?? 0;
+        var left = payable - waiting;
+        if (amount > left)
+            throw new BusinessRuleException(waiting > 0
+                ? $"Insurance payable (230803) is {payable:#,0.00}, of which {waiting:#,0.00} is in payments waiting for approval: at most {Math.Max(0, left):#,0.00} can be paid."
+                : $"Insurance payable (230803) is {payable:#,0.00}: the payment cannot be more.");
     }
 
     private async Task EnsureGlAsync(string code, CancellationToken ct)

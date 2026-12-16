@@ -1219,6 +1219,10 @@ export const AR: Record<string, string> = {
   "New Finance and Credit approval: stop, or warn and continue (the warning goes to the finance's history).": 'التمويل الجديد وموافقة الائتمان: إيقاف، أو تنبيه والاستمرار (يُسجل التنبيه في سجل التمويل).',
   'Premium (EGP)': 'القسط التأميني (جنيه)',
   'instalments, upfront fees and insurance': 'الأقساط والرسوم المقدمة والتأمين',
+  'Insurance premium to insurer': 'سداد أقساط التأمين لشركة التأمين',
+  'Insurance payable now': 'المستحق لشركة التأمين حالياً',
+  "The insurer's invoice or statement number": 'رقم فاتورة أو كشف شركة التأمين',
+  'For example the board resolution': 'مثال: قرار مجلس الإدارة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
