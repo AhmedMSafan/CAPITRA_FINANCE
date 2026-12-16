@@ -1217,6 +1217,8 @@ export const AR: Record<string, string> = {
   'Stop the workflow': 'إيقاف سير العمل',
   'Warn and continue': 'تنبيه والاستمرار',
   "New Finance and Credit approval: stop, or warn and continue (the warning goes to the finance's history).": 'التمويل الجديد وموافقة الائتمان: إيقاف، أو تنبيه والاستمرار (يُسجل التنبيه في سجل التمويل).',
+  'Premium (EGP)': 'القسط التأميني (جنيه)',
+  'instalments, upfront fees and insurance': 'الأقساط والرسوم المقدمة والتأمين',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

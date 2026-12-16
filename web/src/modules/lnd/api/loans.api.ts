@@ -286,6 +286,8 @@ export const loansApi = {
   clients: (q: string) => http.get<LoanOption[]>(`${API}/clients?q=${encodeURIComponent(q)}`),
   preview: (body: LoanRequest) => http.post<LoanPreview>(`${API}/preview`, body),
   /** FRA income check: the customer's monthly instalments with us (other than this finance) and the limit in force. */
+  /** Credit approval: the DBR with the values on the screen, nothing saved (16 Dec 2026). */
+  cfDbr: (loanId: number, decision: CfCreditDecision) => http.post<IncomeCheck>(`${API}/${loanId}/cf-dbr`, decision),
   incomeCheck: (clientId: number, loanId?: number) =>
     http.get<IncomeCheck>(`${API}/income-check?clientId=${clientId}${loanId ? `&loanId=${loanId}` : ''}`),
   create: (body: LoanRequest) => http.post<Loan>(API, body),

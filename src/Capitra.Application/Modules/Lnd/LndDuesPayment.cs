@@ -240,6 +240,11 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             ClosingPrincipalAmount = l.ClosingPrincipal, StatusCode = "DUE",
         }).ToList();
 
+        // the insurance left on the old instalments (16 Dec 2026) is owed to the insurer: spread in equal parts over the new ones
+        var insuranceLeft = future.Sum(i => i.InsuranceDueAmount - i.InsurancePaidAmount);
+        var insuranceParts = LndCfFinanceRules.SpreadInsurance(insuranceLeft, fresh.Count);
+        for (var k = 0; k < fresh.Count; k++) fresh[k].InsuranceDueAmount = insuranceParts[k];
+
         // the old instalments left are closed at what is paid on them and kept as Rescheduled
         var lines2 = dueLines.Concat(interestLines).Concat(principalLines).ToList();
         foreach (var l in interestLines.Concat(principalLines)) LndReplay.Pay(future.First(i => i.InstallmentId == l.InstallmentId), l.PartCode, l.Amount);
@@ -254,7 +259,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             i.PaidDate = today;
         }
         var preview = fresh.Select((i, k) => new LndPlanLineDto(k + 1, i.DueDate, i.PrincipalDueAmount, i.InterestDueAmount,
-            i.PrincipalDueAmount + i.InterestDueAmount)).ToList();
+            i.PrincipalDueAmount + i.InterestDueAmount + i.InsuranceDueAmount)).ToList();
         return (Dto(dues + Math.Max(0, interest) + p + fee, [], dues, interest, feePct, fee, reduced, credit, after, preview, null), lines2, fresh);
     }
 

@@ -156,13 +156,16 @@ public sealed partial class LndReceiptService
             var interest = i == current ? LndPrepayment.Earned(i, start, day) - i.InterestPaidAmount
                 : LndEod.Ends(i) > day ? -i.InterestPaidAmount : 0;
             var principal = i.PrincipalDueAmount - i.PrincipalPaidAmount;
+            // the insurance of the bills not yet due is collected (16 Dec 2026): it is owed to the insurer
+            var insurance = i.InsuranceDueAmount - i.InsurancePaidAmount;
+            if (insurance > 0) result.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "INSURANCE", insurance));
             if (interest != 0) result.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "INTEREST", interest));
             if (principal > 0) result.Add(new LndAllocationLine(i.InstallmentId, i.InstallmentNo, "PRINCIPAL", principal));
             i.InterestPaidAmount += interest;
             i.InterestDueAmount = i.InterestPaidAmount;
             i.PrincipalPaidAmount = i.PrincipalDueAmount;
             i.ChargesDueAmount = i.ChargesPaidAmount;
-            i.InsuranceDueAmount = i.InsurancePaidAmount;
+            i.InsurancePaidAmount = i.InsuranceDueAmount;
         }
         foreach (var i in schedule) LndReplay.SetStatus(i, day);
         return result;

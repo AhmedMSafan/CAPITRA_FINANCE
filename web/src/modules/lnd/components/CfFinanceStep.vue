@@ -156,7 +156,8 @@
             <tr><td>
               <div><b>{{ tr('Life and disability insurance') }}</b> <small class="cfs-basis">· {{ tr('premium from the insurer') }} · {{ tr('the product requires insurance') }}</small></div>
               <div class="cfs-ch-row">
-                <input v-model.number="t.insurancePremiumAmount" type="number" min="0" step="any" class="fx-search cfs-amt" :class="{ chg: ch('insurancePremiumAmount') }" :aria-label="tr('Insurance premium')">
+                <input v-model.number="t.insurancePremiumAmount" type="number" min="0" step="any" class="fx-search cfs-amt" :class="{ chg: ch('insurancePremiumAmount') }"
+                       :placeholder="tr('Premium (EGP)')" :aria-label="tr('Insurance premium')">
                 <span class="cfs-seg" role="group" :aria-label="tr('How paid')">
                   <button type="button" :class="{ on: t.insuranceTimingCode !== 'SPREAD' }" @click="t.insuranceTimingCode = 'UPFRONT'">{{ tr('Upfront claim') }}</button>
                   <button type="button" :class="{ on: t.insuranceTimingCode === 'SPREAD' }" @click="t.insuranceTimingCode = 'SPREAD'">{{ tr('Spread over bills') }}</button>
@@ -541,14 +542,32 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 const fe = ref<Record<string, string[]>>({})
 const FIELDS = ['deliveryDate', 'deliveryNoteNo', 'serialNo', 'customerConfirmed', 'downPaymentReceived', 'bankAccountId', 'reference', 'commissionAmount', 'commissionReason', 'sources', 'insurancePremiumAmount']
 
+/** Credit's decision as it stands on the screen: the charges and the values changed from what was entered. */
+function creditDecision(): CfCreditDecision {
+  const list = charges.value?.charges ?? []
+  return {
+    chargeTimings: Object.fromEntries(list.map((c) => [c.chargeCode, timing(c)])),
+    chargeAmounts: Object.fromEntries(list.map((c) => [c.chargeCode, amountOf(c)])),
+    rateMarginPct: null,
+    terms: t.value ? Object.fromEntries(TERM_KEYS.filter((k) => ch(k)).map((k) => [k, t.value![k]])) as CfCreditDecision['terms'] : null
+  }
+}
+
+// DBR at Credit approval (16 Dec 2026): worked out again, a moment after Credit changes a value, with this finance's instalment from them
 const dbr = ref<IncomeCheck | null>(null)
 async function loadDbr() {
   try {
-    dbr.value = await loansApi.incomeCheck(props.loan.clientId, props.loan.loanId)
+    dbr.value = deciding.value ? await loansApi.cfDbr(props.loan.loanId, creditDecision()) : await loansApi.incomeCheck(props.loan.clientId, props.loan.loanId)
   } catch (err) {
     showError(message(err))
   }
 }
+let dbrTimer: ReturnType<typeof setTimeout> | undefined
+watch([t, timings, amounts], () => {
+  if (step.value?.stepCode !== 'CF_CREDIT' || !deciding.value) return
+  clearTimeout(dbrTimer)
+  dbrTimer = setTimeout(() => { void loadDbr() }, 500)
+}, { deep: true })
 
 async function load() {
   try {
@@ -607,13 +626,7 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
   busy.value = true
   fe.value = {}
   try {
-    const list = charges.value?.charges ?? []
-    const decision = deciding.value && action === 'ACCEPT' ? {
-      chargeTimings: Object.fromEntries(list.map((c) => [c.chargeCode, timing(c)])),
-      chargeAmounts: Object.fromEntries(list.map((c) => [c.chargeCode, amountOf(c)])),
-      rateMarginPct: null,
-      terms: t.value ? Object.fromEntries(TERM_KEYS.filter((k) => ch(k)).map((k) => [k, t.value![k]])) as CfCreditDecision['terms'] : null
-    } : undefined
+    const decision = deciding.value && action === 'ACCEPT' ? creditDecision() : undefined
     const deliveryBody = step.value.stepCode === 'CF_DELIVERY' && action === 'ACCEPT'
       ? { deliveryDate: delivery.deliveryDate, deliveryNoteNo: delivery.deliveryNoteNo.trim() || null, serialNo: delivery.serialNo.trim() || null, customerConfirmed: delivery.customerConfirmed,
           downPaymentReceived: delivery.downPaymentReceived }
