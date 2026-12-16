@@ -80,7 +80,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         DELETE FROM "LND_PRODUCT_VERSIONS" WHERE "PRODUCT_ID" IN (SELECT "PRODUCT_ID" FROM "ADM_PRODUCTS" WHERE "BUSINESS_LINE_CODE" = v_line);
                         DELETE FROM "ADM_PRODUCTS" WHERE "BUSINESS_LINE_CODE" = v_line;
                         DELETE FROM "ADM_LKP_BUSINESS_LINES" WHERE "CODE" = v_line;
-                      EXCEPTION WHEN foreign_key_violation THEN
+                      EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN
                         UPDATE "ADM_PRODUCTS" SET "IS_ACTIVE" = false WHERE "BUSINESS_LINE_CODE" = v_line;
                         UPDATE "ADM_LKP_BUSINESS_LINES" SET "IS_ACTIVE" = false WHERE "CODE" = v_line;
                         RAISE NOTICE 'Business line % kept (switched off): %', v_line, SQLERRM;
@@ -96,7 +96,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     END IF;
                     BEGIN
                       DELETE FROM "FIN_BUSINESS_LINES" WHERE "BUSINESS_LINE_CODE" = v_line;
-                    EXCEPTION WHEN foreign_key_violation THEN
+                    EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN
                       RAISE NOTICE 'GL business line % kept: %', v_line, SQLERRM;
                     END;
                   END LOOP;
@@ -106,7 +106,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                   DELETE FROM "GL_PERIOD_SOURCE_STATUSES" WHERE "SOURCE_CODE" = 'LEASING';
                   BEGIN
                     DELETE FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'LEASING';
-                  EXCEPTION WHEN foreign_key_violation THEN
+                  EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN
                     UPDATE "GL_JOURNAL_SOURCES" SET "IS_ACTIVE" = false WHERE "SOURCE_CODE" = 'LEASING';
                     RAISE NOTICE 'Journal source LEASING kept (switched off): %', SQLERRM;
                   END;
