@@ -75,7 +75,7 @@ public sealed class FctDisbursementSummaryService(ICapitraDbContext db)
             .OrderByDescending(x => x.Financed).ToList();
         var notEligible = invoices.Where(x => !x.Dto.Eligible).Select(x => x.Dto).ToList();
 
-        return new FctDisbursementSummaryDto(d.DisbursementId, d.DisbursementNumber, clientName, businessLine, businessLine == "REVERSE_FACTORING",
+        return new FctDisbursementSummaryDto(d.DisbursementId, d.DisbursementNumber, clientName, businessLine, profile?.Reverse == true,
             currency, d.AdvanceRatePct, d.NetAmount, invoices.Count, invoices.Sum(x => x.Dto.GrossAmount), notEligible.Count,
             notEligible.Sum(x => x.GrossAmount), eligible.Count, eligible.Sum(x => x.Dto.GrossAmount), eligible.Sum(x => x.Dto.Financed), parties, notEligible);
     }

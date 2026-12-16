@@ -449,9 +449,9 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
         var profile = (await TrsFundingProfiles.LoadAsync(db, [disbursementId], cancellationToken)).GetValueOrDefault(disbursementId)
-            ?? new TrsFundingProfile(TrsFundingProfiles.BusinessLineOf(agreement?.FactoringType), null, null);
+            ?? new TrsFundingProfile(TrsFundingProfiles.Factoring, null, null, TrsFundingProfiles.IsReverse(agreement?.FactoringType));
         var businessLine = profile.BusinessLine;
-        var reverse = businessLine == "REVERSE_FACTORING";
+        var reverse = profile.Reverse;
         var currency = await db.Set<CrmLkpCurrency>().AsNoTracking().Where(x => x.CurrencyId == d.CurrencyId).Select(x => x.CurrencyCode)
             .FirstOrDefaultAsync(cancellationToken) ?? "EGP";
         var net = d.NetAmount ?? d.GrossAmount;
@@ -564,7 +564,7 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
     public static (string? Fit, string? Unavailable) Availability(string facilityStatus, string trancheStatus, string sublimitStatus,
         IReadOnlyList<string> businessLines, string businessLine, decimal available)
     {
-        string Lines(IEnumerable<string> codes) => string.Join(", ", codes.Select(c => TrsLimitsService.BusinessLines.FirstOrDefault(x => x.Value == c)?.Label ?? c));
+        string Lines(IEnumerable<string> codes) => string.Join(", ", codes.Select(TrsLimitsService.LineLabel));
         if (facilityStatus != "ACTIVE") return (null, $"The facility is {facilityStatus.Replace('_', ' ').ToLowerInvariant()}.");
         if (trancheStatus != "ACTIVE") return (null, "The bank has not released this tranche yet.");
         if (sublimitStatus != "ACTIVE") return (null, $"The sublimit is {sublimitStatus.ToLowerInvariant()}.");
@@ -625,7 +625,7 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
             var inScope = facilities.Where(f => f.BankId == r.BankId && (r.FacilityId is null || f.FacilityId == r.FacilityId)).Select(f => f.FacilityId).ToHashSet();
             var scoped = rows.Where(x => subFacility.TryGetValue(x.SublimitId, out var fid) && inScope.Contains(fid)).ToList();
             var role = r.SubjectTypeCode == "SELLER" ? "SELLER" : "DEBTOR";
-            var reverse = profile.BusinessLine == "REVERSE_FACTORING";
+            var reverse = profile.Reverse;
             var dimension = TrsFundingProfiles.IsDimension(r.SubjectTypeCode);
             string Who() => r.SubjectTypeCode switch
             {

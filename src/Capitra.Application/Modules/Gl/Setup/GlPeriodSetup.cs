@@ -13,14 +13,18 @@ namespace Capitra.Application.Modules.Gl.Setup;
 public sealed class GlPeriodSetup(ICapitraDbContext db, ICurrentUser currentUser, IClock clock)
 {
     // sync_source_status: the sub-ledger sources every ledger period tracks.
+    // CAPITRA's journal sources (16 Dec 2026; the old FINOVA ones CASH, FA, LEASING and MORTGAGE were removed)
     private static readonly (string Source, string BusinessLine, string Role)[] Sources =
     [
         ("GL", "ALL", "GL_MANAGER"),
         ("FACTORING", "FACTORING", "FACTORING_ACCOUNTING_USER"),
-        ("MORTGAGE", "MORTGAGE", "MORTGAGE_ACCOUNTING_USER"),
+        ("CONSUMER_FINANCE", "CONSUMER_FINANCE", "CONSUMER_FINANCE_ACCOUNTING_USER"),
+        ("PURCHASED_PORTFOLIO", "MORTGAGE", "MORTGAGE_ACCOUNTING_USER"),
+        ("SCREENING", "SCREENING", "SCREENING_ACCOUNTING_USER"),
         ("TREASURY", "TREASURY", "TREASURY_ACCOUNTING_USER"),
-        ("CASH", "ALL", "CASH_MANAGER"),
-        ("FA", "ALL", "FA_ACCOUNTING_USER"),
+        ("COLLECTION", "COLLECTION", "COLLECTION_ACCOUNTING_USER"),
+        ("CHEQUE_WALLET", "CHEQUE_WALLET", "COLLECTION_ACCOUNTING_USER"),
+        ("TRANSACTIONS", "ALL", "GL_MANAGER"),
     ];
 
     private string User => currentUser.UserName ?? "SYSTEM";
