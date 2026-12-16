@@ -47,7 +47,10 @@ const isAr = computed(() => language.value === 'AR')
 const loading = ref(true)
 const values = ref<LookupValue[]>([])
 const products = ref<Product[]>([])
+// the core services' own lines (Treasury, Collection, Cheques Wallet) are kept in the database only: not business lines (16 Dec 2026)
+const coreLines = computed(() => new Set(products.value.filter((p) => p.isCoreModule).map((p) => p.businessLineCode)))
 const lines = computed(() => values.value
+  .filter((l) => !coreLines.value.has(l.code))
   .map((l) => ({ ...l, count: products.value.filter((p) => p.businessLineCode === l.code && p.isActive && !p.isCoreModule).length }))
   .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.displayOrder - b.displayOrder))
 
