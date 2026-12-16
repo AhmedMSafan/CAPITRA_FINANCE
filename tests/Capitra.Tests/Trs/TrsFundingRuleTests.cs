@@ -10,8 +10,8 @@ public sealed class TrsFundingRuleTests
     public void A_usable_sublimit_says_what_it_funds()
     {
         Assert.Equal(("Funds every business line.", (string?)null), TrsDisburseService.Availability("ACTIVE", "ACTIVE", "ACTIVE", [], "FACTORING", 100));
-        Assert.Equal(("Funds Factoring, Leasing.", (string?)null),
-            TrsDisburseService.Availability("ACTIVE", "ACTIVE", "ACTIVE", ["FACTORING", "LEASING"], "FACTORING", 100));
+        Assert.Equal(("Funds Factoring, Mortgage.", (string?)null),
+            TrsDisburseService.Availability("ACTIVE", "ACTIVE", "ACTIVE", ["FACTORING", "MORTGAGE"], "FACTORING", 100));
     }
 
     [Theory]
@@ -25,7 +25,7 @@ public sealed class TrsFundingRuleTests
     [Fact]
     public void Another_business_line_or_nothing_left_stops_it()
     {
-        Assert.Equal("It funds Leasing only.", TrsDisburseService.Availability("ACTIVE", "ACTIVE", "ACTIVE", ["LEASING"], "FACTORING", 100).Unavailable);
+        Assert.Equal("It funds Mortgage only.", TrsDisburseService.Availability("ACTIVE", "ACTIVE", "ACTIVE", ["MORTGAGE"], "FACTORING", 100).Unavailable);
         Assert.Equal("Nothing is left to draw.", TrsDisburseService.Availability("ACTIVE", "ACTIVE", "ACTIVE", [], "FACTORING", 0).Unavailable);
     }
 
