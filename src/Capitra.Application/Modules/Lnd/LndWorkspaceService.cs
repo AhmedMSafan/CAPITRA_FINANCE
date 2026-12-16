@@ -42,7 +42,7 @@ public sealed record LndWorkspaceDto(
     IReadOnlyList<LndWsLoanDto> Loans, IReadOnlyList<LndWsPaymentDto> Payments, IReadOnlyList<LndWsClaimDto> Claims, bool IsActive = true);
 
 /// <summary>
-/// The Lending Workspace (Ahmed, 15 Nov 2026: "start lending the same way" as the Factoring Workspace): the customers, and for one
+/// The Consumer Finance Workspace (Ahmed, 15 Nov 2026: "start lending the same way" as the Factoring Workspace): the customers, and for one
 /// customer everything of microfinance and consumer finance in one place: the summary, the loans and the payments. Loans are opened,
 /// paid out and paid on their own page; a new loan starts here with the customer filled in.
 /// </summary>

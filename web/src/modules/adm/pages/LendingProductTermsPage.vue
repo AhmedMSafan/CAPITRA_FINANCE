@@ -1,5 +1,5 @@
 <template>
-  <!-- Administration > Product Catalog > a product's Lending Terms (its row action, for products of business line Consumer Finance;
+  <!-- Administration > Product Catalog > a product's Consumer Finance Terms (its row action, for products of business line Consumer Finance;
        Consumer Finance). Ahmed, 27 Nov 2026: one set of terms, no versions and no limits. An admin changes them and sends the change;
        another admin approves it and it applies to new finances from then on (each finance keeps its own copy). Every approved change
        is in the audit trail. -->
@@ -11,9 +11,9 @@
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-products' }">{{ tr('Business Lines') }}</RouterLink><span aria-hidden="true">›</span>
           <template v-if="product"><RouterLink :to="lineLink">{{ tr(LINES[product.businessLineCode] ?? product.businessLineCode) }}</RouterLink><span aria-hidden="true">›</span></template>
-          <b>{{ product?.productCode ?? tr('Lending Terms') }}</b>
+          <b>{{ product?.productCode ?? tr('Consumer Finance Terms') }}</b>
         </nav>
-        <h1>{{ tr('Lending Terms') }}<template v-if="product"> · {{ product.productNameEn }}</template></h1>
+        <h1>{{ tr('Consumer Finance Terms') }}<template v-if="product"> · {{ product.productNameEn }}</template></h1>
       </div>
       <div class="fx-actions">
         <RouterLink :to="lineLink" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
@@ -25,7 +25,7 @@
     <section v-else-if="data && !product" class="fx-card lt-none">
       <span class="fa fa-cube" aria-hidden="true"></span>
       <b>{{ tr('This product has no lending terms.') }}</b>
-      <p>{{ tr('Lending terms are set for products of business line Consumer Finance.') }}</p>
+      <p>{{ tr('Consumer finance terms are set for products of business line Consumer Finance.') }}</p>
       <RouterLink :to="{ name: 'adm-products' }" class="fx-btn fx-btn--teal"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
     </section>
 
@@ -68,7 +68,7 @@
 
         <article v-if="version" class="lt-version">
           <header class="lt-version-head">
-            <h3><span v-if="version.statusCode !== 'APPROVED'" class="fa fa-pencil-square-o lt-edit-ic" aria-hidden="true"></span>{{ tr(version.statusCode === 'APPROVED' ? 'Lending terms' : version.statusCode === 'PENDING' ? 'New version (waiting for approval)' : 'New version (needs approval)') }}
+            <h3><span v-if="version.statusCode !== 'APPROVED'" class="fa fa-pencil-square-o lt-edit-ic" aria-hidden="true"></span>{{ tr(version.statusCode === 'APPROVED' ? 'Consumer finance terms' : version.statusCode === 'PENDING' ? 'New version (waiting for approval)' : 'New version (needs approval)') }}
               <span v-if="version.isInForce" class="fx-chip fx-chip--ok">{{ tr('In force') }}</span></h3>
             <small v-if="!editable && version.decidedBy" class="c3-muted">{{ tr('Last change approved by') }} {{ version.decidedBy }} {{ formatDateTime(version.decidedAt) }}</small>
           </header>

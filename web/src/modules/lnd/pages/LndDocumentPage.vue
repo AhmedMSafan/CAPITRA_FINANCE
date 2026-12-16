@@ -5,7 +5,7 @@
     <div class="fx-head ld-no-print">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
-          <RouterLink :to="{ name: 'lnd-workspace' }">{{ tr('Lending Workspace') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="{ name: 'lnd-workspace' }">{{ tr('Consumer Finance Workspace') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink v-if="loan" :to="{ name: 'lnd-loan', params: { loanId: loan.loanId } }">{{ loan.loanNumber }}</RouterLink><span aria-hidden="true">›</span>
           <b>{{ tr(TITLES[kind] ?? kind) }}</b>
         </nav>

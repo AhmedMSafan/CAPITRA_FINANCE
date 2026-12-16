@@ -1,15 +1,15 @@
 <template>
-  <!-- Retail Lending > Lending Workspace > a customer: one compact card (the customer and its figures), New Finance on the title
+  <!-- Retail Lending > Consumer Finance Workspace > a customer: one compact card (the customer and its figures), New Finance on the title
        line, and the Finances, Claims and Payments tabs (the same tabs as the Factoring Customer Workspace). A finance opens its own page. -->
   <div class="fx fc">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
-          <RouterLink :to="{ name: 'lnd-workspace' }">{{ tr('Lending Workspace') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink :to="{ name: 'lnd-workspace' }">{{ tr('Consumer Finance Workspace') }}</RouterLink><span aria-hidden="true">›</span>
           <b>{{ tr('Process Customer') }}</b>
         </nav>
-        <h1>{{ tr('Lending Customer Workspace') }}</h1>
+        <h1>{{ tr('Consumer Finance Customer Workspace') }}</h1>
       </div>
       <div class="fx-actions">
         <!-- an inactive customer cannot take a new finance (Ahmed, 10 Dec 2026): the button is shown disabled, with the reason -->
@@ -19,7 +19,7 @@
         <button v-else-if="canEdit" type="button" class="fx-btn" disabled :title="tr('The customer is inactive, so a new finance cannot be started.')">
           <span class="fa fa-ban" aria-hidden="true"></span>{{ tr('New Finance') }} · {{ tr('Customer inactive') }}
         </button>
-        <RouterLink :to="{ name: 'lnd-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Lending Workspace') }}</RouterLink>
+        <RouterLink :to="{ name: 'lnd-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Consumer Finance Workspace') }}</RouterLink>
       </div>
     </div>
 

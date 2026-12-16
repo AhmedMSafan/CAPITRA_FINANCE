@@ -1,14 +1,10 @@
-// Arabic texts of Retail Lending, keyed by their English text. Spread first into the app's AR table, so a text the app already
+// Arabic texts of Consumer Finance, keyed by their English text. Spread first into the app's AR table, so a text the app already
 // translates keeps its existing wording.
 const S = 'ملخص منشور، يؤكده قسم الامتثال من نص القرار'
 
 export const LND_AR: Record<string, string> = {
   // pages, menu and cards
-  'Retail Lending': 'التمويل للأفراد',
-  'Lending Parameters': 'معايير التمويل',
-  'Legal limits, provisions and policy values for microfinance and consumer finance, by effective date.':
-    'الحدود القانونية والمخصصات وقيم السياسة للتمويل متناهي الصغر والاستهلاكي، حسب تاريخ السريان.',
-  Microfinance: 'التمويل متناهي الصغر',
+  'Consumer Finance Parameters': 'معايير التمويل',
   'Consumer Finance': 'التمويل الاستهلاكي',
   'Loading parameters...': 'جارٍ تحميل المعايير...',
   'This licence cannot lend yet.': 'لا يمكن لهذا الترخيص منح التمويل بعد.',
@@ -71,7 +67,6 @@ export const LND_AR: Record<string, string> = {
 
   // parameters
   'Maximum financing per customer': 'الحد الأقصى للتمويل لكل عميل',
-  'No microfinance application can be approved above this amount.': 'لا يُعتمد أي طلب تمويل متناهي الصغر بأكثر من هذا المبلغ.',
   'Maximum instalments to income': 'الحد الأقصى للأقساط إلى الدخل',
   "All the customer's instalments, with the new one, cannot be more than this share of verified monthly income.":
     'لا يجوز أن تزيد كل أقساط العميل، ومعها القسط الجديد، على هذه النسبة من دخله الشهري الموثق.',
@@ -128,8 +123,6 @@ export const LND_AR: Record<string, string> = {
 
   // sources of the suggested values
   'FRA Decision 1 of 2026. Public summary, to be confirmed against the decision by compliance.': `قرار الهيئة رقم 1 لسنة 2026. ${S}.`,
-  'FRA consumer finance guide. Public summary, to be confirmed against the decision by compliance; no public microfinance figure found.':
-    `دليل الهيئة للتمويل الاستهلاكي. ${S}؛ لم يُعثر على رقم منشور للتمويل متناهي الصغر.`,
   'FRA consumer finance guide. Public summary, to be confirmed against the decision by compliance.': `دليل الهيئة للتمويل الاستهلاكي. ${S}.`,
   'No public FRA figure found; compliance to provide.': 'لم يُعثر على رقم منشور للهيئة؛ يقدمه قسم الامتثال.',
   'FRA Decision 133 of 2026. Public summary, to be confirmed against the decision by compliance.': `قرار الهيئة رقم 133 لسنة 2026. ${S}.`,
@@ -138,15 +131,10 @@ export const LND_AR: Record<string, string> = {
   'FRA Decision 139 of 2026, from 22 January 2027. Public summary, to be confirmed against the decision by compliance.':
     `قرار الهيئة رقم 139 لسنة 2026، اعتبارًا من 22 يناير 2027. ${S}.`,
   'Finance policy, to be confirmed with the auditors.': 'سياسة الإدارة المالية، تُؤكد مع المراجعين.',
-  // Administration > Product Setup > Lending Product Terms
-  'Lending Product Terms': 'شروط منتجات التمويل',
-  'Amounts, terms, interest, late fees and payment order of the microfinance and consumer finance products, by version.':
-    'المبالغ والمدد والعائد وغرامات التأخير وترتيب السداد لمنتجات التمويل متناهي الصغر والاستهلاكي، حسب الإصدار.',
+  // Administration > Product Setup > Consumer Finance Product Terms
+  'Consumer Finance Product Terms': 'شروط منتجات التمويل',
   'Loading products...': 'جارٍ تحميل المنتجات...',
   'No lending products yet.': 'لا توجد منتجات تمويل بعد.',
-  'Create a product in the Product Catalog with business line Microfinance or Consumer Finance; its terms are then set here.':
-    'أنشئ منتجًا في كتالوج المنتجات بنشاط التمويل متناهي الصغر أو الاستهلاكي، ثم تُحدَّد شروطه هنا.',
-  'Open Product Catalog': 'فتح كتالوج المنتجات',
   Version: 'الإصدار',
   'in force': 'سارٍ',
   'In force': 'سارٍ',
@@ -223,7 +211,7 @@ export const LND_AR: Record<string, string> = {
   Charges: 'الرسوم',
   Insurance: 'التأمين',
   Principal: 'أصل الدين',
-  // Retail Lending > Loans
+  // Consumer Finance > Finances
   'Finances': 'التمويلات',
   'Finance': 'التمويل',
   'New loan': 'تمويل جديد',
@@ -445,20 +433,18 @@ export const LND_AR: Record<string, string> = {
   "The loan's product does not allow paying early.": 'منتج التمويل لا يسمح بالسداد المبكر.',
   'Enter the principal to pay early.': 'أدخل الأصل المراد سداده مبكرًا.',
   'No instalment is left to prepay. Use early settlement.': 'لا توجد أقساط متبقية للسداد الجزئي. استخدم السداد المبكر الكامل.',
-  // Lending Workspace
-  'Lending Workspace': 'مساحة عمل التمويل',
-  'Microfinance and consumer finance customers, their finances and payments.': 'عملاء التمويل متناهي الصغر والاستهلاكي وتمويلاتهم ومدفوعاتهم.',
+  // Consumer Finance Workspace
+  'Consumer Finance Workspace': 'مساحة عمل التمويل',
   'All finances': 'كل التمويلات',
   'Only customers with active finances': 'العملاء ذوو التمويلات النشطة فقط',
   'Active finances': 'التمويلات النشطة',
-  'Open Lending Customer Workspace': 'فتح مساحة عمل العميل',
-  'Lending Customer Workspace': 'مساحة عمل عميل التمويل',
-  'Back to Lending Workspace': 'العودة إلى مساحة عمل التمويل',
+  'Open Consumer Finance Customer Workspace': 'فتح مساحة عمل العميل',
+  'Consumer Finance Customer Workspace': 'مساحة عمل عميل التمويل',
+  'Back to Consumer Finance Workspace': 'العودة إلى مساحة عمل التمويل',
   'National ID': 'الرقم القومي',
   'Mobile': 'الموبايل',
   'Overdue today': 'المتأخر اليوم',
   'Customer credit balance': 'الرصيد الدائن للعميل',
-  'A microfinance or consumer finance loan for this customer, with its schedule': 'تمويل متناهي الصغر أو استهلاكي لهذا العميل مع جدول سداده',
   'Outstanding': 'الرصيد',
   'Overdue': 'المتأخر',
   'Next due': 'القسط القادم',

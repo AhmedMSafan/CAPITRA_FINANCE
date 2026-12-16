@@ -666,7 +666,7 @@ public sealed class LndLoanService(
 
     /// <summary>The licence's legal limit per customer (microfinance, or cash financing): none approved stops the finance.</summary>
     public static string? LegalLimit(decimal amount, decimal? limit) =>
-        limit is null ? "The licence's maximum financing per customer has no approved value. Approve it in Lending Parameters first."
+        limit is null ? "The licence's maximum financing per customer has no approved value. Approve it in Consumer Finance Parameters first."
         : amount > limit ? $"The amount is above the licence's maximum financing per customer of EGP {limit:#,0.##}." : null;
 
     public static LndLoanPreviewDto Preview(LndProductVersion v, decimal amount, IReadOnlyList<LndScheduleLine> lines, decimal ratePct)

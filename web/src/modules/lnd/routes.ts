@@ -6,13 +6,13 @@ const meta = (functionName: string) => ({ moduleName: 'RETAIL LENDING', function
 
 export const lndRoutes: RouteRecordRaw[] = [
   { path: 'lnd', redirect: { name: 'lnd-workspace' } },
-  // the Lending Workspace, as the Factoring Workspace: the customers, then one customer's loans and payments
-  { path: 'lending', name: 'lnd-workspace', component: () => import('./pages/LendingWorkspacePage.vue'), meta: meta('Lending Workspace') },
+  // the Consumer Finance Workspace, as the Factoring Workspace: the customers, then one customer's loans and payments
+  { path: 'lending', name: 'lnd-workspace', component: () => import('./pages/LendingWorkspacePage.vue'), meta: meta('Consumer Finance Workspace') },
   {
     path: 'lending/customer/:clientId(\\d+)', name: 'lnd-customer', component: () => import('./pages/LendingCustomerWorkspace.vue'),
-    props: (r) => ({ clientId: Number(r.params.clientId) }), meta: meta('Lending Customer Workspace')
+    props: (r) => ({ clientId: Number(r.params.clientId) }), meta: meta('Consumer Finance Customer Workspace')
   },
-  { path: 'lnd/parameters', name: 'lnd-parameters', component: () => import('./pages/LndParametersPage.vue'), meta: meta('Lending Parameters') },
+  { path: 'lnd/parameters', name: 'lnd-parameters', component: () => import('./pages/LndParametersPage.vue'), meta: meta('Consumer Finance Parameters') },
   { path: 'lnd/eod', name: 'lnd-eod', component: () => import('./pages/LndEodPage.vue'), meta: meta('End of Day') },
   // New Finance: a full page; from a customer, the customer comes filled in (?clientId=)
   { path: 'lending/finance/new', name: 'lnd-finance-new', component: () => import('./pages/LndFinanceNewPage.vue'), meta: meta('New Finance') },

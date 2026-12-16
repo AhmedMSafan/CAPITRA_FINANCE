@@ -3,7 +3,7 @@
 namespace Capitra.Application.Modules.Lnd;
 
 /// <summary>
-/// The day's rules of Retail Lending end of day (design deck; Ahmed, 4 Nov 2026), worked out for one loan and one business day.
+/// The day's rules of Consumer Finance end of day (design deck; Ahmed, 4 Nov 2026), worked out for one loan and one business day.
 /// <list type="bullet">
 /// <item>Accrual on the amortized balance (Ahmed, 13 Dec 2026): a period runs from the payout or a due date (that day included) to the next
 /// due date (not included), so on a due date the amortized balance first drops by that instalment's principal, paid or not, early or

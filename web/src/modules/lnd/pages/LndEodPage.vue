@@ -8,7 +8,7 @@
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'eod-home' }">{{ tr('End of Day') }}</RouterLink><span aria-hidden="true">›</span>
-          <b>{{ tr('Lending end of day') }}</b>
+          <b>{{ tr('Consumer Finance end of day') }}</b>
         </nav>
         <h1>{{ tr('End of Day') }}</h1>
       </div>

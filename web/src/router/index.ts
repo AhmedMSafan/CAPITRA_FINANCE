@@ -85,7 +85,7 @@ const router = createRouter({
           props: { group: 'collection' },
           meta: { moduleName: 'HOME', functionName: 'Collection and Repayments' }
         },
-        // the Consumer Finance card of Home opens the Lending Workspace
+        // the Consumer Finance card of Home opens the Consumer Finance Workspace
         { path: 'retail-lending', redirect: { name: 'lnd-workspace' } },
         // the CRM card of Home opens Customers
         { path: 'crm', name: 'home-crm', redirect: { name: 'crm-customers' } },
@@ -280,13 +280,13 @@ const router = createRouter({
           component: () => import('@/modules/adm/pages/MortgagePortfolioPurchasingProductPage.vue'),
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Product Parameters' }
         },
-        // a Consumer Finance product's versioned terms: its Lending Terms row action in the Product Catalog
+        // a Consumer Finance product's versioned terms: its Consumer Finance Terms row action in the Product Catalog
         {
           path: 'admin/products/:productId(\\d+)/lending-terms',
           name: 'adm-product-lending-terms',
           component: () => import('@/modules/adm/pages/LendingProductTermsPage.vue'),
           props: route => ({ lendingProductId: Number(route.params.productId) }),
-          meta: { moduleName: 'ADMINISTRATION', functionName: 'Lending Terms' }
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Consumer Finance Terms' }
         },
         { path: 'admin/products/lending', redirect: { name: 'adm-products' } },
         {

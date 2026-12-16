@@ -166,7 +166,7 @@ public static class Permissions
         /// <summary>Receive a customer's payment on a loan (bank deposit, collected cheque or credit balance).</summary>
         public const string LoanReceive = "LND.LOAN.RECEIVE";
 
-        /// <summary>Was: run Retail Lending end of day. End of Day is its own application now (<see cref="Eod"/>); roles that had it were given EOD.RUN.</summary>
+        /// <summary>Was: run Consumer Finance end of day. End of Day is its own application now (<see cref="Eod"/>); roles that had it were given EOD.RUN.</summary>
         public const string EodRun = "LND.EOD.RUN";
 
         /// <summary>Ask for a loan to be written off, and withdraw one's own request.</summary>

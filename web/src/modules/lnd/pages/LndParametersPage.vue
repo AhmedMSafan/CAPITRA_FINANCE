@@ -8,9 +8,9 @@
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
-          <b>{{ tr('Lending Parameters') }}</b>
+          <b>{{ tr('Consumer Finance Parameters') }}</b>
         </nav>
-        <h1>{{ tr('Lending Parameters') }}</h1>
+        <h1>{{ tr('Consumer Finance Parameters') }}</h1>
       </div>
       <div class="fx-actions">
         <RouterLink :to="{ name: 'adm-home' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Administration') }}</RouterLink>

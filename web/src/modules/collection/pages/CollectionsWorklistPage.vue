@@ -60,7 +60,7 @@
               <td v-if="r.dueInDays != null"><span class="cl-b cl-po">{{ tr(DUE_SOON) }}</span><div class="cl-sub">{{ dueIn(r.dueInDays) }}</div></td>
               <td v-else><span class="cl-b" :class="bucketClass(r.bucket)">{{ r.bucket }}</span> {{ r.daysLate }}</td>
               <td class="cl-rr"><b>{{ formatAmount(r.overdueAmount) }}</b>
-                <div class="cl-sub">{{ r.overdueBills }} {{ tr(r.overdueBills === 1 ? 'bill' : 'bills') }}<template v-if="r.dueInDays != null"> {{ tr('due') }}</template></div></td>
+                <div class="cl-sub">{{ r.overdueBills }} {{ tr(r.overdueBills === 1 ? 'bill' : 'bills') }}{{ r.dueInDays != null ? ` ${tr('due')}` : '' }}</div></td>
               <td>
                 <template v-if="r.lastContactAt">{{ dm(r.lastContactAt) }} · {{ tr(channelNames[r.lastContactChannel ?? ''] ?? '') }}<div class="cl-sub">{{ tr(outcomeNames[r.lastContactOutcome ?? ''] ?? '') }}</div></template>
                 <span v-else class="cl-sub">—</span>
