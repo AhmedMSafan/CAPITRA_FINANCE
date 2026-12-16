@@ -17,12 +17,15 @@ public sealed record ColOptionDto(string Code, string Name);
 
 public sealed record ColCollectorDto(string UserName, string Name);
 
-/// <summary>One overdue finance on the worklist.</summary>
+/// <summary>
+/// One finance on the worklist: overdue, or (DUE_IN_DAYS set) with a bill falling due within the reminder days (Ahmed, 16 Dec 2026); then
+/// OVERDUE_AMOUNT and OVERDUE_BILLS are the coming bill(s).
+/// </summary>
 public sealed record ColWorkRowDto(
     long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientName, string? Mobile, int DaysLate, string Bucket,
     decimal OverdueAmount, int OverdueBills, DateTime? LastContactAt, string? LastContactChannel, string? LastContactOutcome,
     decimal? PromiseAmount, DateOnly? PromiseDate, string? PromiseStatus, string? Collector, string? CollectorName, string? NextActionCode,
-    DateOnly? NextActionDate);
+    DateOnly? NextActionDate, int? DueInDays = null);
 
 public sealed record ColBucketCountDto(string Bucket, int Count, decimal Amount);
 
@@ -44,7 +47,8 @@ public sealed record ColCaseDto(
     string? Address, int DaysLate, string Bucket, decimal OverdueAmount, decimal? PayoffToday, string? Collector, string? CollectorName,
     string? NextActionCode, DateOnly? NextActionDate, IReadOnlyList<ColBillDto> Bills, IReadOnlyList<ColPromiseDto> Promises,
     IReadOnlyList<ColHistoryDto> History, ColContactRulesDto Rules, bool CanWork, bool CanAssign, IReadOnlyList<ColCollectorDto> Collectors,
-    IReadOnlyList<ColOptionDto> Channels, IReadOnlyList<ColOptionDto> Outcomes, IReadOnlyList<ColOptionDto> Actions, DateOnly Today);
+    IReadOnlyList<ColOptionDto> Channels, IReadOnlyList<ColOptionDto> Outcomes, IReadOnlyList<ColOptionDto> Actions, DateOnly Today,
+    decimal DueSoonAmount = 0, int? DueInDays = null);
 
 public sealed record ColContactSaveDto(
     long LoanId, string? ChannelCode, string? OutcomeCode, string? Note, string? NextActionCode, DateOnly? NextActionDate,
@@ -81,6 +85,9 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
     public static readonly ColOptionDto[] Actions =
         [new("CALL", "Call"), new("VISIT", "Visit"), new("LETTER", "Letter"), new("CHECK_PAYMENT", "Check payment"), new("ESCALATE", "Escalate")];
 
+    /// <summary>The worklist group of finances with a bill falling due within the reminder days.</summary>
+    public const string DueSoon = "Due soon";
+
     private static readonly string[] PaymentEvents = ["RECEIPT", "RESCHEDULE", "SETTLEMENT", "PREPAYMENT"];
     private static readonly TimeZoneInfo Cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
 
@@ -101,17 +108,34 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
 
     private static List<ColBucketCountDto> BucketCounts(IEnumerable<ColWorkRowDto> rows) =>
         [.. rows.GroupBy(r => r.Bucket).Select(g => new ColBucketCountDto(g.Key, g.Count(), g.Sum(r => r.OverdueAmount)))
-            .OrderBy(b => b.Bucket.EndsWith('+') ? int.MaxValue : int.Parse(b.Bucket.Split('-')[0], CultureInfo.InvariantCulture))];
+            .OrderBy(b => b.Bucket == DueSoon ? -1 : b.Bucket.EndsWith('+') ? int.MaxValue : int.Parse(b.Bucket.Split('-')[0], CultureInfo.InvariantCulture))];
 
-    /// <summary>Every active finance with a bill past its due date and not fully paid.</summary>
+    /// <summary>The last day a coming bill is shown on the worklist: today + the reminder days; none when the setting is 0.</summary>
+    private async Task<DateOnly> HorizonAsync(DateOnly today, CancellationToken ct)
+    {
+        var days = await settings.IntAsync(ModuleSettingCatalog.Codes.LndColRemindDays, ct);
+        return days > 0 ? today.AddDays(days) : today.AddDays(-1);
+    }
+
+    /// <summary>
+    /// Every active finance with a bill past its due date and not fully paid; with none, the ones with a bill not paid falling due from
+    /// today to the reminder days ahead (Due soon).
+    /// </summary>
     private async Task<List<ColWorkRowDto>> RowsAsync(DateOnly today, CancellationToken ct)
     {
+        var horizon = await HorizonAsync(today, ct);
+        var last = horizon < today ? today.AddDays(-1) : horizon;
         var bills = await (from i in db.Set<LndInstallment>().AsNoTracking()
                            join l in db.Set<LndLoan>().AsNoTracking() on i.LoanId equals l.LoanId
-                           where l.StatusCode == St.Active && i.DueDate < today && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled
+                           where l.StatusCode == St.Active && i.DueDate <= last && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled
                            select i).ToListAsync(ct);
-        var overdue = bills.Where(i => LndEod.Owed(i) > 0).GroupBy(i => i.LoanId)
-            .ToDictionary(g => g.Key, g => (Amount: g.Sum(i => LndEod.Owed(i)), Count: g.Count(), Oldest: g.Min(i => i.DueDate)));
+        var overdue = bills.Where(i => LndEod.Owed(i) > 0).GroupBy(i => i.LoanId).ToDictionary(g => g.Key, g =>
+        {
+            // overdue bills when there are any, else the coming ones
+            var late = g.Where(i => i.DueDate < today).ToList();
+            var shown = late.Count > 0 ? late : g.ToList();
+            return (Amount: shown.Sum(i => LndEod.Owed(i)), Count: shown.Count, Oldest: shown.Min(i => i.DueDate));
+        });
         var ids = overdue.Keys.ToList();
         if (ids.Count == 0) return [];
 
@@ -121,7 +145,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
                            select new { l.LoanId, l.LoanNumber, l.GoodsDescription, l.MerchantName, l.ClientId, l.LicenceCode, c.ClientName, c.MobileNumber })
             .ToListAsync(ct);
         var cases = await db.Set<ColCollectionCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToDictionaryAsync(x => x.LoanId, ct);
-        var last = (await db.Set<ColCollectionContact>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToListAsync(ct))
+        var lastContact = (await db.Set<ColCollectionContact>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToListAsync(ct))
             .GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ContactAt).First());
         var promises = (await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToListAsync(ct))
             .GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.PromiseId).First());
@@ -134,13 +158,15 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
             var o = overdue[l.LoanId];
             if (!ends.TryGetValue(l.LicenceCode, out var e)) ends[l.LicenceCode] = e = await summary.BucketEndsAsync(l.LicenceCode, today, ct);
             var days = today.DayNumber - o.Oldest.DayNumber;
+            var soon = days <= 0;
             cases.TryGetValue(l.LoanId, out var cs);
-            last.TryGetValue(l.LoanId, out var lc);
+            lastContact.TryGetValue(l.LoanId, out var lc);
             promises.TryGetValue(l.LoanId, out var p);
-            rows.Add(new ColWorkRowDto(l.LoanId, l.LoanNumber, l.GoodsDescription, l.MerchantName, l.ClientId, l.ClientName, l.MobileNumber, days,
-                LndFinanceSummaryService.Bucket(days, e), o.Amount, o.Count, lc?.ContactAt, lc?.ChannelCode, lc?.OutcomeCode,
+            rows.Add(new ColWorkRowDto(l.LoanId, l.LoanNumber, l.GoodsDescription, l.MerchantName, l.ClientId, l.ClientName, l.MobileNumber, soon ? 0 : days,
+                soon ? DueSoon : LndFinanceSummaryService.Bucket(days, e), o.Amount, o.Count, lc?.ContactAt, lc?.ChannelCode, lc?.OutcomeCode,
                 p?.Amount, p?.PayByDate, p?.StatusCode, cs?.CollectorUserName,
-                cs?.CollectorUserName is { } u ? names.GetValueOrDefault(u, u) : null, cs?.NextActionCode, cs?.NextActionDate));
+                cs?.CollectorUserName is { } u ? names.GetValueOrDefault(u, u) : null, cs?.NextActionCode, cs?.NextActionDate,
+                soon ? -days : null));
         }
         // broken promises first, then the next action that is due soonest, then the most days late
         return [.. rows.OrderBy(r => r.PromiseStatus == "BROKEN" ? 0 : 1).ThenBy(r => r.NextActionDate ?? DateOnly.MaxValue)
@@ -190,8 +216,11 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
             ?? throw new NotFoundException($"Finance {loanId} was not found.");
         var client = await db.Set<CrmClient>().AsNoTracking().FirstAsync(x => x.ClientId == loan.ClientId, ct);
         var s = await summary.GetAsync(loanId, ct);
+        var horizon = await HorizonAsync(today, ct);
+        var lastDue = horizon < today ? today.AddDays(-1) : horizon;
+        // the overdue bills and the ones falling due within the reminder days (negative days late: due in)
         var bills = (await db.Set<LndInstallment>().AsNoTracking()
-                .Where(i => i.LoanId == loanId && i.DueDate < today && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled)
+                .Where(i => i.LoanId == loanId && i.DueDate <= lastDue && i.StatusCode != "PAID" && i.StatusCode != LndEod.Rescheduled)
                 .OrderBy(i => i.InstallmentNo).ToListAsync(ct))
             .Where(i => LndEod.Owed(i) > 0)
             .Select(i => new ColBillDto(i.InstallmentNo, i.DueDate, today.DayNumber - i.DueDate.DayNumber, LndEod.Owed(i) - (i.LateFeeDueAmount - i.LateFeePaidAmount),
@@ -200,18 +229,21 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         var names = (await users.ActiveUsersAsync(ct)).ToDictionary(u => u.UserName, u => u.FullName ?? u.UserName, StringComparer.OrdinalIgnoreCase);
         var promises = await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.LoanId == loanId).OrderByDescending(x => x.PromiseId).ToListAsync(ct);
         var ends = await summary.BucketEndsAsync(loan.LicenceCode, today, ct);
-        var days = bills.Count == 0 ? 0 : bills.Max(b => b.DaysLate);
+        var days = bills.Count == 0 ? 0 : Math.Max(0, bills.Max(b => b.DaysLate));
+        var coming = bills.Where(b => b.DaysLate <= 0).ToList();
         var address = string.Join(", ", new[] { client.AddressLine, client.Governorate }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var canAssign = await CanAssignAsync(ct);
         return new ColCaseDto(loan.LoanId, loan.LoanNumber, loan.GoodsDescription, loan.MerchantName, client.ClientId, client.ClientNumber,
-            client.ClientName, client.MobileNumber, address.Length == 0 ? null : address, days, LndFinanceSummaryService.Bucket(days, ends),
-            bills.Sum(b => b.Amount + b.LateFee), s.PayoffToday, c?.CollectorUserName,
+            client.ClientName, client.MobileNumber, address.Length == 0 ? null : address, days,
+            days == 0 && coming.Count > 0 ? DueSoon : LndFinanceSummaryService.Bucket(days, ends),
+            bills.Where(b => b.DaysLate > 0).Sum(b => b.Amount + b.LateFee), s.PayoffToday, c?.CollectorUserName,
             c?.CollectorUserName is { } u ? names.GetValueOrDefault(u, u) : null, c?.NextActionCode, c?.NextActionDate, bills,
             [.. promises.Select(p => new ColPromiseDto(p.PromiseId, p.MadeDate, names.GetValueOrDefault(p.CreatedBy, p.CreatedBy), p.PayByDate, p.Amount,
                 p.PaidAmount, p.StatusCode))],
             await HistoryAsync(loanId, promises, names, ct), await RulesAsync(loan.ClientId, ct),
             canAssign || (await CanWorkAsync(ct) && (c?.CollectorUserName is null || string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase))),
-            canAssign, canAssign ? await CollectorsAsync(ct) : [], Channels, Outcomes, Actions, today);
+            canAssign, canAssign ? await CollectorsAsync(ct) : [], Channels, Outcomes, Actions, today,
+            coming.Sum(b => b.Amount + b.LateFee), coming.Count == 0 ? null : -coming.Max(b => b.DaysLate));
     }
 
     private async Task<List<ColHistoryDto>> HistoryAsync(long loanId, List<ColPromiseToPay> promises, Dictionary<string, string> names, CancellationToken ct)
@@ -383,7 +415,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
     {
         var today = await businessDay.TodayAsync(ct);
         await RefreshPromisesAsync(null, today, ct);
-        var rows = await RowsAsync(today, ct);
+        var rows = (await RowsAsync(today, ct)).Where(r => r.DueInDays is null).ToList();
         var monthStart = new DateOnly(today.Year, today.Month, 1);
         var promises = await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.MadeDate >= monthStart).ToListAsync(ct);
         var cases = await db.Set<ColCollectionCase>().AsNoTracking().Where(x => x.CollectorUserName != null).ToListAsync(ct);

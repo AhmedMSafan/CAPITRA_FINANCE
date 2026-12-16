@@ -12,6 +12,7 @@
 .cl-btn--pri { background: var(--cl-green); border-color: var(--cl-green); color: #fff; }
 .cl-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
 .cl-tiles--4 { grid-template-columns: repeat(4, 1fr); }
+.cl-tiles--6 { grid-template-columns: repeat(6, 1fr); }
 .cl-tile { background: #fff; border: 1px solid var(--cl-line); border-radius: 12px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
 .cl-tile .cl-ti { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; font-size: 17px; flex: none; }
 .cl-tile small { display: block; color: var(--cl-ink2); font-size: 12.5px; }

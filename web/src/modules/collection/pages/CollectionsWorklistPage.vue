@@ -11,9 +11,10 @@
       <RouterLink class="cl-btn" style="margin-left:auto" :to="{ name: 'collections-dashboard' }"><span class="fa fa-bar-chart" aria-hidden="true"></span>{{ tr('Dashboard') }}</RouterLink>
     </div>
 
-    <div class="cl-tiles">
-      <div class="cl-tile cl-n"><div class="cl-ti"><span class="fa fa-folder-open-o"></span></div><div><small>{{ tr('Overdue finances') }}</small><b>{{ rows.length }}</b></div></div>
+    <div class="cl-tiles cl-tiles--6">
+      <div class="cl-tile cl-n"><div class="cl-ti"><span class="fa fa-folder-open-o"></span></div><div><small>{{ tr('Overdue finances') }}</small><b>{{ overdueRows.length }}</b></div></div>
       <div class="cl-tile cl-br"><div class="cl-ti"><span class="fa fa-money"></span></div><div><small>{{ tr('Overdue amount') }}</small><b>{{ formatAmount(total) }}</b></div></div>
+      <div class="cl-tile cl-n"><div class="cl-ti"><span class="fa fa-bell-o"></span></div><div><small>{{ tr('Due soon') }}</small><b>{{ rows.length - overdueRows.length }}</b></div></div>
       <div class="cl-tile cl-g"><div class="cl-ti"><span class="fa fa-handshake-o"></span></div><div><small>{{ tr('Promises due today') }}</small><b>{{ data?.promisesDueToday ?? 0 }}</b></div></div>
       <div class="cl-tile cl-r"><div class="cl-ti"><span class="fa fa-chain-broken"></span></div><div><small>{{ tr('Broken promises') }}</small><b>{{ data?.brokenPromises ?? 0 }}</b></div></div>
       <div class="cl-tile cl-a"><div class="cl-ti"><span class="fa fa-user-times"></span></div><div><small>{{ tr('Not assigned') }}</small><b>{{ data?.notAssigned ?? 0 }}</b></div></div>
@@ -23,7 +24,7 @@
       <div class="cl-bar">
         <button type="button" class="cl-chip" :class="{ on: !bucket }" @click="bucket = ''">{{ tr('All') }} {{ rows.length }}</button>
         <button v-for="b in data?.buckets ?? []" :key="b.bucket" type="button" class="cl-chip" :class="{ on: bucket === b.bucket }" @click="bucket = b.bucket">
-          {{ b.bucket }} {{ tr('days') }} · {{ b.count }}
+          {{ b.bucket === DUE_SOON ? tr(DUE_SOON) : `${b.bucket} ${tr('days')}` }} · {{ b.count }}
         </button>
         <span style="width:10px"></span>
         <select v-model="collector" class="cl-in" :aria-label="tr('Collector')">
@@ -56,8 +57,10 @@
                 <div class="cl-sub">{{ [r.goods, r.supplier].filter(Boolean).join(' · ') || '—' }}</div>
               </td>
               <td>{{ r.clientName }}<div class="cl-sub">{{ r.mobile || '—' }}</div></td>
-              <td><span class="cl-b" :class="bucketClass(r.bucket)">{{ r.bucket }}</span> {{ r.daysLate }}</td>
-              <td class="cl-rr"><b>{{ formatAmount(r.overdueAmount) }}</b><div class="cl-sub">{{ r.overdueBills }} {{ tr(r.overdueBills === 1 ? 'bill' : 'bills') }}</div></td>
+              <td v-if="r.dueInDays != null"><span class="cl-b cl-po">{{ tr(DUE_SOON) }}</span><div class="cl-sub">{{ dueIn(r.dueInDays) }}</div></td>
+              <td v-else><span class="cl-b" :class="bucketClass(r.bucket)">{{ r.bucket }}</span> {{ r.daysLate }}</td>
+              <td class="cl-rr"><b>{{ formatAmount(r.overdueAmount) }}</b>
+                <div class="cl-sub">{{ r.overdueBills }} {{ tr(r.overdueBills === 1 ? 'bill' : 'bills') }}<template v-if="r.dueInDays != null"> {{ tr('due') }}</template></div></td>
               <td>
                 <template v-if="r.lastContactAt">{{ dm(r.lastContactAt) }} · {{ tr(channelNames[r.lastContactChannel ?? ''] ?? '') }}<div class="cl-sub">{{ tr(outcomeNames[r.lastContactOutcome ?? ''] ?? '') }}</div></template>
                 <span v-else class="cl-sub">—</span>
@@ -115,7 +118,7 @@ import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
 import { formatAmount } from '@/shared/format/money'
 import {
-  actionNames, bucketClass, channelNames, collectionsApi, dm, outcomeNames, promiseClass, promiseNames, type ColWorklist
+  actionNames, bucketClass, DUE_SOON, dueIn, channelNames, collectionsApi, dm, outcomeNames, promiseClass, promiseNames, type ColWorklist
 } from '../api/collections.api'
 
 const data = ref<ColWorklist | null>(null)
@@ -133,7 +136,9 @@ const selected = ref<number[]>([])
 const assignTo = ref('')
 
 const rows = computed(() => data.value?.rows ?? [])
-const total = computed(() => rows.value.reduce((s, r) => s + r.overdueAmount, 0))
+// the tiles count overdue finances only; Due soon has its own tile
+const overdueRows = computed(() => rows.value.filter((r) => r.dueInDays == null))
+const total = computed(() => overdueRows.value.reduce((s, r) => s + r.overdueAmount, 0))
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   const me = (data.value?.me ?? '').toLowerCase()

@@ -1323,6 +1323,13 @@ export const AR: Record<string, string> = {
   'contacts this week': 'مرات تواصل هذا الأسبوع',
   'returned cheques, contact rules': 'الشيكات المرتدة، قواعد التواصل',
   'selected': 'محدد',
+  'Due today': 'مستحق اليوم',
+  'Due tomorrow': 'مستحق غدًا',
+  'Due in': 'مستحق خلال',
+  'Next instalment': 'القسط القادم',
+  'Bill due soon': 'قسط مستحق قريبًا',
+  'Remind before the instalment date': 'التذكير قبل تاريخ القسط',
+  'Days before the instalment date the customer shows on the Collections Worklist (Due soon). 0: only overdue finances.': 'عدد الأيام قبل تاريخ القسط التي يظهر فيها العميل في قائمة عمل التحصيل (مستحق قريبًا). 0: التمويلات المتأخرة فقط.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
