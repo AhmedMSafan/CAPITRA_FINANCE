@@ -1365,6 +1365,7 @@ export const AR: Record<string, string> = {
   'Bank transfers, returned cheques, the rules for contacting customers and their GL entries.': 'التحويلات البنكية والشيكات المرتدة وقواعد التواصل مع العملاء وقيودها المحاسبية.',
   'The GL entries of cheques collected, bank transfers and returned cheque charges.': 'القيود المحاسبية للشيكات المحصلة والتحويلات البنكية ومصروفات الشيكات المرتدة.',
   'The GL entries of the cheques received in the wallet.': 'القيود المحاسبية للشيكات المستلمة في المحفظة.',
+  'The GL entries of treasury: tranches, drawdowns and repayments.': 'القيود المحاسبية للخزينة: الشرائح والسحوبات والسداد.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

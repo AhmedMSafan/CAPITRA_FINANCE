@@ -63,18 +63,18 @@ public static class ProductActions
             + "back out of our current account and the customer is no longer owed it (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",
             "COL", ["TRANSFER_AMOUNT"], "3100", "FACTORING",
             "Collection and Repayments › Bank transfer page › Reverse"),
-        new(TreasuryDisburse, "TREASURY_FUNDING", "Treasury disbursement", "صرف الخزينة",
+        new(TreasuryDisburse, "TREASURY", "Treasury disbursement", "صرف الخزينة",
             "Treasury, Treasury Disburse page: Execute. BANK_DRAWDOWN is each bank line (the bank puts it in our account at that bank); "
             + "PAYMENT_AMOUNT is each line, own funds included, paid to the client from that account (the rule's bank-account lines).",
             "TRS", ["BANK_DRAWDOWN", "PAYMENT_AMOUNT"], "3100", "FACTORING",
             "Treasury › Treasury Disburse page › Execute button"),
         // reverse factoring has its own rules and accounts (Ahmed, 7 Nov 2026): the drawdown at Execute, each supplier's transfer when the bank confirms it
-        new(ReverseDrawdown, "TREASURY_FUNDING", "Reverse factoring drawdown", "سحب التخصيم العكسي",
+        new(ReverseDrawdown, "TREASURY", "Reverse factoring drawdown", "سحب التخصيم العكسي",
             "Treasury, Treasury Disburse page: Execute of a reverse factoring disbursement. BANK_DRAWDOWN is each bank line: the bank puts it in our "
             + "account at that bank (the rule's bank-account lines). Own funds post nothing here.",
             "TRS", ["BANK_DRAWDOWN"], "3100", "REVERSE_FACTORING",
             "Treasury › Treasury Disburse page › Execute button (reverse factoring disbursement)"),
-        new(ReverseTransferConfirm, "TREASURY_FUNDING", "Reverse factoring supplier transfer", "تحويل مورد التخصيم العكسي",
+        new(ReverseTransferConfirm, "TREASURY", "Reverse factoring supplier transfer", "تحويل مورد التخصيم العكسي",
             "Treasury, Treasury Disburse page: Confirm transfer. PAYMENT_AMOUNT is the supplier's transfer, paid from our account (the rule's "
             + "bank-account lines); the buyer owes it at maturity.",
             "TRS", ["PAYMENT_AMOUNT"], "3100", "REVERSE_FACTORING",

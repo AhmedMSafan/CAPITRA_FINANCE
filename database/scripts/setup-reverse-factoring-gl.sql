@@ -1,7 +1,7 @@
 -- =====================================================================================================================
 -- Capitra: GL of reverse factoring on Treasury Disburse, agreed with Ahmed, 7 Nov 2026. Kept apart from the factoring rule TRS_DISBURSE.
 -- Run in pgAdmin > Query Tool on CAPITRA_DB. Press F5. Safe to run again: what exists is kept.
--- Needs: setup-treasury-disburse-gl.sql (product TREASURY_FUNDING) and migrate-reverse-supplier-transfers.sql.
+-- Needs: setup-treasury-disburse-gl.sql (product TREASURY) and migrate-reverse-supplier-transfers.sql.
 --
 -- HOW TO RUN
 --   a) Leave v_apply = false and run: the Messages tab shows the two GL accounts it will create and use. Nothing changes.
@@ -13,7 +13,7 @@
 --   Each gets its NATURAL segment value too, so it can be posted to. To use accounts that already exist, type their codes instead.
 --   The business line segment value REVERSE_FACTORING is added (copied from FACTORING) when it is missing.
 --
--- It then sets up, under product TREASURY_FUNDING:
+-- It then sets up, under product TREASURY:
 --   1. journal category TRS_RF "Reverse Factoring Treasury" under the journal source FACTORING
 --   2. rule TRS_RF_DRAWDOWN, posted at Execute (bank lines only), amount BANK_DRAWDOWN:
 --        DR our account at that bank (its GL account in Bank Limits) / CR reverse factoring bank borrowings
@@ -24,7 +24,7 @@
 -- Example, net 6,208,792.99 from Bank A, three suppliers:
 --   Execute:   DR Bank A 6,208,792.99 / CR RF borrowings 6,208,792.99
 --   Confirm 1: DR RF receivable 2,500,000.00 / CR Bank A 2,500,000.00   (and the same for suppliers 2 and 3)
--- The accounts can be changed later in Admin Setup > Product Catalog > TREASURY_FUNDING > rules TRS_RF_DRAWDOWN, TRS_RF_TRANSFER.
+-- The accounts can be changed later in Admin > Core Services > Treasury > Accounting rules: rules TRS_RF_DRAWDOWN, TRS_RF_TRANSFER.
 -- =====================================================================================================================
 DO $$
 DECLARE
@@ -139,13 +139,23 @@ BEGIN
   SELECT "ACCOUNT_ID" INTO v_recv FROM "GL_ACCOUNTS" WHERE "ACCOUNT_CODE" = v_rf_receivable_code ORDER BY "ACCOUNT_ID" LIMIT 1;
   SELECT "ACCOUNT_ID" INTO v_borr FROM "GL_ACCOUNTS" WHERE "ACCOUNT_CODE" = v_rf_borrowings_code ORDER BY "ACCOUNT_ID" LIMIT 1;
 
-  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING';
+  -- journal source TREASURY (Collection, Cheques Wallet and Treasury each post under their own source, 16 Dec 2026); copied from FACTORING when missing
+  SELECT "SOURCE_ID" INTO v_source FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'TREASURY';
   IF v_source IS NULL THEN
-    RAISE EXCEPTION 'GL journal source FACTORING is missing. Nothing changed.';
+    INSERT INTO "GL_JOURNAL_SOURCES" ("SOURCE_CODE", "SOURCE_NAME_EN", "SOURCE_NAME_AR", "SOURCE_GROUP_CODE", "DESCRIPTION", "IS_SYSTEM_SOURCE",
+                                      "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED", "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED",
+                                      "IS_DUPLICATE_CHECK", "IS_ACTIVE", "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    SELECT 'TREASURY', 'Treasury', 'الخزينة', "SOURCE_GROUP_CODE", 'Treasury: bank tranches, drawdowns, repayments and interest', "IS_SYSTEM_SOURCE", "IS_MANUAL_ALLOWED", "IS_IMPORT_ALLOWED",
+           "IS_APPROVAL_REQUIRED", "IS_AUTO_POST_ALLOWED", "IS_REVERSAL_ALLOWED", "IS_DUPLICATE_CHECK", true, v_by, now(), 1
+      FROM "GL_JOURNAL_SOURCES" WHERE "SOURCE_CODE" = 'FACTORING'
+    RETURNING "SOURCE_ID" INTO v_source;
   END IF;
-  SELECT "PRODUCT_ID" INTO v_product FROM "ADM_PRODUCTS" WHERE "PRODUCT_CODE" = 'TREASURY_FUNDING';
+  IF v_source IS NULL THEN
+    RAISE EXCEPTION 'GL journal source TREASURY is missing (and no FACTORING source to copy it from). Nothing changed.';
+  END IF;
+  SELECT "PRODUCT_ID" INTO v_product FROM "ADM_PRODUCTS" WHERE "PRODUCT_CODE" = 'TREASURY';
   IF v_product IS NULL THEN
-    RAISE EXCEPTION 'Product TREASURY_FUNDING is missing. Run setup-treasury-disburse-gl.sql first. Nothing changed.';
+    RAISE EXCEPTION 'Product TREASURY is missing. Run setup-treasury-disburse-gl.sql first. Nothing changed.';
   END IF;
 
   -- 1. journal category
