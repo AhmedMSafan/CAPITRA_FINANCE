@@ -85,11 +85,7 @@
 
         <div>
           <div class="cl-card cl-n">
-            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-phone"></span></div><h2>{{ tr('Log a contact') }}</h2>
-              <RouterLink class="cl-btn" style="margin-left:auto" :to="{ name: 'collection-letter', params: { loanId: c.loanId } }" target="_blank">
-                <span class="fa fa-print" aria-hidden="true"></span>{{ tr('Demand letter') }}
-              </RouterLink>
-            </div>
+            <div class="cl-ch"><div class="cl-ci"><span class="fa fa-phone"></span></div><h2>{{ tr('Log a contact') }}</h2></div>
             <div v-if="!c.canWork" class="cl-empty">
               <span class="fa fa-lock" aria-hidden="true"></span>
               {{ c.collectorName ? `${tr('Assigned to')} ${c.collectorName}. ${tr('View only.')}` : tr('View only.') }}
@@ -103,10 +99,46 @@
                   </button>
                 </div>
               </div>
+
+              <!-- each channel's helper (16 Dec 2026): only the email is sent by the system; the others open the phone, WhatsApp or the letter -->
+              <div class="cs-help cs-wide">
+                <template v-if="form.channelCode === 'CALL'">
+                  <span class="fa fa-phone" aria-hidden="true"></span>
+                  <template v-if="c.mobile"><b dir="ltr">{{ c.mobile }}</b>
+                    <a class="cl-btn" :href="`tel:${c.mobile.replace(/\s/g, '')}`"><span class="fa fa-phone" aria-hidden="true"></span>{{ tr('Call now') }}</a></template>
+                  <span v-else>{{ tr('No mobile in CRM') }}</span>
+                </template>
+                <template v-else-if="form.channelCode === 'SMS'">
+                  <div class="cs-msg"><small>{{ tr('Ready text') }} · English</small><p>{{ reminderEn }}</p>
+                    <button type="button" class="cl-btn" @click="copy(reminderEn)"><span class="fa fa-copy" aria-hidden="true"></span>{{ tr('Copy') }}</button></div>
+                  <div class="cs-msg" dir="rtl"><small>{{ tr('Ready text') }} · العربية</small><p>{{ reminderAr }}</p>
+                    <button type="button" class="cl-btn" @click="copy(reminderAr)"><span class="fa fa-copy" aria-hidden="true"></span>{{ tr('Copy') }}</button></div>
+                </template>
+                <template v-else-if="form.channelCode === 'WHATSAPP'">
+                  <template v-if="waNumber(c.mobile)">
+                    <a class="cl-btn" :href="waLink(reminderEn)" target="_blank" rel="noopener"><span class="fa fa-whatsapp" aria-hidden="true"></span>{{ tr('Open WhatsApp') }} · English</a>
+                    <a class="cl-btn" :href="waLink(reminderAr)" target="_blank" rel="noopener"><span class="fa fa-whatsapp" aria-hidden="true"></span>{{ tr('Open WhatsApp') }} · العربية</a>
+                  </template>
+                  <span v-else>{{ tr('No mobile in CRM') }}</span>
+                </template>
+                <template v-else-if="form.channelCode === 'EMAIL'">
+                  <span class="fa fa-envelope-o" aria-hidden="true"></span>
+                  <b v-if="c.email" dir="ltr">{{ c.email }}</b><span v-else class="cl-hot">{{ tr('No email in CRM') }}</span>
+                </template>
+                <template v-else-if="form.channelCode === 'VISIT'">
+                  <span class="fa fa-map-marker" aria-hidden="true"></span><span>{{ c.address || tr('No address in CRM') }}</span>
+                </template>
+                <template v-else-if="form.channelCode === 'LETTER'">
+                  <RouterLink class="cl-btn" :to="{ name: 'collection-letter', params: { loanId: c.loanId } }" target="_blank">
+                    <span class="fa fa-print" aria-hidden="true"></span>{{ tr('Print demand letter') }}
+                  </RouterLink>
+                </template>
+              </div>
+
               <label class="cs-f"><small>{{ tr('Outcome') }} <b>*</b></small>
                 <select v-model="form.outcomeCode" class="cl-in cs-in">
                   <option value="">—</option>
-                  <option v-for="o in c.outcomes" :key="o.code" :value="o.code">{{ tr(o.name) }}</option>
+                  <option v-for="o in outcomes" :key="o.code" :value="o.code">{{ tr(o.name) }}</option>
                 </select>
               </label>
               <div class="cs-f"><small>{{ tr('Next action') }}</small>
@@ -118,7 +150,12 @@
                   <input v-model="form.nextActionDate" class="cl-in cs-in" type="date" :min="c.today" :aria-label="tr('Next action date')">
                 </div>
               </div>
-              <div v-if="form.outcomeCode === 'PROMISED'" class="cs-ptp">
+              <template v-if="sending">
+                <label class="cs-f cs-wide"><small>{{ tr('Subject') }} <b>*</b></small><input v-model="mail.subject" class="cl-in cs-in" maxlength="300"></label>
+                <label class="cs-f"><small>{{ tr('Message') }} · English</small><textarea v-model="mail.en" class="cl-in cs-in" rows="5"></textarea></label>
+                <label class="cs-f"><small>{{ tr('Message') }} · العربية</small><textarea v-model="mail.ar" class="cl-in cs-in" rows="5" dir="rtl"></textarea></label>
+              </template>
+              <div v-if="promising" class="cs-ptp">
                 <span class="fa fa-handshake-o" aria-hidden="true" style="font-size:20px;color:#146b43"></span>
                 <label class="cs-f"><small>{{ tr('Promise: amount') }} <b>*</b></small><input v-model.number="form.promiseAmount" class="cl-in cs-in" type="number" min="0" step="0.01"></label>
                 <label class="cs-f"><small>{{ tr('Pay by') }} <b>*</b></small><input v-model="form.promiseDate" class="cl-in cs-in" type="date" :min="c.today"></label>
@@ -131,7 +168,10 @@
                 · {{ c.rules.contactsWeek }} {{ tr('of') }} {{ c.rules.maxContactsWeek }} {{ tr('contacts this week') }}
               </div>
               <div class="cs-act">
-                <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !form.channelCode || !form.outcomeCode" @click="save">
+                <button v-if="sending" type="button" class="cl-btn cl-btn--pri" :disabled="saving || !c.email || !mail.subject.trim()" @click="sendEmail">
+                  <span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send email') }}
+                </button>
+                <button v-else type="button" class="cl-btn cl-btn--pri" :disabled="saving || !form.channelCode || !form.outcomeCode" @click="save">
                   <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save contact') }}
                 </button>
               </div>
@@ -160,7 +200,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import './collections.css'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
@@ -188,20 +228,54 @@ const billsTotal = computed(() => (c.value?.bills ?? []).reduce((s, b) => s + b.
 const feesTotal = computed(() => (c.value?.bills ?? []).reduce((s, b) => s + b.lateFee, 0))
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
 
-/** WhatsApp with a ready reminder; the collector sends it from their own WhatsApp (Phase 1 sends nothing itself). */
-const wa = computed(() => {
-  const n = waNumber(c.value?.mobile ?? null)
-  if (!n || !c.value) return null
+// the ready reminder: overdue, the overdue amount; else the coming instalment and its date (Due soon)
+const coming = computed(() => c.value?.bills.find((b) => b.daysLate <= 0) ?? null)
+const isOverdue = computed(() => (c.value?.overdueAmount ?? 0) > 0 || !coming.value)
+const reminderEn = computed(() => {
   const v = c.value
-  const coming = v.bills.find((b) => b.daysLate <= 0)
-  // overdue: the overdue amount; else the coming instalment and its date (Due soon)
-  const text = v.overdueAmount > 0 || !coming
+  if (!v) return ''
+  return isOverdue.value
     ? `Dear ${v.clientName}, this is a reminder from CAPITRA Finance that ${formatAmount(v.overdueAmount)} EGP is overdue `
       + `on your finance ${v.loanNumber}. Please pay at your earliest convenience or reply to this message. Thank you.`
     : `Dear ${v.clientName}, this is a reminder from CAPITRA Finance that your instalment of ${formatAmount(v.dueSoonAmount)} EGP `
-      + `on your finance ${v.loanNumber} is due on ${formatDate(coming.dueDate)}. Thank you.`
-  return `https://wa.me/${n}?text=${encodeURIComponent(text)}`
+      + `on your finance ${v.loanNumber} is due on ${formatDate(coming.value?.dueDate ?? '')}. Thank you.`
 })
+const reminderAr = computed(() => {
+  const v = c.value
+  if (!v) return ''
+  return isOverdue.value
+    ? `السيد/السيدة ${v.clientName}، نذكركم من كابيترا للتمويل بأن مبلغ ${formatAmount(v.overdueAmount)} جنيه متأخر السداد على تمويلكم رقم `
+      + `${v.loanNumber}. يرجى السداد في أقرب وقت أو الرد على هذه الرسالة. شكرًا لكم.`
+    : `السيد/السيدة ${v.clientName}، نذكركم من كابيترا للتمويل بأن قسطكم بمبلغ ${formatAmount(v.dueSoonAmount)} جنيه على تمويلكم رقم `
+      + `${v.loanNumber} مستحق في ${formatDate(coming.value?.dueDate ?? '')}. شكرًا لكم.`
+})
+/** WhatsApp with the ready reminder; the collector sends it from their own WhatsApp. */
+const waLink = (text: string) => `https://wa.me/${waNumber(c.value?.mobile ?? null)}?text=${encodeURIComponent(text)}`
+const wa = computed(() => (waNumber(c.value?.mobile ?? null) ? waLink(reminderEn.value) : null))
+
+// the outcomes of the chosen channel; the promise box for the "promised to pay" ones
+const outcomes = computed(() => (c.value?.outcomes ?? []).filter((o) => o.channel === form.channelCode))
+const promising = computed(() => outcomes.value.some((o) => o.code === form.outcomeCode && o.promise))
+// Email · Sent: the system sends the email (Communication Center mail server) and logs the contact
+const sending = computed(() => form.channelCode === 'EMAIL' && form.outcomeCode === 'SENT')
+const mail = reactive({ subject: '', en: '', ar: '' })
+const fillMail = () => Object.assign(mail, {
+  subject: `CAPITRA Finance · ${isOverdue.value ? 'payment reminder' : 'instalment reminder'} · ${c.value?.loanNumber ?? ''}`,
+  en: reminderEn.value, ar: reminderAr.value
+})
+watch(() => form.channelCode, (ch) => {
+  form.outcomeCode = ch === 'EMAIL' ? 'SENT' : ''
+  if (ch === 'EMAIL') fillMail()
+})
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    notice.value = tr('Copied.')
+  } catch {
+    error.value = tr('Could not copy; select the text and copy it.')
+  }
+}
 
 function dot(kind: string): { icon: string; style: string } {
   if (kind === 'PROMISE:BROKEN') return { icon: 'fa-chain-broken', style: 'background:#fdecea;color:#b4231a' }
@@ -226,7 +300,7 @@ async function save() {
   if (!c.value) return
   saving.value = true
   try {
-    const promised = form.outcomeCode === 'PROMISED'
+    const promised = promising.value
     c.value = await collectionsApi.saveContact({
       loanId: c.value.loanId, channelCode: form.channelCode, outcomeCode: form.outcomeCode, note: form.note.trim() || null,
       nextActionCode: form.nextActionCode || null, nextActionDate: form.nextActionDate || null,
@@ -234,6 +308,23 @@ async function save() {
     })
     Object.assign(form, blank(), { promiseAmount: c.value.overdueAmount || c.value.dueSoonAmount })
     notice.value = tr('Contact saved.')
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function sendEmail() {
+  if (!c.value) return
+  saving.value = true
+  try {
+    c.value = await collectionsApi.sendEmail({
+      loanId: c.value.loanId, subject: mail.subject, englishText: mail.en, arabicText: mail.ar, note: form.note.trim() || null,
+      nextActionCode: form.nextActionCode || null, nextActionDate: form.nextActionDate || null
+    })
+    Object.assign(form, blank(), { promiseAmount: c.value.overdueAmount || c.value.dueSoonAmount })
+    notice.value = tr('Email sent.')
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -282,6 +373,12 @@ onMounted(load)
 .cs-seg button.on { background: #2b4c7e; border-color: #2b4c7e; color: #fff; }
 .cs-wide { grid-column: 1 / 3; }
 .cs-ptp { grid-column: 1 / 3; background: #e6f4ec; border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr 1fr; gap: 12px; align-items: end; }
+.cs-help { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #eef2f8; border-radius: 10px; padding: 9px 12px; font-size: 13.5px; color: #10223a; }
+.cs-help > .fa { color: #2b4c7e; }
+.cs-msg { flex: 1 1 260px; background: #fff; border: 1px solid #e3e8ec; border-radius: 8px; padding: 8px 10px; }
+.cs-msg small { display: block; color: #2b3d4f; font-weight: 600; }
+.cs-msg p { margin: 4px 0 8px; }
+textarea.cs-in { resize: vertical; font: inherit; }
 .cs-limits { grid-column: 1 / 3; background: #fdf6ea; color: #6b4a08; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
 .cs-act { grid-column: 1 / 3; display: flex; gap: 10px; justify-content: flex-end; }
 .cs-tl { padding: 6px 16px 12px; }
