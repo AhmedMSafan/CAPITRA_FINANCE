@@ -107,6 +107,10 @@ public sealed class ColLegalCaseConfiguration : IEntityTypeConfiguration<ColLega
         builder.Property(x => x.CaseNumber).HasMaxLength(100);
         builder.Property(x => x.CourtName).HasMaxLength(200);
         builder.Property(x => x.AmountClaimed).HasPrecision(18, 2);
+        builder.Property(x => x.JudgmentResultCode).HasMaxLength(15);
+        builder.Property(x => x.AmountAwarded).HasPrecision(18, 2);
+        builder.Property(x => x.AmountRecovered).HasPrecision(18, 2);
+        builder.Property(x => x.ClosingReasonCode).HasMaxLength(15);
         builder.ConfigureAudit();
     }
 }

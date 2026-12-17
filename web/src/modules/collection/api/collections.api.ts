@@ -198,6 +198,12 @@ export type ColLegalCase = {
   closedDate: string | null
   hearings: ColLegalHearing[]
   fees: ColLegalFee[]
+  judgmentDate: string | null
+  judgmentResultCode: string | null
+  amountAwarded: number | null
+  enforcementDate: string | null
+  amountRecovered: number | null
+  closingReasonCode: string | null
 }
 
 export type ColLegal = {
@@ -208,6 +214,8 @@ export type ColLegal = {
   caseTypes: ColOption[]
   lawyers: ColOption[]
   stages: ColOption[]
+  results: ColOption[]
+  closingReasons: ColOption[]
 }
 
 export type ColLegalUpdate = {
@@ -219,6 +227,12 @@ export type ColLegalUpdate = {
   filedDate: string | null
   amountClaimed: number | null
   nextHearingDate: string | null
+  judgmentDate: string | null
+  judgmentResultCode: string | null
+  amountAwarded: number | null
+  enforcementDate: string | null
+  amountRecovered: number | null
+  closingReasonCode: string | null
 }
 
 /** A line of the Settlements tab of the worklist (Preview 17) */
