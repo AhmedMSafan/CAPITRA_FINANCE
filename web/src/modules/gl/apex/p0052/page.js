@@ -31,7 +31,7 @@ function renderFilters(){var d=S.d,cur=d.currentPeriod||'';
   return !!(m||t);
 }
 function search(){call('J52_SEARCH',{x01:JSON.stringify(filters()),x02:S.init?'':'init'},function(d){
-  if(!S.init){S.d=d;S.init=true;if(renderFilters()){search();return;}}
+  if(!S.init){S.d=d;S.init=true;if(renderFilters()){var q0=new URLSearchParams(location.search).get('q');if(q0)$('#alF [data-f="q"]').val(q0);search();return;}}
   render(d);});}
 function render(d){var r=d.rows||[];
   $('#alSum').html('<div><small>Brought forward (before '+esc(d.from||'')+')</small><b>'+drcr(d.broughtForward)+'</b></div><div><small>Debits in the range</small><b>'+money(d.totalDr)+'</b></div>'

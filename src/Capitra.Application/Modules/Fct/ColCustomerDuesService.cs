@@ -19,10 +19,16 @@ public sealed record ColDueDto(string Kind, long Id, string Reference, string? D
     decimal OutstandingAmount, string StatusCode, long? LoanId = null, DateOnly? InterestDate = null);
 
 public sealed record ColDuesDto(decimal CustomerBalance, IReadOnlyList<ColDueDto> Dues, IReadOnlyList<FctClaimSourceDto> Sources,
-    IReadOnlyList<ColDueSettlementDto>? Settlements = null);
+    IReadOnlyList<ColDueSettlementDto>? Settlements = null, IReadOnlyList<ColDueFinanceDto>? Finances = null);
+
+/// <summary>A finance of the customer on the list: its product, for the details popup (17 Dec 2026).</summary>
+public sealed record ColDueFinanceDto(long LoanId, string LoanNumber, string ProductName);
 
 /// <summary>A Collections settlement of one of the customer's finances, waiting for approval or approved (shown on the finance's line, 17 Dec 2026).</summary>
-public sealed record ColDueSettlementDto(long LoanId, string StatusCode, decimal SettlementAmount, decimal WaiveAmount, DateOnly PayByDate);
+public sealed record ColDueSettlementDto(long LoanId, string StatusCode, decimal SettlementAmount, decimal WaiveAmount, DateOnly PayByDate,
+    DateOnly ProposedDate = default, string? ProposedByName = null, string? DecidedByName = null, DateTime? DecidedAt = null, string? PaidInCode = null,
+    string? Reason = null, decimal PrincipalDue = 0, decimal PrincipalWaive = 0, decimal InterestDue = 0, decimal InterestWaive = 0, decimal LateFeeDue = 0,
+    decimal LateFeeWaive = 0, decimal ChargesDue = 0, decimal ChargesWaive = 0);
 
 /// <summary>Pay one due (Kind FCT or CF, Id) from one or more of the customer's payment sources, an amount from each.</summary>
 public sealed record ColPayDueDto(long ClientId, string Kind, long Id, IReadOnlyList<ColSourcePartDto>? Sources);
@@ -43,7 +49,7 @@ public sealed record ColPaymentHistoryDto(DateOnly PaymentDate, long ClientId, s
 /// the due's outstanding; part payment allowed), under one GL transaction set.
 /// </summary>
 public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClaimService claims, LndCfClaimService cfClaims,
-    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, ColReturnedChequeCharges returnedCharges, ColLegalService legal)
+    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, ColReturnedChequeCharges returnedCharges, ColLegalService legal, IUserDirectory users)
 {
     public async Task<ColDuesDto> GetAsync(long clientId, CancellationToken ct, DateOnly? from = null, DateOnly? to = null)
     {
@@ -86,11 +92,21 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         dues.AddRange(await legal.DuesAsync(clientId, ct));
         var balance = await db.Set<ColCustomerAccount>().AsNoTracking().Where(x => x.ClientId == clientId).Select(x => (decimal?)x.BalanceAmount)
             .FirstOrDefaultAsync(ct) ?? 0;
-        var settlements = await db.Set<ColSettlement>().AsNoTracking()
-            .Where(x => x.ClientId == clientId && (x.StatusCode == LndSettlementService.Pending || x.StatusCode == LndSettlementService.Approved))
-            .Select(x => new ColDueSettlementDto(x.LoanId, x.StatusCode, x.SettlementAmount, x.WaiveAmount, x.PayByDate)).ToListAsync(ct);
+        // the settlements and products of the customer's finances, for the line and its details popup (17 Dec 2026)
+        var open = await db.Set<ColSettlement>().AsNoTracking()
+            .Where(x => x.ClientId == clientId && (x.StatusCode == LndSettlementService.Pending || x.StatusCode == LndSettlementService.Approved)).ToListAsync(ct);
+        var names = open.Count == 0 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            : (await users.ActiveUsersAsync(ct)).ToDictionary(u => u.UserName, u => u.FullName ?? u.UserName, StringComparer.OrdinalIgnoreCase);
+        var settlements = open.Select(x => new ColDueSettlementDto(x.LoanId, x.StatusCode, x.SettlementAmount, x.WaiveAmount, x.PayByDate, x.ProposedDate,
+            names.GetValueOrDefault(x.CreatedBy, x.CreatedBy), x.DecidedBy is null ? null : names.GetValueOrDefault(x.DecidedBy, x.DecidedBy), x.DecidedAt,
+            x.PaidInCode, x.Reason, x.PrincipalDueAmount, x.PrincipalWaiveAmount, x.InterestDueAmount, x.InterestWaiveAmount, x.LateFeeDueAmount,
+            x.LateFeeWaiveAmount, x.ChargesDueAmount, x.ChargesWaiveAmount)).ToList();
+        var finances = await (from l in db.Set<LndLoan>().AsNoTracking()
+                              join pr in db.Set<Capitra.Domain.Modules.Adm.AdmProduct>().AsNoTracking() on l.ProductId equals pr.ProductId
+                              where l.ClientId == clientId
+                              select new ColDueFinanceDto(l.LoanId, l.LoanNumber, pr.ProductNameEn)).ToListAsync(ct);
         return new ColDuesDto(balance, [.. dues.OrderBy(x => x.DueDate).ThenBy(x => x.Reference, StringComparer.Ordinal)],
-            await claims.SourcesAsync(clientId, ct), settlements);
+            await claims.SourcesAsync(clientId, ct), settlements, finances);
     }
 
     /// <summary>The customers with an active finance that still owes instalments, for the customer list of Pay Customer Dues.</summary>

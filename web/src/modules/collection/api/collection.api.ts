@@ -250,8 +250,15 @@ export type ReversalPreview = {
   kind: string; glTranSetId: string; dueReference: string; amount: number; what: string; steps: { code: string; title: string; detail: string }[]; blocked: string | null
 }
 /** a Collections settlement of one of the customer's finances, waiting for approval or approved (17 Dec 2026) */
-export type DueSettlement = { loanId: number; statusCode: string; settlementAmount: number; waiveAmount: number; payByDate: string }
-export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[]; settlements?: DueSettlement[] }
+export type DueSettlement = {
+  loanId: number; statusCode: string; settlementAmount: number; waiveAmount: number; payByDate: string
+  proposedDate?: string; proposedByName?: string | null; decidedByName?: string | null; decidedAt?: string | null; paidInCode?: string | null; reason?: string | null
+  principalDue?: number; principalWaive?: number; interestDue?: number; interestWaive?: number; lateFeeDue?: number; lateFeeWaive?: number
+  chargesDue?: number; chargesWaive?: number
+}
+/** a finance of the customer: its product, for the details popup */
+export type DueFinance = { loanId: number; loanNumber: string; productName: string }
+export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[]; settlements?: DueSettlement[]; finances?: DueFinance[] }
 
 /** Customer Payments: customer claims paid from the customer's payment sources */
 export const claimPaymentApi = {
