@@ -56,6 +56,8 @@
                     <span :class="['fa', f.mimeType === 'application/pdf' ? 'fa-file-pdf-o' : 'fa-file-image-o']" aria-hidden="true"></span><span dir="auto">{{ f.fileName }}</span>
                     <span class="scr-file-view"><span class="fa fa-eye" aria-hidden="true"></span>{{ tr('View') }}</span>
                   </button>
+                  <button v-if="l.files.length" type="button" class="fx-btn fx-btn--sm fx-btn--teal" @click="reading = l">
+                    <span class="fa fa-magic" aria-hidden="true"></span>{{ tr('Read the scans') }}</button>
                   <label v-if="canEdit" class="fx-btn fx-btn--sm scr-upload"><span class="fa fa-paperclip" aria-hidden="true"></span>{{ tr('Attach') }}
                     <input type="file" accept="application/pdf,image/png,image/jpeg,image/tiff" @change="attach(l.letterId, $event)">
                   </label>
@@ -105,6 +107,7 @@
         <button type="button" class="fx-btn fx-btn--teal" :disabled="saving" @click="save"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
       </template>
     </ScrDialog>
+    <ScrReadScans v-if="reading" :letter="reading" @close="reading = null" />
     <ScrDocViewer v-if="viewing" :title="viewing.letterNo" :file-name="viewing.file.fileName" :mime-type="viewing.file.mimeType"
                   :subtitle="`SHA-256 ${viewing.file.sha256Hash.slice(0, 12)}…`" :load="() => scrApi.letterFile(viewing!.file.letterFileId)" @close="viewing = null" />
   </div>
@@ -124,6 +127,7 @@ import { useUserFilter } from '../utils/userFilter'
 import ScrUserFilter from '../components/ScrUserFilter.vue'
 import ScrDialog from '../components/ScrDialog.vue'
 import ScrDocViewer from '../components/ScrDocViewer.vue'
+import ScrReadScans from '../components/ScrReadScans.vue'
 import { LABELS, errorText, fieldErrors, scrApi, type ScrLetter, type ScrLetterFile, type ScrLetterRequest } from '../api/scr.api'
 import { openScreeningManual } from '@/modules/scr/utils/manual'
 
@@ -239,6 +243,8 @@ async function attach(letterId: number, e: Event) {
 /** The scan shown in the pop-up viewer. */
 const viewing = ref<{ letterNo: string; file: ScrLetterFile } | null>(null)
 const view = (l: ScrLetter, file: ScrLetterFile) => { viewing.value = { letterNo: l.letterNo, file } }
+/** The letter whose scans are being read (Preview 22). */
+const reading = ref<ScrLetter | null>(null)
 
 onMounted(load)
 </script>
