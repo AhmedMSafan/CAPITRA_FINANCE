@@ -1495,6 +1495,12 @@ export const AR: Record<string, string> = {
   'Search customer or finance': 'ابحث بالعميل أو التمويل',
   'No settlements': 'لا توجد تسويات',
   "Newest first · a line opens the finance's collection page, also when it is closed": 'الأحدث أولاً · السطر يفتح صفحة تحصيل التمويل، حتى لو كان مغلقاً',
+  // Customer collection page > tabs and legal case
+  'Fee description': 'وصف الرسوم',
+  'Click a stage to move the case, then Save': 'اضغط على المرحلة لنقل القضية، ثم احفظ',
+  'Leave without saving?': 'المغادرة دون حفظ؟',
+  'Close the legal case?': 'إغلاق القضية؟',
+  'Not in legal. A Collections supervisor sends a finance to legal.': 'التمويل ليس في الشؤون القانونية. مشرف التحصيل يحيل التمويل إلى الشؤون القانونية.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -55,7 +55,7 @@
           </thead>
           <tbody>
             <tr v-for="s in stlFiltered" :key="s.settlementId" class="cl-go" @click="openCase(s.loanId)">
-              <td><RouterLink :to="{ name: 'collection-case', params: { loanId: s.loanId } }" @click.stop>{{ s.loanNumber }}</RouterLink></td>
+              <td><RouterLink :to="{ name: 'collection-case', params: { loanId: s.loanId }, query: { tab: 'settlement' } }" @click.stop>{{ s.loanNumber }}</RouterLink></td>
               <td>{{ s.clientName }}</td>
               <td>{{ formatDate(s.proposedDate) }} · {{ s.proposedByName }}</td>
               <td class="cl-rr"><b>{{ formatAmount(s.settlementAmount) }}</b></td>
@@ -223,7 +223,7 @@ const stlFiltered = computed(() => {
   return settlements.value.filter((s) => (!stlStatus.value || s.statusCode === stlStatus.value)
     && (!q || [s.loanNumber, s.clientName].some((v) => v.toLowerCase().includes(q))))
 })
-const openCase = (loanId: number) => router.push({ name: 'collection-case', params: { loanId } })
+const openCase = (loanId: number) => router.push({ name: 'collection-case', params: { loanId }, query: { tab: 'settlement' } })
 const allChecked = computed(() => filtered.value.length > 0 && filtered.value.every((r) => selected.value.includes(r.loanId)))
 const toggleAll = () => {
   selected.value = allChecked.value ? [] : filtered.value.map((r) => r.loanId)

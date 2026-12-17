@@ -238,7 +238,6 @@ export type ColSettlementRow = {
 export const settlementNames: Record<string, string> = {
   PENDING: 'Waiting for approval', APPROVED: 'Approved', PAID: 'Paid', REJECTED: 'Rejected', EXPIRED: 'Expired'
 }
-export const settlementClass: Record<string, string> = { PENDING: 'cl-po', APPROVED: 'cl-pk', PAID: 'cl-pk', REJECTED: 'cl-pb', EXPIRED: 'cl-pb' }
 /** the Settlements tab chips (no green): waiting navy, approved orange, paid brown, rejected and expired grey */
 export const settlementRowClass: Record<string, string> = { PENDING: 'cl-po', APPROVED: 'cl-so', PAID: 'cl-sp', REJECTED: 'cl-sx', EXPIRED: 'cl-sx' }
 export const paidInNames: Record<string, string> = { ONE: 'One payment', UP_TO_3: 'Up to 3 payments by the date' }
@@ -289,7 +288,7 @@ export const outcomeNames: Record<string, string> = {
 }
 export const actionNames: Record<string, string> = { CALL: 'Call', VISIT: 'Visit', LETTER: 'Letter', CHECK_PAYMENT: 'Check payment', ESCALATE: 'Escalate' }
 export const promiseNames: Record<string, string> = { OPEN: 'Open', KEPT: 'Kept', BROKEN: 'Broken' }
-export const promiseClass: Record<string, string> = { OPEN: 'cl-po', KEPT: 'cl-pk', BROKEN: 'cl-pb' }
+export const promiseClass: Record<string, string> = { OPEN: 'cl-po', KEPT: 'cl-sp', BROKEN: 'cl-pb' }
 
 /** The bucket's badge colour by its first day: up to 30, 60, 90, after. */
 export const DUE_SOON = 'Due soon'
