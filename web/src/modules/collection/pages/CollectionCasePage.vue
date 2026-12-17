@@ -146,32 +146,31 @@
               </template>
             </div>
 
-            <label class="cs-f"><small>{{ tr('Outcome') }} <b>*</b></small>
-              <select v-model="form.outcomeCode" class="cl-in cs-in">
+            <div class="ix-sec ix-sec--n"><span class="fa fa-flag-o" aria-hidden="true"></span>{{ tr('What happened') }}</div>
+            <label class="cs-f"><small>{{ tr('Outcome') }} <b>*</b></small><div class="ix"><span class="fa fa-flag-o" aria-hidden="true"></span><select v-model="form.outcomeCode">
                 <option value="">—</option>
                 <option v-for="o in outcomes" :key="o.code" :value="o.code">{{ tr(o.name) }}</option>
-              </select>
-            </label>
+              </select></div></label>
             <div class="cs-f"><small>{{ tr('Next action') }}</small>
               <div style="display:flex;gap:8px">
-                <select v-model="form.nextActionCode" class="cl-in cs-in" :aria-label="tr('Next action')">
+                <div class="ix" style="flex:1"><span class="fa fa-arrow-circle-right" aria-hidden="true"></span><select v-model="form.nextActionCode" :aria-label="tr('Next action')">
                   <option value="">—</option>
                   <option v-for="a in c.actions" :key="a.code" :value="a.code">{{ tr(a.name) }}</option>
-                </select>
-                <input v-model="form.nextActionDate" class="cl-in cs-in" type="date" :min="c.today" :aria-label="tr('Next action date')">
+                </select></div>
+                <div class="ix" style="flex:1"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="form.nextActionDate" type="date" :min="c.today" :aria-label="tr('Next action date')"></div>
               </div>
             </div>
             <template v-if="sending">
-              <label class="cs-f cs-wide"><small>{{ tr('Subject') }} <b>*</b></small><input v-model="mail.subject" class="cl-in cs-in" maxlength="300"></label>
-              <label class="cs-f"><small>{{ tr('Message') }} · English</small><textarea v-model="mail.en" class="cl-in cs-in" rows="5"></textarea></label>
-              <label class="cs-f"><small>{{ tr('Message') }} · العربية</small><textarea v-model="mail.ar" class="cl-in cs-in" rows="5" dir="rtl"></textarea></label>
+              <label class="cs-f cs-wide"><small>{{ tr('Subject') }} <b>*</b></small><div class="ix"><span class="fa fa-envelope-o" aria-hidden="true"></span><input v-model="mail.subject" maxlength="300"></div></label>
+              <label class="cs-f"><small>{{ tr('Message') }} · English</small><div class="ix"><span class="fa fa-file-text-o" aria-hidden="true"></span><textarea v-model="mail.en" rows="5"></textarea></div></label>
+              <label class="cs-f"><small>{{ tr('Message') }} · العربية</small><div class="ix"><span class="fa fa-file-text-o" aria-hidden="true"></span><textarea v-model="mail.ar" rows="5" dir="rtl"></textarea></div></label>
             </template>
             <div v-if="promising" class="cs-ptp">
-              <span class="fa fa-handshake-o" aria-hidden="true" style="font-size:20px;color:#146b43"></span>
-              <label class="cs-f"><small>{{ tr('Promise: amount') }} <b>*</b></small><input v-model.number="form.promiseAmount" class="cl-in cs-in" type="number" min="0" step="0.01"></label>
-              <label class="cs-f"><small>{{ tr('Pay by') }} <b>*</b></small><input v-model="form.promiseDate" class="cl-in cs-in" type="date" :min="c.today"></label>
+              <span class="fa fa-handshake-o" aria-hidden="true" style="font-size:20px;color:#2b4c7e"></span>
+              <label class="cs-f"><small>{{ tr('Promise: amount') }} <b>*</b></small><div class="ix"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="form.promiseAmount" type="number" min="0" step="0.01"></div></label>
+              <label class="cs-f"><small>{{ tr('Pay by') }} <b>*</b></small><div class="ix"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="form.promiseDate" type="date" :min="c.today"></div></label>
             </div>
-            <label class="cs-f cs-wide"><small>{{ tr('Note') }}</small><input v-model="form.note" class="cl-in cs-in" maxlength="1000"></label>
+            <label class="cs-f cs-wide"><small>{{ tr('Note') }}</small><div class="ix"><span class="fa fa-sticky-note-o" aria-hidden="true"></span><input v-model="form.note" maxlength="1000"></div></label>
             <div class="cs-limits">
               <span class="fa fa-shield" aria-hidden="true"></span>
               {{ tr('Contact rules') }}: {{ tr('calls allowed') }} {{ hh(c.rules.fromHour) }}–{{ hh(c.rules.toHour) }}
@@ -219,13 +218,12 @@
             </tbody>
           </table>
           <div class="cl-form">
-            <label class="cl-f"><small>{{ tr('Pay by') }} <b>*</b></small><input v-model="sf.payBy" class="cl-in" type="date" :min="c.today"></label>
-            <label class="cl-f"><small>{{ tr('Paid in') }}</small>
-              <select v-model="sf.paidIn" class="cl-in">
+            <div class="ix-sec ix-sec--tl"><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Terms') }}</div>
+            <label class="cl-f"><small>{{ tr('Pay by') }} <b>*</b></small><div class="ix"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="sf.payBy" type="date" :min="c.today"></div></label>
+            <label class="cl-f"><small>{{ tr('Paid in') }}</small><div class="ix"><span class="fa fa-list-ol" aria-hidden="true"></span><select v-model="sf.paidIn">
                 <option v-for="(n, k) in paidInNames" :key="k" :value="k">{{ tr(n) }}</option>
-              </select>
-            </label>
-            <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><input v-model="sf.reason" class="cl-in" maxlength="500"></label>
+              </select></div></label>
+            <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="sf.reason" maxlength="500"></div></label>
             <div class="cl-info">
               <span class="fa fa-info-circle" aria-hidden="true"></span>
               {{ tr('A second user approves it. Paid in full by the date: the finance is closed and the waived') }} {{ formatAmount(waiveTotal) }}
@@ -251,7 +249,8 @@
               </div>
               <div class="cl-sub">{{ pending.reason }}</div>
             </div>
-            <label class="cl-f cl-wide"><small>{{ tr('Comment') }}</small><input v-model="decision" class="cl-in" maxlength="1000" :placeholder="tr('Required to reject')"></label>
+            <div class="ix-sec ix-sec--n"><span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Your decision') }}</div>
+            <label class="cl-f cl-wide"><small>{{ tr('Comment') }}</small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="decision" maxlength="1000" :placeholder="tr('Required to reject')"></div></label>
             <div v-if="!taskOpen" class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span> {{ tr('Claim and start the task from the inbox first.') }}</div>
             <div class="cl-act">
               <button type="button" class="cl-btn" style="color:#b4231a" :disabled="saving || !taskOpen || !decision.trim()" @click="decide(false)">
@@ -285,11 +284,10 @@
         <div v-if="legal?.canSend" class="cl-card cl-n">
           <div class="cl-ch"><div class="cl-ci"><span class="fa fa-share"></span></div><h2>{{ tr('Send to legal') }}</h2></div>
           <div class="cl-form">
-            <label class="cl-f"><small>{{ tr('Case type') }} <b>*</b></small>
-              <select v-model="lf.caseType" class="cl-in"><option value="">—</option><option v-for="o in legal.caseTypes" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
-            <label class="cl-f"><small>{{ tr('Lawyer') }} <b>*</b></small>
-              <select v-model="lf.lawyer" class="cl-in"><option value="">—</option><option v-for="o in legal.lawyers" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
-            <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><input v-model="lf.reason" class="cl-in" maxlength="500"></label>
+            <div class="ix-sec ix-sec--n"><span class="fa fa-gavel" aria-hidden="true"></span>{{ tr('The case') }}</div>
+            <label class="cl-f"><small>{{ tr('Case type') }} <b>*</b></small><div class="ix"><span class="fa fa-folder-open-o" aria-hidden="true"></span><select v-model="lf.caseType"><option value="">—</option><option v-for="o in legal.caseTypes" :key="o.code" :value="o.code">{{ o.name }}</option></select></div></label>
+            <label class="cl-f"><small>{{ tr('Lawyer') }} <b>*</b></small><div class="ix"><span class="fa fa-user-circle-o" aria-hidden="true"></span><select v-model="lf.lawyer"><option value="">—</option><option v-for="o in legal.lawyers" :key="o.code" :value="o.code">{{ o.name }}</option></select></div></label>
+            <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="lf.reason" maxlength="500"></div></label>
             <div class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span>
               {{ tr('A Collections supervisor sends a finance to legal. It stays on the worklist with "In legal"; collectors can still log contacts.') }}</div>
             <div class="cl-act">
@@ -300,6 +298,8 @@
         </div>
 
         <template v-if="legal?.case">
+        <!-- the legal case by stage (Ahmed, 17 Dec 2026, Preview 21): a stage chip shows that stage's fields; what earlier stages recorded is
+             summarised above (✎ to correct it); Save moves the case to the chosen stage -->
         <div class="cl-card cl-br">
           <div class="cl-ch"><div class="cl-ci"><span class="fa fa-gavel"></span></div><h2>{{ tr('Legal case') }}</h2></div>
           <div class="cl-stages">
@@ -309,32 +309,55 @@
             </template>
             <template v-else><span v-for="(g, i) in legal.stages" :key="g.code" :class="{ on: i === stageAt, done: i < stageAt }">{{ tr(g.name) }}</span></template>
           </div>
-          <div v-if="!canEditCase" class="cl-form">
-            <div class="cl-f"><small>{{ tr('Case type') }}</small><b>{{ legal.case.caseTypeName }}</b></div>
-            <div class="cl-f"><small>{{ tr('Case number') }}</small><b>{{ legal.case.caseNumber || '—' }}</b></div>
-            <div class="cl-f"><small>{{ tr('Court') }}</small><b>{{ legal.case.courtName || '—' }}</b></div>
-            <div class="cl-f"><small>{{ tr('Lawyer') }}</small><b>{{ legal.case.lawyerName }}</b></div>
-            <div class="cl-f"><small>{{ tr('Sent to legal') }}</small><b>{{ formatDate(legal.case.sentDate) }} · {{ legal.case.sentByName }}</b></div>
-            <div class="cl-f"><small>{{ tr('Filed') }}</small><b>{{ legal.case.filedDate ? formatDate(legal.case.filedDate) : '—' }}</b></div>
-            <div class="cl-f"><small>{{ tr('Amount claimed') }}</small><b>{{ legal.case.amountClaimed == null ? '—' : formatAmount(legal.case.amountClaimed) }}</b></div>
-            <div class="cl-f"><small>{{ tr('Next hearing') }}</small>
-              <b :class="hearingPast ? 'cl-hot' : 'cs-navy'">{{ legal.case.nextHearingDate ? formatDate(legal.case.nextHearingDate) : '—' }}</b></div>
-          </div>
-          <div v-else class="cl-form">
-            <label class="cl-f"><small>{{ tr('Case type') }} <b>*</b></small>
-              <select v-model="ef.caseTypeCode" class="cl-in"><option v-for="o in withCurrent(legal.caseTypes, legal.case.caseTypeCode, legal.case.caseTypeName)" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
-            <label class="cl-f"><small>{{ tr('Case number') }}</small><input v-model="ef.caseNumber" class="cl-in" maxlength="100"></label>
-            <label class="cl-f"><small>{{ tr('Court') }}</small><input v-model="ef.courtName" class="cl-in" maxlength="200"></label>
-            <label class="cl-f"><small>{{ tr('Lawyer') }} <b>*</b></small>
-              <select v-model="ef.lawyerCode" class="cl-in"><option v-for="o in withCurrent(legal.lawyers, legal.case.lawyerCode, legal.case.lawyerName)" :key="o.code" :value="o.code">{{ o.name }}</option></select></label>
-            <label class="cl-f"><small>{{ tr('Filed') }}</small><input v-model="ef.filedDate" class="cl-in" type="date" :max="c.today"></label>
-            <label class="cl-f"><small>{{ tr('Amount claimed') }}</small><input v-model.number="ef.amountClaimed" class="cl-in" type="number" min="0" step="0.01"></label>
-            <label class="cl-f"><small>{{ tr('Next hearing') }}</small><input v-model="ef.nextHearingDate" class="cl-in" type="date"></label>
-            <div class="cl-f"><small>{{ tr('Sent to legal') }}</small><b>{{ formatDate(legal.case.sentDate) }} · {{ legal.case.sentByName }}</b></div>
-            <div class="cl-act">
-              <button type="button" class="cl-btn" :disabled="!caseDirty" @click="resetCase">{{ tr('Cancel') }}</button>
-              <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !caseDirty" @click="saveLegal"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
-            </div>
+          <div class="cl-form">
+            <template v-if="doneStages.length">
+              <div class="ix-sec ix-sec--done"><span class="fa fa-check" aria-hidden="true"></span>{{ tr(canEditCase ? 'Done so far' : 'The case') }}</div>
+              <div class="ix-done">
+                <template v-for="g in doneStages" :key="g.code">
+                  <template v-for="f in stageFields[g.code] ?? []" :key="f.key">
+                    <label v-if="unlocked.includes(g.code) && !f.ro" class="cl-f">
+                      <small>{{ tr(g.name) }} · {{ tr(f.label).toLowerCase() }}</small>
+                      <div class="ix"><span class="fa" :class="f.icon" aria-hidden="true"></span>
+                        <select v-if="f.kind === 'select'" v-model="ef[f.key as EfKey]"><option v-for="o in f.options?.() ?? []" :key="o.code" :value="o.code">{{ tr(o.name) }}</option></select>
+                        <input v-else-if="f.kind === 'date'" v-model="ef[f.key as EfKey]" type="date" :max="f.past ? c.today : undefined">
+                        <input v-else-if="f.kind === 'amount'" v-model.number="ef[f.key as EfKey]" type="number" min="0" step="0.01">
+                        <input v-else v-model="ef[f.key as EfKey]" :maxlength="f.max">
+                      </div>
+                    </label>
+                    <div v-else class="cl-f">
+                      <small>{{ tr(g.name) }} · {{ tr(f.label).toLowerCase() }}</small>
+                      <div class="ix ro"><span class="fa" :class="f.icon" aria-hidden="true"></span><b :class="f.key === 'nextHearingDate' ? (hearingPast ? 'cl-hot' : 'cs-navy') : ''">{{ shown(f) }}</b>
+                        <button v-if="canEditCase && !f.ro" type="button" class="ix-pen" :title="tr('Correct')" @click="unlocked.push(g.code)"><span class="fa fa-pencil" aria-hidden="true"></span></button>
+                      </div>
+                    </div>
+                  </template>
+                </template>
+              </div>
+            </template>
+
+            <template v-if="canEditCase">
+              <div class="ix-sec"><span class="fa fa-gavel" aria-hidden="true"></span>{{ tr(legal.stages[efStageAt]?.name ?? '') }}</div>
+              <template v-for="f in stageFields[String(ef.stageCode)] ?? []" :key="f.key">
+                <div v-if="f.ro" class="cl-f"><small>{{ tr(f.label) }}</small>
+                  <div class="ix ro"><span class="fa" :class="f.icon" aria-hidden="true"></span><b>{{ shown(f) }}</b></div></div>
+                <label v-else class="cl-f" :class="{ 'cl-wide': f.wide }"><small>{{ tr(f.label) }} <b v-if="isRequired(f)">*</b></small>
+                  <div class="ix"><span class="fa" :class="f.icon" aria-hidden="true"></span>
+                    <select v-if="f.kind === 'select'" v-model="ef[f.key as EfKey]">
+                      <option v-if="!f.noBlank" value="">—</option>
+                      <option v-for="o in f.options?.() ?? []" :key="o.code" :value="o.code">{{ tr(o.name) }}</option>
+                    </select>
+                    <input v-else-if="f.kind === 'date'" v-model="ef[f.key as EfKey]" type="date" :max="f.past ? c.today : undefined">
+                    <input v-else-if="f.kind === 'amount'" v-model.number="ef[f.key as EfKey]" type="number" min="0" step="0.01">
+                    <input v-else v-model="ef[f.key as EfKey]" :maxlength="f.max">
+                  </div>
+                </label>
+              </template>
+              <div v-if="ef.stageCode === 'IN_COURT'" class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span> {{ tr('Record each hearing in Hearings below.') }}</div>
+              <div class="cl-act">
+                <button type="button" class="cl-btn" :disabled="!caseDirty" @click="resetCase">{{ tr('Cancel') }}</button>
+                <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !caseDirty || missingRequired" @click="saveLegal"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
+              </div>
+            </template>
           </div>
         </div>
 
@@ -355,11 +378,11 @@
             </tbody>
           </table>
           <div v-if="addingFee" class="cl-form">
-            <label class="cl-f"><small>{{ tr('Date') }}</small><input v-model="ff.feeDate" class="cl-in" type="date" :max="c.today"></label>
-            <label class="cl-f"><small>{{ tr('Fee description') }} <b>*</b></small><input v-model="ff.feeName" class="cl-in" maxlength="200"></label>
-            <label class="cl-f"><small>{{ tr('Amount') }} <b>*</b></small><input v-model.number="ff.amount" class="cl-in" type="number" min="0" step="0.01"></label>
-            <label class="cl-f"><small>{{ tr('Charged to') }} <b>*</b></small>
-              <select v-model="ff.chargedTo" class="cl-in"><option value="CUSTOMER">{{ tr('Customer') }}</option><option value="COMPANY">{{ tr('Our expense') }}</option></select></label>
+              <div class="ix-sec"><span class="fa fa-plus-circle" aria-hidden="true"></span>{{ tr('New fee') }}</div>
+            <label class="cl-f"><small>{{ tr('Date') }}</small><div class="ix"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="ff.feeDate" type="date" :max="c.today"></div></label>
+            <label class="cl-f"><small>{{ tr('Fee description') }} <b>*</b></small><div class="ix"><span class="fa fa-file-text-o" aria-hidden="true"></span><input v-model="ff.feeName" maxlength="200"></div></label>
+            <label class="cl-f"><small>{{ tr('Amount') }} <b>*</b></small><div class="ix"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="ff.amount" type="number" min="0" step="0.01"></div></label>
+            <label class="cl-f"><small>{{ tr('Charged to') }} <b>*</b></small><div class="ix"><span class="fa fa-user" aria-hidden="true"></span><select v-model="ff.chargedTo"><option value="CUSTOMER">{{ tr('Customer') }}</option><option value="COMPANY">{{ tr('Our expense') }}</option></select></div></label>
             <div class="cl-act">
               <button type="button" class="cl-btn" @click="addingFee = false">{{ tr('Cancel') }}</button>
               <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !ff.feeName.trim() || !ff.amount" @click="saveFee">
@@ -384,9 +407,10 @@
             </tbody>
           </table>
           <div v-if="addingHearing" class="cl-form">
-            <label class="cl-f"><small>{{ tr('Date') }} <b>*</b></small><input v-model="hf.date" class="cl-in" type="date"></label>
-            <label class="cl-f"><small>{{ tr('Next') }}</small><input v-model="hf.next" class="cl-in" type="date"></label>
-            <label class="cl-f cl-wide"><small>{{ tr('What happened') }} <b>*</b></small><input v-model="hf.outcome" class="cl-in" maxlength="500"></label>
+            <div class="ix-sec"><span class="fa fa-plus-circle" aria-hidden="true"></span>{{ tr('New hearing') }}</div>
+            <label class="cl-f"><small>{{ tr('Date') }} <b>*</b></small><div class="ix"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="hf.date" type="date"></div></label>
+            <label class="cl-f"><small>{{ tr('Next') }}</small><div class="ix"><span class="fa fa-calendar-plus-o" aria-hidden="true"></span><input v-model="hf.next" type="date"></div></label>
+            <label class="cl-f cl-wide"><small>{{ tr('What happened') }} <b>*</b></small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="hf.outcome" maxlength="500"></div></label>
             <div class="cl-act">
               <button type="button" class="cl-btn" @click="addingHearing = false">{{ tr('Cancel') }}</button>
               <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !hf.date || !hf.outcome.trim()" @click="saveHearing">
@@ -572,29 +596,103 @@ const upcoming = computed(() => {
 /** the list with the case's own value kept when it is no longer active */
 const withCurrent = (list: ColOption[], code: string, name: string) => (list.some((o) => o.code === code) ? list : [{ code, name }, ...list])
 
-// the legal case form is open for a Collections supervisor until the case is closed: stages are clicked, one Save keeps everything (Preview 19)
+// the legal case form is open for a Collections supervisor until the case is closed: stages are clicked, one Save keeps everything (Preview 19);
+// each stage has its own fields, the earlier stages are summarised above them (Preview 21)
 const canEditCase = computed(() => !!legal.value?.canEdit && !!legal.value.case && legal.value.case.stageCode !== 'CLOSED')
-const ef = reactive({ stageCode: '', caseTypeCode: '', lawyerCode: '', caseNumber: '', courtName: '', filedDate: '', amountClaimed: null as number | null, nextHearingDate: '' })
-const efOf = () => {
+type EfKey = 'stageCode' | 'caseTypeCode' | 'lawyerCode' | 'caseNumber' | 'courtName' | 'filedDate' | 'amountClaimed' | 'nextHearingDate'
+  | 'judgmentDate' | 'judgmentResultCode' | 'amountAwarded' | 'enforcementDate' | 'amountRecovered' | 'closingReasonCode'
+const AMOUNTS: EfKey[] = ['amountClaimed', 'amountAwarded', 'amountRecovered']
+const ef = reactive<Record<EfKey, string | number | null>>({
+  stageCode: '', caseTypeCode: '', lawyerCode: '', caseNumber: '', courtName: '', filedDate: '', amountClaimed: null, nextHearingDate: '',
+  judgmentDate: '', judgmentResultCode: '', amountAwarded: null, enforcementDate: '', amountRecovered: null, closingReasonCode: ''
+})
+const efOf = (): Record<EfKey, string | number | null> | null => {
   const k = legal.value?.case
   return k ? {
     stageCode: k.stageCode, caseTypeCode: k.caseTypeCode, lawyerCode: k.lawyerCode, caseNumber: k.caseNumber ?? '', courtName: k.courtName ?? '',
-    filedDate: k.filedDate ?? '', amountClaimed: k.amountClaimed, nextHearingDate: k.nextHearingDate ?? ''
+    filedDate: k.filedDate ?? '', amountClaimed: k.amountClaimed, nextHearingDate: k.nextHearingDate ?? '', judgmentDate: k.judgmentDate ?? '',
+    judgmentResultCode: k.judgmentResultCode ?? '', amountAwarded: k.amountAwarded, enforcementDate: k.enforcementDate ?? '',
+    amountRecovered: k.amountRecovered, closingReasonCode: k.closingReasonCode ?? ''
   } : null
 }
+const unlocked = ref<string[]>([])
 const resetCase = () => {
   const v = efOf()
   if (v) Object.assign(ef, v)
+  unlocked.value = []
 }
 watch(() => legal.value?.case, resetCase)
+const amountOf = (v: string | number | null) => (v == null || String(v) === '' ? null : Number(v))
+const textOf = (v: string | number | null) => String(v ?? '').trim()
 const efStageAt = computed(() => (legal.value?.stages ?? []).findIndex((g) => g.code === ef.stageCode))
 const caseDirty = computed(() => {
   const v = efOf()
   if (!v || !canEditCase.value) return false
-  const amount = ef.amountClaimed == null || String(ef.amountClaimed) === '' ? null : Number(ef.amountClaimed)
-  return v.stageCode !== ef.stageCode || v.caseTypeCode !== ef.caseTypeCode || v.lawyerCode !== ef.lawyerCode || v.caseNumber !== ef.caseNumber
-    || v.courtName !== ef.courtName || v.filedDate !== ef.filedDate || v.amountClaimed !== amount || v.nextHearingDate !== ef.nextHearingDate
+  return (Object.keys(v) as EfKey[]).some((k) => (AMOUNTS.includes(k) ? amountOf(v[k]) !== amountOf(ef[k]) : textOf(v[k]) !== textOf(ef[k])))
 })
+
+type StageField = {
+  key: EfKey | 'sent' | 'reason' | 'hearings' | 'closed'; label: string; icon: string; kind?: 'text' | 'date' | 'amount' | 'select'
+  options?: () => ColOption[]; max?: number; past?: boolean; ro?: boolean; wide?: boolean; noBlank?: boolean
+}
+const stageFields: Record<string, StageField[]> = {
+  PREPARING: [
+    { key: 'caseTypeCode', label: 'Case type', icon: 'fa-folder-open-o', kind: 'select', noBlank: true,
+      options: () => (legal.value?.case ? withCurrent(legal.value.caseTypes, legal.value.case.caseTypeCode, legal.value.case.caseTypeName) : []) },
+    { key: 'lawyerCode', label: 'Lawyer', icon: 'fa-user-circle-o', kind: 'select', noBlank: true,
+      options: () => (legal.value?.case ? withCurrent(legal.value.lawyers, legal.value.case.lawyerCode, legal.value.case.lawyerName) : []) },
+    { key: 'sent', label: 'Sent to legal', icon: 'fa-share', ro: true },
+    { key: 'reason', label: 'Reason', icon: 'fa-commenting-o', ro: true }
+  ],
+  FILED: [
+    { key: 'caseNumber', label: 'Case number', icon: 'fa-hashtag', max: 100 },
+    { key: 'courtName', label: 'Court', icon: 'fa-university', max: 200 },
+    { key: 'filedDate', label: 'Filed date', icon: 'fa-calendar-check-o', kind: 'date', past: true },
+    { key: 'amountClaimed', label: 'Amount claimed', icon: 'fa-money', kind: 'amount' }
+  ],
+  IN_COURT: [
+    { key: 'nextHearingDate', label: 'Next hearing', icon: 'fa-calendar', kind: 'date' },
+    { key: 'hearings', label: 'Hearings', icon: 'fa-list', ro: true }
+  ],
+  JUDGMENT: [
+    { key: 'judgmentDate', label: 'Judgment date', icon: 'fa-calendar-check-o', kind: 'date', past: true },
+    { key: 'judgmentResultCode', label: 'Result', icon: 'fa-flag-checkered', kind: 'select', options: () => legal.value?.results ?? [] },
+    { key: 'amountAwarded', label: 'Amount awarded', icon: 'fa-money', kind: 'amount' }
+  ],
+  ENFORCEMENT: [
+    { key: 'enforcementDate', label: 'Enforcement start date', icon: 'fa-calendar-check-o', kind: 'date', past: true },
+    { key: 'amountRecovered', label: 'Amount recovered so far', icon: 'fa-money', kind: 'amount' }
+  ],
+  CLOSED: [
+    { key: 'closingReasonCode', label: 'Closing reason', icon: 'fa-flag', kind: 'select', options: () => legal.value?.closingReasons ?? [] },
+    { key: 'closed', label: 'Closed', icon: 'fa-calendar-times-o', ro: true }
+  ]
+}
+/** the stages before the chosen one (the supervisor), or up to the case's stage (read-only) */
+const doneStages = computed(() => {
+  const all = legal.value?.stages ?? []
+  return canEditCase.value ? all.slice(0, Math.max(efStageAt.value, 0)) : all.slice(0, stageAt.value + 1)
+})
+const optionName = (list: ColOption[], code: string) => tr(list.find((o) => o.code === code)?.name ?? code)
+/** a field's value as text, for the summary */
+function shown(f: StageField): string {
+  const k = legal.value?.case
+  if (!k) return '—'
+  if (f.key === 'sent') return `${formatDate(k.sentDate)} · ${k.sentByName}`
+  if (f.key === 'reason') return k.reason || '—'
+  if (f.key === 'hearings') return k.hearings.length ? `${k.hearings.length} ${tr('held')} · ${tr('last')} ${formatDate(k.hearings[k.hearings.length - 1]!.hearingDate)}` : tr('None yet')
+  if (f.key === 'closed') return k.closedDate ? formatDate(k.closedDate) : formatDate(c.value?.today ?? '')
+  const key = f.key as EfKey
+  const v = canEditCase.value ? ef[key] : efOf()?.[key] ?? null
+  if (v == null || String(v) === '') return '—'
+  if (f.kind === 'amount') return formatAmount(Number(v))
+  if (f.kind === 'date') return formatDate(String(v))
+  if (f.kind === 'select') return optionName(f.options?.() ?? [], String(v))
+  return String(v)
+}
+const isRequired = (f: StageField) => (ef.stageCode === 'JUDGMENT' && (f.key === 'judgmentDate' || f.key === 'judgmentResultCode'))
+  || (ef.stageCode === 'CLOSED' && f.key === 'closingReasonCode')
+const missingRequired = computed(() => (stageFields[String(ef.stageCode)] ?? []).some((f) => isRequired(f) && textOf(ef[f.key as EfKey]) === ''))
 /** red only once the next hearing date has passed */
 const hearingPast = computed(() => !!legal.value?.case?.nextHearingDate && !!c.value && legal.value.case.nextHearingDate < c.value.today)
 const leaveOk = () => !caseDirty.value || window.confirm(tr('Leave without saving?'))
@@ -625,10 +723,12 @@ async function saveLegal() {
   const k = legal.value?.case
   if (!k) return
   if (ef.stageCode === 'CLOSED' && !window.confirm(tr('Close the legal case?'))) return
+  const t = (key: EfKey) => textOf(ef[key]) || null
   if (await legalCall(() => collectionsApi.updateLegal(props.loanId, k.legalCaseId, {
-    stageCode: ef.stageCode, caseTypeCode: ef.caseTypeCode, lawyerCode: ef.lawyerCode, caseNumber: ef.caseNumber.trim() || null,
-    courtName: ef.courtName.trim() || null, filedDate: ef.filedDate || null, amountClaimed: ef.amountClaimed == null || String(ef.amountClaimed) === '' ? null : Number(ef.amountClaimed),
-    nextHearingDate: ef.nextHearingDate || null
+    stageCode: String(ef.stageCode), caseTypeCode: String(ef.caseTypeCode), lawyerCode: String(ef.lawyerCode), caseNumber: t('caseNumber'),
+    courtName: t('courtName'), filedDate: t('filedDate'), amountClaimed: amountOf(ef.amountClaimed), nextHearingDate: t('nextHearingDate'),
+    judgmentDate: t('judgmentDate'), judgmentResultCode: t('judgmentResultCode'), amountAwarded: amountOf(ef.amountAwarded),
+    enforcementDate: t('enforcementDate'), amountRecovered: amountOf(ef.amountRecovered), closingReasonCode: t('closingReasonCode')
   }), 'Legal case saved.')) resetCase()
 }
 
@@ -755,7 +855,7 @@ onMounted(load)
 .cs-seg button { flex: 1; text-align: center; border: 1px solid #e3e8ec; border-radius: 8px; padding: 7px 4px; font-weight: 600; font-size: 13px; background: #fff; color: #10223a; cursor: pointer; font-family: inherit; }
 .cs-seg button.on { background: #2b4c7e; border-color: #2b4c7e; color: #fff; }
 .cs-wide { grid-column: 1 / 3; }
-.cs-ptp { grid-column: 1 / 3; background: #e6f4ec; border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr 1fr; gap: 12px; align-items: end; }
+.cs-ptp { grid-column: 1 / 3; background: #eef2f8; border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr 1fr; gap: 12px; align-items: end; }
 .cs-help { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #eef2f8; border-radius: 10px; padding: 9px 12px; font-size: 13.5px; color: #10223a; }
 .cs-help > .fa { color: #2b4c7e; }
 .cs-msg { flex: 1 1 260px; background: #fff; border: 1px solid #e3e8ec; border-radius: 8px; padding: 8px 10px; }

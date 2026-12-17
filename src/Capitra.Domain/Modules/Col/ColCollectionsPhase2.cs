@@ -109,6 +109,22 @@ public class ColLegalCase : AuditableEntity
 
     public DateOnly? NextHearingDate { get; set; }
 
+    // the stage's own facts (Ahmed, 17 Dec 2026, Preview 21): Judgment, Enforcement, Closed
+
+    public DateOnly? JudgmentDate { get; set; }
+
+    /// <summary>WON, PARTLY_WON or LOST.</summary>
+    public string? JudgmentResultCode { get; set; }
+
+    public decimal? AmountAwarded { get; set; }
+
+    public DateOnly? EnforcementDate { get; set; }
+
+    public decimal? AmountRecovered { get; set; }
+
+    /// <summary>PAID, SETTLED, UNENFORCEABLE or WITHDRAWN; required to close.</summary>
+    public string? ClosingReasonCode { get; set; }
+
     public DateOnly? ClosedDate { get; set; }
 }
 

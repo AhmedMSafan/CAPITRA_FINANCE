@@ -21,18 +21,20 @@ public sealed record ColLegalFeeDto(long FeeId, DateOnly FeeDate, string FeeName
 public sealed record ColLegalCaseDto(
     long LegalCaseId, string StageCode, string CaseTypeCode, string CaseTypeName, string LawyerCode, string LawyerName, string Reason, DateOnly SentDate,
     string SentByName, string? CaseNumber, string? CourtName, DateOnly? FiledDate, decimal? AmountClaimed, DateOnly? NextHearingDate, DateOnly? ClosedDate,
-    IReadOnlyList<ColLegalHearingDto> Hearings, IReadOnlyList<ColLegalFeeDto> Fees);
+    IReadOnlyList<ColLegalHearingDto> Hearings, IReadOnlyList<ColLegalFeeDto> Fees, DateOnly? JudgmentDate, string? JudgmentResultCode,
+    decimal? AmountAwarded, DateOnly? EnforcementDate, decimal? AmountRecovered, string? ClosingReasonCode);
 
 /// <summary>The legal part of the customer collection page: the open case (else the last one), and what the user may do.</summary>
 public sealed record ColLegalDto(
     ColLegalCaseDto? Case, bool InLegal, bool CanSend, bool CanEdit, IReadOnlyList<ColOptionDto> CaseTypes, IReadOnlyList<ColOptionDto> Lawyers,
-    IReadOnlyList<ColOptionDto> Stages);
+    IReadOnlyList<ColOptionDto> Stages, IReadOnlyList<ColOptionDto> Results, IReadOnlyList<ColOptionDto> ClosingReasons);
 
 public sealed record ColLegalSendDto(string? CaseTypeCode, string? LawyerCode, string? Reason);
 
 public sealed record ColLegalUpdateDto(
     string? StageCode, string? CaseTypeCode, string? LawyerCode, string? CaseNumber, string? CourtName, DateOnly? FiledDate, decimal? AmountClaimed,
-    DateOnly? NextHearingDate);
+    DateOnly? NextHearingDate, DateOnly? JudgmentDate = null, string? JudgmentResultCode = null, decimal? AmountAwarded = null,
+    DateOnly? EnforcementDate = null, decimal? AmountRecovered = null, string? ClosingReasonCode = null);
 
 public sealed record ColLegalHearingAddDto(DateOnly? HearingDate, string? Outcome, DateOnly? NextHearingDate);
 
@@ -52,6 +54,13 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         new("PREPARING", "Preparing"), new("FILED", "Filed"), new("IN_COURT", "In court"), new("JUDGMENT", "Judgment"), new("ENFORCEMENT", "Enforcement"),
         new("CLOSED", "Closed"),
     ];
+
+    /// <summary>The judgment's result (Preview 21).</summary>
+    public static readonly ColOptionDto[] Results = [new("WON", "Won"), new("PARTLY_WON", "Partly won"), new("LOST", "Lost")];
+
+    /// <summary>Why the legal case is closed (Preview 21); required to close it.</summary>
+    public static readonly ColOptionDto[] ClosingReasons =
+        [new("PAID", "Paid"), new("SETTLED", "Settled"), new("UNENFORCEABLE", "Judgment unenforceable"), new("WITHDRAWN", "Withdrawn")];
 
     public const string Customer = "CUSTOMER";
     public const string Company = "COMPANY";
@@ -85,11 +94,12 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
                 c.LawyerCode, lawyers.FirstOrDefault(t => t.Code == c.LawyerCode)?.NameEn ?? c.LawyerCode, c.Reason, c.SentDate,
                 names.GetValueOrDefault(c.SentBy, c.SentBy), c.CaseNumber, c.CourtName, c.FiledDate, c.AmountClaimed, c.NextHearingDate, c.ClosedDate,
                 [.. hearings.Select(h => new ColLegalHearingDto(h.HearingId, h.HearingDate, h.Outcome, h.NextHearingDate))],
-                [.. fees.Select(f => new ColLegalFeeDto(f.FeeId, f.FeeDate, f.FeeName, f.Amount, f.ChargedToCode, f.PaidAmount, f.GlTranSetId))]);
+                [.. fees.Select(f => new ColLegalFeeDto(f.FeeId, f.FeeDate, f.FeeName, f.Amount, f.ChargedToCode, f.PaidAmount, f.GlTranSetId))],
+                c.JudgmentDate, c.JudgmentResultCode, c.AmountAwarded, c.EnforcementDate, c.AmountRecovered, c.ClosingReasonCode);
         }
         return new ColLegalDto(dto, inLegal, canEdit && !inLegal && status is St.Active or St.WrittenOff, canEdit && inLegal,
             [.. types.Where(t => t.IsActive).Select(t => new ColOptionDto(t.Code, t.NameEn))],
-            [.. lawyers.Where(t => t.IsActive).Select(t => new ColOptionDto(t.Code, t.NameEn))], Stages);
+            [.. lawyers.Where(t => t.IsActive).Select(t => new ColOptionDto(t.Code, t.NameEn))], Stages, Results, ClosingReasons);
     }
 
     public async Task<ColLegalDto> SendAsync(long loanId, ColLegalSendDto dto, CancellationToken ct)
@@ -124,6 +134,17 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         var court = Clean(dto.CourtName, 200, "courtName", "court");
         var today = await businessDay.TodayAsync(ct);
         if (dto.FiledDate is { } filed && filed > today) throw BusinessValidationException.For("filedDate", "The filed date cannot be after today.");
+        // the stage's own facts (Preview 21): the judgment's date and result to save at Judgment, the closing reason to close
+        var result = Code(dto.JudgmentResultCode, Results, "judgmentResultCode", "Choose the judgment's result.");
+        var closing = Code(dto.ClosingReasonCode, ClosingReasons, "closingReasonCode", "Choose why the case is closed.");
+        if (stage == "JUDGMENT" && dto.JudgmentDate is null) throw BusinessValidationException.For("judgmentDate", "Enter the judgment date.");
+        if (stage == "JUDGMENT" && result is null) throw BusinessValidationException.For("judgmentResultCode", "Choose the judgment's result.");
+        if (stage == "CLOSED" && closing is null) throw BusinessValidationException.For("closingReasonCode", "Choose why the case is closed.");
+        if (dto.JudgmentDate is { } judged && judged > today) throw BusinessValidationException.For("judgmentDate", "The judgment date cannot be after today.");
+        if (dto.EnforcementDate is { } enforced && enforced > today)
+            throw BusinessValidationException.For("enforcementDate", "The enforcement start date cannot be after today.");
+        if (dto.AmountAwarded is < 0) throw BusinessValidationException.For("amountAwarded", "The amount awarded cannot be negative.");
+        if (dto.AmountRecovered is < 0) throw BusinessValidationException.For("amountRecovered", "The amount recovered cannot be negative.");
         c.CaseTypeCode = await CaseTypeAsync(dto.CaseTypeCode, ct, c.CaseTypeCode);
         c.LawyerCode = await LawyerAsync(dto.LawyerCode, ct, c.LawyerCode);
         c.StageCode = stage;
@@ -132,6 +153,12 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         c.FiledDate = dto.FiledDate;
         c.AmountClaimed = dto.AmountClaimed;
         c.NextHearingDate = dto.NextHearingDate;
+        c.JudgmentDate = dto.JudgmentDate;
+        c.JudgmentResultCode = result;
+        c.AmountAwarded = dto.AmountAwarded;
+        c.EnforcementDate = dto.EnforcementDate;
+        c.AmountRecovered = dto.AmountRecovered;
+        c.ClosingReasonCode = stage == "CLOSED" ? closing : null;
         c.ClosedDate = stage == "CLOSED" ? today : null;
         await db.SaveChangesAsync(ct);
         return await GetAsync(loanId, ct);
@@ -216,6 +243,14 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         if (c == keep) return c;
         return await db.Set<ColLkpLawyer>().AnyAsync(x => x.Code == c && x.IsActive, ct) ? c
             : throw BusinessValidationException.For("lawyerCode", "Choose the lawyer.");
+    }
+
+    /// <summary>The code upper-cased and checked against the list, or null when empty.</summary>
+    private static string? Code(string? value, ColOptionDto[] list, string field, string message)
+    {
+        var v = (value ?? "").Trim().ToUpperInvariant();
+        if (v.Length == 0) return null;
+        return list.Any(o => o.Code == v) ? v : throw BusinessValidationException.For(field, message);
     }
 
     private static string? Clean(string? v, int max, string field, string what)

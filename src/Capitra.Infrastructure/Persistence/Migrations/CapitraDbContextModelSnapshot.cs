@@ -4909,10 +4909,20 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("LegalCaseId"));
 
+                    b.Property<decimal?>("AmountAwarded")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("AMOUNT_AWARDED");
+
                     b.Property<decimal?>("AmountClaimed")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("AMOUNT_CLAIMED");
+
+                    b.Property<decimal?>("AmountRecovered")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("AMOUNT_RECOVERED");
 
                     b.Property<string>("CaseNumber")
                         .HasMaxLength(100)
@@ -4933,6 +4943,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("CLOSED_DATE");
 
+                    b.Property<string>("ClosingReasonCode")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("CLOSING_REASON_CODE");
+
                     b.Property<string>("CourtName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -4951,6 +4966,19 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("FiledDate")
                         .HasColumnType("date")
                         .HasColumnName("FILED_DATE");
+
+                    b.Property<DateOnly?>("EnforcementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ENFORCEMENT_DATE");
+
+                    b.Property<DateOnly?>("JudgmentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("JUDGMENT_DATE");
+
+                    b.Property<string>("JudgmentResultCode")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("JUDGMENT_RESULT_CODE");
 
                     b.Property<string>("LawyerCode")
                         .IsRequired()

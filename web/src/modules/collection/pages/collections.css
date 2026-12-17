@@ -80,3 +80,31 @@
 .cl-tabs button { border: 0; background: none; padding: 10px 18px; font: inherit; font-weight: 700; font-size: 14.5px; color: var(--cl-ink2); cursor: pointer;
   border-bottom: 3px solid transparent; margin-bottom: -2px; display: flex; gap: 8px; align-items: center; }
 .cl-tabs button.on { color: var(--cl-navy); border-bottom-color: var(--cl-navy); }
+
+/* fields with an icon and a clear border; sections with a title and a separator (Ahmed, 17 Dec 2026, Previews 20, 21) */
+.ix { display: flex; align-items: stretch; border: 1.5px solid #b9c6d6; border-radius: 9px; background: #fff; overflow: hidden; min-height: 40px; }
+.ix:focus-within { border-color: var(--cl-navy); box-shadow: 0 0 0 3px #e3eaf5; }
+.ix > .fa { flex: none; width: 40px; display: grid; place-items: center; background: #f3f6fa; color: var(--cl-navy); border-right: 1.5px solid #dfe6ee; font-size: 15px; }
+.ix > input, .ix > select, .ix > textarea { flex: 1; min-width: 0; border: 0; outline: 0; padding: 8px 12px; font: inherit; color: var(--cl-ink); background: transparent; }
+.ix > textarea { resize: vertical; }
+.ix.ro { background: #f7f9fb; }
+.ix.ro > b { flex: 1; padding: 9px 12px; }
+.ix-pen { border: 0; background: none; color: var(--cl-ink2); padding: 0 12px; cursor: pointer; }
+.ix-pen:hover { color: var(--cl-navy); }
+.cl-f > small, .cs-f > small { font-size: 12.5px; font-weight: 700; color: #2b3d4f; margin-bottom: 5px; }
+.ix-sec { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 6px 0 0; color: var(--cl-brown); font-weight: 800; font-size: 12.5px;
+  letter-spacing: .06em; text-transform: uppercase; }
+.ix-sec > .fa { width: 26px; height: 26px; border-radius: 7px; background: var(--cl-brown2); display: grid; place-items: center; font-size: 13px; }
+.ix-sec::after { content: ''; flex: 1; height: 1px; background: #ecd9c4; }
+.ix-sec--n { color: var(--cl-navy); }
+.ix-sec--n > .fa { background: var(--cl-navy2); }
+.ix-sec--n::after { background: #c9d5e8; }
+.ix-sec--tl { color: var(--cl-teal); }
+.ix-sec--tl > .fa { background: var(--cl-teal2); }
+.ix-sec--tl::after { background: #bfdede; }
+.ix-sec--done { color: #5b6b7a; }
+.ix-sec--done > .fa { background: #eef1f4; }
+.ix-sec--done::after { background: #dfe6ee; }
+.ix-done { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.cl-act, .cs-act { border-top: 1px solid var(--cl-line); padding-top: 12px; margin-top: 4px; }
+@media (max-width: 1100px) { .ix-done { grid-template-columns: 1fr 1fr; } }
