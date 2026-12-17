@@ -269,91 +269,16 @@ public sealed class P01Home(ICapitraDbContext db, ICurrentUser currentUser, IClo
         </a>
         """);
         h.AppendLine($$"""
-        <a class="wx-card wh-card" href="{{U(620)}}" style="--c:#00636D;--cl:#E6F3F4">
-        """);
-        h.AppendLine($$"""
-        <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
-        """);
-        h.AppendLine($$"""
-        <div><h3>Generated GL entries</h3><p>Entries generated from sub-ledger events.</p></div>
-        """);
-        h.AppendLine($$"""
-        <div class="wh-foot"><span>Auto generated</span></div>
-        """);
-        h.AppendLine($$"""
-        </a>
-        """);
-        h.AppendLine($$"""
-        <a class="wx-card wh-card" href="{{U(730)}}" style="--c:#14734F;--cl:#E7F6EF">
-        """);
-        h.AppendLine($$"""
-        <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
-        """);
-        h.AppendLine($$"""
-        <div><h3>Interest servicing</h3><p>End of day and end of month control.</p></div>
-        """);
-        h.AppendLine($$"""
-        <div class="wh-foot"><span>EOD / EOM</span></div>
-        """);
-        h.AppendLine($$"""
-        </a>
-        """);
-        h.AppendLine($$"""
         <a class="wx-card wh-card" href="{{U(600)}}" style="--c:#E87722;--cl:#FFF1E6">
         """);
         h.AppendLine($$"""
         <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
         """);
         h.AppendLine($$"""
-        <div><h3>Sources &amp; events</h3><p>Accounting event catalogue of every sub-ledger.</p></div>
+        <div><h3>Journal sources</h3><p>Which part of the system made each GL entry, and whether it posts at once or waits for approval.</p></div>
         """);
         h.AppendLine($$"""
-        <div class="wh-foot"><span>Event catalogue</span></div>
-        """);
-        h.AppendLine($$"""
-        </a>
-        """);
-        h.AppendLine($$"""
-        <a class="wx-card wh-card" href="{{U(605)}}" style="--c:#E87722;--cl:#FFF1E6">
-        """);
-        h.AppendLine($$"""
-        <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
-        """);
-        h.AppendLine($$"""
-        <div><h3>Accounting events</h3><p>Events raised by the CAPITRA modules.</p></div>
-        """);
-        h.AppendLine($$"""
-        <div class="wh-foot"><span>Events</span></div>
-        """);
-        h.AppendLine($$"""
-        </a>
-        """);
-        h.AppendLine($$"""
-        <a class="wx-card wh-card" href="{{U(610)}}" style="--c:#5B5BD6;--cl:#EEEEFC">
-        """);
-        h.AppendLine($$"""
-        <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
-        """);
-        h.AppendLine($$"""
-        <div><h3>Source values</h3><p>Values an accounting rule can read.</p></div>
-        """);
-        h.AppendLine($$"""
-        <div class="wh-foot"><span>Definitions</span></div>
-        """);
-        h.AppendLine($$"""
-        </a>
-        """);
-        h.AppendLine($$"""
-        <a class="wx-card wh-card" href="{{U(615)}}" style="--c:#14734F;--cl:#E7F6EF">
-        """);
-        h.AppendLine($$"""
-        <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h6a3 3 0 0 0 3-3V8"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
-        """);
-        h.AppendLine($$"""
-        <div><h3>Accounting entries designer</h3><p>Rule sets that turn events into entries.</p></div>
-        """);
-        h.AppendLine($$"""
-        <div class="wh-foot"><span>Rule sets</span></div>
+        <div class="wh-foot"><span>Sources</span></div>
         """);
         h.AppendLine($$"""
         </a>
