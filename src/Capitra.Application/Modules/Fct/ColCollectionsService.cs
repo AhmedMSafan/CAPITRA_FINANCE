@@ -123,6 +123,9 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
 
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
+    /// <summary>A collector works only the finances a Collections supervisor assigned to them (17 Dec 2026).</summary>
+    public const string NotAssignedYet = "Not assigned to you yet. A Collections supervisor assigns finances.";
+
     // ---------------------------------------------------------------- worklist
 
     public async Task<ColWorklistDto> WorklistAsync(CancellationToken ct)
@@ -131,9 +134,12 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         await RefreshPromisesAsync(null, today, ct);
         var rows = await RowsAsync(today, ct);
         var collectors = await CollectorsAsync(ct);
+        var canAssign = await CanAssignAsync(ct);
+        // a collector sees the finances assigned to them and the ones not assigned yet (view only), not the other collectors' (17 Dec 2026)
+        if (!canAssign) rows = [.. rows.Where(r => r.Collector is null || string.Equals(r.Collector, User, StringComparison.OrdinalIgnoreCase))];
         return new ColWorklistDto(today, rows, BucketCounts(rows),
             rows.Count(r => r.PromiseStatus == "OPEN" && r.PromiseDate == today), rows.Count(r => r.PromiseStatus == "BROKEN"),
-            rows.Count(r => r.Collector is null), collectors, await CanAssignAsync(ct), User);
+            rows.Count(r => r.Collector is null), collectors, canAssign, User);
     }
 
     private static List<ColBucketCountDto> BucketCounts(IEnumerable<ColWorkRowDto> rows) =>
@@ -275,7 +281,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
             [.. promises.Select(p => new ColPromiseDto(p.PromiseId, p.MadeDate, names.GetValueOrDefault(p.CreatedBy, p.CreatedBy), p.PayByDate, p.Amount,
                 p.PaidAmount, p.StatusCode))],
             await HistoryAsync(loanId, promises, names, ct), await RulesAsync(loan.ClientId, ct),
-            canAssign || (await CanWorkAsync(ct) && (c?.CollectorUserName is null || string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase))),
+            canAssign || (await CanWorkAsync(ct) && c?.CollectorUserName is not null && string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase)),
             canAssign, canAssign ? await CollectorsAsync(ct) : [], Channels, Outcomes, Actions, today,
             coming.Sum(b => b.Amount + b.LateFee), coming.Count == 0 ? null : -coming.Max(b => b.DaysLate));
     }
@@ -366,8 +372,9 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         if (!await CanAssignAsync(ct))
         {
             if (!await CanWorkAsync(ct)) throw new BusinessRuleException("You are not a collector.");
-            if (c.CollectorUserName is { } owner && !string.Equals(owner, User, StringComparison.OrdinalIgnoreCase))
-                throw new BusinessRuleException($"This finance is assigned to {owner}. Ask a supervisor to reassign it.");
+            if (c.CollectorUserName is null) throw new BusinessRuleException(NotAssignedYet);
+            if (!string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase))
+                throw new BusinessRuleException($"This finance is assigned to {c.CollectorUserName}. Ask a supervisor to reassign it.");
         }
 
         // the contact rules (consumer protection): hours for calls and visits, calls a day, contacts a week; letters are not counted

@@ -1462,6 +1462,12 @@ export const AR: Record<string, string> = {
   'Fee added.': 'تمت إضافة المصروف.',
   'Hearing added.': 'تمت إضافة الجلسة.',
   'Sent to legal.': 'تمت الإحالة للشؤون القانونية.',
+  // Collections worklist tabs (17 Dec 2026)
+  'Assigned': 'المسندة',
+  'My finances': 'تمويلاتي',
+  'View only. A Collections supervisor assigns finances.': 'للعرض فقط. يسند مشرف التحصيل التمويلات للمحصلين.',
+  'No finances waiting to be assigned': 'لا توجد تمويلات تنتظر الإسناد',
+  'Not assigned to you yet. A Collections supervisor assigns finances.': 'لم يسند إليك بعد. يسند مشرف التحصيل التمويلات للمحصلين.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
