@@ -1468,6 +1468,11 @@ export const AR: Record<string, string> = {
   'View only. A Collections supervisor assigns finances.': 'للعرض فقط. يسند مشرف التحصيل التمويلات للمحصلين.',
   'No finances waiting to be assigned': 'لا توجد تمويلات تنتظر الإسناد',
   'Not assigned to you yet. A Collections supervisor assigns finances.': 'لم يسند إليك بعد. يسند مشرف التحصيل التمويلات للمحصلين.',
+  // Pay Customer Dues: the settlement on a finance's line (17 Dec 2026)
+  'Settlement approved': 'تسوية معتمدة',
+  'pay off': 'سداد',
+  'waived': 'متنازل عنه',
+  'Settlement waiting for approval': 'تسوية في انتظار الاعتماد',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

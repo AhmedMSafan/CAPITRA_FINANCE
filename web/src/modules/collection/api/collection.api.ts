@@ -249,7 +249,9 @@ export type PaymentHistory = {
 export type ReversalPreview = {
   kind: string; glTranSetId: string; dueReference: string; amount: number; what: string; steps: { code: string; title: string; detail: string }[]; blocked: string | null
 }
-export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[] }
+/** a Collections settlement of one of the customer's finances, waiting for approval or approved (17 Dec 2026) */
+export type DueSettlement = { loanId: number; statusCode: string; settlementAmount: number; waiveAmount: number; payByDate: string }
+export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[]; settlements?: DueSettlement[] }
 
 /** Customer Payments: customer claims paid from the customer's payment sources */
 export const claimPaymentApi = {
