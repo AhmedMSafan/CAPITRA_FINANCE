@@ -196,7 +196,7 @@
             <div class="cl-ch"><div class="cl-ci"><span class="fa fa-phone"></span></div><h2>{{ tr('Log a contact') }}</h2></div>
             <div v-if="!c.canWork" class="cl-empty">
               <span class="fa fa-lock" aria-hidden="true"></span>
-              {{ c.collectorName ? `${tr('Assigned to')} ${c.collectorName}. ${tr('View only.')}` : tr('View only.') }}
+              {{ c.collectorName ? `${tr('Assigned to')} ${c.collectorName}. ${tr('View only.')}` : tr('Not assigned to you yet. A Collections supervisor assigns finances.') }}
             </div>
             <div v-else class="cs-form">
               <div class="cs-f cs-wide"><small>{{ tr('Channel') }} <b>*</b></small>

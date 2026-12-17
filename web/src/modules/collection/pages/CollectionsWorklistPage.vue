@@ -20,21 +20,32 @@
       <div class="cl-tile cl-a"><div class="cl-ti"><span class="fa fa-user-times"></span></div><div><small>{{ tr('Not assigned') }}</small><b>{{ data?.notAssigned ?? 0 }}</b></div></div>
     </div>
 
+    <!-- the finances assigned to collectors, and the ones not assigned yet on their own tab (17 Dec 2026); a collector sees only theirs -->
+    <div class="cl-tabs" role="tablist">
+      <button type="button" role="tab" :aria-selected="tab === 'assigned'" :class="{ on: tab === 'assigned' }" @click="setTab('assigned')">
+        <span class="fa fa-user" aria-hidden="true"></span>{{ tr(data?.canAssign ? 'Assigned' : 'My finances') }} · {{ assignedCount }}
+      </button>
+      <button type="button" role="tab" :aria-selected="tab === 'none'" :class="{ on: tab === 'none' }" @click="setTab('none')">
+        <span class="fa fa-user-times" aria-hidden="true"></span>{{ tr('Not assigned') }} · {{ data?.notAssigned ?? 0 }}
+      </button>
+    </div>
+    <div v-if="tab === 'none' && data && !data.canAssign" class="cl-note">
+      <span class="fa fa-lock" aria-hidden="true"></span> {{ tr('View only. A Collections supervisor assigns finances.') }}
+    </div>
+
     <div class="cl-card">
       <div class="cl-bar">
-        <button type="button" class="cl-chip" :class="{ on: !bucket }" @click="bucket = ''">{{ tr('All') }} {{ rows.length }}</button>
-        <button v-for="b in data?.buckets ?? []" :key="b.bucket" type="button" class="cl-chip" :class="{ on: bucket === b.bucket }" @click="bucket = b.bucket">
+        <button type="button" class="cl-chip" :class="{ on: !bucket }" @click="bucket = ''">{{ tr('All') }} {{ tabRows.length }}</button>
+        <button v-for="b in tabBuckets" :key="b.bucket" type="button" class="cl-chip" :class="{ on: bucket === b.bucket }" @click="bucket = b.bucket">
           {{ b.bucket === DUE_SOON ? tr(DUE_SOON) : `${b.bucket} ${tr('days')}` }} · {{ b.count }}
         </button>
         <span style="width:10px"></span>
-        <select v-model="collector" class="cl-in" :aria-label="tr('Collector')">
+        <select v-if="data?.canAssign && tab === 'assigned'" v-model="collector" class="cl-in" :aria-label="tr('Collector')">
           <option value="">{{ tr('Collector') }}: {{ tr('all') }}</option>
           <option v-for="c in data?.collectors ?? []" :key="c.userName" :value="c.userName">{{ c.name }}</option>
         </select>
         <select v-model="show" class="cl-in" :aria-label="tr('Show')">
           <option value="all">{{ tr('Show') }}: {{ tr('all') }}</option>
-          <option value="mine">{{ tr('Mine') }}</option>
-          <option value="none">{{ tr('Not assigned') }}</option>
           <option value="today">{{ tr('Promise due today') }}</option>
           <option value="broken">{{ tr('Broken promise') }}</option>
         </select>
@@ -87,7 +98,7 @@
         </table>
       </div>
       <div v-if="loading" class="cl-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
-      <div v-else-if="!filtered.length" class="cl-empty">{{ tr('No overdue finances') }}</div>
+      <div v-else-if="!filtered.length" class="cl-empty">{{ tr(tab === 'none' ? 'No finances waiting to be assigned' : 'No overdue finances') }}</div>
       <div class="cl-foot">
         <template v-if="data?.canAssign">
           <span class="cl-sub">{{ selected.length }} {{ tr('selected') }}</span>
@@ -136,18 +147,26 @@ const selected = ref<number[]>([])
 const assignTo = ref('')
 
 const rows = computed(() => data.value?.rows ?? [])
+const tab = ref<'assigned' | 'none'>('assigned')
+const setTab = (t: 'assigned' | 'none') => {
+  tab.value = t
+  bucket.value = ''
+  collector.value = ''
+  selected.value = []
+}
+const assignedCount = computed(() => rows.value.filter((r) => r.collector).length)
+const tabRows = computed(() => rows.value.filter((r) => (tab.value === 'none' ? !r.collector : !!r.collector)))
+const tabBuckets = computed(() => (data.value?.buckets ?? []).map((b) => ({ bucket: b.bucket, count: tabRows.value.filter((r) => r.bucket === b.bucket).length }))
+  .filter((b) => b.count > 0))
 // the tiles count overdue finances only; Due soon has its own tile
 const overdueRows = computed(() => rows.value.filter((r) => r.dueInDays == null))
 const total = computed(() => overdueRows.value.reduce((s, r) => s + r.overdueAmount, 0))
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
-  const me = (data.value?.me ?? '').toLowerCase()
   const today = data.value?.today
-  return rows.value.filter((r) =>
+  return tabRows.value.filter((r) =>
     (!bucket.value || r.bucket === bucket.value)
     && (!collector.value || r.collector === collector.value)
-    && (show.value !== 'mine' || (r.collector ?? '').toLowerCase() === me)
-    && (show.value !== 'none' || !r.collector)
     && (show.value !== 'today' || (r.promiseStatus === 'OPEN' && r.promiseDate === today))
     && (show.value !== 'broken' || r.promiseStatus === 'BROKEN')
     && (!q || [r.loanNumber, r.clientName, r.mobile, (r.mobile ?? '').replace(/\D/g, '')].some((v) => (v ?? '').toLowerCase().includes(q))))
@@ -181,9 +200,5 @@ async function assign() {
   }
 }
 
-onMounted(async () => {
-  await load()
-  // a collector's worklist opens on their own finances
-  if (data.value && !data.value.canAssign) show.value = 'mine'
-})
+onMounted(load)
 </script>

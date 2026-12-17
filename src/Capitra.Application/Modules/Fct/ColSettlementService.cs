@@ -78,7 +78,8 @@ public sealed class ColSettlementService(ICapitraDbContext db, ICurrentUser curr
         if (assign) return null;
         if (!await users.HasPermissionAsync(User, Permissions.Collection.Work, ct)) return "You are not a collector.";
         var owner = await db.Set<ColCollectionCase>().AsNoTracking().Where(x => x.LoanId == loan.LoanId).Select(x => x.CollectorUserName).FirstOrDefaultAsync(ct);
-        return owner is not null && !string.Equals(owner, User, StringComparison.OrdinalIgnoreCase) ? $"This finance is assigned to {owner}." : null;
+        if (owner is null) return ColCollectionsService.NotAssignedYet;
+        return !string.Equals(owner, User, StringComparison.OrdinalIgnoreCase) ? $"This finance is assigned to {owner}." : null;
     }
 
     public async Task<ColSettlementsDto> ProposeAsync(long loanId, ColSettlementProposeDto dto, CancellationToken ct)
