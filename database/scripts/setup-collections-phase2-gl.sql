@@ -14,8 +14,11 @@
 -- Part 3: journal category LND_SETTLEMENT and rule LND_SETTLEMENT_WAIVER "Consumer Finance Settlement waiver" of product CONSUMER_GOODS_FINANCE
 --   (source CONSUMER_FINANCE): the lines of its LND_WRITE_OFF copied, each amount code ..._WRITTEN_OFF becoming ..._WAIVED, and the debit of
 --   PRINCIPAL_WAIVED, INTEREST_WAIVED, LATE_FEE_WAIVED and CHARGES_WAIVED going to 510105 Settlement Discounts (the suspense and insurance
---   lines are kept as they are). Without LND_WRITE_OFF the rule is made without lines: add them in Admin > Business Lines > Consumer Finance >
---   the product's Accounting rules.
+--   lines are kept as they are). Without LND_WRITE_OFF the rule is made without lines.
+-- Part 4 (fix, 17 Dec 2026): each of PRINCIPAL_WAIVED, INTEREST_WAIVED, LATE_FEE_WAIVED, CHARGES_WAIVED and INSURANCE_WAIVED still without
+--   lines gets two: DR 510105 Settlement Discounts / CR the account the product's LND_RECEIPT credits for that part when it is paid
+--   (..._PAID). Run the script again to add them; lines already there are kept. The suspense lines (INTEREST_SUSPENSE_WAIVED,
+--   LATE_FEE_SUSPENSE_WAIVED) are only needed for finances in non-accrual: add them on the screen if a notice says they are missing.
 -- =====================================================================================================================
 
 CREATE OR REPLACE FUNCTION pg_temp.cap_account(p_from text, p_code text, p_en text, p_ar text, p_descr text, p_sort int) RETURNS bigint
@@ -72,6 +75,8 @@ DECLARE
   v_rule     bigint;
   v_wo       bigint;
   v_lines    int;
+  v_part     text;
+  v_line     "ADM_PRODUCT_EVENT_RULE_GL_LINES"%ROWTYPE;
 BEGIN
   -- Part 1 -------------------------------------------------------------------------------------------------------------
   v_legal    := pg_temp.cap_account('510102', '510104', 'Legal Expenses', 'مصروفات قضائية', 'Court and lawyer fees of legal cases', 104);
@@ -179,6 +184,28 @@ BEGIN
       RAISE NOTICE 'rule LND_SETTLEMENT_WAIVER created (id %) with % lines copied from LND_WRITE_OFF', v_rule, v_lines;
     END IF;
   END IF;
+
+  -- Part 4 -------------------------------------------------------------------------------------------------------------
+  SELECT "PRODUCT_EVENT_RULE_ID" INTO v_rule FROM "ADM_PRODUCT_EVENT_RULES" WHERE "PRODUCT_ID" = v_product AND "RULE_CODE" = 'LND_SETTLEMENT_WAIVER';
+  SELECT "PRODUCT_EVENT_RULE_ID" INTO v_wo FROM "ADM_PRODUCT_EVENT_RULES" WHERE "PRODUCT_ID" = v_product AND "RULE_CODE" = 'LND_RECEIPT'
+   ORDER BY "IS_ACTIVE" DESC, "PRODUCT_EVENT_RULE_ID" DESC LIMIT 1;
+  FOR v_part IN SELECT unnest(ARRAY['PRINCIPAL', 'INTEREST', 'LATE_FEE', 'CHARGES', 'INSURANCE']) LOOP
+    CONTINUE WHEN EXISTS (SELECT 1 FROM "ADM_PRODUCT_EVENT_RULE_GL_LINES" WHERE "PRODUCT_EVENT_RULE_ID" = v_rule AND "AMOUNT_CODE" = v_part || '_WAIVED');
+    SELECT * INTO v_line FROM "ADM_PRODUCT_EVENT_RULE_GL_LINES"
+     WHERE "PRODUCT_EVENT_RULE_ID" = v_wo AND "AMOUNT_CODE" = v_part || '_PAID' AND "DEBIT_CREDIT_CODE" = 'C' AND "RULE_CHARGE_ID" IS NULL
+     ORDER BY "IS_ACTIVE" DESC, "LINE_NO" LIMIT 1;
+    IF v_line."PRODUCT_EVENT_RULE_ID" IS NULL THEN
+      RAISE NOTICE '%_WAIVED: no line added, LND_RECEIPT has no credit line for %_PAID. Add it on the screen.', v_part, v_part;
+      CONTINUE;
+    END IF;
+    SELECT COALESCE(MAX("LINE_NO"), 0) INTO v_lines FROM "ADM_PRODUCT_EVENT_RULE_GL_LINES" WHERE "PRODUCT_EVENT_RULE_ID" = v_rule;
+    INSERT INTO "ADM_PRODUCT_EVENT_RULE_GL_LINES" ("PRODUCT_EVENT_RULE_ID", "RULE_CHARGE_ID", "JOURNAL_NO", "LINE_NO", "DEBIT_CREDIT_CODE",
+                                                   "AMOUNT_CODE", "ACCOUNT_SOURCE_CODE", "ACCOUNT_ID", "DESCRIPTION_TEMPLATE", "IS_ACTIVE",
+                                                   "CREATED_BY", "CREATED_AT", "ROW_VERSION")
+    VALUES (v_rule, NULL, 1, v_lines + 10, 'D', v_part || '_WAIVED', 'ACCOUNT', v_discount, 'Waived by a settlement', true, v_by, now(), 1),
+           (v_rule, NULL, 1, v_lines + 20, 'C', v_part || '_WAIVED', v_line."ACCOUNT_SOURCE_CODE", v_line."ACCOUNT_ID", v_line."DESCRIPTION_TEMPLATE", true, v_by, now(), 1);
+    RAISE NOTICE '%_WAIVED: lines added (DR 510105 / CR the account of %_PAID)', v_part, v_part;
+  END LOOP;
 END $$;
 
 -- what was set up
