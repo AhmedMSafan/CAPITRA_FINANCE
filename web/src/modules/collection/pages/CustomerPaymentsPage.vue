@@ -62,18 +62,19 @@
                   <tr class="cp-fin" :class="{ 'is-on': dueKey === r.key }" @click="choose(r.first)">
                     <td class="cp-tick"><input type="radio" name="due" :checked="dueKey === r.key" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + r.loanNo" @click.stop="choose(r.first)"></td>
                     <td><span class="cp-type t-inst">{{ tr('Finance') }}</span></td>
-                    <td><b>{{ r.loanNo }}</b> · {{ r.items.length }} {{ tr(r.items.length === 1 ? 'instalment' : 'instalments') }}</td>
+                    <td><b>{{ r.loanNo }}</b> <span class="cp-sub">· {{ r.items.length }} {{ tr(r.items.length === 1 ? 'bill' : 'bills') }}</span>
+                      <!-- Preview 13: an approved settlement (orange) or one waiting for approval (navy) -->
+                      <div v-if="settlementOf(r.first)" class="cp-stl" :class="{ 'is-wait': settlementOf(r.first)?.statusCode !== 'APPROVED' }">
+                        <span class="fa fa-balance-scale" aria-hidden="true"></span>
+                        <template v-if="settlementOf(r.first)?.statusCode === 'APPROVED'">
+                          <b>{{ tr('Settlement approved') }}</b> · {{ tr('pay off') }} <b>{{ formatAmount(settlementOf(r.first)?.settlementAmount ?? 0) }}</b>
+                          {{ tr('by') }} {{ formatDate(settlementOf(r.first)?.payByDate ?? '') }} · <b>{{ formatAmount(settlementOf(r.first)?.waiveAmount ?? 0) }}</b> {{ tr('waived') }}
+                        </template>
+                        <template v-else><b>{{ tr('Settlement waiting for approval') }}</b></template>
+                      </div>
+                    </td>
                     <td>{{ tr('from') }} {{ formatDate(r.first.dueDate) }}</td>
                     <td class="fx-r"><b>{{ formatAmount(r.total) }}</b></td>
-                  </tr>
-                  <tr v-for="(d, i) in r.items" :key="key(d)" class="cp-inst">
-                    <td></td><td></td>
-                    <td>{{ d.reference.split(' · ')[1] ?? d.reference }}<span v-if="i === 0" class="cp-first">{{ tr('paid first') }}</span>
-                      <div v-if="d.detail" class="cp-sub">{{ d.detail }}</div></td>
-                    <td>{{ formatDate(d.dueDate) }}<div v-if="late(d.dueDate) > 0" class="cp-late">{{ late(d.dueDate) }} {{ tr(late(d.dueDate) === 1 ? 'day overdue' : 'days overdue') }}</div>
-                      <div v-else-if="late(d.dueDate) === 0" class="cp-sub">{{ tr('due today') }}</div>
-                      <div v-if="d.interestDate && d.interestDate !== d.dueDate" class="cp-sub">{{ tr('interest to') }} {{ formatDate(d.interestDate) }}</div></td>
-                    <td class="fx-r">{{ formatAmount(d.outstandingAmount) }}</td>
                   </tr>
                 </template>
               </template>
@@ -369,11 +370,15 @@ function late(d: string) {
   return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86400000)
 }
 
+/** the finance's settlement waiting for approval or approved, if any (17 Dec 2026) */
+const settlementOf = (d: Due) => (d.kind === 'INST' && d.loanId != null ? data.value?.settlements?.find((x) => x.loanId === d.loanId) ?? null : null)
+
 function choose(d: Due) {
   if (!canEdit || busy.value) return
   dueKey.value = key(d)
   use.value = {}
-  mode.value = 'BILLS'
+  // Preview 14: a finance with an approved settlement is paid off at the settlement's amount
+  mode.value = settlementOf(d)?.statusCode === 'APPROVED' ? 'PAYOFF' : 'BILLS'
   shape.value = { ...EMPTY }
 }
 
@@ -511,6 +516,9 @@ tbody tr { cursor: pointer; }
 tr.is-on td { background: #eef7f6; }
 tr.cp-fin td { border-top: 2px solid #0f6e6e; font-weight: 600; cursor: pointer; }
 tr.cp-inst td { font-size: 13.5px; color: #10223a; cursor: default; }
+.cp-stl { margin-top: 8px; display: block; width: fit-content; background: #fff1e6; color: #b4560c; border: 1px solid #f6c79f; border-radius: 12px; padding: 7px 12px; font-size: 13px; font-weight: 500; }
+.cp-stl .fa { margin-inline-end: 7px; }
+.cp-stl.is-wait { background: #eef2f8; color: #2b4c7e; border-color: #c9d5e8; }
 .cp-first { margin-inline-start: 8px; background: #0f6e6e; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
 .cp-h .cp-auto { margin-inline-start: auto; }
 tr.cp-nohand { cursor: default; }

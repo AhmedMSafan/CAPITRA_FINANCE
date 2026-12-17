@@ -18,7 +18,11 @@ namespace Capitra.Application.Modules.Fct;
 public sealed record ColDueDto(string Kind, long Id, string Reference, string? Detail, DateOnly DueDate, decimal Amount, decimal PaidAmount,
     decimal OutstandingAmount, string StatusCode, long? LoanId = null, DateOnly? InterestDate = null);
 
-public sealed record ColDuesDto(decimal CustomerBalance, IReadOnlyList<ColDueDto> Dues, IReadOnlyList<FctClaimSourceDto> Sources);
+public sealed record ColDuesDto(decimal CustomerBalance, IReadOnlyList<ColDueDto> Dues, IReadOnlyList<FctClaimSourceDto> Sources,
+    IReadOnlyList<ColDueSettlementDto>? Settlements = null);
+
+/// <summary>A Collections settlement of one of the customer's finances, waiting for approval or approved (shown on the finance's line, 17 Dec 2026).</summary>
+public sealed record ColDueSettlementDto(long LoanId, string StatusCode, decimal SettlementAmount, decimal WaiveAmount, DateOnly PayByDate);
 
 /// <summary>Pay one due (Kind FCT or CF, Id) from one or more of the customer's payment sources, an amount from each.</summary>
 public sealed record ColPayDueDto(long ClientId, string Kind, long Id, IReadOnlyList<ColSourcePartDto>? Sources);
@@ -82,8 +86,11 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         dues.AddRange(await legal.DuesAsync(clientId, ct));
         var balance = await db.Set<ColCustomerAccount>().AsNoTracking().Where(x => x.ClientId == clientId).Select(x => (decimal?)x.BalanceAmount)
             .FirstOrDefaultAsync(ct) ?? 0;
+        var settlements = await db.Set<ColSettlement>().AsNoTracking()
+            .Where(x => x.ClientId == clientId && (x.StatusCode == LndSettlementService.Pending || x.StatusCode == LndSettlementService.Approved))
+            .Select(x => new ColDueSettlementDto(x.LoanId, x.StatusCode, x.SettlementAmount, x.WaiveAmount, x.PayByDate)).ToListAsync(ct);
         return new ColDuesDto(balance, [.. dues.OrderBy(x => x.DueDate).ThenBy(x => x.Reference, StringComparer.Ordinal)],
-            await claims.SourcesAsync(clientId, ct));
+            await claims.SourcesAsync(clientId, ct), settlements);
     }
 
     /// <summary>The customers with an active finance that still owes instalments, for the customer list of Pay Customer Dues.</summary>
