@@ -6,6 +6,7 @@ using Capitra.Application.Modules.Lnd;
 using Capitra.Application.Modules.Wfe;
 using Capitra.Application.Security;
 using Capitra.Domain.Modules.Col;
+using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Capitra.Domain.Modules.Wfe;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,11 @@ public sealed record ColSettlementsDto(
 
 public sealed record ColSettlementProposeDto(
     DateOnly? PayByDate, string? PaidInCode, string? Reason, decimal? PrincipalWaive, decimal? InterestWaive, decimal? LateFeeWaive, decimal? ChargesWaive);
+
+/// <summary>A line of the Settlements tab of the Collections Worklist.</summary>
+public sealed record ColSettlementRowDto(
+    long SettlementId, long LoanId, string LoanNumber, string ClientName, DateOnly ProposedDate, string ProposedByName, decimal SettlementAmount,
+    decimal WaiveAmount, DateOnly PayByDate, string StatusCode);
 
 /// <summary>The approver's answer from the Inbox task (opened on the customer collection page).</summary>
 public sealed record ColSettlementDecisionDto(long InboxId, bool Approve, string? Comment);
@@ -67,6 +73,27 @@ public sealed class ColSettlementService(ICapitraDbContext db, ICurrentUser curr
                 s.StatusCode, s.DecidedBy is null ? null : names.GetValueOrDefault(s.DecidedBy, s.DecidedBy), s.DecidedAt, s.DecisionComment, s.PaidAmount,
                 s.WaivedAmount, s.ClosedDate, s.WorkflowInstanceId))],
             LndEod.DaysLate(schedule.Where(i => i.StatusCode != LndEod.Rescheduled).OrderBy(i => i.InstallmentNo).ToList(), today), User);
+    }
+
+    /// <summary>
+    /// The Settlements tab of the Collections Worklist (Ahmed, 17 Dec 2026, Preview 17): every settlement, newest first, whatever its status
+    /// and also when the finance is closed. A Collections supervisor sees all; a collector those of the finances assigned to them.
+    /// </summary>
+    public async Task<IReadOnlyList<ColSettlementRowDto>> ListAsync(CancellationToken ct)
+    {
+        var all = await users.HasPermissionAsync(User, Permissions.Collection.Assign, ct);
+        var mine = (await db.Set<ColCollectionCase>().AsNoTracking().Where(c => c.CollectorUserName != null)
+                .Select(c => new { c.LoanId, c.CollectorUserName }).ToListAsync(ct))
+            .Where(c => string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase)).Select(c => c.LoanId).ToList();
+        var rows = await (from s in db.Set<ColSettlement>().AsNoTracking()
+                          join l in db.Set<LndLoan>().AsNoTracking() on s.LoanId equals l.LoanId
+                          join c in db.Set<CrmClient>().AsNoTracking() on l.ClientId equals c.ClientId
+                          where all || mine.Contains(s.LoanId)
+                          orderby s.SettlementId descending
+                          select new { s, l.LoanNumber, c.ClientName }).ToListAsync(ct);
+        var names = (await users.ActiveUsersAsync(ct)).ToDictionary(u => u.UserName, u => u.FullName ?? u.UserName, StringComparer.OrdinalIgnoreCase);
+        return [.. rows.Select(r => new ColSettlementRowDto(r.s.SettlementId, r.s.LoanId, r.LoanNumber, r.ClientName, r.s.ProposedDate,
+            names.GetValueOrDefault(r.s.CreatedBy, r.s.CreatedBy), r.s.SettlementAmount, r.s.WaiveAmount, r.s.PayByDate, r.s.StatusCode))];
     }
 
     /// <summary>Why the signed-in user cannot propose a settlement on the finance now, or null.</summary>

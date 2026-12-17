@@ -46,6 +46,10 @@ public sealed class CollectionCasesController(ColCollectionsService collections,
 
     // ---------------------------------------------------------------- settlements (Phase 2)
 
+    [HttpGet("settlements")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<IReadOnlyList<ColSettlementRowDto>> SettlementList(CancellationToken cancellationToken) => settlements.ListAsync(cancellationToken);
+
     [HttpGet("{loanId:long}/settlements")]
     [HasPermission(Permissions.Collection.View)]
     public Task<ColSettlementsDto> Settlements(long loanId, CancellationToken cancellationToken) => settlements.GetAsync(loanId, cancellationToken);

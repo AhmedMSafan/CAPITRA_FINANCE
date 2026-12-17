@@ -42,6 +42,10 @@
 .cl-pk { background: var(--cl-green2); color: var(--cl-green); }
 .cl-pb { background: var(--cl-red2); color: var(--cl-red); }
 .cl-po { background: var(--cl-navy2); color: var(--cl-navy); }
+.cl-so { background: #fff1e6; color: #b4560c; }
+.cl-sp { background: #f6eee6; color: #9a5b13; }
+.cl-sx { background: #eef1f4; color: #5b6b7a; }
+.cl-t tr.cl-go { cursor: pointer; }
 .cl-na { background: var(--cl-amber2); color: var(--cl-amber); }
 .cl a, .cl-link { color: var(--cl-navy); font-weight: 700; text-decoration: none; }
 .cl a.cl-btn { color: var(--cl-ink); font-weight: 600; }

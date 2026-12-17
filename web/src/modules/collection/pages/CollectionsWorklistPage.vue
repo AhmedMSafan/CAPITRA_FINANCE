@@ -28,12 +28,52 @@
       <button type="button" role="tab" :aria-selected="tab === 'none'" :class="{ on: tab === 'none' }" @click="setTab('none')">
         <span class="fa fa-user-times" aria-hidden="true"></span>{{ tr('Not assigned') }} · {{ data?.notAssigned ?? 0 }}
       </button>
+      <!-- every settlement, also of closed finances (17 Dec 2026, Preview 17); a collector sees those of their finances -->
+      <button type="button" role="tab" :aria-selected="tab === 'settlements'" :class="{ on: tab === 'settlements' }" @click="setTab('settlements')">
+        <span class="fa fa-balance-scale" aria-hidden="true"></span>{{ tr('Settlements') }} · {{ settlements.length }}
+      </button>
     </div>
     <div v-if="tab === 'none' && data && !data.canAssign" class="cl-note">
       <span class="fa fa-lock" aria-hidden="true"></span> {{ tr('View only. A Collections supervisor assigns finances.') }}
     </div>
 
-    <div class="cl-card">
+    <div v-if="tab === 'settlements'" class="cl-card">
+      <div class="cl-bar">
+        <select v-model="stlStatus" class="cl-in" :aria-label="tr('Status')">
+          <option value="">{{ tr('Status') }}: {{ tr('all') }}</option>
+          <option v-for="(n, code) in settlementNames" :key="code" :value="code">{{ tr(n) }}</option>
+        </select>
+        <input v-model="query" class="cl-in" type="search" style="margin-left:auto;width:320px" :placeholder="tr('Search customer or finance')" :aria-label="tr('Search')">
+      </div>
+      <div class="fx-table-wrap">
+        <table class="cl-t">
+          <thead>
+            <tr>
+              <th>{{ tr('Finance') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Proposed') }}</th><th class="cl-rr">{{ tr('To pay') }}</th>
+              <th class="cl-rr">{{ tr('Waived') }}</th><th>{{ tr('Pay by') }}</th><th>{{ tr('Status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in stlFiltered" :key="s.settlementId" class="cl-go" @click="openCase(s.loanId)">
+              <td><RouterLink :to="{ name: 'collection-case', params: { loanId: s.loanId } }" @click.stop>{{ s.loanNumber }}</RouterLink></td>
+              <td>{{ s.clientName }}</td>
+              <td>{{ formatDate(s.proposedDate) }} · {{ s.proposedByName }}</td>
+              <td class="cl-rr"><b>{{ formatAmount(s.settlementAmount) }}</b></td>
+              <td class="cl-rr">{{ formatAmount(s.waiveAmount) }}</td>
+              <td>{{ formatDate(s.payByDate) }}</td>
+              <td><span class="cl-b" :class="settlementRowClass[s.statusCode]">{{ tr(settlementNames[s.statusCode] ?? s.statusCode) }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="loading" class="cl-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+      <div v-else-if="!stlFiltered.length" class="cl-empty">{{ tr('No settlements') }}</div>
+      <div class="cl-foot">
+        <span class="cl-sub" style="margin-left:auto">{{ tr('Newest first · a line opens the finance\'s collection page, also when it is closed') }}</span>
+      </div>
+    </div>
+
+    <div v-else class="cl-card">
       <div class="cl-bar">
         <button type="button" class="cl-chip" :class="{ on: !bucket }" @click="bucket = ''">{{ tr('All') }} {{ tabRows.length }}</button>
         <button v-for="b in tabBuckets" :key="b.bucket" type="button" class="cl-chip" :class="{ on: bucket === b.bucket }" @click="bucket = b.bucket">
@@ -125,11 +165,14 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import './collections.css'
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
 import { formatAmount } from '@/shared/format/money'
+import { formatDate } from '@/shared/format/datetime'
 import {
-  actionNames, bucketClass, DUE_SOON, dueIn, channelNames, collectionsApi, dm, outcomeNames, promiseClass, promiseNames, type ColWorklist
+  actionNames, bucketClass, DUE_SOON, dueIn, channelNames, collectionsApi, dm, outcomeNames, promiseClass, promiseNames, settlementNames,
+  settlementRowClass, type ColSettlementRow, type ColWorklist
 } from '../api/collections.api'
 
 const data = ref<ColWorklist | null>(null)
@@ -147,8 +190,9 @@ const selected = ref<number[]>([])
 const assignTo = ref('')
 
 const rows = computed(() => data.value?.rows ?? [])
-const tab = ref<'assigned' | 'none'>('assigned')
-const setTab = (t: 'assigned' | 'none') => {
+type Tab = 'assigned' | 'none' | 'settlements'
+const tab = ref<Tab>('assigned')
+const setTab = (t: Tab) => {
   tab.value = t
   bucket.value = ''
   collector.value = ''
@@ -171,6 +215,15 @@ const filtered = computed(() => {
     && (show.value !== 'broken' || r.promiseStatus === 'BROKEN')
     && (!q || [r.loanNumber, r.clientName, r.mobile, (r.mobile ?? '').replace(/\D/g, '')].some((v) => (v ?? '').toLowerCase().includes(q))))
 })
+const router = useRouter()
+const settlements = ref<ColSettlementRow[]>([])
+const stlStatus = ref('')
+const stlFiltered = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  return settlements.value.filter((s) => (!stlStatus.value || s.statusCode === stlStatus.value)
+    && (!q || [s.loanNumber, s.clientName].some((v) => v.toLowerCase().includes(q))))
+})
+const openCase = (loanId: number) => router.push({ name: 'collection-case', params: { loanId } })
 const allChecked = computed(() => filtered.value.length > 0 && filtered.value.every((r) => selected.value.includes(r.loanId)))
 const toggleAll = () => {
   selected.value = allChecked.value ? [] : filtered.value.map((r) => r.loanId)
@@ -179,7 +232,9 @@ const toggleAll = () => {
 async function load() {
   loading.value = true
   try {
-    data.value = await collectionsApi.worklist()
+    const [w, s] = await Promise.all([collectionsApi.worklist(), collectionsApi.settlementList()])
+    data.value = w
+    settlements.value = s
     selected.value = []
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)

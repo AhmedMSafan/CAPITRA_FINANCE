@@ -1491,6 +1491,10 @@ export const AR: Record<string, string> = {
   'Liabilities': 'الالتزامات',
   'Equity': 'حقوق الملكية',
   'Expenses': 'المصروفات',
+  // Collections Worklist > Settlements tab
+  'Search customer or finance': 'ابحث بالعميل أو التمويل',
+  'No settlements': 'لا توجد تسويات',
+  "Newest first · a line opens the finance's collection page, also when it is closed": 'الأحدث أولاً · السطر يفتح صفحة تحصيل التمويل، حتى لو كان مغلقاً',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -221,10 +221,26 @@ export type ColLegalUpdate = {
   nextHearingDate: string | null
 }
 
+/** A line of the Settlements tab of the worklist (Preview 17) */
+export type ColSettlementRow = {
+  settlementId: number
+  loanId: number
+  loanNumber: string
+  clientName: string
+  proposedDate: string
+  proposedByName: string
+  settlementAmount: number
+  waiveAmount: number
+  payByDate: string
+  statusCode: string
+}
+
 export const settlementNames: Record<string, string> = {
   PENDING: 'Waiting for approval', APPROVED: 'Approved', PAID: 'Paid', REJECTED: 'Rejected', EXPIRED: 'Expired'
 }
 export const settlementClass: Record<string, string> = { PENDING: 'cl-po', APPROVED: 'cl-pk', PAID: 'cl-pk', REJECTED: 'cl-pb', EXPIRED: 'cl-pb' }
+/** the Settlements tab chips (no green): waiting navy, approved orange, paid brown, rejected and expired grey */
+export const settlementRowClass: Record<string, string> = { PENDING: 'cl-po', APPROVED: 'cl-so', PAID: 'cl-sp', REJECTED: 'cl-sx', EXPIRED: 'cl-sx' }
 export const paidInNames: Record<string, string> = { ONE: 'One payment', UP_TO_3: 'Up to 3 payments by the date' }
 
 const base = '/api/collection/collections'
@@ -237,6 +253,7 @@ export const collectionsApi = {
   sendEmail: (dto: ColEmailSend) => http.post<ColCase>(`${base}/contacts/email`, dto),
   assign: (loanIds: number[], collectorUserName: string | null) =>
     http.post<{ message: string }>(`${base}/assign`, { loanIds, collectorUserName }),
+  settlementList: () => http.get<ColSettlementRow[]>(`${base}/settlements`),
   settlements: (loanId: number) => http.get<ColSettlements>(`${base}/${loanId}/settlements`),
   propose: (loanId: number, dto: ColSettlementPropose) => http.post<ColSettlements>(`${base}/${loanId}/settlements`, dto),
   decide: (loanId: number, settlementId: number, inboxId: number, approve: boolean, comment: string | null) =>
