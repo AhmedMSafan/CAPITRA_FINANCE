@@ -62,7 +62,10 @@
                   <tr class="cp-fin" :class="{ 'is-on': dueKey === r.key }" @click="choose(r.first)">
                     <td class="cp-tick"><input type="radio" name="due" :checked="dueKey === r.key" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + r.loanNo" @click.stop="choose(r.first)"></td>
                     <td><span class="cp-type t-inst">{{ tr('Finance') }}</span></td>
-                    <td><b>{{ r.loanNo }}</b> <span class="cp-sub">· {{ r.items.length }} {{ tr(r.items.length === 1 ? 'bill' : 'bills') }}</span>
+                    <td><b>{{ r.loanNo }}</b>
+                      <button type="button" class="cp-drill" :title="tr('Details')" :aria-label="tr('Details') + ' ' + r.loanNo" @click.stop="detail = r">
+                        <span class="fa fa-search-plus" aria-hidden="true"></span></button>
+                      <span class="cp-sub">· {{ r.items.length }} {{ tr(r.items.length === 1 ? 'bill' : 'bills') }}</span>
                       <!-- Preview 13: an approved settlement (orange) or one waiting for approval (navy) -->
                       <div v-if="settlementOf(r.first)" class="cp-stl" :class="{ 'is-wait': settlementOf(r.first)?.statusCode !== 'APPROVED' }">
                         <span class="fa fa-balance-scale" aria-hidden="true"></span>
@@ -210,6 +213,56 @@
       </section>
     </div>
     <div v-else-if="loading" class="fx-card fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
+    <!-- Preview 15 (17 Dec 2026): the finance's bills and its settlement -->
+    <Teleport to="body">
+      <div v-if="detail" class="cp-ov" @click.self="detail = null">
+        <div class="cp-pop" role="dialog" :aria-label="tr('Finance') + ' ' + detail.loanNo">
+          <div class="cp-pop-h">
+            <div class="cp-pop-i"><span class="fa fa-file-text-o" aria-hidden="true"></span></div>
+            <div><b>{{ tr('Finance') }} {{ detail.loanNo }}</b><div class="cp-sub">{{ customerName }}<template v-if="productOf(detail.first)"> · {{ productOf(detail.first) }}</template></div></div>
+            <button type="button" class="cp-pop-x" :aria-label="tr('Close')" @click="detail = null"><span class="fa fa-times" aria-hidden="true"></span></button>
+          </div>
+          <div class="cp-pop-b">
+            <div class="cp-pop-t"><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Bills') }}</div>
+            <table class="cp-pt">
+              <thead><tr><th>{{ tr('Instalment') }}</th><th class="fx-r">{{ tr('Due date') }}</th><th class="fx-r">{{ tr('Days late') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="d in detail.items" :key="key(d)">
+                  <td>{{ instNo(d) }}</td><td class="fx-r">{{ formatDate(d.dueDate) }}</td>
+                  <td class="fx-r"><b v-if="late(d.dueDate) > 0" class="cp-red">{{ late(d.dueDate) }}</b><template v-else>—</template></td>
+                  <td class="fx-r">{{ formatAmount(d.outstandingAmount) }}</td>
+                </tr>
+                <tr class="cp-pt-tot"><td>{{ tr('Total') }}</td><td></td><td></td><td class="fx-r">{{ formatAmount(detail.total) }}</td></tr>
+              </tbody>
+            </table>
+            <div v-if="settlementOf(detail.first)" class="cp-ps" :class="{ 'is-wait': settlementOf(detail.first)?.statusCode !== 'APPROVED' }">
+              <div class="cp-ps-h"><span class="fa fa-balance-scale" aria-hidden="true"></span>
+                {{ tr(settlementOf(detail.first)?.statusCode === 'APPROVED' ? 'Settlement approved' : 'Settlement waiting for approval') }}
+                <span class="cp-ps-by">{{ tr('pay by') }} {{ formatDate(settlementOf(detail.first)?.payByDate ?? '') }}</span></div>
+              <div class="cp-ps-g">
+                <div><span>{{ tr('Proposed') }}</span> · {{ formatDate(settlementOf(detail.first)?.proposedDate ?? '') }} · {{ settlementOf(detail.first)?.proposedByName }}</div>
+                <div v-if="settlementOf(detail.first)?.decidedByName"><span>{{ tr('Approved') }}</span> · {{ formatDate((settlementOf(detail.first)?.decidedAt ?? '').slice(0, 10)) }} · {{ settlementOf(detail.first)?.decidedByName }}</div>
+                <div><span>{{ tr('Paid in') }}</span> · {{ tr(settlementOf(detail.first)?.paidInCode === 'UP_TO_3' ? 'Up to 3 payments by the date' : 'One payment') }}</div>
+                <div><span>{{ tr('Reason') }}</span> · {{ settlementOf(detail.first)?.reason }}</div>
+              </div>
+              <table class="cp-pt">
+                <thead><tr><th>{{ tr('Part') }}</th><th class="fx-r">{{ tr('Due') }}</th><th class="fx-r">{{ tr('Waived') }}</th><th class="fx-r">{{ tr('To pay') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="p in stlParts(detail.first)" :key="p.name">
+                    <td>{{ tr(p.name) }}</td><td class="fx-r">{{ formatAmount(p.due) }}</td>
+                    <td class="fx-r" :class="{ 'cp-wv': p.waive > 0 }">{{ formatAmount(p.waive) }}</td><td class="fx-r">{{ formatAmount(round(p.due - p.waive)) }}</td>
+                  </tr>
+                  <tr class="cp-pt-tot"><td>{{ tr('Total') }}</td>
+                    <td class="fx-r">{{ formatAmount(round(stlParts(detail.first).reduce((t, p) => t + p.due, 0))) }}</td>
+                    <td class="fx-r cp-wv">{{ formatAmount(settlementOf(detail.first)?.waiveAmount ?? 0) }}</td>
+                    <td class="fx-r">{{ formatAmount(settlementOf(detail.first)?.settlementAmount ?? 0) }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -370,6 +423,20 @@ function late(d: string) {
   return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86400000)
 }
 
+// Preview 15 (17 Dec 2026): the details popup of a finance
+const detail = ref<Row | null>(null)
+const customerName = computed(() => customers.value.find((c) => c.value === String(clientId.value))?.label ?? '')
+const productOf = (d: Due) => data.value?.finances?.find((f) => f.loanId === d.loanId)?.productName ?? ''
+const instNo = (d: Due) => (d.reference.split(' · ')[1] ?? d.reference).replace(/^Instalment\s*/i, '')
+function stlParts(d: Due) {
+  const x = settlementOf(d)
+  if (!x) return []
+  return [
+    { name: 'Principal', due: x.principalDue ?? 0, waive: x.principalWaive ?? 0 }, { name: 'Interest due', due: x.interestDue ?? 0, waive: x.interestWaive ?? 0 },
+    { name: 'Late fees', due: x.lateFeeDue ?? 0, waive: x.lateFeeWaive ?? 0 }, { name: 'Charges and insurance', due: x.chargesDue ?? 0, waive: x.chargesWaive ?? 0 }
+  ]
+}
+
 /** the finance's settlement waiting for approval or approved, if any (17 Dec 2026) */
 const settlementOf = (d: Due) => (d.kind === 'INST' && d.loanId != null ? data.value?.settlements?.find((x) => x.loanId === d.loanId) ?? null : null)
 
@@ -519,6 +586,32 @@ tr.cp-inst td { font-size: 13.5px; color: #10223a; cursor: default; }
 .cp-stl { margin-top: 8px; display: block; width: fit-content; background: #fff1e6; color: #b4560c; border: 1px solid #f6c79f; border-radius: 12px; padding: 7px 12px; font-size: 13px; font-weight: 500; }
 .cp-stl .fa { margin-inline-end: 7px; }
 .cp-stl.is-wait { background: #eef2f8; color: #2b4c7e; border-color: #c9d5e8; }
+.cp-drill { border: 0; background: none; color: #2b4c7e; cursor: pointer; padding: 0 4px; font-size: 15px; }
+.cp-ov { position: fixed; inset: 0; background: rgba(16, 34, 58, .45); display: flex; align-items: flex-start; justify-content: center; padding: 70px 16px; z-index: 2000; overflow: auto; }
+.cp-pop { background: #fff; border-radius: 16px; width: 720px; max-width: 100%; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); overflow: hidden; color: #10223a; }
+.cp-pop-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #e6ecf2; }
+.cp-pop-h b { font-size: 17px; font-weight: 800; }
+.cp-pop-i { width: 38px; height: 38px; border-radius: 10px; background: #eef2f8; color: #2b4c7e; display: flex; align-items: center; justify-content: center; }
+.cp-pop-x { margin-inline-start: auto; border: 0; background: none; color: #5b6b7a; font-size: 18px; cursor: pointer; }
+.cp-pop-b { padding: 14px 20px 18px; }
+.cp-pop-t { font-weight: 700; color: #2b4c7e; margin-bottom: 6px; }
+.cp-pop-t .fa { margin-inline-end: 6px; }
+.cp-pt { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cp-pt th { padding: 7px 10px; font-size: 11.5px; letter-spacing: .5px; color: #5b6b7a; text-transform: uppercase; text-align: left; border-bottom: 1px solid #d9e1ea; }
+.cp-pt th.fx-r, .cp-pt td.fx-r { text-align: right; }
+.cp-pt td { padding: 7px 10px; border-bottom: 1px solid #e6ecf2; }
+.cp-pt-tot td { font-weight: 800; border-bottom: 0; }
+.cp-red { color: #b4231a; }
+.cp-ps { margin-top: 14px; border: 1px solid #f6c79f; background: #fff8f2; border-radius: 14px; overflow: hidden; }
+.cp-ps-h { padding: 10px 14px; background: #fff1e6; color: #b4560c; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.cp-ps-by { margin-inline-start: auto; font-weight: 600; font-size: 13px; }
+.cp-ps-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 10px 14px; font-size: 13px; }
+.cp-ps-g span { color: #5b6b7a; }
+.cp-ps .cp-pt { width: calc(100% - 28px); margin: 0 14px 12px; }
+.cp-wv { color: #b4560c; font-weight: 700; }
+.cp-ps.is-wait { border-color: #c9d5e8; background: #f7f9fc; }
+.cp-ps.is-wait .cp-ps-h { background: #eef2f8; color: #2b4c7e; }
+.cp-ps.is-wait .cp-wv { color: #2b4c7e; }
 .cp-first { margin-inline-start: 8px; background: #0f6e6e; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
 .cp-h .cp-auto { margin-inline-start: auto; }
 tr.cp-nohand { cursor: default; }

@@ -162,8 +162,8 @@ const router = createRouter({
         {
           path: 'gl/account-balances',
           name: 'gl-account-balances',
-          component: () => import('@/modules/gl/apex/wizard/GlWizardPage.vue'),
-          props: { page: 20 },
+          // CAPITRA page (17 Dec 2026, Preview 16), was the APEX report of page 20
+          component: () => import('@/modules/gl/pages/GlAccountBalancesPage.vue'),
           meta: { moduleName: 'GENERAL LEDGER', functionName: 'Account Balances' }
         },
         {
