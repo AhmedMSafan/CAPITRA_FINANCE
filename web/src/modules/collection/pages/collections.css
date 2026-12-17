@@ -9,7 +9,7 @@
 .cl-btn { border: 1px solid var(--cl-line); background: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 600; white-space: nowrap;
   color: var(--cl-ink); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; font: inherit; font-weight: 600; }
 .cl-btn:disabled { opacity: .55; cursor: default; }
-.cl-btn--pri { background: var(--cl-green); border-color: var(--cl-green); color: #fff; }
+.cl-btn--pri { background: var(--cl-navy); border-color: var(--cl-navy); color: #fff; }
 .cl-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
 .cl-tiles--4 { grid-template-columns: repeat(4, 1fr); }
 .cl-tiles--6 { grid-template-columns: repeat(6, 1fr); }
