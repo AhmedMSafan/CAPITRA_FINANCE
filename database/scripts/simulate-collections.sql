@@ -11,13 +11,14 @@
 --   SIM-08  up to date, next due in 20 days    (not shown)
 --
 -- Each finance: 12,000 at 24% flat for 12 months = 12 monthly instalments of 1,240 (1,000 principal + 240 interest). Instalments due
--- before the "late since" day are PAID, the rest are DUE. The product, licence and finance settings are copied from the latest
--- consumer finance (CF) already in the system. Run it again to replace the SIM finances.
+-- before the "late since" day are PAID, the rest are DUE. Product CONSUMER_GOODS_FINANCE (licence CF); the day count, late fee, payment
+-- order, prepayment and early settlement settings are copied from its latest APPROVED version in effect (17 Dec 2026: no finance needs to
+-- exist first, so it works right after a reset). Run it again to replace the SIM finances.
 DO $$
 DECLARE
   v_client   bigint := 2;
   v_today    date;
-  v_tpl      "LND_LOANS"%ROWTYPE;
+  v_tpl      "LND_PRODUCT_VERSIONS"%ROWTYPE;
   v_loan     bigint;
   v_first    date;
   v_due      date;
@@ -29,16 +30,26 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM "CRM_CLIENTS" WHERE "CLIENT_ID" = v_client) THEN
     RAISE EXCEPTION 'CRM customer % not found.', v_client;
   END IF;
-  SELECT * INTO v_tpl FROM "LND_LOANS" WHERE "LICENCE_CODE" = 'CF' AND "LOAN_NUMBER" NOT LIKE 'SIM-%' ORDER BY "LOAN_ID" DESC LIMIT 1;
-  IF v_tpl."LOAN_ID" IS NULL THEN
-    RAISE EXCEPTION 'No consumer finance (CF) found to copy the product and settings from. Create one finance first.';
-  END IF;
-
   -- the business date: the open day, else the day after the last one closed, else today
   SELECT COALESCE((SELECT MIN("BUSINESS_DATE") FROM "EOD_DAYS" WHERE "STATUS_CODE" = 'OPEN'),
                   (SELECT MAX("BUSINESS_DATE") + 1 FROM "EOD_DAYS"), current_date) INTO v_today;
 
+  -- the product's version in effect
+  SELECT v.* INTO v_tpl
+    FROM "LND_PRODUCT_VERSIONS" v JOIN "ADM_PRODUCTS" p ON p."PRODUCT_ID" = v."PRODUCT_ID"
+   WHERE p."PRODUCT_CODE" = 'CONSUMER_GOODS_FINANCE' AND v."STATUS_CODE" = 'APPROVED' AND v."EFFECTIVE_FROM_DATE" <= v_today
+   ORDER BY v."EFFECTIVE_FROM_DATE" DESC, v."VERSION_NO" DESC LIMIT 1;
+  IF v_tpl."PRODUCT_VERSION_ID" IS NULL THEN
+    RAISE EXCEPTION 'Product CONSUMER_GOODS_FINANCE has no APPROVED version in effect on %. Approve one in Admin first.', v_today;
+  END IF;
+
   -- remove an earlier run
+  -- Phase 2 records of the SIM finances
+  DELETE FROM "COL_LEGAL_FEE_PAYMENTS" WHERE "FEE_ID" IN (SELECT "FEE_ID" FROM "COL_LEGAL_FEES" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%'));
+  DELETE FROM "COL_LEGAL_FEES" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%');
+  DELETE FROM "COL_LEGAL_HEARINGS" WHERE "LEGAL_CASE_ID" IN (SELECT "LEGAL_CASE_ID" FROM "COL_LEGAL_CASES" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%'));
+  DELETE FROM "COL_LEGAL_CASES" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%');
+  DELETE FROM "COL_SETTLEMENTS" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%');
   DELETE FROM "COL_COLLECTION_CONTACTS" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%');
   DELETE FROM "COL_PAY_PROMISES" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%');
   DELETE FROM "COL_COLLECTION_CASES" WHERE "LOAN_ID" IN (SELECT "LOAN_ID" FROM "LND_LOANS" WHERE "LOAN_NUMBER" LIKE 'SIM-%');
@@ -68,14 +79,14 @@ BEGIN
         "PREPAYMENT_FEE_PCT", "PREPAYMENT_RECALC_CODE", "PAYMENT_ORDER", "LATE_FEE_TYPE_CODE", "LATE_FEE_BASE_CODE", "LATE_FEE_GRACE_DAYS",
         "LATE_FEE_RATE_PCT", "LATE_FEE_FLAT_AMOUNT", "HOLIDAY_RULE_CODE", "GOODS_DESCRIPTION", "MERCHANT_NAME",
         "CREATED_BY", "CREATED_AT", "ROW_VERSION")
-    VALUES (r.num, v_client, v_tpl."PRODUCT_ID", v_tpl."PRODUCT_VERSION_ID", v_tpl."LICENCE_CODE", 'ACTIVE',
-        v_tpl."CURRENCY_CODE", 12000, 24, v_tpl."RATE_MARGIN_PCT", 'FLAT', v_tpl."DAY_COUNT_CODE",
+    VALUES (r.num, v_client, v_tpl."PRODUCT_ID", v_tpl."PRODUCT_VERSION_ID", 'CF', 'ACTIVE',
+        'EGP', 12000, 24, 0, 'FLAT', v_tpl."DAY_COUNT_CODE",
         'MONTHLY', 12, 12, 1240, 2880,
         (v_first - interval '1 month')::date, v_first, (v_first + interval '11 months')::date,
         GREATEST(-r.offset_days, 0), 0, 0,
         false, false, false, v_tpl."IS_PREPAYMENT_ALLOWED", v_tpl."EARLY_SETTLEMENT_FEE_PCT",
         v_tpl."PREPAYMENT_FEE_PCT", v_tpl."PREPAYMENT_RECALC_CODE", v_tpl."PAYMENT_ORDER", v_tpl."LATE_FEE_TYPE_CODE", v_tpl."LATE_FEE_BASE_CODE",
-        v_tpl."LATE_FEE_GRACE_DAYS", v_tpl."LATE_FEE_RATE_PCT", v_tpl."LATE_FEE_FLAT_AMOUNT", v_tpl."HOLIDAY_RULE_CODE", r.goods, r.supplier,
+        v_tpl."LATE_FEE_GRACE_DAYS", v_tpl."LATE_FEE_RATE_PCT", v_tpl."LATE_FEE_FLAT_AMOUNT", 'MODIFIED_FORWARD', r.goods, r.supplier,
         'SIMULATION', now(), 1)
     RETURNING "LOAN_ID" INTO v_loan;
 
