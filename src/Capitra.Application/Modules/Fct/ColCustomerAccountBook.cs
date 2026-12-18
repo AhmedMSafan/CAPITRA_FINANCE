@@ -25,6 +25,12 @@ public static class ColCustomerAccountBook
     /// <summary>The GL account where the customers' money received sits until it is used (230104 Customer Unallocated Receipts).</summary>
     public const string ReceiptsGlAccount = "230104";
 
+    /// <summary>
+    /// The business line of 230104: the money Collection holds for the customer is Collection's. A payment of dues from it posts its 230104 line
+    /// under COLLECTION and the due's own lines under the due's business line (Ahmed, 18 Dec 2026); the GL balances each journal in total.
+    /// </summary>
+    public const string BusinessLine = "COLLECTION";
+
     public static async Task MoveAsync(ICapitraDbContext db, long clientId, DateOnly date, decimal amount, string sourceCode, long? repaymentTxnId,
         string? sourceRef, string? description, string? glTranSetId, CancellationToken ct)
     {

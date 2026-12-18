@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
+using Capitra.Application.Modules.Fct;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Gl;
@@ -112,7 +113,7 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
         return ts;
     }
 
-    private static string Payload(string title, string costCenter, string businessLine, ProductActionDocument doc, string ts, string source, string category,
+    internal static string Payload(string title, string costCenter, string businessLine, ProductActionDocument doc, string ts, string source, string category,
         string ruleCode, IReadOnlyList<ProductEventPostingLine> lines)
     {
         var o = new JsonObject
@@ -138,7 +139,8 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
                     ["branch"] = Branch,
                     ["cost_center"] = costCenter,
                     ["account"] = l.Account,
-                    ["business_line"] = businessLine,
+                    // 230104 is Collection's (the money it holds for the customer): its lines are under COLLECTION whoever's dues it pays (18 Dec 2026)
+                    ["business_line"] = l.Account == ColCustomerAccountBook.ReceiptsGlAccount ? ColCustomerAccountBook.BusinessLine : businessLine,
                     ["future1"] = Future,
                     ["future2"] = Future,
                     ["dr"] = l.Dr,
