@@ -44,6 +44,7 @@ export type ColRepossession = {
 export type ColRepossessionView = {
   repossession: ColRepossession | null; goods: string; supplier: string; payoffToday: number; canOpen: boolean; canDecide: boolean; canWork: boolean
   accounts: { accountId: number; label: string; glCode: string }[]
+  goodsPrice: number | null; boughtOn: string; today: string
 }
 
 /** D: one collector's results in the period */

@@ -1750,6 +1750,10 @@ export const AR: Record<string, string> = {
   'Book visit': 'حجز الزيارة',
   'The finance\'s collector. To send someone else, change the collector first.': 'محصل التمويل. لإرسال شخص آخر، غيّر المحصل أولاً.',
   'Assign the finance to a collector first.': 'عيّن التمويل لمحصل أولاً.',
+  'Goods price': 'سعر السلعة',
+  'bought': 'تم الشراء',
+  'Goods price was': 'كان سعر السلعة',
+  'estimated value': 'القيمة التقديرية',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
