@@ -38,6 +38,10 @@
     <div v-if="data" class="cp-grid">
       <section class="fx-card cp-dues">
         <div class="cp-h"><h2>{{ tr('Dues') }}</h2><span class="cp-sub">{{ tr('choose one · instalments are paid in order') }}</span></div>
+        <div v-if="dueTabs.length > 1" class="cp-tabs" role="tablist">
+          <button v-for="t in dueTabs" :key="t.key" type="button" role="tab" :class="{ on: dtabNow === t.key }" :aria-selected="dtabNow === t.key" @click="dtab = t.key">
+            <span class="fa" :class="t.icon" aria-hidden="true"></span>{{ tr(t.label) }} · {{ t.count }}</button>
+        </div>
         <div class="fx-table-wrap">
           <table class="fx-table">
             <thead>
@@ -47,7 +51,7 @@
               </tr>
             </thead>
             <tbody>
-              <template v-for="r in rows" :key="r.key">
+              <template v-for="r in tabRows" :key="r.key">
                 <!-- a claim: chosen on its own -->
                 <tr v-if="r.claim" :class="{ 'is-on': dueKey === r.key }" @click="choose(r.claim)">
                   <td class="cp-tick"><input type="radio" name="due" :checked="dueKey === r.key" :disabled="!canEdit || busy" :aria-label="tr('Pay') + ' ' + r.claim.reference" @click.stop="choose(r.claim)"></td>
@@ -119,13 +123,7 @@
           <template v-else-if="plan">
             <p v-if="plan.problem" class="cp-late">{{ tr(plan.problem) }}</p>
             <template v-if="plan.mode === 'BILLS' && !plan.problem">
-              <table class="cp-plan"><tbody>
-                <tr v-for="b in plan.bills" :key="b.installmentNo">
-                  <td>{{ tr('Bill') }} {{ b.installmentNo }}/{{ b.count }} · {{ formatDate(b.dueDate) }}</td>
-                  <td class="fx-r cp-sub">{{ tr('interest') }} {{ formatAmount(b.interest) }} · {{ tr('principal') }} {{ formatAmount(b.principal) }}<template v-if="b.other"> · {{ tr('fees') }} {{ formatAmount(b.other) }}</template></td>
-                  <td class="fx-r"><b>{{ formatAmount(b.total) }}</b> {{ tr(b.full ? 'paid' : 'part') }}</td>
-                </tr>
-              </tbody></table>
+              <div class="cp-bills"><FinanceBillsTable v-if="due?.loanId != null && billsOf[due.loanId]" :bills="billsOf[due.loanId]!" :pay="plan.bills" /></div>
               <div class="cp-row"><span>{{ tr('Schedule') }}</span><b>{{ tr('unchanged · accrual follows the schedule') }}</b></div>
             </template>
             <template v-else-if="plan.mode === 'RESCHEDULE' && !plan.problem">
@@ -150,6 +148,7 @@
               <div class="cp-line"><span>{{ tr('Principal') }}</span><b>{{ formatAmount(plan.payoffPrincipal) }}</b></div>
               <div class="cp-line"><span>{{ tr('Interest to date') }}</span><b :class="{ 'cp-neg': plan.interestToDate < 0 }">{{ formatAmount(plan.interestToDate) }}</b></div>
               <div class="cp-line"><span>{{ tr('Early settlement fee') }} ({{ tr(plan.inWindow ? 'inside the window' : 'outside the window') }}, {{ plan.feePct }}%)</span><b>{{ formatAmount(plan.feeAmount) }}</b></div>
+              <div v-if="(plan.payoffInsurance ?? 0) > 0" class="cp-line"><span>{{ tr('Insurance not yet due') }}</span><b>{{ formatAmount(plan.payoffInsurance ?? 0) }}</b></div>
               <div class="cp-line cp-tot"><span>{{ tr('Pay off') }}</span><b>{{ formatAmount(plan.payoffTotal) }}</b></div>
             </template>
           </template>
@@ -224,17 +223,8 @@
           </div>
           <div class="cp-pop-b">
             <div class="cp-pop-t"><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Bills') }}</div>
-            <table class="cp-pt">
-              <thead><tr><th>{{ tr('Instalment') }}</th><th class="fx-r">{{ tr('Due date') }}</th><th class="fx-r">{{ tr('Days late') }}</th><th class="fx-r">{{ tr('Outstanding') }}</th></tr></thead>
-              <tbody>
-                <tr v-for="d in detail.items" :key="key(d)">
-                  <td>{{ instNo(d) }}</td><td class="fx-r">{{ formatDate(d.dueDate) }}</td>
-                  <td class="fx-r"><b v-if="late(d.dueDate) > 0" class="cp-red">{{ late(d.dueDate) }}</b><template v-else>—</template></td>
-                  <td class="fx-r">{{ formatAmount(d.outstandingAmount) }}</td>
-                </tr>
-                <tr class="cp-pt-tot"><td>{{ tr('Total') }}</td><td></td><td></td><td class="fx-r">{{ formatAmount(detail.total) }}</td></tr>
-              </tbody>
-            </table>
+            <div class="cp-bills"><FinanceBillsTable v-if="detail.first.loanId != null && billsOf[detail.first.loanId]" full :bills="billsOf[detail.first.loanId]!" />
+              <div v-else class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div></div>
             <div v-if="settlementOf(detail.first)" class="cp-ps" :class="{ 'is-wait': settlementOf(detail.first)?.statusCode !== 'APPROVED' }">
               <div class="cp-ps-h"><span class="fa fa-balance-scale" aria-hidden="true"></span>
                 {{ tr(settlementOf(detail.first)?.statusCode === 'APPROVED' ? 'Settlement approved' : 'Settlement waiting for approval') }}
@@ -280,7 +270,8 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { eodApi } from '@/modules/eod/api/eod.api'
 import { SCHEDULE_TYPES, joinCode, splitCode } from '@/modules/lnd/frequency'
-import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinancePlan, type NewShape, type Option } from '../api/collection.api'
+import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinanceBill, type FinancePlan, type NewShape, type Option } from '../api/collection.api'
+import FinanceBillsTable from './FinanceBillsTable.vue'
 import { messageOf } from './collection'
 
 const route = useRoute()
@@ -347,6 +338,17 @@ const rows = computed<Row[]>(() => {
   return out
 })
 const round = (n: number) => Math.round(n * 100) / 100
+// the Dues list on tabs (18 Dec 2026): finances, legal fees, other dues; a tab shows only when it has dues
+type DueTab = 'FIN' | 'LGL' | 'OTHER'
+const tabOf = (r: Row): DueTab => (!r.claim ? 'FIN' : r.claim.kind === 'LGL' ? 'LGL' : 'OTHER')
+const dtab = ref<DueTab | null>(null)
+const dueTabs = computed(() => ([
+  { key: 'FIN' as DueTab, label: 'Finances', icon: 'fa-file-text-o' },
+  { key: 'LGL' as DueTab, label: 'Legal fees', icon: 'fa-gavel' },
+  { key: 'OTHER' as DueTab, label: 'Other dues', icon: 'fa-list' },
+]).map((t) => ({ ...t, count: rows.value.filter((r) => tabOf(r) === t.key).length })).filter((t) => t.count > 0))
+const dtabNow = computed<DueTab | null>(() => (dueTabs.value.some((t) => t.key === dtab.value) ? dtab.value : dueTabs.value[0]?.key ?? null))
+const tabRows = computed(() => (dueTabs.value.length > 1 ? rows.value.filter((r) => tabOf(r) === dtabNow.value) : rows.value))
 const totalDue = computed(() => (data.value?.dues ?? []).reduce((t, d) => t + d.outstandingAmount, 0))
 const totalAvailable = computed(() => (data.value?.sources ?? []).reduce((t, s) => t + s.availableAmount, 0))
 const due = computed(() => { const r = rows.value.find((x) => x.key === dueKey.value); return r?.first ?? null })
@@ -425,9 +427,16 @@ function late(d: string) {
 
 // Preview 15 (17 Dec 2026): the details popup of a finance
 const detail = ref<Row | null>(null)
+// every bill of a finance (18 Dec 2026), read once per finance for the details popup and Pay bills
+const billsOf = ref<Record<number, FinanceBill[]>>({})
+async function loadBills(loanId: number | null | undefined) {
+  if (loanId == null || billsOf.value[loanId]) return
+  try { billsOf.value = { ...billsOf.value, [loanId]: await claimPaymentApi.financeBills(loanId) } } catch (e) { showError(messageOf(e)) }
+}
+watch(detail, (d) => { void loadBills(d?.first.loanId) })
+watch(() => (isFinance.value ? due.value?.loanId : null), (id) => { void loadBills(id) })
 const customerName = computed(() => customers.value.find((c) => c.value === String(clientId.value))?.label ?? '')
 const productOf = (d: Due) => data.value?.finances?.find((f) => f.loanId === d.loanId)?.productName ?? ''
-const instNo = (d: Due) => (d.reference.split(' · ')[1] ?? d.reference).replace(/^Instalment\s*/i, '')
 function stlParts(d: Due) {
   const x = settlementOf(d)
   if (!x) return []
@@ -469,6 +478,7 @@ function fill(amount: number) {
 
 async function load() {
   data.value = null
+  billsOf.value = {}
   dueKey.value = null
   use.value = {}
   if (clientId.value == null) return
@@ -528,6 +538,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.cp-tabs { display: flex; gap: 4px; border-bottom: 2px solid #e6e2dc; padding: 0 8px; background: #fbfaf8; flex-wrap: wrap; }
+.cp-tabs > button { border: 0; background: none; padding: 10px 14px; font: inherit; font-size: 14px; font-weight: 600; color: #4a5a6a; border-bottom: 3px solid transparent;
+  margin-bottom: -2px; cursor: pointer; display: inline-flex; gap: 7px; align-items: center; }
+.cp-tabs > button.on { color: #2b4c7e; border-bottom-color: #2b4c7e; }
 .cp-top { display: flex; align-items: flex-end; gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
 .cp-f { display: flex; flex-direction: column; gap: 3px; }
 .cp-f small { font-size: 12px; font-weight: 600; color: #2b3d4f; }
@@ -588,7 +602,8 @@ tr.cp-inst td { font-size: 13.5px; color: #10223a; cursor: default; }
 .cp-stl.is-wait { background: #eef2f8; color: #2b4c7e; border-color: #c9d5e8; }
 .cp-drill { border: 0; background: none; color: #2b4c7e; cursor: pointer; padding: 0 4px; font-size: 15px; }
 .cp-ov { position: fixed; inset: 0; background: rgba(16, 34, 58, .45); display: flex; align-items: flex-start; justify-content: center; padding: 70px 16px; z-index: 2000; overflow: auto; }
-.cp-pop { background: #fff; border-radius: 16px; width: 720px; max-width: 100%; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); overflow: hidden; color: #10223a; }
+.cp-bills { overflow-x: auto; }
+.cp-pop { background: #fff; border-radius: 16px; width: 1080px; max-width: 100%; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); overflow: hidden; color: #10223a; }
 .cp-pop-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #e6ecf2; }
 .cp-pop-h b { font-size: 17px; font-weight: 800; }
 .cp-pop-i { width: 38px; height: 38px; border-radius: 10px; background: #eef2f8; color: #2b4c7e; display: flex; align-items: center; justify-content: center; }
