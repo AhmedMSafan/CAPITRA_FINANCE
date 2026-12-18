@@ -32,7 +32,7 @@ public sealed record ColWorkRowDto(
     long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientName, string? Mobile, int DaysLate, string Bucket,
     decimal OverdueAmount, int OverdueBills, DateTime? LastContactAt, string? LastContactChannel, string? LastContactOutcome,
     decimal? PromiseAmount, DateOnly? PromiseDate, string? PromiseStatus, string? Collector, string? CollectorName, string? NextActionCode,
-    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false);
+    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false, string? LegalClosedReason = null);
 
 public sealed record ColBucketCountDto(string Bucket, int Count, decimal Amount);
 
@@ -207,7 +207,13 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         // in legal (Phase 2): still on the worklist, marked
         var legal = (await db.Set<ColLegalCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.StageCode != "CLOSED").Select(x => x.LoanId)
             .ToListAsync(ct)).ToHashSet();
-        rows = [.. rows.Select(r => legal.Contains(r.LoanId) ? r with { InLegal = true } : r)];
+        // no open case: the last closed case's reason, shown as "Legal closed · reason"
+        var closedLegal = (await db.Set<ColLegalCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.StageCode == "CLOSED")
+                .Select(x => new { x.LoanId, x.LegalCaseId, x.ClosingReasonCode }).ToListAsync(ct))
+            .GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.LegalCaseId).First().ClosingReasonCode);
+        rows = [.. rows.Select(r => legal.Contains(r.LoanId) ? r with { InLegal = true }
+            : closedLegal.TryGetValue(r.LoanId, out var why)
+                ? r with { LegalClosedReason = ColLegalService.ClosingReasons.FirstOrDefault(o => o.Code == why)?.Name ?? why ?? "—" } : r)];
         // broken promises first, then the next action that is due soonest, then the most days late
         return [.. rows.OrderBy(r => r.PromiseStatus == "BROKEN" ? 0 : 1).ThenBy(r => r.NextActionDate ?? DateOnly.MaxValue)
             .ThenByDescending(r => r.DaysLate)];
