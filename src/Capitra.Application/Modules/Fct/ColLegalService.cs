@@ -97,7 +97,8 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
                 [.. fees.Select(f => new ColLegalFeeDto(f.FeeId, f.FeeDate, f.FeeName, f.Amount, f.ChargedToCode, f.PaidAmount, f.GlTranSetId))],
                 c.JudgmentDate, c.JudgmentResultCode, c.AmountAwarded, c.EnforcementDate, c.AmountRecovered, c.ClosingReasonCode);
         }
-        return new ColLegalDto(dto, inLegal, canEdit && !inLegal && status is St.Active or St.WrittenOff, canEdit && inLegal,
+        // a closed (paid off) finance is display only (18 Dec 2026): its legal case cannot change
+        return new ColLegalDto(dto, inLegal, canEdit && !inLegal && status is St.Active or St.WrittenOff, canEdit && inLegal && status != St.Closed,
             [.. types.Where(t => t.IsActive).Select(t => new ColOptionDto(t.Code, t.NameEn))],
             [.. lawyers.Where(t => t.IsActive).Select(t => new ColOptionDto(t.Code, t.NameEn))], Stages, Results, ClosingReasons);
     }
@@ -224,6 +225,8 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         var c = await db.Set<ColLegalCase>().FirstOrDefaultAsync(x => x.LegalCaseId == caseId && x.LoanId == loanId, ct)
             ?? throw new NotFoundException($"Legal case {caseId} was not found.");
         if (c.StageCode == "CLOSED") throw new BusinessRuleException("The legal case is closed.");
+        var loan = await db.Set<LndLoan>().AsNoTracking().Where(x => x.LoanId == loanId).Select(x => new { x.LoanNumber, x.StatusCode }).FirstAsync(ct);
+        if (loan.StatusCode == St.Closed) throw new BusinessRuleException(ColCollectionsService.ClosedFinance(loan.LoanNumber));
         return c;
     }
 

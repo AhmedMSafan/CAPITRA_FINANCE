@@ -47,6 +47,9 @@
         </div>
       </div>
 
+      <div v-if="c.isClosed" class="cs-closed"><span class="fa fa-lock" aria-hidden="true"></span>
+        <div><b>{{ c.closedDate ? `${tr('Paid off')} ${tr('on')} ${formatDate(c.closedDate)}` : tr('Paid off') }}</b>
+          <small>{{ tr('This finance is closed; the page is display only.') }}</small></div></div>
       <!-- the page's parts on tabs (Ahmed, 17 Dec 2026, Previews 18 and 19) -->
       <div class="cl-tabs" role="tablist">
         <button type="button" role="tab" :aria-selected="tab === 'collection'" :class="{ on: tab === 'collection' }" @click="setTab('collection')">
@@ -66,10 +69,10 @@
         <div class="sx-tabs" role="tablist">
           <button type="button" role="tab" :class="{ on: ctab === 'bills' }" @click="ctab = 'bills'"><span class="fa fa-calendar-times-o" aria-hidden="true"></span>{{ tr(c.daysLate ? 'Overdue bills' : 'Bill due soon') }} · {{ c.bills.length }}</button>
           <button type="button" role="tab" :class="{ on: ctab === 'promises' }" @click="ctab = 'promises'"><span class="fa fa-handshake-o" aria-hidden="true"></span>{{ tr('Promises') }} · {{ c.promises.length }}</button>
-          <button type="button" role="tab" :class="{ on: ctab === 'contact' }" @click="ctab = 'contact'"><span class="fa fa-phone" aria-hidden="true"></span>{{ tr('Log a contact') }}</button>
+          <button v-if="!c.isClosed" type="button" role="tab" :class="{ on: ctab === 'contact' }" @click="ctab = 'contact'"><span class="fa fa-phone" aria-hidden="true"></span>{{ tr('Log a contact') }}</button>
           <button type="button" role="tab" :class="{ on: ctab === 'history' }" @click="ctab = 'history'"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('Contact history') }} · {{ c.history.length }}</button>
           <span class="sx-sp"></span>
-          <RouterLink class="cl-btn cl-btn--pri sx-act" :to="{ name: 'collection-customer-payments', query: { clientId: c.clientId, cfLoanId: c.loanId } }">
+          <RouterLink v-if="!c.isClosed" class="cl-btn cl-btn--pri sx-act" :to="{ name: 'collection-customer-payments', query: { clientId: c.clientId, cfLoanId: c.loanId } }">
             <span class="fa fa-credit-card" aria-hidden="true"></span>{{ tr('Pay Customer Dues') }}
           </RouterLink>
         </div>
@@ -103,7 +106,7 @@
           </table>
         </div>
 
-        <div v-show="ctab === 'contact'" class="sx-sec">
+        <div v-if="!c.isClosed" v-show="ctab === 'contact'" class="sx-sec">
           <div class="sx-head"><div class="sx-ic"><span class="fa fa-phone" aria-hidden="true"></span></div><div><h3>{{ tr('Log a contact') }}</h3><small>{{ tr('Record a call, visit or message and what was agreed') }}</small></div></div>
           <div v-if="!c.canWork" class="cl-empty">
             <span class="fa fa-lock" aria-hidden="true"></span>
@@ -214,7 +217,7 @@
         <!-- Phase 2 (Preview 10): a settlement, approved by a second user in the Inbox; on sub-tabs (Preview 24) -->
        <div class="cl-card sx">
         <div class="sx-tabs" role="tablist">
-          <button type="button" role="tab" :class="{ on: stabNow === 'propose' }" @click="stab = 'propose'"><span class="fa fa-balance-scale" aria-hidden="true"></span>{{ tr('Propose') }}</button>
+          <button v-if="!c.isClosed" type="button" role="tab" :class="{ on: stabNow === 'propose' }" @click="stab = 'propose'"><span class="fa fa-balance-scale" aria-hidden="true"></span>{{ tr('Propose') }}</button>
           <button v-if="approving" type="button" role="tab" :class="{ on: stabNow === 'approval' }" @click="stab = 'approval'"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Approval') }}</button>
           <button type="button" role="tab" :class="{ on: stabNow === 'list' }" @click="stab = 'list'"><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Settlements') }} · {{ st?.settlements.length ?? 0 }}</button>
         </div>
@@ -299,7 +302,7 @@
       </div>
 
       <div v-show="tab === 'legal'" class="cs-tab">
-        <CollectionLegalTab v-if="legal" ref="legalTab" :loan-id="loanId" :loan-number="c.loanNumber" :legal="legal" :today="c.today" @changed="legal = $event" />
+        <CollectionLegalTab v-if="legal" ref="legalTab" :loan-id="loanId" :loan-number="c.loanNumber" :legal="legal" :today="c.today" :closed-finance="c.isClosed" @changed="legal = $event" />
       </div>
     </template>
     <div v-else-if="loading" class="cl-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
@@ -474,7 +477,8 @@ const leaveOk = async () => !legalTab.value?.dirty
 const ctab = ref<'bills' | 'promises' | 'contact' | 'history'>('bills')
 const approving = computed(() => !!pending.value && !!task.value && task.value.workflowCode === 'COL_SETTLEMENT_APPROVAL')
 const stab = ref<'propose' | 'approval' | 'list' | null>(null)
-const stabNow = computed(() => stab.value ?? (approving.value ? 'approval' : st.value?.canPropose ? 'propose' : 'list'))
+const stabNow = computed(() => (c.value?.isClosed ? (stab.value === 'propose' ? 'list' : stab.value ?? 'list')
+  : stab.value ?? (approving.value ? 'approval' : st.value?.canPropose ? 'propose' : 'list')))
 
 type Tab = 'collection' | 'settlement' | 'legal'
 // from the Inbox approval task or the worklist's Settlements tab the page opens on Settlement
@@ -568,6 +572,10 @@ onMounted(load)
 .cs-change:hover { color: #2b4c7e; text-decoration: underline; }
 .cs-assign { display: flex; gap: 6px; align-items: center; }
 .cs-tab { display: grid; gap: 14px; }
+.cs-closed { display: flex; gap: 12px; align-items: center; margin: 12px 0 0; padding: 12px 16px; border-radius: 10px; background: #eef1f4; color: #2b3d4f; border: 1px solid #dfe4ea; }
+.cs-closed > .fa { font-size: 18px; color: #5b6b7a; }
+.cs-closed b { display: block; font-size: 15px; }
+.cs-closed small { color: #5b6b7a; font-size: 13px; }
 .cs-tab > .cl-card { margin: 0; }
 .cs-navy { color: #2b4c7e; }
 .cs-tot td { font-weight: 800; border-bottom: 0; }
