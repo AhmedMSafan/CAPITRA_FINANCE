@@ -169,6 +169,9 @@ public class ColLegalFee : AuditableEntity
     public DateTime? PaidAt { get; set; }
 
     public string? GlTranSetId { get; set; }
+
+    /// <summary>What Treasury has paid the case's lawyer of this fee (Legal fees to lawyer, 18 Dec 2026).</summary>
+    public decimal LawyerPaidAmount { get; set; }
 }
 
 /// <summary>COL_LEGAL_FEE_PAYMENTS: a part of a legal fee paid back by the customer from one payment source.</summary>

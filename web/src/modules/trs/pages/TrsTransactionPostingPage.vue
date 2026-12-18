@@ -13,12 +13,82 @@
         </nav>
         <h1>{{ tr('Transaction Posting') }}</h1>
       </div>
+      <div class="fx-actions">
+        <RouterLink class="fx-btn" :to="{ name: 'trs-transaction-history' }"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('History') }}</RouterLink>
+      </div>
     </div>
 
     <div class="tx-grid">
+      <section v-if="canEdit" class="fx-card">
+        <div class="fc-card-head"><h2>{{ tr('New transaction') }}</h2></div>
+        <div class="tx-form">
+          <div class="tx-col">
+          <label class="tx-f"><small>{{ tr('Type') }} <b>*</b></small>
+            <select v-model="form.typeCode" class="fx-select">
+              <option v-for="t in options?.types ?? []" :key="t.code" :value="t.code">{{ tr(t.name) }}</option>
+            </select></label>
+          <!-- Legal fees to lawyer (18 Dec 2026): the lawyer, what is due to them, and their fees the amount pays, oldest first -->
+          <template v-if="isLawyer">
+            <label class="tx-f"><small>{{ tr('Lawyer') }} <b>*</b></small>
+              <select v-model="form.lawyerCode" class="fx-select" @change="loadFees">
+                <option :value="null">{{ tr('- Select -') }}</option>
+                <option v-for="l in options?.lawyers ?? []" :key="l.code" :value="l.code">{{ l.name }} · {{ tr('due') }} {{ formatAmount(l.due) }}</option>
+              </select>
+              <span v-if="lawyer" class="tx-bal">{{ tr('Due to the lawyer') }} <b>{{ formatAmount(lawyer.due) }}</b><template v-if="lawyer.waiting">
+                · {{ formatAmount(lawyer.waiting) }} {{ tr('in payments waiting for approval') }}</template></span></label>
+            <div v-if="lawyer && fees.length" class="tx-fees">
+              <table>
+                <thead><tr><th>{{ tr('Finance') }} · {{ tr('Case') }}</th><th>{{ tr('Fee') }}</th><th class="r">{{ tr('Left') }}</th><th class="r">{{ tr('This payment') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="f in fees" :key="f.feeId" :class="{ on: payOn(f) > 0 }">
+                    <td><b>{{ f.loanNumber }}</b><div class="tx-sub">{{ f.caseNumber || '—' }}</div></td>
+                    <td>{{ f.feeName }}<div class="tx-sub">{{ formatDate(f.feeDate) }} · {{ tr(f.chargedToCode === 'CUSTOMER' ? 'charged to the customer' : 'our expense') }}</div></td>
+                    <td class="r">{{ formatAmount(f.left) }}</td>
+                    <td class="r"><template v-if="payOn(f) > 0"><b>{{ formatAmount(payOn(f)) }}</b><div class="tx-sub">{{ tr(payOn(f) >= f.left ? 'paid' : 'part') }}</div></template><template v-else>—</template></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+          </div>
+          <div class="tx-col">
+          <div class="tx-two">
+            <label class="tx-f"><small>{{ tr('Bank') }} <b>*</b></small>
+              <select v-model="bankId" class="fx-select" @change="form.accountId = null">
+                <option :value="null">{{ tr('- Select -') }}</option>
+                <option v-for="b in banks" :key="b.id" :value="b.id">{{ b.name }}</option>
+              </select></label>
+            <label class="tx-f"><small>{{ tr('Current account') }} <b>*</b></small>
+              <select v-model="form.accountId" class="fx-select" :disabled="bankId == null">
+                <option :value="null">{{ tr('- Select -') }}</option>
+                <option v-for="a in bankAccounts" :key="a.accountId" :value="a.accountId" :title="a.purpose ?? undefined">{{ a.accountNo }}</option>
+              </select>
+              <span v-if="account" class="tx-bal">{{ account.purpose ? account.purpose + ' · ' : '' }}{{ tr('balance') }} {{ formatAmount(account.balance) }}</span></label>
+          </div>
+          <div class="tx-two">
+            <label class="tx-f"><small>{{ tr('Amount') }} <b>*</b></small>
+              <input v-model.number="form.amount" class="fx-search tx-amt" type="number" min="0" step="0.01" inputmode="decimal">
+              <span v-if="form.typeCode === 'INSURER_PAYMENT'" class="tx-bal" :class="{ 'tx-over': (Number(form.amount) || 0) > (options?.insurancePayable ?? 0) }">
+                {{ tr('Insurance payable now') }} {{ formatAmount(options?.insurancePayable ?? 0) }}</span>
+              <span v-if="isLawyer && lawyer" class="tx-bal" :class="{ 'tx-over': (Number(form.amount) || 0) > canPay }">{{ tr('At most') }} {{ formatAmount(canPay) }}</span></label>
+            <label class="tx-f"><small>{{ tr('Value date') }}</small>
+              <input class="fx-search" type="date" :value="options?.businessDate ?? ''" disabled></label>
+          </div>
+          <label class="tx-f"><small>{{ tr('Reference') }} <b>*</b></small><input v-model="form.reference" class="fx-search" maxlength="100"
+            :placeholder="tr(form.typeCode === 'INSURER_PAYMENT' ? 'The insurer\'s invoice or statement number' : isLawyer ? 'The lawyer\'s invoice or receipt number' : 'For example the board resolution')"></label>
+          <label class="tx-f"><small>{{ tr('Note') }}</small><input v-model="form.note" class="fx-search" maxlength="500"></label>
+          <div v-if="type && account" class="tx-glbox">
+            <div><span>{{ tr('Dr') }} {{ dr.code }} {{ dr.name }}</span><b>{{ formatAmount(Number(form.amount) || 0) }}</b></div>
+            <div><span>{{ tr('Cr') }} {{ cr.code }} {{ cr.name }}</span><b>{{ formatAmount(Number(form.amount) || 0) }}</b></div>
+          </div>
+          <button type="button" class="fx-btn fx-btn--teal tx-save" :disabled="!canSave" @click="save">
+            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save · another user approves') }}</button>
+          </div>
+        </div>
+      </section>
       <section class="fx-card">
         <div class="fc-card-head">
-          <h2>{{ tr('Transactions') }} ({{ shown.length }})</h2>
+          <h2>{{ tr('Waiting for approval') }} ({{ shown.length }})</h2>
           <input v-model="query" class="fx-search tx-q" type="search" :placeholder="tr('Search...')" :aria-label="tr('Search')">
         </div>
         <div class="fx-table-wrap">
@@ -30,7 +100,7 @@
               <template v-for="r in shown" :key="r.transactionId">
                 <tr>
                   <td><b class="tx-nw">{{ r.transactionNo }}</b><div class="tx-sub">{{ formatDate(r.valueDate) }} · {{ tr('by') }} {{ r.createdBy }}</div></td>
-                  <td>{{ tr(r.typeName) }}</td>
+                  <td>{{ tr(r.typeName) }}<div v-if="r.lawyerName" class="tx-sub">{{ r.lawyerName }}</div></td>
                   <td :title="r.purpose ?? undefined">{{ r.bankName }} · {{ r.accountNo }}<div v-if="r.purpose" class="tx-sub">{{ r.purpose }}</div></td>
                   <td class="fx-r"><b class="tx-nw">{{ formatAmount(r.amount) }}</b></td>
                   <td>
@@ -55,48 +125,9 @@
           </table>
         </div>
         <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
-        <div v-else-if="!shown.length" class="fx-empty"><span class="fa fa-exchange" aria-hidden="true"></span>{{ tr('No data found') }}</div>
+        <div v-else-if="!shown.length" class="fx-empty"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Nothing is waiting for approval.') }}</div>
       </section>
 
-      <section v-if="canEdit" class="fx-card">
-        <div class="fc-card-head"><h2>{{ tr('New transaction') }}</h2></div>
-        <div class="tx-form">
-          <label class="tx-f"><small>{{ tr('Type') }} <b>*</b></small>
-            <select v-model="form.typeCode" class="fx-select">
-              <option v-for="t in options?.types ?? []" :key="t.code" :value="t.code">{{ tr(t.name) }}</option>
-            </select></label>
-          <div class="tx-two">
-            <label class="tx-f"><small>{{ tr('Bank') }} <b>*</b></small>
-              <select v-model="bankId" class="fx-select" @change="form.accountId = null">
-                <option :value="null">{{ tr('- Select -') }}</option>
-                <option v-for="b in banks" :key="b.id" :value="b.id">{{ b.name }}</option>
-              </select></label>
-            <label class="tx-f"><small>{{ tr('Current account') }} <b>*</b></small>
-              <select v-model="form.accountId" class="fx-select" :disabled="bankId == null">
-                <option :value="null">{{ tr('- Select -') }}</option>
-                <option v-for="a in bankAccounts" :key="a.accountId" :value="a.accountId" :title="a.purpose ?? undefined">{{ a.accountNo }}</option>
-              </select>
-              <span v-if="account" class="tx-bal">{{ account.purpose ? account.purpose + ' · ' : '' }}{{ tr('balance') }} {{ formatAmount(account.balance) }}</span></label>
-          </div>
-          <div class="tx-two">
-            <label class="tx-f"><small>{{ tr('Amount') }} <b>*</b></small>
-              <input v-model.number="form.amount" class="fx-search tx-amt" type="number" min="0" step="0.01" inputmode="decimal">
-              <span v-if="form.typeCode === 'INSURER_PAYMENT'" class="tx-bal" :class="{ 'tx-over': (Number(form.amount) || 0) > (options?.insurancePayable ?? 0) }">
-                {{ tr('Insurance payable now') }} {{ formatAmount(options?.insurancePayable ?? 0) }}</span></label>
-            <label class="tx-f"><small>{{ tr('Value date') }}</small>
-              <input class="fx-search" type="date" :value="options?.businessDate ?? ''" disabled></label>
-          </div>
-          <label class="tx-f"><small>{{ tr('Reference') }} <b>*</b></small><input v-model="form.reference" class="fx-search" maxlength="100"
-            :placeholder="tr(form.typeCode === 'INSURER_PAYMENT' ? 'The insurer\'s invoice or statement number' : 'For example the board resolution')"></label>
-          <label class="tx-f"><small>{{ tr('Note') }}</small><input v-model="form.note" class="fx-search" maxlength="500"></label>
-          <div v-if="type && account" class="tx-glbox">
-            <div><span>{{ tr('Dr') }} {{ dr.code }} {{ dr.name }}</span><b>{{ formatAmount(Number(form.amount) || 0) }}</b></div>
-            <div><span>{{ tr('Cr') }} {{ cr.code }} {{ cr.name }}</span><b>{{ formatAmount(Number(form.amount) || 0) }}</b></div>
-          </div>
-          <button type="button" class="fx-btn fx-btn--teal tx-save" :disabled="!canSave" @click="save">
-            <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save · another user approves') }}</button>
-        </div>
-      </section>
     </div>
   </div>
 </template>
@@ -112,7 +143,7 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { hasPermission } from '@/shared/auth/session'
 import { messageOf, statusChip } from '@/modules/collection/pages/collection'
-import { transactionPostingApi, type TrsPostingOptions, type TrsPostingRow } from '../api/transactionPosting.api'
+import { transactionPostingApi, type TrsLawyerFee, type TrsPostingOptions, type TrsPostingRow } from '../api/transactionPosting.api'
 
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Pending approval', POSTED: 'Posted', REJECTED: 'Rejected' }
 const canEdit = hasPermission('TRS.EDIT')
@@ -125,12 +156,34 @@ const busy = ref(false)
 const rejecting = ref<number | null>(null)
 const reason = ref('')
 const bankId = ref<number | null>(null)
-const form = reactive<{ typeCode: string; accountId: number | null; amount: number | null; reference: string; note: string }>(
-  { typeCode: 'CAPITAL_INCREASE', accountId: null, amount: null, reference: '', note: '' })
+const form = reactive<{ typeCode: string; accountId: number | null; amount: number | null; reference: string; note: string; lawyerCode: string | null }>(
+  { typeCode: 'CAPITAL_INCREASE', accountId: null, amount: null, reference: '', note: '', lawyerCode: null })
+// Legal fees to lawyer (18 Dec 2026)
+const isLawyer = computed(() => form.typeCode === 'LAWYER_PAYMENT')
+const lawyer = computed(() => options.value?.lawyers?.find((l) => l.code === form.lawyerCode) ?? null)
+const canPay = computed(() => Math.max(0, Math.round(((lawyer.value?.due ?? 0) - (lawyer.value?.waiting ?? 0)) * 100) / 100))
+const fees = ref<TrsLawyerFee[]>([])
+async function loadFees() {
+  fees.value = []
+  if (!form.lawyerCode) return
+  try { fees.value = await transactionPostingApi.lawyerFees(form.lawyerCode) } catch (e) { showError(messageOf(e)) }
+}
+// what the amount pays on each fee: oldest first, each in full before the next (shown; the server does the same on approval)
+const payOn = (f: TrsLawyerFee) => {
+  let left = Number(form.amount) || 0
+  for (const x of fees.value) {
+    const pay = Math.min(left, x.left)
+    if (x.feeId === f.feeId) return Math.max(0, Math.round(pay * 100) / 100)
+    left -= pay
+  }
+  return 0
+}
 
 const shown = computed(() => {
+  // the main screen lists only what waits for approval; everything else is in History (18 Dec 2026)
   const q = query.value.trim().toLowerCase()
-  return q ? rows.value.filter((r) => [r.transactionNo, r.reference, r.accountNo, r.bankName, r.typeName].some((x) => x.toLowerCase().includes(q))) : rows.value
+  const waiting = rows.value.filter((r) => r.statusCode === 'PENDING_APPROVAL')
+  return q ? waiting.filter((r) => [r.transactionNo, r.reference, r.accountNo, r.bankName, r.typeName].some((x) => x.toLowerCase().includes(q))) : waiting
 })
 const banks = computed(() => {
   const seen = new Map<number, string>()
@@ -143,7 +196,8 @@ const type = computed(() => options.value?.types.find((t) => t.code === form.typ
 // the money goes into the current account (Dr its GL) or out of it (Cr its GL)
 const dr = computed(() => type.value?.isMoneyIn ? { code: account.value?.glCode, name: account.value?.glName } : { code: type.value?.glCode, name: type.value?.glName })
 const cr = computed(() => type.value?.isMoneyIn ? { code: type.value?.glCode, name: type.value?.glName } : { code: account.value?.glCode, name: account.value?.glName })
-const canSave = computed(() => !busy.value && !!type.value && !!account.value && (Number(form.amount) || 0) > 0 && !!form.reference.trim())
+const canSave = computed(() => !busy.value && !!type.value && !!account.value && (Number(form.amount) || 0) > 0 && !!form.reference.trim()
+  && (!isLawyer.value || (!!lawyer.value && (Number(form.amount) || 0) <= canPay.value)))
 
 async function load() {
   loading.value = true
@@ -163,7 +217,7 @@ async function save() {
   busy.value = true
   try {
     const r = await transactionPostingApi.create({ typeCode: form.typeCode, accountId: form.accountId, amount: Number(form.amount),
-      reference: form.reference.trim(), note: form.note.trim() || null })
+      reference: form.reference.trim(), note: form.note.trim() || null, lawyerCode: isLawyer.value ? form.lawyerCode : null })
     showSuccess(`${r.transactionNo}: ${tr('saved; another user must approve it.')}`)
     form.amount = null
     form.reference = ''
@@ -207,7 +261,8 @@ onMounted(load)
 </script>
 
 <style scoped>
-.tx-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.tx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.tx-col { display: grid; gap: 10px; align-content: start; }
 @media (max-width: 1000px) { .tx-grid { grid-template-columns: 1fr; } }
 .tx-q { flex: none; width: 260px; max-width: 100%; height: 36px; margin-inline-start: auto; }
 .tx-sub { color: #2b3d4f; font-size: 12.5px; }
@@ -216,7 +271,8 @@ onMounted(load)
 .tx-act { display: flex; gap: 6px; margin-top: 6px; }
 .tx-rej td { background: #fdf6f5; }
 .tx-rej .fx-search { flex: none; width: min(420px, 70%); height: 34px; margin-inline-end: 8px; }
-.tx-form { display: grid; gap: 10px; padding: 14px 16px; }
+.tx-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 24px; padding: 14px 16px; }
+@media (max-width: 900px) { .tx-form { grid-template-columns: minmax(0, 1fr); } }
 .tx-f { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tx-f small { font-size: 12px; font-weight: 600; color: #2b3d4f; }
 .tx-f .fx-search, .tx-f .fx-select { flex: none; height: 36px; width: 100%; min-width: 0; }
@@ -227,4 +283,10 @@ onMounted(load)
 .tx-glbox div { display: flex; justify-content: space-between; gap: 10px; }
 .tx-save { justify-content: center; width: 100%; }
 .tx-over { color: #b4231a; font-weight: 700; }
+.tx-fees { border: 1px solid #e1e7ee; border-radius: 8px; overflow: hidden; }
+.tx-fees table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tx-fees th { background: #f3f6fa; color: #2b3d4f; font-weight: 600; font-size: 12px; text-align: left; padding: 7px 8px; border-bottom: 1px solid #d9e1ea; }
+.tx-fees td { padding: 7px 8px; border-bottom: 1px solid #eef2f6; vertical-align: top; }
+.tx-fees .r { text-align: right; }
+.tx-fees tr.on td { background: #f7fafd; }
 </style>

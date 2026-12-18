@@ -24,6 +24,7 @@ public sealed class TrsTransactionConfiguration : IEntityTypeConfiguration<TrsTr
         builder.Property(x => x.DecidedBy).HasMaxLength(100);
         builder.Property(x => x.RejectReason).HasMaxLength(500);
         builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+        builder.Property(x => x.LawyerCode).HasMaxLength(30);
 
         builder.HasOne<TrsBankAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();

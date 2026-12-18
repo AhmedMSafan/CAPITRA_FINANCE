@@ -14,7 +14,7 @@ public class TrsTransaction : AuditableEntity
     /// <summary>TRS-{year}-{number}.</summary>
     public string TransactionNo { get; set; } = string.Empty;
 
-    /// <summary>CAPITAL_INCREASE or INSURER_PAYMENT.</summary>
+    /// <summary>CAPITAL_INCREASE, INSURER_PAYMENT or LAWYER_PAYMENT.</summary>
     public string TypeCode { get; set; } = string.Empty;
 
     /// <summary>Our current account (TRS_BANK_ACCOUNTS) the money goes into or comes out of.</summary>
@@ -40,4 +40,7 @@ public class TrsTransaction : AuditableEntity
     public string? RejectReason { get; set; }
 
     public string? GlTranSetId { get; set; }
+
+    /// <summary>LAWYER_PAYMENT: the lawyer paid (COL_LKP_LAWYERS); the fees of their cases are paid oldest first on approval.</summary>
+    public string? LawyerCode { get; set; }
 }

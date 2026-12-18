@@ -84,15 +84,16 @@
         <template v-else-if="sub === 'fees'">
           <div v-if="editable" class="lg2-bar"><button type="button" class="lg2-btn p" @click="openFee"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add fee') }}</button></div>
           <table class="lg2-t">
-            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Fee description') }}</th><th class="r">{{ tr('Amount') }}</th><th>{{ tr('Charged to') }}</th><th>{{ tr('Status') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Fee description') }}</th><th class="r">{{ tr('Amount') }}</th><th>{{ tr('Charged to') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Lawyer') }}</th></tr></thead>
             <tbody>
               <tr v-for="f in k.fees" :key="f.feeId">
                 <td>{{ formatDate(f.feeDate) }}</td><td>{{ f.feeName }}</td><td class="r">{{ formatAmount(f.amount) }}</td>
                 <td><span class="lg2-chip" :class="f.chargedToCode === 'CUSTOMER' ? 'c1' : 'c2'">{{ tr(f.chargedToCode === 'CUSTOMER' ? 'Customer' : 'Our expense') }}</span></td>
                 <td>{{ feeStatus(f) }}</td>
+                <td>{{ lawyerStatus(f) }}</td>
               </tr>
-              <tr v-if="!k.fees.length"><td colspan="5" class="lg2-empty">{{ tr('No fees yet') }}</td></tr>
-              <tr v-else class="tot"><td>{{ tr('Total') }}</td><td></td><td class="r">{{ formatAmount(k.fees.reduce((t, f) => t + f.amount, 0)) }}</td><td></td><td></td></tr>
+              <tr v-if="!k.fees.length"><td colspan="6" class="lg2-empty">{{ tr('No fees yet') }}</td></tr>
+              <tr v-else class="tot"><td>{{ tr('Total') }}</td><td></td><td class="r">{{ formatAmount(k.fees.reduce((t, f) => t + f.amount, 0)) }}</td><td></td><td></td><td></td></tr>
             </tbody>
           </table>
         </template>
@@ -193,10 +194,18 @@ const sub = ref<'stage' | 'fees' | 'hearings'>('stage')
 watch(editable, (e) => { if (!e && sub.value === 'stage') sub.value = 'fees' }, { immediate: true })
 
 function feeStatus(f: ColLegalFee): string {
-  if (f.chargedToCode !== 'CUSTOMER') return tr('Payable to the lawyer')
+  if (f.chargedToCode !== 'CUSTOMER') return '—'
   if (f.paidAmount >= f.amount) return tr('Paid by the customer')
   if (f.paidAmount > 0) return `${tr('Part paid')} · ${formatAmount(f.paidAmount)}`
   return tr('Due from the customer')
+}
+
+// what Treasury has paid the lawyer of the fee (Transaction Posting › Legal fees to lawyer, 18 Dec 2026)
+function lawyerStatus(f: ColLegalFee): string {
+  const paid = f.lawyerPaidAmount ?? 0
+  if (paid >= f.amount) return tr('Paid to the lawyer')
+  if (paid > 0) return `${tr('Part paid')} · ${formatAmount(paid)}`
+  return tr('Due to the lawyer')
 }
 
 // ---------------------------------------------------------------- the case's fields

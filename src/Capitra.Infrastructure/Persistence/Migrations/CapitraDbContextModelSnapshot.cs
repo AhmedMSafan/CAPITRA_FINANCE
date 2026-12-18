@@ -5148,6 +5148,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("GL_TRAN_SET_ID");
 
+                    b.Property<decimal>("LawyerPaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("LAWYER_PAID_AMOUNT");
+
                     b.Property<long>("LegalCaseId")
                         .HasColumnType("bigint")
                         .HasColumnName("LEGAL_CASE_ID");
@@ -45869,6 +45874,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("GL_TRAN_SET_ID");
+
+                    b.Property<string>("LawyerCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("LAWYER_CODE");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)

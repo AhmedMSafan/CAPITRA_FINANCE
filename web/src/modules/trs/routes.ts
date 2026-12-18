@@ -11,6 +11,7 @@ export const trsRoutes: RouteRecordRaw[] = [
   { path: 'trs/banks', name: 'trs-banks', component: () => import('./pages/TrsBanksPage.vue'), meta: meta('Banks') },
   // Treasury > Transaction Posting (18 Dec 2026; the Transactions module until then): capital increase and insurance premium to the insurer
   { path: 'trs/transaction-posting', name: 'trs-transaction-posting', component: () => import('./pages/TrsTransactionPostingPage.vue'), meta: meta('Transaction Posting') },
+  { path: 'trs/transaction-posting/history', name: 'trs-transaction-history', component: () => import('./pages/TrsTransactionHistoryPage.vue'), meta: meta('Transaction Posting History') },
   { path: 'trs/bank-limits', name: 'trs-bank-limits', component: () => import('./pages/TrsBankLimitsPage.vue'), meta: meta('Bank Limits') },
   // the Treasury Disburse step of DISBURSEMENT_REQUEST_WF opens here (BPMN route trs-disburse, disbursementId = ENTITY_ID)
   {
