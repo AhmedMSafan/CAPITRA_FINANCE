@@ -8,7 +8,7 @@ import CrudPage from '@/shared/crud/CrudPage.vue'
 import type { CrudApi, CrudColumn, CrudField, FieldOption, FormValues } from '@/shared/crud/types'
 import { hasPermission } from '@/shared/auth/session'
 import { tr } from '@/shared/layout/language'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { showError, showSuccess, askConfirm } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime, todayInCairo } from '@/shared/format/datetime'
 import { messageOf } from '@/modules/collection/pages/collection'
 import { ratesApi, type RateIndex, type RatePeriod } from '../api/rates.api'
@@ -124,8 +124,8 @@ function save() {
     void run(() => ratesApi.addPeriod(id, body), 'Rate period added.')
 }
 
-function remove(p: RatePeriod) {
-  if (!selected.value || !window.confirm(tr('Delete this rate period? The period before it will run on until the next one starts.'))) return
+async function remove(p: RatePeriod) {
+  if (!selected.value || !(await askConfirm(tr('Delete this rate period? The period before it will run on until the next one starts.'), { ok: tr('Delete'), cancel: tr('Keep it'), danger: true }))) return
   const id = selected.value.rateIndexId
   void run(() => ratesApi.removePeriod(id, p.rateValueId, p.rowVersion), 'Rate period deleted.')
 }

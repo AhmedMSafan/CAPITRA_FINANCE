@@ -281,148 +281,7 @@
       </div>
 
       <div v-show="tab === 'legal'" class="cs-tab">
-        <div v-if="legal?.canSend" class="cl-card cl-n">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-share"></span></div><h2>{{ tr('Send to legal') }}</h2></div>
-          <div class="cl-form">
-            <div class="ix-sec ix-sec--n"><span class="fa fa-gavel" aria-hidden="true"></span>{{ tr('The case') }}</div>
-            <label class="cl-f"><small>{{ tr('Case type') }} <b>*</b></small><div class="ix"><span class="fa fa-folder-open-o" aria-hidden="true"></span><select v-model="lf.caseType"><option value="">—</option><option v-for="o in legal.caseTypes" :key="o.code" :value="o.code">{{ o.name }}</option></select></div></label>
-            <label class="cl-f"><small>{{ tr('Lawyer') }} <b>*</b></small><div class="ix"><span class="fa fa-user-circle-o" aria-hidden="true"></span><select v-model="lf.lawyer"><option value="">—</option><option v-for="o in legal.lawyers" :key="o.code" :value="o.code">{{ o.name }}</option></select></div></label>
-            <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="lf.reason" maxlength="500"></div></label>
-            <div class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span>
-              {{ tr('A Collections supervisor sends a finance to legal. It stays on the worklist with "In legal"; collectors can still log contacts.') }}</div>
-            <div class="cl-act">
-              <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !lf.caseType || !lf.lawyer || !lf.reason.trim()" @click="sendToLegal">
-                <span class="fa fa-gavel" aria-hidden="true"></span>{{ tr('Send to legal') }}</button>
-            </div>
-          </div>
-        </div>
-
-        <template v-if="legal?.case">
-        <!-- the legal case by stage (Ahmed, 17 Dec 2026, Preview 21): a stage chip shows that stage's fields; what earlier stages recorded is
-             summarised above (✎ to correct it); Save moves the case to the chosen stage -->
-        <div class="cl-card cl-br">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-gavel"></span></div><h2>{{ tr('Legal case') }}</h2></div>
-          <div class="cl-stages">
-            <template v-if="canEditCase">
-              <button v-for="(g, i) in legal.stages" :key="g.code" type="button" :class="{ on: i === efStageAt, done: i < efStageAt }" @click="ef.stageCode = g.code">{{ tr(g.name) }}</button>
-              <small class="cl-sub" style="align-self:center;margin-left:6px">{{ tr('Click a stage to move the case, then Save') }}</small>
-            </template>
-            <template v-else><span v-for="(g, i) in legal.stages" :key="g.code" :class="{ on: i === stageAt, done: i < stageAt }">{{ tr(g.name) }}</span></template>
-          </div>
-          <div class="cl-form">
-            <template v-if="doneStages.length">
-              <div class="ix-sec ix-sec--done"><span class="fa fa-check" aria-hidden="true"></span>{{ tr(canEditCase ? 'Done so far' : 'The case') }}</div>
-              <div class="ix-done">
-                <template v-for="g in doneStages" :key="g.code">
-                  <template v-for="f in stageFields[g.code] ?? []" :key="f.key">
-                    <label v-if="unlocked.includes(g.code) && !f.ro" class="cl-f">
-                      <small>{{ tr(f.label) }}</small>
-                      <div class="ix"><span class="fa" :class="f.icon" aria-hidden="true"></span>
-                        <select v-if="f.kind === 'select'" v-model="ef[f.key as EfKey]"><option v-for="o in f.options?.() ?? []" :key="o.code" :value="o.code">{{ tr(o.name) }}</option></select>
-                        <input v-else-if="f.kind === 'date'" v-model="ef[f.key as EfKey]" type="date" :max="f.past ? c.today : undefined">
-                        <input v-else-if="f.kind === 'amount'" v-model.number="ef[f.key as EfKey]" type="number" min="0" step="0.01">
-                        <input v-else v-model="ef[f.key as EfKey]" :maxlength="f.max">
-                      </div>
-                    </label>
-                    <div v-else class="cl-f">
-                      <small>{{ tr(f.label) }}</small>
-                      <div class="ix ro"><span class="fa" :class="f.icon" aria-hidden="true"></span><b :class="f.key === 'nextHearingDate' ? (hearingPast ? 'cl-hot' : 'cs-navy') : ''">{{ shown(f) }}</b>
-                        <button v-if="canEditCase && !f.ro" type="button" class="ix-pen" :title="tr('Correct')" @click="unlocked.push(g.code)"><span class="fa fa-pencil" aria-hidden="true"></span></button>
-                      </div>
-                    </div>
-                  </template>
-                </template>
-              </div>
-            </template>
-
-            <template v-if="canEditCase">
-              <div class="ix-sec"><span class="fa fa-gavel" aria-hidden="true"></span>{{ tr(legal.stages[efStageAt]?.name ?? '') }}</div>
-              <template v-for="f in stageFields[String(ef.stageCode)] ?? []" :key="f.key">
-                <div v-if="f.ro" class="cl-f"><small>{{ tr(f.label) }}</small>
-                  <div class="ix ro"><span class="fa" :class="f.icon" aria-hidden="true"></span><b>{{ shown(f) }}</b></div></div>
-                <label v-else class="cl-f" :class="{ 'cl-wide': f.wide }"><small>{{ tr(f.label) }} <b v-if="isRequired(f)">*</b></small>
-                  <div class="ix"><span class="fa" :class="f.icon" aria-hidden="true"></span>
-                    <select v-if="f.kind === 'select'" v-model="ef[f.key as EfKey]">
-                      <option v-if="!f.noBlank" value="">—</option>
-                      <option v-for="o in f.options?.() ?? []" :key="o.code" :value="o.code">{{ tr(o.name) }}</option>
-                    </select>
-                    <input v-else-if="f.kind === 'date'" v-model="ef[f.key as EfKey]" type="date" :max="f.past ? c.today : undefined">
-                    <input v-else-if="f.kind === 'amount'" v-model.number="ef[f.key as EfKey]" type="number" min="0" step="0.01">
-                    <input v-else v-model="ef[f.key as EfKey]" :maxlength="f.max">
-                  </div>
-                </label>
-              </template>
-              <div v-if="ef.stageCode === 'IN_COURT'" class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span> {{ tr('Record each hearing in Hearings below.') }}</div>
-              <div class="cl-act">
-                <button type="button" class="cl-btn" :disabled="!caseDirty" @click="resetCase">{{ tr('Cancel') }}</button>
-                <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !caseDirty || missingRequired" @click="saveLegal"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
-              </div>
-            </template>
-          </div>
-        </div>
-
-        <div class="cl-card cl-br">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-money"></span></div><h2>{{ tr('Legal fees') }}</h2>
-            <button v-if="legal.canEdit && !addingFee" type="button" class="cl-btn" style="margin-left:auto" @click="addingFee = true">
-              <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add fee') }}</button>
-          </div>
-          <table class="cl-t">
-            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Fee description') }}</th><th class="cl-rr">{{ tr('Amount') }}</th><th>{{ tr('Charged to') }}</th></tr></thead>
-            <tbody>
-              <tr v-for="f in legal.case.fees" :key="f.feeId">
-                <td>{{ formatDate(f.feeDate) }}</td><td>{{ f.feeName }}</td><td class="cl-rr">{{ formatAmount(f.amount) }}</td>
-                <td><span class="cl-b" :class="f.chargedToCode === 'CUSTOMER' ? 'cl-po' : 'cl-b3'">{{ tr(f.chargedToCode === 'CUSTOMER' ? 'Customer' : 'Our expense') }}</span></td>
-              </tr>
-              <tr v-if="!legal.case.fees.length"><td colspan="4" class="cl-empty">{{ tr('No fees yet') }}</td></tr>
-              <tr v-else class="cl-tot"><td colspan="2">{{ tr('Total') }}</td><td class="cl-rr">{{ formatAmount(feesTotalLegal) }}</td><td></td></tr>
-            </tbody>
-          </table>
-          <div v-if="addingFee" class="cl-form">
-              <div class="ix-sec"><span class="fa fa-plus-circle" aria-hidden="true"></span>{{ tr('New fee') }}</div>
-            <label class="cl-f"><small>{{ tr('Date') }}</small><div class="ix"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="ff.feeDate" type="date" :max="c.today"></div></label>
-            <label class="cl-f"><small>{{ tr('Fee description') }} <b>*</b></small><div class="ix"><span class="fa fa-file-text-o" aria-hidden="true"></span><input v-model="ff.feeName" maxlength="200"></div></label>
-            <label class="cl-f"><small>{{ tr('Amount') }} <b>*</b></small><div class="ix"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="ff.amount" type="number" min="0" step="0.01"></div></label>
-            <label class="cl-f"><small>{{ tr('Charged to') }} <b>*</b></small><div class="ix"><span class="fa fa-user" aria-hidden="true"></span><select v-model="ff.chargedTo"><option value="CUSTOMER">{{ tr('Customer') }}</option><option value="COMPANY">{{ tr('Our expense') }}</option></select></div></label>
-            <div class="cl-act">
-              <button type="button" class="cl-btn" @click="addingFee = false">{{ tr('Cancel') }}</button>
-              <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !ff.feeName.trim() || !ff.amount" @click="saveFee">
-                <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="cl-card cl-br">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-calendar"></span></div><h2>{{ tr('Hearings') }}</h2>
-            <button v-if="legal.canEdit && !addingHearing" type="button" class="cl-btn" style="margin-left:auto" @click="addingHearing = true">
-              <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add hearing') }}</button>
-          </div>
-          <table class="cl-t">
-            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('What happened') }}</th><th>{{ tr('Next') }}</th></tr></thead>
-            <tbody>
-              <tr v-for="h in legal.case.hearings" :key="h.hearingId">
-                <td>{{ formatDate(h.hearingDate) }}</td><td>{{ h.outcome }}</td><td>{{ h.nextHearingDate ? formatDate(h.nextHearingDate) : '' }}</td>
-              </tr>
-              <tr v-if="upcoming"><td>{{ formatDate(upcoming) }}</td><td class="cl-sub">— {{ tr('upcoming') }} —</td><td></td></tr>
-              <tr v-if="!legal.case.hearings.length && !upcoming"><td colspan="3" class="cl-empty">{{ tr('No hearings yet') }}</td></tr>
-            </tbody>
-          </table>
-          <div v-if="addingHearing" class="cl-form">
-            <div class="ix-sec"><span class="fa fa-plus-circle" aria-hidden="true"></span>{{ tr('New hearing') }}</div>
-            <label class="cl-f"><small>{{ tr('Date') }} <b>*</b></small><div class="ix"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="hf.date" type="date"></div></label>
-            <label class="cl-f"><small>{{ tr('Next') }}</small><div class="ix"><span class="fa fa-calendar-plus-o" aria-hidden="true"></span><input v-model="hf.next" type="date"></div></label>
-            <label class="cl-f cl-wide"><small>{{ tr('What happened') }} <b>*</b></small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="hf.outcome" maxlength="500"></div></label>
-            <div class="cl-act">
-              <button type="button" class="cl-btn" @click="addingHearing = false">{{ tr('Cancel') }}</button>
-              <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !hf.date || !hf.outcome.trim()" @click="saveHearing">
-                <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
-            </div>
-          </div>
-        </div>
-        </template>
-
-        <div v-if="legal && !legal.case && !legal.canSend" class="cl-card cl-br">
-          <div class="cl-empty">{{ tr('Not in legal. A Collections supervisor sends a finance to legal.') }}</div>
-        </div>
+        <CollectionLegalTab v-if="legal" ref="legalTab" :loan-id="loanId" :loan-number="c.loanNumber" :legal="legal" :today="c.today" @changed="legal = $event" />
       </div>
     </template>
     <div v-else-if="loading" class="cl-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
@@ -435,6 +294,8 @@ import '@/shared/styles/apex-fx-inbox.css'
 import './collections.css'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useFeedback } from '@/shared/feedback/useFeedback'
+import { askConfirm } from '@/shared/feedback/feedback'
+import CollectionLegalTab from './CollectionLegalTab.vue'
 import { tr } from '@/shared/layout/language'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
@@ -443,7 +304,7 @@ import { workflowService } from '@/modules/wfe/services/workflowService'
 import type { WorkflowInboxTask } from '@/modules/wfe/models/workflow'
 import {
   bucketClass, DUE_SOON, dueIn, channelIcons, collectionsApi, dm, paidInNames, promiseClass, promiseNames, settlementNames, settlementRowClass, waNumber,
-  type ColCase, type ColLegal, type ColOption, type ColSettlement, type ColSettlements
+  type ColCase, type ColLegal, type ColSettlement, type ColSettlements
 } from '../api/collections.api'
 
 const props = defineProps<{ loanId: number }>()
@@ -586,179 +447,18 @@ async function decide(approve: boolean) {
   }
 }
 
-const stageAt = computed(() => (legal.value?.stages ?? []).findIndex((g) => g.code === legal.value?.case?.stageCode))
-const feesTotalLegal = computed(() => (legal.value?.case?.fees ?? []).reduce((t, f) => t + f.amount, 0))
-/** the next hearing, while no hearing of that day is recorded */
-const upcoming = computed(() => {
-  const k = legal.value?.case
-  return k?.nextHearingDate && !k.hearings.some((h) => h.hearingDate === k.nextHearingDate) ? k.nextHearingDate : null
-})
-/** the list with the case's own value kept when it is no longer active */
-const withCurrent = (list: ColOption[], code: string, name: string) => (list.some((o) => o.code === code) ? list : [{ code, name }, ...list])
-
-// the legal case form is open for a Collections supervisor until the case is closed: stages are clicked, one Save keeps everything (Preview 19);
-// each stage has its own fields, the earlier stages are summarised above them (Preview 21)
-const canEditCase = computed(() => !!legal.value?.canEdit && !!legal.value.case && legal.value.case.stageCode !== 'CLOSED')
-type EfKey = 'stageCode' | 'caseTypeCode' | 'lawyerCode' | 'caseNumber' | 'courtName' | 'filedDate' | 'amountClaimed' | 'nextHearingDate'
-  | 'judgmentDate' | 'judgmentResultCode' | 'amountAwarded' | 'enforcementDate' | 'amountRecovered' | 'closingReasonCode'
-const AMOUNTS: EfKey[] = ['amountClaimed', 'amountAwarded', 'amountRecovered']
-const ef = reactive<Record<EfKey, string | number | null>>({
-  stageCode: '', caseTypeCode: '', lawyerCode: '', caseNumber: '', courtName: '', filedDate: '', amountClaimed: null, nextHearingDate: '',
-  judgmentDate: '', judgmentResultCode: '', amountAwarded: null, enforcementDate: '', amountRecovered: null, closingReasonCode: ''
-})
-const efOf = (): Record<EfKey, string | number | null> | null => {
-  const k = legal.value?.case
-  return k ? {
-    stageCode: k.stageCode, caseTypeCode: k.caseTypeCode, lawyerCode: k.lawyerCode, caseNumber: k.caseNumber ?? '', courtName: k.courtName ?? '',
-    filedDate: k.filedDate ?? '', amountClaimed: k.amountClaimed, nextHearingDate: k.nextHearingDate ?? '', judgmentDate: k.judgmentDate ?? '',
-    judgmentResultCode: k.judgmentResultCode ?? '', amountAwarded: k.amountAwarded, enforcementDate: k.enforcementDate ?? '',
-    amountRecovered: k.amountRecovered, closingReasonCode: k.closingReasonCode ?? ''
-  } : null
-}
-const unlocked = ref<string[]>([])
-const resetCase = () => {
-  const v = efOf()
-  if (v) Object.assign(ef, v)
-  unlocked.value = []
-}
-watch(() => legal.value?.case, resetCase)
-const amountOf = (v: string | number | null) => (v == null || String(v) === '' ? null : Number(v))
-const textOf = (v: string | number | null) => String(v ?? '').trim()
-const efStageAt = computed(() => (legal.value?.stages ?? []).findIndex((g) => g.code === ef.stageCode))
-const caseDirty = computed(() => {
-  const v = efOf()
-  if (!v || !canEditCase.value) return false
-  return (Object.keys(v) as EfKey[]).some((k) => (AMOUNTS.includes(k) ? amountOf(v[k]) !== amountOf(ef[k]) : textOf(v[k]) !== textOf(ef[k])))
-})
-
-type StageField = {
-  key: EfKey | 'sent' | 'reason' | 'hearings' | 'closed'; label: string; icon: string; kind?: 'text' | 'date' | 'amount' | 'select'
-  options?: () => ColOption[]; max?: number; past?: boolean; ro?: boolean; wide?: boolean; noBlank?: boolean
-}
-const stageFields: Record<string, StageField[]> = {
-  PREPARING: [
-    { key: 'caseTypeCode', label: 'Case type', icon: 'fa-folder-open-o', kind: 'select', noBlank: true,
-      options: () => (legal.value?.case ? withCurrent(legal.value.caseTypes, legal.value.case.caseTypeCode, legal.value.case.caseTypeName) : []) },
-    { key: 'lawyerCode', label: 'Lawyer', icon: 'fa-user-circle-o', kind: 'select', noBlank: true,
-      options: () => (legal.value?.case ? withCurrent(legal.value.lawyers, legal.value.case.lawyerCode, legal.value.case.lawyerName) : []) },
-    { key: 'sent', label: 'Sent to legal', icon: 'fa-share', ro: true },
-    { key: 'reason', label: 'Reason', icon: 'fa-commenting-o', ro: true }
-  ],
-  FILED: [
-    { key: 'caseNumber', label: 'Case number', icon: 'fa-hashtag', max: 100 },
-    { key: 'courtName', label: 'Court', icon: 'fa-university', max: 200 },
-    { key: 'filedDate', label: 'Filed date', icon: 'fa-calendar-check-o', kind: 'date', past: true },
-    { key: 'amountClaimed', label: 'Amount claimed', icon: 'fa-money', kind: 'amount' }
-  ],
-  IN_COURT: [
-    { key: 'nextHearingDate', label: 'Next hearing', icon: 'fa-calendar', kind: 'date' },
-    { key: 'hearings', label: 'Hearings', icon: 'fa-list', ro: true }
-  ],
-  JUDGMENT: [
-    { key: 'judgmentDate', label: 'Judgment date', icon: 'fa-calendar-check-o', kind: 'date', past: true },
-    { key: 'judgmentResultCode', label: 'Result', icon: 'fa-flag-checkered', kind: 'select', options: () => legal.value?.results ?? [] },
-    { key: 'amountAwarded', label: 'Amount awarded', icon: 'fa-money', kind: 'amount' }
-  ],
-  ENFORCEMENT: [
-    { key: 'enforcementDate', label: 'Enforcement start date', icon: 'fa-calendar-check-o', kind: 'date', past: true },
-    { key: 'amountRecovered', label: 'Amount recovered so far', icon: 'fa-money', kind: 'amount' }
-  ],
-  CLOSED: [
-    { key: 'closingReasonCode', label: 'Closing reason', icon: 'fa-flag', kind: 'select', options: () => legal.value?.closingReasons ?? [] },
-    { key: 'closed', label: 'Closed', icon: 'fa-calendar-times-o', ro: true }
-  ]
-}
-/** the stages before the chosen one (the supervisor), or up to the case's stage (read-only) */
-const doneStages = computed(() => {
-  const all = legal.value?.stages ?? []
-  return canEditCase.value ? all.slice(0, Math.max(efStageAt.value, 0)) : all.slice(0, stageAt.value + 1)
-})
-const optionName = (list: ColOption[], code: string) => tr(list.find((o) => o.code === code)?.name ?? code)
-/** a field's value as text, for the summary */
-function shown(f: StageField): string {
-  const k = legal.value?.case
-  if (!k) return '—'
-  if (f.key === 'sent') return `${formatDate(k.sentDate)} · ${k.sentByName}`
-  if (f.key === 'reason') return k.reason || '—'
-  if (f.key === 'hearings') return k.hearings.length ? `${k.hearings.length} ${tr('held')} · ${tr('last')} ${formatDate(k.hearings[k.hearings.length - 1]!.hearingDate)}` : tr('None yet')
-  if (f.key === 'closed') return k.closedDate ? formatDate(k.closedDate) : formatDate(c.value?.today ?? '')
-  const key = f.key as EfKey
-  const v = canEditCase.value ? ef[key] : efOf()?.[key] ?? null
-  if (v == null || String(v) === '') return '—'
-  if (f.kind === 'amount') return formatAmount(Number(v))
-  if (f.kind === 'date') return formatDate(String(v))
-  if (f.kind === 'select') return optionName(f.options?.() ?? [], String(v))
-  return String(v)
-}
-const isRequired = (f: StageField) => (ef.stageCode === 'JUDGMENT' && (f.key === 'judgmentDate' || f.key === 'judgmentResultCode'))
-  || (ef.stageCode === 'CLOSED' && f.key === 'closingReasonCode')
-const missingRequired = computed(() => (stageFields[String(ef.stageCode)] ?? []).some((f) => isRequired(f) && textOf(ef[f.key as EfKey]) === ''))
-/** red only once the next hearing date has passed */
-const hearingPast = computed(() => !!legal.value?.case?.nextHearingDate && !!c.value && legal.value.case.nextHearingDate < c.value.today)
-const leaveOk = () => !caseDirty.value || window.confirm(tr('Leave without saving?'))
+// the Legal tab is its own component (Preview 23); its unsaved changes are asked about before leaving it
+const legalTab = ref<{ dirty: boolean } | null>(null)
+const leaveOk = async () => !legalTab.value?.dirty
+  || askConfirm(tr('Your changes to the legal case are not saved.'), { title: tr('Leave without saving?'), ok: tr('Leave'), cancel: tr('Stay') })
 
 type Tab = 'collection' | 'settlement' | 'legal'
 // from the Inbox approval task or the worklist's Settlements tab the page opens on Settlement
 const tab = ref<Tab>(route.query.inboxId || route.query.tab === 'settlement' ? 'settlement' : 'collection')
-const setTab = (t: Tab) => {
-  if (t !== tab.value && (tab.value !== 'legal' || leaveOk())) tab.value = t
+async function setTab(t: Tab) {
+  if (t !== tab.value && (tab.value !== 'legal' || await leaveOk())) tab.value = t
 }
 onBeforeRouteLeave(() => leaveOk())
-
-async function legalCall(run: () => Promise<ColLegal>, done: string) {
-  saving.value = true
-  try {
-    legal.value = await run()
-    notice.value = tr(done)
-    return true
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-    return false
-  } finally {
-    saving.value = false
-  }
-}
-
-async function saveLegal() {
-  const k = legal.value?.case
-  if (!k) return
-  if (ef.stageCode === 'CLOSED' && !window.confirm(tr('Close the legal case?'))) return
-  const t = (key: EfKey) => textOf(ef[key]) || null
-  if (await legalCall(() => collectionsApi.updateLegal(props.loanId, k.legalCaseId, {
-    stageCode: String(ef.stageCode), caseTypeCode: String(ef.caseTypeCode), lawyerCode: String(ef.lawyerCode), caseNumber: t('caseNumber'),
-    courtName: t('courtName'), filedDate: t('filedDate'), amountClaimed: amountOf(ef.amountClaimed), nextHearingDate: t('nextHearingDate'),
-    judgmentDate: t('judgmentDate'), judgmentResultCode: t('judgmentResultCode'), amountAwarded: amountOf(ef.amountAwarded),
-    enforcementDate: t('enforcementDate'), amountRecovered: amountOf(ef.amountRecovered), closingReasonCode: t('closingReasonCode')
-  }), 'Legal case saved.')) resetCase()
-}
-
-const addingFee = ref(false)
-const ff = reactive({ feeDate: '', feeName: '', amount: null as number | null, chargedTo: 'CUSTOMER' })
-async function saveFee() {
-  const k = legal.value?.case
-  if (!k || !ff.amount) return
-  if (await legalCall(() => collectionsApi.addFee(props.loanId, k.legalCaseId, ff.feeDate || null, ff.feeName.trim(), Number(ff.amount), ff.chargedTo), 'Fee added.')) {
-    Object.assign(ff, { feeDate: '', feeName: '', amount: null, chargedTo: 'CUSTOMER' })
-    addingFee.value = false
-  }
-}
-
-const addingHearing = ref(false)
-const hf = reactive({ date: '', outcome: '', next: '' })
-async function saveHearing() {
-  const k = legal.value?.case
-  if (!k) return
-  if (await legalCall(() => collectionsApi.addHearing(props.loanId, k.legalCaseId, hf.date, hf.outcome.trim(), hf.next || null), 'Hearing added.')) {
-    Object.assign(hf, { date: '', outcome: '', next: '' })
-    addingHearing.value = false
-  }
-}
-
-const lf = reactive({ caseType: '', lawyer: '', reason: '' })
-async function sendToLegal() {
-  if (await legalCall(() => collectionsApi.sendToLegal(props.loanId, lf.caseType, lf.lawyer, lf.reason.trim()), 'Sent to legal.'))
-    Object.assign(lf, { caseType: '', lawyer: '', reason: '' })
-}
 
 async function load() {
   loading.value = true

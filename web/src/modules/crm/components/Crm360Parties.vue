@@ -49,7 +49,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { showError, showSuccess, askConfirm } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import { crm360Api, type CrmParty, type CrmPartyForm } from '../api/crm.api'
@@ -86,8 +86,8 @@ const add = () => run(async () => {
   Object.assign(form, { fullName: '', nationalIdNo: null, nationality: null, ownershipPct: null })
 }, 'Added. The compliance profile needs verifying again.')
 
-const remove = (p: CrmParty) => {
-  if (!window.confirm(`${tr('Remove')} ${p.fullName}?`)) return
+const remove = async (p: CrmParty) => {
+  if (!(await askConfirm(`${tr('Remove')} ${p.fullName}?`, { ok: tr('Remove'), cancel: tr('Keep it'), danger: true }))) return
   void run(() => crm360Api.removeParty(props.clientId, p.partyId), 'Removed. The compliance profile needs verifying again.')
 }
 
