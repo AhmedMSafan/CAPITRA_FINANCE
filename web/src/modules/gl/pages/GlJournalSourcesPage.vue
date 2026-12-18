@@ -7,19 +7,19 @@
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <span>{{ tr('General Ledger') }}</span><span aria-hidden="true">›</span>
-          <b>{{ tr('Journal sources') }}</b>
+          <b>{{ tr('Module posting controls') }}</b>
         </nav>
-        <h1>{{ tr('Journal sources') }}</h1>
-        <p class="js-lead">{{ tr('Where each GL entry comes from, and whether it posts at once or waits for approval.') }}</p>
+        <h1>{{ tr('Module posting controls') }}</h1>
+        <p class="js-lead">{{ tr("How each module's entries enter the GL: at once or after approval, and what is allowed.") }}</p>
       </div>
       <div class="fx-actions">
         <button type="button" class="fx-btn" :disabled="loading" @click="load"><span class="fa" :class="loading ? 'fa-spinner fa-spin' : 'fa-refresh'" aria-hidden="true"></span>{{ tr('Refresh') }}</button>
-        <button v-if="canEdit" type="button" class="fx-btn fx-btn--teal" @click="open(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New source') }}</button>
+        <button v-if="canEdit" type="button" class="fx-btn fx-btn--teal" @click="open(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New module') }}</button>
       </div>
     </div>
 
     <div class="js-kpis">
-      <div class="js-kpi k1"><small>{{ tr('Sources') }}</small><b>{{ rows.length }}</b></div>
+      <div class="js-kpi k1"><small>{{ tr('Modules') }}</small><b>{{ rows.length }}</b></div>
       <div class="js-kpi k2"><small>{{ tr('Post at once') }}</small><b>{{ count('POST') }}</b></div>
       <div class="js-kpi k3"><small>{{ tr('Wait for approval') }}</small><b>{{ count('WAIT') }}</b></div>
       <div class="js-kpi k4"><small>{{ tr('Manual entry') }}</small><b>{{ rows.filter((x) => x.isManualAllowed).length }}</b></div>
@@ -36,7 +36,7 @@
     <section class="fx-card js-card">
       <div class="fx-table-wrap">
         <table class="fx-table">
-          <thead><tr><th>{{ tr('Source') }}</th><th>{{ tr('Group') }}</th><th>{{ tr('How its entries post') }}</th><th>{{ tr('Also allowed') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ tr('Module') }}</th><th>{{ tr('Group') }}</th><th>{{ tr('How its entries post') }}</th><th>{{ tr('Also allowed') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="s in shown" :key="s.sourceId">
               <td><span class="js-code">{{ s.sourceCode }}</span><br>{{ s.sourceNameEn }}<span v-if="s.sourceNameAr" class="js-ar"> · {{ s.sourceNameAr }}</span></td>
@@ -53,7 +53,7 @@
       </div>
     </section>
 
-    <Crm360Dialog v-model:visible="dlg" :title="edit ? tr('Edit source') + ' · ' + edit.sourceCode : tr('New source')" :subtitle="edit?.description ?? ''"
+    <Crm360Dialog v-model:visible="dlg" :title="edit ? tr('Edit module') + ' · ' + edit.sourceCode : tr('New module')" :subtitle="edit?.description ?? ''"
                   icon="fa-sitemap" :busy="busy" :width="760">
       <div class="js-grid">
         <label class="fc-field"><span>{{ tr('Code') }}<b> *</b></span><input v-model="form.sourceCode" class="fx-search" maxlength="30" :readonly="!!edit"></label>

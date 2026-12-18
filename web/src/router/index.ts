@@ -178,7 +178,7 @@ const router = createRouter({
           path: 'gl/journal-sources',
           name: 'gl-journal-sources',
           component: () => import('@/modules/gl/pages/GlJournalSourcesPage.vue'),
-          meta: { moduleName: 'GENERAL LEDGER', functionName: 'Journal sources' }
+          meta: { moduleName: 'GENERAL LEDGER', functionName: 'Module posting controls' }
         },
         // replaced by GL > Journal sources (11 Dec 2026)
         { path: 'gl/event-sources', name: 'gl-p600', redirect: { name: 'gl-journal-sources' } },
