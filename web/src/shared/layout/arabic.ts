@@ -1593,6 +1593,18 @@ export const AR: Record<string, string> = {
   'Moved to': 'تم النقل إلى',
   'Save judgment': 'حفظ الحكم',
   'Save enforcement': 'حفظ التنفيذ',
+  // Customer collection page > sub-tabs (Preview 24)
+  'Promises': 'الوعود',
+  'Unpaid bills, oldest first': 'الأقساط غير المسددة، الأقدم أولاً',
+  'The next bill and when it is due': 'القسط القادم وموعد استحقاقه',
+  'What the customer promised to pay, and by when': 'ما وعد العميل بسداده وموعده',
+  'Record a call, visit or message and what was agreed': 'سجّل مكالمة أو زيارة أو رسالة وما تم الاتفاق عليه',
+  'Every contact, reminder and payment': 'كل تواصل وتذكير وسداد',
+  'Propose': 'اقتراح',
+  'Waive part of the pay-off amount; a second user approves': 'التنازل عن جزء من مبلغ السداد المبكر؛ يعتمده مستخدم آخر',
+  'A settlement cannot be proposed now.': 'لا يمكن اقتراح تسوية الآن.',
+  'The settlement waiting for your decision': 'التسوية التي تنتظر قرارك',
+  'Every settlement of this finance and its status': 'كل تسويات هذا التمويل وحالتها',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

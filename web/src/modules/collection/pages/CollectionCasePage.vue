@@ -60,13 +60,21 @@
         </button>
       </div>
 
+      <!-- the tab's sections on sub-tabs (Ahmed, 18 Dec 2026, Preview 24) -->
       <div v-show="tab === 'collection'" class="cs-tab">
-        <div class="cl-card cl-br">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-calendar-times-o"></span></div><h2>{{ tr(c.daysLate ? 'Overdue bills' : 'Bill due soon') }}</h2>
-            <RouterLink class="cl-btn cl-btn--pri" style="margin-left:auto" :to="{ name: 'collection-customer-payments', query: { clientId: c.clientId, cfLoanId: c.loanId } }">
-              <span class="fa fa-credit-card" aria-hidden="true"></span>{{ tr('Pay Customer Dues') }}
-            </RouterLink>
-          </div>
+       <div class="cl-card sx">
+        <div class="sx-tabs" role="tablist">
+          <button type="button" role="tab" :class="{ on: ctab === 'bills' }" @click="ctab = 'bills'"><span class="fa fa-calendar-times-o" aria-hidden="true"></span>{{ tr(c.daysLate ? 'Overdue bills' : 'Bill due soon') }} · {{ c.bills.length }}</button>
+          <button type="button" role="tab" :class="{ on: ctab === 'promises' }" @click="ctab = 'promises'"><span class="fa fa-handshake-o" aria-hidden="true"></span>{{ tr('Promises') }} · {{ c.promises.length }}</button>
+          <button type="button" role="tab" :class="{ on: ctab === 'contact' }" @click="ctab = 'contact'"><span class="fa fa-phone" aria-hidden="true"></span>{{ tr('Log a contact') }}</button>
+          <button type="button" role="tab" :class="{ on: ctab === 'history' }" @click="ctab = 'history'"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('Contact history') }} · {{ c.history.length }}</button>
+          <span class="sx-sp"></span>
+          <RouterLink class="cl-btn cl-btn--pri sx-act" :to="{ name: 'collection-customer-payments', query: { clientId: c.clientId, cfLoanId: c.loanId } }">
+            <span class="fa fa-credit-card" aria-hidden="true"></span>{{ tr('Pay Customer Dues') }}
+          </RouterLink>
+        </div>
+        <div v-show="ctab === 'bills'" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-calendar-times-o" aria-hidden="true"></span></div><div><h3>{{ tr(c.daysLate ? 'Overdue bills' : 'Bill due soon') }}</h3><small>{{ tr(c.daysLate ? 'Unpaid bills, oldest first' : 'The next bill and when it is due') }}</small></div></div>
           <table class="cl-t">
             <thead><tr><th>{{ tr('Bill') }}</th><th>{{ tr('Due') }}</th><th class="cl-rr">{{ tr('Days late') }}</th><th class="cl-rr">{{ tr('Amount') }}</th><th class="cl-rr">{{ tr('Late fee') }}</th></tr></thead>
             <tbody>
@@ -80,8 +88,8 @@
           </table>
         </div>
 
-        <div class="cl-card cl-g">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-handshake-o"></span></div><h2>{{ tr('Promises to pay') }}</h2></div>
+        <div v-show="ctab === 'promises'" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-handshake-o" aria-hidden="true"></span></div><div><h3>{{ tr('Promises to pay') }}</h3><small>{{ tr('What the customer promised to pay, and by when') }}</small></div></div>
           <table class="cl-t">
             <thead><tr><th>{{ tr('Made') }}</th><th>{{ tr('Pay by') }}</th><th class="cl-rr">{{ tr('Amount') }}</th><th class="cl-rr">{{ tr('Paid') }}</th><th>{{ tr('Status') }}</th></tr></thead>
             <tbody>
@@ -95,8 +103,8 @@
           </table>
         </div>
 
-        <div class="cl-card cl-n">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-phone"></span></div><h2>{{ tr('Log a contact') }}</h2></div>
+        <div v-show="ctab === 'contact'" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-phone" aria-hidden="true"></span></div><div><h3>{{ tr('Log a contact') }}</h3><small>{{ tr('Record a call, visit or message and what was agreed') }}</small></div></div>
           <div v-if="!c.canWork" class="cl-empty">
             <span class="fa fa-lock" aria-hidden="true"></span>
             {{ c.collectorName ? `${tr('Assigned to')} ${c.collectorName}. ${tr('View only.')}` : tr('Not assigned to you yet. A Collections supervisor assigns finances.') }}
@@ -188,8 +196,8 @@
           </div>
         </div>
 
-        <div class="cl-card cl-a">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-history"></span></div><h2>{{ tr('Contact history') }}</h2></div>
+        <div v-show="ctab === 'history'" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-history" aria-hidden="true"></span></div><div><h3>{{ tr('Contact history') }}</h3><small>{{ tr('Every contact, reminder and payment') }}</small></div></div>
           <div class="cs-tl">
             <div v-for="(h, i) in c.history" :key="i" class="cs-ev">
               <div class="cs-dot" :style="dot(h.kind).style"><span class="fa" :class="dot(h.kind).icon" aria-hidden="true"></span></div>
@@ -199,12 +207,23 @@
             <div v-if="!c.history.length" class="cl-empty">{{ tr('No contacts yet') }}</div>
           </div>
         </div>
+       </div>
       </div>
 
       <div v-show="tab === 'settlement'" class="cs-tab">
-        <!-- Phase 2 (Preview 10): a settlement, approved by a second user in the Inbox -->
-        <div v-if="st?.canPropose" class="cl-card cl-tl">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-balance-scale"></span></div><h2>{{ tr('Propose a settlement') }}</h2></div>
+        <!-- Phase 2 (Preview 10): a settlement, approved by a second user in the Inbox; on sub-tabs (Preview 24) -->
+       <div class="cl-card sx">
+        <div class="sx-tabs" role="tablist">
+          <button type="button" role="tab" :class="{ on: stabNow === 'propose' }" @click="stab = 'propose'"><span class="fa fa-balance-scale" aria-hidden="true"></span>{{ tr('Propose') }}</button>
+          <button v-if="approving" type="button" role="tab" :class="{ on: stabNow === 'approval' }" @click="stab = 'approval'"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Approval') }}</button>
+          <button type="button" role="tab" :class="{ on: stabNow === 'list' }" @click="stab = 'list'"><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Settlements') }} · {{ st?.settlements.length ?? 0 }}</button>
+        </div>
+        <div v-if="stabNow === 'propose' && st && !st.canPropose" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-balance-scale" aria-hidden="true"></span></div><div><h3>{{ tr('Propose a settlement') }}</h3><small>{{ tr('Waive part of the pay-off amount; a second user approves') }}</small></div></div>
+          <div class="cl-empty">{{ st.proposeBlocked ? tr(st.proposeBlocked) : tr('A settlement cannot be proposed now.') }}</div>
+        </div>
+        <div v-if="stabNow === 'propose' && st?.canPropose" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-balance-scale" aria-hidden="true"></span></div><div><h3>{{ tr('Propose a settlement') }}</h3><small>{{ tr('Waive part of the pay-off amount; a second user approves') }}</small></div></div>
           <table class="cl-t">
             <thead><tr><th>{{ tr('Pay off today') }}</th><th class="cl-rr">{{ tr('Due') }}</th><th class="cl-rr">{{ tr('Waive') }}</th><th class="cl-rr">{{ tr('To pay') }}</th></tr></thead>
             <tbody>
@@ -238,8 +257,8 @@
         </div>
 
         <!-- the approver opens the customer collection page from the Inbox task (COL_SETTLEMENT_APPROVAL) -->
-        <div v-if="pending && task && task.workflowCode === 'COL_SETTLEMENT_APPROVAL'" class="cl-card cl-n">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-inbox"></span></div><h2>{{ tr("Approver's Inbox task") }}</h2></div>
+        <div v-if="stabNow === 'approval' && approving && pending" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-inbox" aria-hidden="true"></span></div><div><h3>{{ tr("Approver's Inbox task") }}</h3><small>{{ tr('The settlement waiting for your decision') }}</small></div></div>
           <div class="cl-form">
             <div class="cl-f cl-wide"><small>{{ tr('Settlement') }}</small>
               <b>{{ c.loanNumber }} · {{ c.clientName }} · {{ st?.daysLate ?? c.daysLate }} {{ tr('days late') }}</b>
@@ -261,23 +280,22 @@
           </div>
         </div>
 
-        <div v-if="st?.settlements.length" class="cl-card cl-tl">
-          <div class="cl-ch"><div class="cl-ci"><span class="fa fa-list"></span></div><h2>{{ tr('Settlements') }}</h2></div>
+        <div v-if="stabNow === 'list'" class="sx-sec">
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-list" aria-hidden="true"></span></div><div><h3>{{ tr('Settlements') }}</h3><small>{{ tr('Every settlement of this finance and its status') }}</small></div></div>
           <table class="cl-t">
             <thead><tr><th>{{ tr('Proposed') }}</th><th class="cl-rr">{{ tr('To pay') }}</th><th class="cl-rr">{{ tr('Waived') }}</th><th>{{ tr('Pay by') }}</th><th>{{ tr('Status') }}</th></tr></thead>
             <tbody>
-              <tr v-for="x in st.settlements" :key="x.settlementId" :title="x.decisionComment || x.reason">
+              <tr v-for="x in st?.settlements ?? []" :key="x.settlementId" :title="x.decisionComment || x.reason">
                 <td>{{ dm(x.proposedDate) }} · {{ firstName(x.proposedByName) }}</td><td class="cl-rr">{{ formatAmount(x.settlementAmount) }}</td>
                 <td class="cl-rr">{{ formatAmount(x.statusCode === 'PAID' ? x.waivedAmount : x.waiveAmount) }}</td><td>{{ formatDate(x.payByDate) }}</td>
                 <td><span class="cl-b" :class="settlementRowClass[x.statusCode]">{{ tr(settlementNames[x.statusCode] ?? x.statusCode) }}</span></td>
               </tr>
+              <tr v-if="!st?.settlements.length"><td colspan="5" class="cl-empty">{{ tr('No settlements') }}</td></tr>
             </tbody>
           </table>
         </div>
 
-        <div v-if="st && !st.canPropose && !st.settlements.length" class="cl-card cl-tl">
-          <div class="cl-empty">{{ st.proposeBlocked ? tr(st.proposeBlocked) : tr('No settlements') }}</div>
-        </div>
+       </div>
       </div>
 
       <div v-show="tab === 'legal'" class="cs-tab">
@@ -452,6 +470,12 @@ const legalTab = ref<{ dirty: boolean } | null>(null)
 const leaveOk = async () => !legalTab.value?.dirty
   || askConfirm(tr('Your changes to the legal case are not saved.'), { title: tr('Leave without saving?'), ok: tr('Leave'), cancel: tr('Stay') })
 
+// the sub-tabs (Preview 24): Collection opens on its bills; Settlement on the approval (from the Inbox), else Propose when possible, else the list
+const ctab = ref<'bills' | 'promises' | 'contact' | 'history'>('bills')
+const approving = computed(() => !!pending.value && !!task.value && task.value.workflowCode === 'COL_SETTLEMENT_APPROVAL')
+const stab = ref<'propose' | 'approval' | 'list' | null>(null)
+const stabNow = computed(() => stab.value ?? (approving.value ? 'approval' : st.value?.canPropose ? 'propose' : 'list'))
+
 type Tab = 'collection' | 'settlement' | 'legal'
 // from the Inbox approval task or the worklist's Settlements tab the page opens on Settlement
 const tab = ref<Tab>(route.query.inboxId || route.query.tab === 'settlement' ? 'settlement' : 'collection')
@@ -568,6 +592,7 @@ textarea.cs-in { resize: vertical; font: inherit; }
 .cs-ev { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e3e8ec; }
 .cs-ev:last-child { border: 0; }
 .cs-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; }
-.cs-t { font-weight: 700; }
+.cs-t { font-weight: 600; font-size: 14px; }
+.sx-sec .cl-f > b { font-size: 15px; font-weight: 600; }
 .cs-who { margin-left: auto; text-align: right; white-space: nowrap; }
 </style>
