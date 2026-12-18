@@ -45822,7 +45822,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("TRS_TRANCHE_ACCRUALS", (string)null);
                 });
 
-            modelBuilder.Entity("Capitra.Domain.Modules.Txn.TxnTransaction", b =>
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsTransaction", b =>
                 {
                     b.Property<long>("TransactionId")
                         .ValueGeneratedOnAdd()
@@ -45923,16 +45923,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("VALUE_DATE");
 
                     b.HasKey("TransactionId")
-                        .HasName("PK_TXN_TRANSACTIONS");
+                        .HasName("PK_TRS_TRANSACTIONS");
 
                     b.HasIndex("AccountId")
-                        .HasDatabaseName("IX_TXN_TRANSACTIONS_ACCOUNT_ID");
+                        .HasDatabaseName("IX_TRS_TRANSACTIONS_ACCOUNT_ID");
 
                     b.HasIndex("TransactionNo")
                         .IsUnique()
-                        .HasDatabaseName("UQ_TXN_TRANSACTIONS_TRANSACTION_NO");
+                        .HasDatabaseName("UQ_TRS_TRANSACTIONS_TRANSACTION_NO");
 
-                    b.ToTable("TXN_TRANSACTIONS", (string)null);
+                    b.ToTable("TRS_TRANSACTIONS", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeAlert", b =>
@@ -53474,14 +53474,14 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_TRS_TRANCHE_ACCRUALS_TRS_FACILITY_TRANCHES");
                 });
 
-            modelBuilder.Entity("Capitra.Domain.Modules.Txn.TxnTransaction", b =>
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsTransaction", b =>
                 {
                     b.HasOne("Capitra.Domain.Modules.Trs.TrsBankAccount", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("FK_TXN_TRANSACTIONS_TRS_BANK_ACCOUNTS");
+                        .HasConstraintName("FK_TRS_TRANSACTIONS_TRS_BANK_ACCOUNTS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeDataSourceItem", b =>

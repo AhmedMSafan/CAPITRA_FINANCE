@@ -75,7 +75,7 @@
     </section>
 
     <div class="fm-sec">
-      <h2>{{ tr(group === 'mortgage' ? 'Mortgage applications' : group === 'collection' ? 'Collection and repayments' : group === 'lending' ? 'Consumer Finance' : 'Business applications') }}</h2>
+      <h2>{{ tr(group === 'mortgage' ? 'Mortgage applications' : group === 'collection' ? 'Collection and repayments' : group === 'lending' ? 'Consumer Finance' : group === 'treasury' ? 'Treasury' : 'Business applications') }}</h2>
       <router-link v-if="group" to="/" class="fm-back"><span v-html="icon(BACK, 15)"></span>{{ tr('All applications') }}</router-link>
     </div>
     <div class="fm-grid fm-grid--1">
@@ -112,11 +112,11 @@ import { getUser } from '@/shared/auth/session'
 import { language, tr } from '@/shared/layout/language'
 import { workflowService } from '@/modules/wfe/services/workflowService'
 
-type App = { tier: 1 | 2 | 'mortgage' | 'collection' | 'lending'; name: string; short: string; descr: string; to: string | null; color: string; tint: string; icon: string; feats: string[]; inbox?: boolean }
+type App = { tier: 1 | 2 | 'mortgage' | 'collection' | 'lending' | 'treasury'; name: string; short: string; descr: string; to: string | null; color: string; tint: string; icon: string; feats: string[]; inbox?: boolean }
 
 // group 'mortgage' (route /mortgage-applications) shows the three mortgage applications behind the Mortgage card;
 // group 'collection' (route /collection-repayments) the two APEX App 136 functions behind the Collection and Repayments card
-const props = defineProps<{ group?: 'mortgage' | 'collection' | 'lending' }>()
+const props = defineProps<{ group?: 'mortgage' | 'collection' | 'lending' | 'treasury' }>()
 
 const user = getUser()
 const displayName = user?.fullName?.trim() || user?.userName?.trim() || 'CAPITRA User'
@@ -178,6 +178,12 @@ const apps: App[] = [
     to: '/collection-repayments/collections', color: '#146B43', tint: '#E6F4EC', icon: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>', feats: [] },
   { tier: 'collection', name: 'Collections Dashboard', short: 'Dashboard', descr: 'Overdue by bucket, promises kept and broken, and each collector\'s results.',
     to: '/collection-repayments/collections/dashboard', color: '#2B4C7E', tint: '#EEF2F8', icon: '<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>', feats: [] },
+  { tier: 'treasury', name: 'Banks', short: 'Banks', descr: 'Banks, their current accounts, facilities and tranches, and the bank rules.',
+    to: '/trs/banks', color: '#00636D', tint: '#E6F3F4',
+    icon: '<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l9 5H3z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>', feats: [] },
+  { tier: 'treasury', name: 'Transaction Posting', short: 'Transaction Posting', descr: 'Capital increase and insurance premium to the insurer, approved by a second user.',
+    to: '/trs/transaction-posting', color: '#E87722', tint: '#FFF1E6',
+    icon: '<path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>', feats: [] },
   { tier: 'mortgage', name: 'Portfolio Acquisition', short: 'Portfolio', descr: 'Evaluate, screen and acquire real-estate financing portfolios through one controlled, fully audited workflow.',
     to: '/mortgage', color: '#E87722', tint: '#FFF1E6', icon: '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01M15 10h.01"/>',
     feats: ['Due diligence & AML screening', 'Committee approval', 'Acquisition tracking'] },
@@ -194,10 +200,8 @@ const apps: App[] = [
   { tier: 2, name: 'General Ledger', short: 'GL', descr: 'Segment-based chart of accounts, balanced journals and controlled period close.', to: '/gl', color: '#0E7490', tint: '#E0F2F7',
     icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/>', feats: [] },
   { tier: 2, name: 'Treasury', short: 'Treasury', descr: 'Banks, their current accounts, facilities and tranches, and the bank rules.',
-    to: '/trs/banks', color: '#00636D', tint: '#E6F3F4',
+    to: '/trs', color: '#00636D', tint: '#E6F3F4',
     icon: '<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l9 5H3z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>', feats: [] },
-  { tier: 2, name: 'Transactions', short: 'Transactions', descr: 'Built-in transactions with their GL entry, like a capital increase, approved by a second user.',
-    to: '/transactions', color: '#00636D', tint: '#E6F3F4', icon: '<path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>', feats: [] },
   { tier: 2, name: 'Workflow Engine', short: 'Workflow', descr: 'Design approval workflows and follow every task, SLA and decision.', to: '/workflowengine', color: '#00636D', tint: '#E6F3F4',
     icon: '<rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v3a3 3 0 0 0 3 3h4.5"/><circle cx="18" cy="6" r="3"/>', feats: [], inbox: true },
   { tier: 2, name: 'Cheques Wallet', short: 'Wallet', descr: 'Client cheque batches from upload to custody, deposit and collection.', to: '/cheque-wallet', color: '#B4570E', tint: '#FFF1E6',

@@ -539,7 +539,7 @@ TRUNCATE TABLE "TRS_FACILITY_FEE_ACCRUALS" RESTART IDENTITY CASCADE;
 -- each current account's own balance and its history (11 Dec 2026): its GL entries are emptied above, so it starts again at 0
 TRUNCATE TABLE "TRS_BANK_ACCOUNT_MOVEMENTS" RESTART IDENTITY CASCADE;
 -- Transactions (13 Dec 2026): capital increases and the like; their GL entries and the account balances are emptied above and here
-TRUNCATE TABLE "TXN_TRANSACTIONS" RESTART IDENTITY CASCADE;
+TRUNCATE TABLE "TRS_TRANSACTIONS" RESTART IDENTITY CASCADE;
 UPDATE "TRS_BANK_ACCOUNTS" SET "CURRENT_BALANCE" = 0, "ROW_VERSION" = "ROW_VERSION" + 1 WHERE "CURRENT_BALANCE" <> 0;
 -- tranches (Ahmed, 11 Dec 2026): their GL entries and the current account balances are emptied above, so an Active tranche goes
 -- back to Requested with nothing received, outstanding or due; the tranche itself (name, amount, maturity) is kept
@@ -563,7 +563,7 @@ DECLARE
 BEGIN
   FOR r IN SELECT "SOURCE_ID", "SOURCE_CODE" FROM "GL_JOURNAL_SOURCES"
             WHERE "SOURCE_CODE" NOT IN ('MANUAL', 'GL', 'FACTORING', 'CONSUMER_FINANCE', 'PURCHASED_PORTFOLIO', 'SCREENING', 'TREASURY',
-                                        'COLLECTION', 'CHEQUE_WALLET', 'TRANSACTIONS')
+                                        'COLLECTION', 'CHEQUE_WALLET')
   LOOP
     BEGIN
       DELETE FROM "GL_PERIOD_SOURCE_STATUSES" WHERE "SOURCE_CODE" = r."SOURCE_CODE";

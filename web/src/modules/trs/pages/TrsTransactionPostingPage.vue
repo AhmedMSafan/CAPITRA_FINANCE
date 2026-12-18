@@ -1,15 +1,18 @@
 <template>
-  <!-- Transactions (agreed with Ahmed, 13 Dec 2026, trstx-preview): built-in transaction types with fixed GL entries, like T24's Funds
+  <!-- Treasury > Transaction Posting (agreed with Ahmed, 13 Dec 2026, trstx-preview; the Transactions module until 18 Dec 2026): built-in transaction types with fixed GL entries, like T24's Funds
        Transfer. Left: every transaction; right: a new one. Save waits for another user, who approves (the GL is posted and the current
        account's balance moves) or rejects it with a reason. Types: Capital increase (Dr the current account / Cr 310101); Insurance premium to
        insurer (16 Dec 2026: Dr 230803 / Cr the current account, not more than 230803 holds). -->
   <div class="fx fc">
     <div class="fx-head">
-      <div class="fc-title">
-        <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-exchange"></span></span>
-        <div><h1>{{ tr('Transactions') }}</h1></div>
+      <div>
+        <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
+          <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
+          <RouterLink to="/trs">{{ tr('Treasury') }}</RouterLink><span aria-hidden="true">›</span>
+          <b>{{ tr('Transaction Posting') }}</b>
+        </nav>
+        <h1>{{ tr('Transaction Posting') }}</h1>
       </div>
-      <RouterLink class="fx-btn" :to="{ name: 'home' }"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Home') }}</RouterLink>
     </div>
 
     <div class="tx-grid">
@@ -109,13 +112,13 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { hasPermission } from '@/shared/auth/session'
 import { messageOf, statusChip } from '@/modules/collection/pages/collection'
-import { transactionsApi, type TxnOptions, type TxnRow } from '../api/transactions.api'
+import { transactionPostingApi, type TrsPostingOptions, type TrsPostingRow } from '../api/transactionPosting.api'
 
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Pending approval', POSTED: 'Posted', REJECTED: 'Rejected' }
 const canEdit = hasPermission('TRS.EDIT')
 
-const rows = ref<TxnRow[]>([])
-const options = ref<TxnOptions | null>(null)
+const rows = ref<TrsPostingRow[]>([])
+const options = ref<TrsPostingOptions | null>(null)
 const query = ref('')
 const loading = ref(false)
 const busy = ref(false)
@@ -145,7 +148,7 @@ const canSave = computed(() => !busy.value && !!type.value && !!account.value &&
 async function load() {
   loading.value = true
   try {
-    const [o, l] = await Promise.all([transactionsApi.options(), transactionsApi.list()])
+    const [o, l] = await Promise.all([transactionPostingApi.options(), transactionPostingApi.list()])
     options.value = o
     rows.value = l
   } catch (e) {
@@ -159,7 +162,7 @@ async function save() {
   if (!canSave.value || form.accountId == null) return
   busy.value = true
   try {
-    const r = await transactionsApi.create({ typeCode: form.typeCode, accountId: form.accountId, amount: Number(form.amount),
+    const r = await transactionPostingApi.create({ typeCode: form.typeCode, accountId: form.accountId, amount: Number(form.amount),
       reference: form.reference.trim(), note: form.note.trim() || null })
     showSuccess(`${r.transactionNo}: ${tr('saved; another user must approve it.')}`)
     form.amount = null
@@ -173,10 +176,10 @@ async function save() {
   }
 }
 
-async function approve(r: TxnRow) {
+async function approve(r: TrsPostingRow) {
   busy.value = true
   try {
-    const x = await transactionsApi.approve(r.transactionId)
+    const x = await transactionPostingApi.approve(r.transactionId)
     showSuccess(`${x.transactionNo}: ${tr('posted')} (${x.glTranSetId})`)
     await load()
   } catch (e) {
@@ -186,10 +189,10 @@ async function approve(r: TxnRow) {
   }
 }
 
-async function reject(r: TxnRow) {
+async function reject(r: TrsPostingRow) {
   busy.value = true
   try {
-    const x = await transactionsApi.reject(r.transactionId, reason.value.trim())
+    const x = await transactionPostingApi.reject(r.transactionId, reason.value.trim())
     showSuccess(`${x.transactionNo}: ${tr('rejected')}`)
     rejecting.value = null
     await load()
