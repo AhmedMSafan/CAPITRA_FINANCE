@@ -110,8 +110,24 @@
 .cl-act, .cs-act { border-top: 1px solid var(--cl-line); padding-top: 12px; margin-top: 4px; }
 @media (max-width: 1100px) { .ix-done { grid-template-columns: 1fr 1fr; } }
 
-/* table headers: small and grey, so they are not taken for card titles (18 Dec 2026) */
-.cl-t th { font-size: 11.5px; font-weight: 600; color: #7a8896; background: #fff; text-transform: none; letter-spacing: .02em; }
+/* table headers on a light band, normal text in the rows, so a header row is not taken for a section title (Preview 24, 18 Dec 2026) */
+.cl-t th { font-size: 12px; font-weight: 600; color: #2b3d4f; background: #f3f6fa; text-transform: none; letter-spacing: 0; border-bottom: 1px solid #dfe6ee; padding: 9px 18px; }
+.cl-t td { font-size: 14px; font-weight: 400; padding: 10px 18px; }
+.cl-t tr.cl-tot td, .cl-t tr.cs-tot td { font-weight: 700; background: #fbfcfd; }
+.ix-sec { font-size: 13px; text-transform: none; letter-spacing: 0; }
+
+/* a tab's sections on sub-tabs (Preview 24) */
+.cl-card.sx { border-radius: 12px; border: 1px solid var(--cl-line); box-shadow: none; overflow: hidden; }
+.sx-tabs { display: flex; gap: 4px; align-items: center; border-bottom: 2px solid var(--cl-line); padding: 0 8px; background: #fbfaf8; flex-wrap: wrap; }
+.sx-tabs > button { border: 0; background: none; padding: 12px 16px; font: inherit; font-size: 14px; font-weight: 600; color: var(--cl-ink2); border-bottom: 3px solid transparent;
+  margin-bottom: -2px; cursor: pointer; display: inline-flex; gap: 7px; align-items: center; }
+.sx-tabs > button.on { color: var(--cl-navy); border-bottom-color: var(--cl-navy); }
+.sx-sp { flex: 1; }
+.sx-act { margin: 6px 0; }
+.sx-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px 8px; }
+.sx-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--cl-ink); }
+.sx-head small { color: #5b6b7a; font-size: 13px; }
+.sx-ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; background: var(--cl-navy2); color: var(--cl-navy); flex: none; }
 
 /* ---------------- the Legal tab (Preview 23) ---------------- */
 .lg2 { display: grid; gap: 14px; }
