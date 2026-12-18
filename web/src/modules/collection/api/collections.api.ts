@@ -183,7 +183,9 @@ export type ColSettlementPropose = {
 }
 
 export type ColLegalHearing = { hearingId: number; hearingDate: string; outcome: string; nextHearingDate: string | null }
-export type ColLegalFee = { feeId: number; feeDate: string; feeName: string; amount: number; chargedToCode: string; paidAmount: number; glTranSetId: string | null }
+export type ColLegalFee = { feeId: number; feeDate: string; feeName: string; amount: number; chargedToCode: string; paidAmount: number; glTranSetId: string | null
+  /** what Treasury has paid the lawyer of this fee (18 Dec 2026) */
+  lawyerPaidAmount?: number }
 
 export type ColLegalCase = {
   legalCaseId: number

@@ -16,7 +16,8 @@ namespace Capitra.Application.Modules.Fct;
 
 public sealed record ColLegalHearingDto(long HearingId, DateOnly HearingDate, string Outcome, DateOnly? NextHearingDate);
 
-public sealed record ColLegalFeeDto(long FeeId, DateOnly FeeDate, string FeeName, decimal Amount, string ChargedToCode, decimal PaidAmount, string? GlTranSetId);
+public sealed record ColLegalFeeDto(long FeeId, DateOnly FeeDate, string FeeName, decimal Amount, string ChargedToCode, decimal PaidAmount, string? GlTranSetId,
+    decimal LawyerPaidAmount = 0);
 
 public sealed record ColLegalCaseDto(
     long LegalCaseId, string StageCode, string CaseTypeCode, string CaseTypeName, string LawyerCode, string LawyerName, string Reason, DateOnly SentDate,
@@ -94,7 +95,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
                 c.LawyerCode, lawyers.FirstOrDefault(t => t.Code == c.LawyerCode)?.NameEn ?? c.LawyerCode, c.Reason, c.SentDate,
                 names.GetValueOrDefault(c.SentBy, c.SentBy), c.CaseNumber, c.CourtName, c.FiledDate, c.AmountClaimed, c.NextHearingDate, c.ClosedDate,
                 [.. hearings.Select(h => new ColLegalHearingDto(h.HearingId, h.HearingDate, h.Outcome, h.NextHearingDate))],
-                [.. fees.Select(f => new ColLegalFeeDto(f.FeeId, f.FeeDate, f.FeeName, f.Amount, f.ChargedToCode, f.PaidAmount, f.GlTranSetId))],
+                [.. fees.Select(f => new ColLegalFeeDto(f.FeeId, f.FeeDate, f.FeeName, f.Amount, f.ChargedToCode, f.PaidAmount, f.GlTranSetId, f.LawyerPaidAmount))],
                 c.JudgmentDate, c.JudgmentResultCode, c.AmountAwarded, c.EnforcementDate, c.AmountRecovered, c.ClosingReasonCode);
         }
         // a closed (paid off) finance is display only (18 Dec 2026): its legal case cannot change

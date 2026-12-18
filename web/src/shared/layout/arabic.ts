@@ -1617,6 +1617,14 @@ export const AR: Record<string, string> = {
   'This payment': 'هذه الدفعة', 'After payment': 'بعد الدفع',
   'later bill': 'قسط لاحق', 'later bills': 'أقساط لاحقة', 'not reached by this amount': 'لا يصل إليها هذا المبلغ',
   'Insurance not yet due': 'تأمين لم يستحق بعد',
+  // Treasury > Transaction Posting: Legal fees to lawyer and History (18 Dec 2026)
+  'Legal fees to lawyer': 'سداد المصروفات القضائية للمحامي', 'Due to the lawyer': 'المستحق للمحامي', 'Paid to the lawyer': 'مدفوع للمحامي',
+  'in payments waiting for approval': 'في مدفوعات بانتظار الاعتماد', 'charged to the customer': 'على العميل', 'our expense': 'على الشركة', 'At most': 'بحد أقصى',
+  "The lawyer's invoice or receipt number": 'رقم فاتورة أو إيصال المحامي',
+  'Nothing is waiting for approval.': 'لا يوجد ما ينتظر الاعتماد.', 'Transaction Posting History': 'سجل ترحيل المعاملات', 'All types': 'كل الأنواع',
+  'Amount from': 'المبلغ من', 'Amount to': 'المبلغ إلى', 'Date from': 'التاريخ من', 'Date to': 'التاريخ إلى',
+  'Number, reference, bank or lawyer': 'الرقم أو المرجع أو البنك أو المحامي', 'No transaction matches these filters.': 'لا توجد معاملات مطابقة.',
+  'rejected by': 'رفضها',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

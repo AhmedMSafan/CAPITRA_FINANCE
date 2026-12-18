@@ -144,6 +144,7 @@ public sealed class ColLegalFeeConfiguration : IEntityTypeConfiguration<ColLegal
         builder.Property(x => x.ChargedToCode).HasMaxLength(10);
         builder.Property(x => x.PaidAmount).HasPrecision(18, 2);
         builder.Property(x => x.GlTranSetId).HasMaxLength(50);
+        builder.Property(x => x.LawyerPaidAmount).HasPrecision(18, 2);
         builder.ConfigureAudit();
     }
 }
