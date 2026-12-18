@@ -210,7 +210,7 @@
             <tbody>
               <tr v-for="p in parts" :key="p.key">
                 <td>{{ tr(p.name) }}</td><td class="cl-rr">{{ formatAmount(p.due) }}</td>
-                <td class="cl-rr"><input v-model.number="waive[p.key]" class="cl-in cl-wv" type="number" min="0" :max="p.due" step="0.01" :aria-label="`${tr('Waive')} ${tr(p.name)}`"></td>
+                <td class="cl-rr"><div class="ix ix-wv"><span class="fa fa-scissors" aria-hidden="true"></span><input v-model.number="waive[p.key]" type="number" min="0" :max="p.due" step="0.01" :aria-label="`${tr('Waive')} ${tr(p.name)}`"></div></td>
                 <td class="cl-rr">{{ formatAmount(r2(p.due - (waive[p.key] || 0))) }}</td>
               </tr>
               <tr class="cl-tot"><td>{{ tr('Total') }}</td><td class="cl-rr">{{ formatAmount(st.payoff.total) }}</td><td class="cl-rr">{{ formatAmount(waiveTotal) }}</td>
@@ -316,7 +316,7 @@
                 <template v-for="g in doneStages" :key="g.code">
                   <template v-for="f in stageFields[g.code] ?? []" :key="f.key">
                     <label v-if="unlocked.includes(g.code) && !f.ro" class="cl-f">
-                      <small>{{ tr(g.name) }} · {{ tr(f.label).toLowerCase() }}</small>
+                      <small>{{ tr(f.label) }}</small>
                       <div class="ix"><span class="fa" :class="f.icon" aria-hidden="true"></span>
                         <select v-if="f.kind === 'select'" v-model="ef[f.key as EfKey]"><option v-for="o in f.options?.() ?? []" :key="o.code" :value="o.code">{{ tr(o.name) }}</option></select>
                         <input v-else-if="f.kind === 'date'" v-model="ef[f.key as EfKey]" type="date" :max="f.past ? c.today : undefined">
@@ -325,7 +325,7 @@
                       </div>
                     </label>
                     <div v-else class="cl-f">
-                      <small>{{ tr(g.name) }} · {{ tr(f.label).toLowerCase() }}</small>
+                      <small>{{ tr(f.label) }}</small>
                       <div class="ix ro"><span class="fa" :class="f.icon" aria-hidden="true"></span><b :class="f.key === 'nextHearingDate' ? (hearingPast ? 'cl-hot' : 'cs-navy') : ''">{{ shown(f) }}</b>
                         <button v-if="canEditCase && !f.ro" type="button" class="ix-pen" :title="tr('Correct')" @click="unlocked.push(g.code)"><span class="fa fa-pencil" aria-hidden="true"></span></button>
                       </div>
