@@ -1746,6 +1746,7 @@ export const AR: Record<string, string> = {
   'How overdue finances are given to collectors automatically: days late, amount, product, governorate.': 'كيف توزع التمويلات المتأخرة على المحصلين آليا: أيام التأخير والمبلغ والمنتج والمحافظة.',
   'Address': 'العنوان',
   'Goods repossessed': 'السلعة مستردة', 'Repossession approved': 'الاسترداد معتمد', 'Repossession waiting for approval': 'الاسترداد بانتظار الاعتماد',
+  'Any governorate': 'أي محافظة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
