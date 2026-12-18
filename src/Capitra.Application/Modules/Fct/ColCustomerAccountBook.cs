@@ -31,6 +31,14 @@ public static class ColCustomerAccountBook
     /// </summary>
     public const string BusinessLine = "COLLECTION";
 
+    /// <summary>
+    /// A payment made in Collection › Pay Customer Dues posts under Collection's transaction set CAP-COL and the journal source COLLECTION,
+    /// whatever it pays (Ahmed, 18 Dec 2026); the accounts and the category still come from the due's own product rule.
+    /// </summary>
+    public const string TranSetCode = "COL";
+
+    public const string Source = "COLLECTION";
+
     public static async Task MoveAsync(ICapitraDbContext db, long clientId, DateOnly date, decimal amount, string sourceCode, long? repaymentTxnId,
         string? sourceRef, string? description, string? glTranSetId, CancellationToken ct)
     {

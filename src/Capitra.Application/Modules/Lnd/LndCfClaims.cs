@@ -248,9 +248,8 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         string gl;
         try
         {
-            // under the finance's own product code (CGF for Consumer Goods Finance)
-            var cfProduct = await db.Set<AdmProduct>().AsNoTracking().FirstAsync(x => x.ProductId == loan.ProductId, ct);
-            gl = await posting.PostAsync(ProductActions.CfClaimPayment, doc, amountOf, ct, LndProductTerms.TranSetCodeOf(cfProduct));
+            // paid in Collection › Pay Customer Dues: posted by Collection, CAP-COL and source COLLECTION (18 Dec 2026)
+            gl = await posting.PostAsync(ProductActions.CfClaimPayment, doc, amountOf, ct, ColCustomerAccountBook.TranSetCode, ColCustomerAccountBook.Source);
         }
         catch (ApexProcessException ex)
         {

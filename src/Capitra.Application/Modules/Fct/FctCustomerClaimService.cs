@@ -383,11 +383,12 @@ public sealed class FctCustomerClaimService(
         var lines = ProductEventPosting.Build(plan, AmountOf, null);
         try
         {
-            return await posting.PostLinesAsync(plan, lines, product.GlTranSetCode.Trim().ToUpperInvariant(), "Customer claim payment", "3100",
+            // paid in Collection › Pay Customer Dues: posted by Collection, CAP-COL and source COLLECTION (18 Dec 2026)
+            return await posting.PostLinesAsync(plan, lines, ColCustomerAccountBook.TranSetCode, "Customer claim payment", "3100",
                 "FACTORING", new ProductActionDocument("FCT_CLAIM_PAYMENT", payment.ClaimPaymentId.ToString(CultureInfo.InvariantCulture),
                     claim.ClaimNumber, date, null,
                     $"Claim {claim.ClaimNumber} of disbursement request {d.DisbursementNumber}: payment of {amount:#,##0.00}"),
-                cancellationToken);
+                cancellationToken, ColCustomerAccountBook.Source);
         }
         catch (ApexProcessException ex)
         {
