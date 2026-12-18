@@ -23,7 +23,8 @@
             <td>{{ v.collectorName }}<div class="cl-sub">{{ tr('planned by') }} {{ v.plannedByName }}</div></td>
             <td><template v-if="v.statusCode === 'DONE'"><span class="cl-b cl-sp">{{ tr(outcome(v.outcomeCode)) }}</span><div v-if="v.resultNote" class="cl-sub">{{ v.resultNote }}</div></template>
               <span v-else class="cl-sub">—</span></td>
-            <td class="cl-rr"><button v-if="v.statusCode === 'PLANNED' && canRecord" type="button" class="cl-btn cl-btn--pri" @click="open(v)">
+            <td class="cl-rr"><span v-if="v.statusCode === 'PLANNED' && canRecord && v.visitDate > today" class="cl-sub">{{ tr('From') }} {{ formatDate(v.visitDate) }}</span>
+              <button v-else-if="v.statusCode === 'PLANNED' && canRecord" type="button" class="cl-btn cl-btn--pri" @click="open(v)">
               <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Record result') }}</button></td>
           </tr>
           <tr v-if="!shown.length"><td colspan="8" class="cl-empty">{{ tr('No visits') }}</td></tr>

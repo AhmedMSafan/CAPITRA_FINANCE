@@ -85,6 +85,9 @@ public class ColVisit : AuditableEntity
     public DateTime? DoneAt { get; set; }
 
     public string? DoneBy { get; set; }
+
+    /// <summary>The Visit contact logged by the result; the contact (and its promise) count for the visit's collector in performance.</summary>
+    public long? ContactId { get; set; }
 }
 
 /// <summary>

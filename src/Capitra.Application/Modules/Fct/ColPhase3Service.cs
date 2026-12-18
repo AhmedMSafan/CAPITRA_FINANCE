@@ -321,6 +321,8 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         if (v.StatusCode != "PLANNED") throw new BusinessRuleException("This visit's result is already recorded.");
         if (!string.Equals(v.CollectorUserName, User, StringComparison.OrdinalIgnoreCase) && !await collections.CanAssignAsync(ct))
             throw new BusinessRuleException($"This visit is planned for {v.CollectorUserName}.");
+        var today = await businessDay.TodayAsync(ct);
+        if (v.VisitDate > today) throw new BusinessRuleException($"This visit is on {Day(v.VisitDate)}. Record its result on that day or later.");
         var outcome = (dto.OutcomeCode ?? "").Trim().ToUpperInvariant();
         await collections.LogVisitAsync(new ColContactSaveDto(v.LoanId, "VISIT", outcome, dto.Note, null, null, dto.PromiseAmount, dto.PromiseDate), ct);
         v.StatusCode = "DONE";
@@ -328,8 +330,10 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         v.ResultNote = Cut(Blank(dto.Note), 1000);
         v.DoneAt = clock.UtcNow;
         v.DoneBy = User;
+        v.ContactId = await db.Set<ColCollectionContact>().AsNoTracking().Where(x => x.LoanId == v.LoanId && x.ChannelCode == "VISIT")
+            .OrderByDescending(x => x.ContactId).Select(x => (long?)x.ContactId).FirstOrDefaultAsync(ct);
         await db.SaveChangesAsync(ct);
-        return (await VisitRowsAsync(db.Set<ColVisit>().Where(x => x.VisitId == visitId), await businessDay.TodayAsync(ct), ct))[0];
+        return (await VisitRowsAsync(db.Set<ColVisit>().Where(x => x.VisitId == visitId), today, ct))[0];
     }
 
     // ================================================================ C. repossession
@@ -582,14 +586,24 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         var end = t.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var collectors = await collections.CollectorsAsync(ct);
         var rows = await collections.RowsAsync(today, ct);
-        var contacts = await db.Set<ColCollectionContact>().AsNoTracking().Where(x => x.ContactAt >= start && x.ContactAt < end)
-            .GroupBy(x => x.CreatedBy).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
+        // a contact (and its promise) logged from a visit result counts for the visit's collector, whoever recorded it (Ahmed, 19 Dec 2026)
+        var byVisit = await (from v in db.Set<ColVisit>().AsNoTracking()
+                             join k in db.Set<ColCollectionContact>().AsNoTracking() on v.ContactId equals k.ContactId
+                             select new { k.ContactId, k.PromiseId, v.CollectorUserName }).ToListAsync(ct);
+        var contactBy = byVisit.ToDictionary(x => x.ContactId, x => x.CollectorUserName);
+        var promiseBy = byVisit.Where(x => x.PromiseId != null).ToDictionary(x => x.PromiseId!.Value, x => x.CollectorUserName);
+        var contacts = (await db.Set<ColCollectionContact>().AsNoTracking().Where(x => x.ContactAt >= start && x.ContactAt < end)
+                .Select(x => new { x.ContactId, x.CreatedBy }).ToListAsync(ct))
+            .GroupBy(x => contactBy.GetValueOrDefault(x.ContactId, x.CreatedBy)).Select(g => new { g.Key, N = g.Count() }).ToList();
         var visits = await db.Set<ColVisit>().AsNoTracking().Where(x => x.StatusCode == "DONE" && x.VisitDate >= f && x.VisitDate <= t)
             .GroupBy(x => x.CollectorUserName).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
-        var made = await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.MadeDate >= f && x.MadeDate <= t)
-            .GroupBy(x => x.CreatedBy).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
-        var closed = await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.ClosedDate >= f && x.ClosedDate <= t && (x.StatusCode == "KEPT" || x.StatusCode == "BROKEN"))
-            .GroupBy(x => new { x.CreatedBy, x.StatusCode }).Select(g => new { g.Key.CreatedBy, g.Key.StatusCode, N = g.Count() }).ToListAsync(ct);
+        var made = (await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.MadeDate >= f && x.MadeDate <= t)
+                .Select(x => new { x.PromiseId, x.CreatedBy }).ToListAsync(ct))
+            .GroupBy(x => promiseBy.GetValueOrDefault(x.PromiseId, x.CreatedBy)).Select(g => new { g.Key, N = g.Count() }).ToList();
+        var closed = (await db.Set<ColPromiseToPay>().AsNoTracking().Where(x => x.ClosedDate >= f && x.ClosedDate <= t && (x.StatusCode == "KEPT" || x.StatusCode == "BROKEN"))
+                .Select(x => new { x.PromiseId, x.CreatedBy, x.StatusCode }).ToListAsync(ct))
+            .GroupBy(x => new { CreatedBy = promiseBy.GetValueOrDefault(x.PromiseId, x.CreatedBy), x.StatusCode })
+            .Select(g => new { g.Key.CreatedBy, g.Key.StatusCode, N = g.Count() }).ToList();
         var stl = await db.Set<ColSettlement>().AsNoTracking().Where(x => x.ProposedDate >= f && x.ProposedDate <= t)
             .GroupBy(x => x.CreatedBy).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
         var legal = await db.Set<ColLegalCase>().AsNoTracking().Where(x => x.SentDate >= f && x.SentDate <= t)
