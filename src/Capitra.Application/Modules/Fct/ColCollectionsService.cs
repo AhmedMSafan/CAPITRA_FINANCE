@@ -32,7 +32,7 @@ public sealed record ColWorkRowDto(
     long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientName, string? Mobile, int DaysLate, string Bucket,
     decimal OverdueAmount, int OverdueBills, DateTime? LastContactAt, string? LastContactChannel, string? LastContactOutcome,
     decimal? PromiseAmount, DateOnly? PromiseDate, string? PromiseStatus, string? Collector, string? CollectorName, string? NextActionCode,
-    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false, string? LegalClosedReason = null);
+    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false, string? LegalClosedReason = null, string? RepossessionStatus = null);
 
 public sealed record ColBucketCountDto(string Bucket, int Count, decimal Amount);
 
@@ -214,6 +214,10 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         rows = [.. rows.Select(r => legal.Contains(r.LoanId) ? r with { InLegal = true }
             : closedLegal.TryGetValue(r.LoanId, out var why)
                 ? r with { LegalClosedReason = ColLegalService.ClosingReasons.FirstOrDefault(o => o.Code == why)?.Name ?? why ?? "—" } : r)];
+        // a repossession in progress (Collections Phase 3 C, 18 Dec 2026): shown on the row
+        var repos = (await db.Set<ColRepossession>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && (x.StatusCode == "PENDING" || x.StatusCode == "APPROVED" || x.StatusCode == "TAKEN"))
+            .Select(x => new { x.LoanId, x.StatusCode }).ToListAsync(ct)).GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.First().StatusCode);
+        rows = [.. rows.Select(r => repos.TryGetValue(r.LoanId, out var rs) ? r with { RepossessionStatus = rs } : r)];
         // broken promises first, then the next action that is due soonest, then the most days late
         return [.. rows.OrderBy(r => r.PromiseStatus == "BROKEN" ? 0 : 1).ThenBy(r => r.NextActionDate ?? DateOnly.MaxValue)
             .ThenByDescending(r => r.DaysLate)];
