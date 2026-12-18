@@ -1,15 +1,14 @@
 using Capitra.Domain.Modules.Trs;
-using Capitra.Domain.Modules.Txn;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Capitra.Infrastructure.Persistence.Configurations.Txn;
+namespace Capitra.Infrastructure.Persistence.Configurations.Trs;
 
-public sealed class TxnTransactionConfiguration : IEntityTypeConfiguration<TxnTransaction>
+public sealed class TrsTransactionConfiguration : IEntityTypeConfiguration<TrsTransaction>
 {
-    public void Configure(EntityTypeBuilder<TxnTransaction> builder)
+    public void Configure(EntityTypeBuilder<TrsTransaction> builder)
     {
-        builder.ToTable("TXN_TRANSACTIONS");
+        builder.ToTable("TRS_TRANSACTIONS");
         builder.HasKey(x => x.TransactionId);
         builder.HasIndex(x => x.TransactionNo).IsUnique();
         builder.HasIndex(x => x.AccountId);

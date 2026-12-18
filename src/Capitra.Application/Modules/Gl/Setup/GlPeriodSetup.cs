@@ -24,7 +24,6 @@ public sealed class GlPeriodSetup(ICapitraDbContext db, ICurrentUser currentUser
         ("TREASURY", "TREASURY", "TREASURY_ACCOUNTING_USER"),
         ("COLLECTION", "COLLECTION", "COLLECTION_ACCOUNTING_USER"),
         ("CHEQUE_WALLET", "CHEQUE_WALLET", "COLLECTION_ACCOUNTING_USER"),
-        ("TRANSACTIONS", "ALL", "GL_MANAGER"),
     ];
 
     private string User => currentUser.UserName ?? "SYSTEM";

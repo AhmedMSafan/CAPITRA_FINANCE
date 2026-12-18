@@ -75,7 +75,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
             BEGIN
               FOR r IN SELECT "SOURCE_ID", "SOURCE_CODE" FROM "GL_JOURNAL_SOURCES"
                         WHERE "SOURCE_CODE" NOT IN ('MANUAL', 'GL', 'FACTORING', 'CONSUMER_FINANCE', 'PURCHASED_PORTFOLIO', 'SCREENING', 'TREASURY',
-                                                    'COLLECTION', 'CHEQUE_WALLET', 'TRANSACTIONS')
+                                                    'COLLECTION', 'CHEQUE_WALLET')
               LOOP
                 BEGIN
                   DELETE FROM "GL_PERIOD_SOURCE_STATUSES" WHERE "SOURCE_CODE" = r."SOURCE_CODE";

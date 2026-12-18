@@ -7,7 +7,7 @@
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
-          <span>{{ tr('Treasury') }}</span><span aria-hidden="true">›</span>
+          <RouterLink to="/trs">{{ tr('Treasury') }}</RouterLink><span aria-hidden="true">›</span>
           <b>{{ tr('Banks') }}</b>
         </nav>
         <h1>{{ tr('Banks') }}</h1>

@@ -822,11 +822,10 @@ export const AR: Record<string, string> = {
   // Customer Payments History (13 Dec 2026)
   'Customer Payments History': 'سجل مدفوعات العملاء', 'Due or source reference': 'مرجع المستحق أو المصدر', 'part': 'جزئي', 'payment': 'دفعة',
   'payments': 'دفعات', 'No data found': 'لا توجد بيانات', 'Every payment of a due by every customer, with its sources and GL entry.': 'كل سداد لمستحق من كل العملاء، مع مصادره وقيد الأستاذ العام.',
-  // Transactions (13 Dec 2026)
+  // Treasury > Transaction Posting (13 Dec 2026; the Transactions module until 18 Dec 2026)
   'No. / Date': 'الرقم / التاريخ', 'Reason for rejecting': 'سبب الرفض', 'New transaction': 'معاملة جديدة', 'Note': 'ملاحظة',
   'Save · another user approves': 'حفظ · يعتمده مستخدم آخر', 'Capital increase': 'زيادة رأس المال',
   'saved; another user must approve it.': 'تم الحفظ؛ يجب أن يعتمدها مستخدم آخر.', 'posted': 'تم الترحيل', 'rejected': 'مرفوضة', 'Search...': 'بحث...',
-  'Built-in transactions with their GL entry, like a capital increase, approved by a second user.': 'معاملات جاهزة بقيدها المحاسبي، مثل زيادة رأس المال، يعتمدها مستخدم ثانٍ.',
   // Supplier payment source of funds: our current accounts (13 Dec 2026)
   'Not enough balance': 'الرصيد غير كافٍ', 'Enough balance': 'الرصيد كافٍ', 'From banks': 'من البنوك',
   'Our own money in one of our current accounts': 'أموالنا الذاتية في أحد حساباتنا الجارية',
@@ -1610,6 +1609,9 @@ export const AR: Record<string, string> = {
   'This finance is closed; the page is display only.': 'هذا التمويل مغلق؛ الصفحة للعرض فقط.',
   'This finance is closed; it was never sent to legal.': 'هذا التمويل مغلق؛ لم يُحَل إلى الشؤون القانونية.',
   'Legal closed': 'القضية القانونية مغلقة',
+  // Treasury home (18 Dec 2026)
+  'Transaction Posting': 'ترحيل المعاملات', 'Open Banks': 'فتح البنوك', 'Open Transaction Posting': 'فتح ترحيل المعاملات',
+  'Capital increase and insurance premium to the insurer, approved by a second user.': 'زيادة رأس المال وسداد أقساط التأمين لشركة التأمين، يعتمدها مستخدم ثانٍ.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
