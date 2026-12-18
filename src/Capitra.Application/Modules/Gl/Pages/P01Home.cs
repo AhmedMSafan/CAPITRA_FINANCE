@@ -275,7 +275,7 @@ public sealed class P01Home(ICapitraDbContext db, ICurrentUser currentUser, IClo
         <div class="wh-top"><span class="wh-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><span class="wh-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span></div>
         """);
         h.AppendLine($$"""
-        <div><h3>Journal sources</h3><p>Which part of the system made each GL entry, and whether it posts at once or waits for approval.</p></div>
+        <div><h3>Module posting controls</h3><p>How each module's entries enter the GL: at once or after approval, and what is allowed.</p></div>
         """);
         h.AppendLine($$"""
         <div class="wh-foot"><span>Sources</span></div>

@@ -41,7 +41,7 @@ export const appMenu: MenuGroup[] = [
       { label: 'Journals', to: '/gl/journals' },
       { label: 'Journal Entry', to: '/gl/journal-entry' },
       { label: 'Account Balances', to: '/gl/account-balances' },
-      { label: 'Journal sources', to: '/gl/journal-sources' },
+      { label: 'Module posting controls', to: '/gl/journal-sources' },
       { label: 'Financial Statements', to: '/gl/financial-statements' }
     ]
   },

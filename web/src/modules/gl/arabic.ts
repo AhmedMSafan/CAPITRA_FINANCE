@@ -2,6 +2,13 @@
 // app's dictionary in shared/layout/arabic.ts; a key already there keeps its text.
 export const GL_AR: Record<string, string> = {
   'Journal sources': 'مصادر القيود',
+  // renamed Module posting controls (Ahmed, 18 Dec 2026)
+  'Module posting controls': 'ضوابط ترحيل الأنظمة',
+  "How each module's entries enter the GL: at once or after approval, and what is allowed.": 'كيف تدخل قيود كل نظام إلى دفتر الأستاذ: فوراً أو بعد الاعتماد، وما المسموح به.',
+  'New module': 'نظام جديد',
+  'Edit module': 'تعديل النظام',
+  'Modules': 'الأنظمة',
+  'Module': 'النظام',
   'Where each GL entry comes from, and whether it posts at once or waits for approval.': 'مصدر كل قيد في دفتر الأستاذ، وهل يُرحَّل فوراً أم ينتظر الاعتماد.',
   'New source': 'مصدر جديد',
   'Edit source': 'تعديل المصدر',
