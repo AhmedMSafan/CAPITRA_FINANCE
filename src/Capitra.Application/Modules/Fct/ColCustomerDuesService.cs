@@ -22,7 +22,8 @@ public sealed record ColDuesDto(decimal CustomerBalance, IReadOnlyList<ColDueDto
     IReadOnlyList<ColDueSettlementDto>? Settlements = null, IReadOnlyList<ColDueFinanceDto>? Finances = null);
 
 /// <summary>A finance of the customer on the list: its product, for the details popup (17 Dec 2026).</summary>
-public sealed record ColDueFinanceDto(long LoanId, string LoanNumber, string ProductName);
+/// <summary>A finance of the customer: its product, and (active ones) the payoff today, shown on its Dues line (18 Dec 2026).</summary>
+public sealed record ColDueFinanceDto(long LoanId, string LoanNumber, string ProductName, decimal? PayoffToday = null);
 
 /// <summary>A Collections settlement of one of the customer's finances, waiting for approval or approved (shown on the finance's line, 17 Dec 2026).</summary>
 public sealed record ColDueSettlementDto(long LoanId, string StatusCode, decimal SettlementAmount, decimal WaiveAmount, DateOnly PayByDate,
@@ -105,6 +106,15 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
                               join pr in db.Set<Capitra.Domain.Modules.Adm.AdmProduct>().AsNoTracking() on l.ProductId equals pr.ProductId
                               where l.ClientId == clientId
                               select new ColDueFinanceDto(l.LoanId, l.LoanNumber, pr.ProductNameEn)).ToListAsync(ct);
+        // the payoff today of each active finance: what closes it now (the same figure as Pay off)
+        if (ids.Count > 0)
+        {
+            var full = await db.Set<LndLoan>().AsNoTracking().Where(x => ids.Contains(x.LoanId)).ToListAsync(ct);
+            var schedules = (await db.Set<LndInstallment>().AsNoTracking().Where(i => ids.Contains(i.LoanId)).ToListAsync(ct)).ToLookup(i => i.LoanId);
+            var payoffs = full.ToDictionary(l => l.LoanId, l => LndPrepayment.Make(l, [.. schedules[l.LoanId]], LndPrepayment.Settle, null, today))
+                .Where(x => x.Value.Problem is null).ToDictionary(x => x.Key, x => x.Value.TotalAmount);
+            finances = [.. finances.Select(f => payoffs.TryGetValue(f.LoanId, out var p) ? f with { PayoffToday = p } : f)];
+        }
         return new ColDuesDto(balance, [.. dues.OrderBy(x => x.DueDate).ThenBy(x => x.Reference, StringComparer.Ordinal)],
             await claims.SourcesAsync(clientId, ct), settlements, finances);
     }
