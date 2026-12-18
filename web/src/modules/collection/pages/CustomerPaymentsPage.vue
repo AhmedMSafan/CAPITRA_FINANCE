@@ -47,7 +47,7 @@
             <thead>
               <tr>
                 <th class="cp-tick"><span class="fx-sr">{{ tr('Pay') }}</span></th><th>{{ tr('Type') }}</th><th>{{ tr('Reference') }}</th><th>{{ tr('Due date') }}</th>
-                <th class="fx-r">{{ tr('Outstanding') }}</th>
+                <th class="fx-r">{{ tr(dtabNow === 'FIN' ? 'Payoff today' : 'Outstanding') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -81,7 +81,7 @@
                       </div>
                     </td>
                     <td>{{ tr('from') }} {{ formatDate(r.first.dueDate) }}</td>
-                    <td class="fx-r"><b>{{ formatAmount(r.total) }}</b></td>
+                    <td class="fx-r"><b>{{ formatAmount(payoffOf(r.first) ?? r.total) }}</b></td>
                   </tr>
                 </template>
               </template>
@@ -436,6 +436,8 @@ async function loadBills(loanId: number | null | undefined) {
 watch(detail, (d) => { void loadBills(d?.first.loanId) })
 watch(() => (isFinance.value ? due.value?.loanId : null), (id) => { void loadBills(id) })
 const customerName = computed(() => customers.value.find((c) => c.value === String(clientId.value))?.label ?? '')
+// a finance's line shows its payoff today (18 Dec 2026): what closes it now, the same figure as Pay off
+const payoffOf = (d: Due) => data.value?.finances?.find((f) => f.loanId === d.loanId)?.payoffToday ?? null
 const productOf = (d: Due) => data.value?.finances?.find((f) => f.loanId === d.loanId)?.productName ?? ''
 function stlParts(d: Due) {
   const x = settlementOf(d)

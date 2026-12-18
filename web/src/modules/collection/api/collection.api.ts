@@ -264,7 +264,7 @@ export type DueSettlement = {
   chargesDue?: number; chargesWaive?: number
 }
 /** a finance of the customer: its product, for the details popup */
-export type DueFinance = { loanId: number; loanNumber: string; productName: string }
+export type DueFinance = { loanId: number; loanNumber: string; productName: string; payoffToday?: number | null }
 export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[]; settlements?: DueSettlement[]; finances?: DueFinance[] }
 
 /** Customer Payments: customer claims paid from the customer's payment sources */
