@@ -11,7 +11,13 @@
       <RouterLink class="cl-btn" style="margin-left:auto" :to="{ name: 'collections-worklist' }"><span class="fa fa-list-alt" aria-hidden="true"></span>{{ tr('Collections Worklist') }}</RouterLink>
     </div>
 
-    <template v-if="d">
+    <!-- the overview and each collector's performance (Collections Phase 3 D, 18 Dec 2026) -->
+    <div class="cl-tabs" role="tablist">
+      <button type="button" role="tab" :aria-selected="dtab === 'overview'" :class="{ on: dtab === 'overview' }" @click="dtab = 'overview'"><span class="fa fa-bar-chart" aria-hidden="true"></span>{{ tr('Overview') }}</button>
+      <button type="button" role="tab" :aria-selected="dtab === 'performance'" :class="{ on: dtab === 'performance' }" @click="dtab = 'performance'"><span class="fa fa-trophy" aria-hidden="true"></span>{{ tr('Collector performance') }}</button>
+    </div>
+    <CollectionPerformance v-if="dtab === 'performance'" :today="d?.today ?? ''" />
+    <template v-else-if="d">
       <div class="cl-tiles cl-tiles--4">
         <div class="cl-tile cl-n"><div class="cl-ti"><span class="fa fa-handshake-o"></span></div><div><small>{{ tr('Promises made this month') }}</small><b>{{ d.promisesMade }}</b></div></div>
         <div class="cl-tile cl-g"><div class="cl-ti"><span class="fa fa-check"></span></div><div><small>{{ tr('Kept') }}</small><b>{{ d.promisesKept }}</b></div></div>
@@ -72,6 +78,10 @@ import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
 import { formatAmount } from '@/shared/format/money'
 import { bucketClass, collectionsApi, type ColDashboard } from '../api/collections.api'
+import CollectionPerformance from './CollectionPerformance.vue'
+import { useRoute } from 'vue-router'
+
+const dtab = ref<'overview' | 'performance'>(useRoute().query.tab === 'performance' ? 'performance' : 'overview')
 
 const d = ref<ColDashboard | null>(null)
 const error = ref('')

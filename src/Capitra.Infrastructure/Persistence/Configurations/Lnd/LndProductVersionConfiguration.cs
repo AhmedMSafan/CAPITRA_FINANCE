@@ -18,6 +18,7 @@ public sealed class LndProductVersionConfiguration : IEntityTypeConfiguration<Ln
         builder.Property(x => x.StatusCode).HasMaxLength(20);
         builder.Property(x => x.RepaymentFrequencyCode).HasMaxLength(20);
         builder.Property(x => x.EarlyPaymentWindow).HasMaxLength(20);
+        builder.Property(x => x.ResaleSurplusCode).HasMaxLength(10).HasDefaultValue("CUSTOMER");
         builder.Property(x => x.InterestMethodCode).HasMaxLength(20);
         builder.Property(x => x.AnnualRatePct).HasPrecision(9, 6);
         builder.Property(x => x.DayCountCode).HasMaxLength(20);

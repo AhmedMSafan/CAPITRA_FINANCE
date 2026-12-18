@@ -177,3 +177,75 @@ public sealed class ColLkpLegalCaseTypeConfiguration : LookupConfiguration<ColLk
 
     protected override int NameMaxLength => 100;
 }
+
+/// <summary>Collections Phase 3 (18 Dec 2026): assignment rules, field visits and repossessions.</summary>
+public sealed class ColAssignRuleConfiguration : IEntityTypeConfiguration<ColAssignRule>
+{
+    public void Configure(EntityTypeBuilder<ColAssignRule> builder)
+    {
+        builder.ToTable("COL_ASSIGN_RULES");
+        builder.HasKey(x => x.RuleId);
+        builder.Property(x => x.RuleId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.RuleName).HasMaxLength(100);
+        builder.Property(x => x.AmountFrom).HasPrecision(18, 2);
+        builder.Property(x => x.AmountTo).HasPrecision(18, 2);
+        builder.Property(x => x.ProductCode).HasMaxLength(50);
+        builder.Property(x => x.Governorates).HasMaxLength(300);
+        builder.Property(x => x.Collectors).HasMaxLength(1000);
+        builder.Property(x => x.PickCode).HasMaxLength(10);
+        builder.Property(x => x.LastPicked).HasMaxLength(100);
+        builder.Property(x => x.PendingJson).HasMaxLength(4000);
+        builder.Property(x => x.PendingBy).HasMaxLength(100);
+        builder.Property(x => x.ApprovedBy).HasMaxLength(100);
+        builder.ConfigureAudit();
+    }
+}
+
+public sealed class ColVisitConfiguration : IEntityTypeConfiguration<ColVisit>
+{
+    public void Configure(EntityTypeBuilder<ColVisit> builder)
+    {
+        builder.ToTable("COL_VISITS");
+        builder.HasKey(x => x.VisitId);
+        builder.HasIndex(x => x.LoanId);
+        builder.HasIndex(x => x.CollectorUserName);
+        builder.Property(x => x.VisitId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.CollectorUserName).HasMaxLength(100);
+        builder.Property(x => x.Address).HasMaxLength(300);
+        builder.Property(x => x.Note).HasMaxLength(500);
+        builder.Property(x => x.StatusCode).HasMaxLength(20);
+        builder.Property(x => x.OutcomeCode).HasMaxLength(30);
+        builder.Property(x => x.ResultNote).HasMaxLength(1000);
+        builder.Property(x => x.DoneBy).HasMaxLength(100);
+        builder.ConfigureAudit();
+    }
+}
+
+public sealed class ColRepossessionConfiguration : IEntityTypeConfiguration<ColRepossession>
+{
+    public void Configure(EntityTypeBuilder<ColRepossession> builder)
+    {
+        builder.ToTable("COL_REPOSSESSIONS");
+        builder.HasKey(x => x.RepossessionId);
+        builder.HasIndex(x => x.LoanId);
+        builder.Property(x => x.RepossessionId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.StatusCode).HasMaxLength(20);
+        builder.Property(x => x.Reason).HasMaxLength(500);
+        builder.Property(x => x.DecidedBy).HasMaxLength(100);
+        builder.Property(x => x.DecisionComment).HasMaxLength(500);
+        builder.Property(x => x.OwedAtRepossession).HasPrecision(18, 2);
+        builder.Property(x => x.Storage).HasMaxLength(200);
+        builder.Property(x => x.ConditionCode).HasMaxLength(20);
+        builder.Property(x => x.EstimatedValue).HasPrecision(18, 2);
+        builder.Property(x => x.Buyer).HasMaxLength(200);
+        builder.Property(x => x.SalePrice).HasPrecision(18, 2);
+        builder.Property(x => x.SurplusRule).HasMaxLength(10);
+        builder.Property(x => x.SaleStatusCode).HasMaxLength(20);
+        builder.Property(x => x.SaleBy).HasMaxLength(100);
+        builder.Property(x => x.SaleApprovedBy).HasMaxLength(100);
+        builder.Property(x => x.ResaleLoss).HasPrecision(18, 2);
+        builder.Property(x => x.Surplus).HasPrecision(18, 2);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(50);
+        builder.ConfigureAudit();
+    }
+}

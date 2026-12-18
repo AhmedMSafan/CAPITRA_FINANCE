@@ -75,6 +75,12 @@ public class LndProductVersion : AuditableEntity
     /// not early, so no fee. Null: no window.</summary>
     public string? EarlyPaymentWindow { get; set; }
 
+    /// <summary>
+    /// Repossessed goods sold for more than the finance owed (Collections Phase 3 C, 18 Dec 2026): CUSTOMER (the surplus goes to the customer's
+    /// account, the default) or INCOME (our income). The default of each sale; the sale can change it.
+    /// </summary>
+    public string ResaleSurplusCode { get; set; } = "CUSTOMER";
+
     /// <summary>What changed in this version and why.</summary>
     public string? ChangeReason { get; set; }
 

@@ -54,6 +54,7 @@ export const MODULE_HUBS: ModuleHub[] = [
       settings('COL', 'Collection Settings', 'Bank transfers, returned cheques, the rules for contacting customers and the automatic reminders.'),
       rules('COLLECTION', 'The GL entries of cheques collected, bank transfers, returned cheque charges and legal fees.'),
       // the lists of the legal cases (Collections Phase 2, 17 Dec 2026)
+      { title: 'Assignment rules', text: 'How overdue finances are given to collectors automatically: days late, amount, product, governorate.', icon: 'fa-random', to: { name: 'collection-assignment-rules' }, perm: 'ADM.SETTINGS.VIEW' },
       lookup('lawyer', 'Lawyers', 'The lawyers a finance is sent to: external lawyers and the legal department.', 'fa-briefcase'),
       lookup('legal-case-type', 'Legal case types', 'Returned cheque, breach of contract, trust receipt ...', 'fa-gavel')
     ]

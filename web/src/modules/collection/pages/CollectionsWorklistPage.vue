@@ -32,12 +32,18 @@
       <button type="button" role="tab" :aria-selected="tab === 'settlements'" :class="{ on: tab === 'settlements' }" @click="setTab('settlements')">
         <span class="fa fa-balance-scale" aria-hidden="true"></span>{{ tr('Settlements') }} · {{ settlements.length }}
       </button>
+      <!-- field visits (Collections Phase 3 B, 18 Dec 2026): a collector's own, a supervisor's every collector's -->
+      <button type="button" role="tab" :aria-selected="tab === 'visits'" :class="{ on: tab === 'visits' }" @click="setTab('visits')">
+        <span class="fa fa-map-marker" aria-hidden="true"></span>{{ tr(data?.canAssign ? 'Visits' : 'My visits') }} · {{ visits.filter((v) => v.statusCode === 'PLANNED').length }}
+      </button>
     </div>
     <div v-if="tab === 'none' && data && !data.canAssign" class="cl-note">
       <span class="fa fa-lock" aria-hidden="true"></span> {{ tr('View only. A Collections supervisor assigns finances.') }}
     </div>
 
-    <div v-if="tab === 'settlements'" class="cl-card">
+    <CollectionVisitsList v-if="tab === 'visits'" :visits="visits" :today="data?.today ?? ''" :can-record="true" @changed="load" />
+
+    <div v-else-if="tab === 'settlements'" class="cl-card">
       <div class="cl-bar">
         <select v-model="stlStatus" class="cl-in" :aria-label="tr('Status')">
           <option value="">{{ tr('Status') }}: {{ tr('all') }}</option>
@@ -149,6 +155,10 @@
           <button type="button" class="cl-btn cl-btn--pri" :disabled="!selected.length || !assignTo || saving" @click="assign">
             <span class="fa fa-user-plus" aria-hidden="true"></span>{{ tr('Assign') }}
           </button>
+          <!-- the assignment rules now, as End of Day does each night (Collections Phase 3 A) -->
+          <button v-if="tab === 'none'" type="button" class="cl-btn" :disabled="saving || !(data?.notAssigned ?? 0)" @click="autoAssign">
+            <span class="fa fa-random" aria-hidden="true"></span>{{ tr('Assign automatically now') }}
+          </button>
         </template>
         <span class="cl-sub" style="margin-left:auto">{{ tr('Sorted: broken promises first, then next action date, then days late') }}</span>
       </div>
@@ -174,6 +184,8 @@ import {
   actionNames, bucketClass, DUE_SOON, dueIn, channelNames, collectionsApi, dm, outcomeNames, promiseClass, promiseNames, settlementNames,
   settlementRowClass, type ColSettlementRow, type ColWorklist
 } from '../api/collections.api'
+import { phase3Api, type ColVisit } from '../api/phase3.api'
+import CollectionVisitsList from './CollectionVisitsList.vue'
 
 const data = ref<ColWorklist | null>(null)
 const loading = ref(false)
@@ -190,7 +202,7 @@ const selected = ref<number[]>([])
 const assignTo = ref('')
 
 const rows = computed(() => data.value?.rows ?? [])
-type Tab = 'assigned' | 'none' | 'settlements'
+type Tab = 'assigned' | 'none' | 'settlements' | 'visits'
 const tab = ref<Tab>('assigned')
 const setTab = (t: Tab) => {
   tab.value = t
@@ -232,9 +244,10 @@ const toggleAll = () => {
 async function load() {
   loading.value = true
   try {
-    const [w, s] = await Promise.all([collectionsApi.worklist(), collectionsApi.settlementList()])
+    const [w, s, v] = await Promise.all([collectionsApi.worklist(), collectionsApi.settlementList(), phase3Api.myVisits()])
     data.value = w
     settlements.value = s
+    visits.value = v
     selected.value = []
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
@@ -247,6 +260,20 @@ async function assign() {
   saving.value = true
   try {
     notice.value = tr((await collectionsApi.assign(selected.value, assignTo.value)).message)
+    await load()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    saving.value = false
+  }
+}
+
+// Collections Phase 3 (18 Dec 2026): field visits, and the assignment rules run now
+const visits = ref<ColVisit[]>([])
+async function autoAssign() {
+  saving.value = true
+  try {
+    notice.value = tr((await phase3Api.autoAssign()).message)
     await load()
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
