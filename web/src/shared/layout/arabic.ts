@@ -1747,6 +1747,9 @@ export const AR: Record<string, string> = {
   'Address': 'العنوان',
   'Goods repossessed': 'السلعة مستردة', 'Repossession approved': 'الاسترداد معتمد', 'Repossession waiting for approval': 'الاسترداد بانتظار الاعتماد',
   'Any governorate': 'أي محافظة',
+  'Book visit': 'حجز الزيارة',
+  'The finance\'s collector. To send someone else, change the collector first.': 'محصل التمويل. لإرسال شخص آخر، غيّر المحصل أولاً.',
+  'Assign the finance to a collector first.': 'عيّن التمويل لمحصل أولاً.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
