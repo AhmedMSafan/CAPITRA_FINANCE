@@ -111,7 +111,7 @@ public static class ProductActions
             + "PAYMENT_AMOUNT is the amount paid from the customer's unallocated receipts (230104); CHARGES_PAID_AMOUNT the upfront charges in it "
             + "(receivable paid, and earned); INSURANCE_PAID_AMOUNT the insurance premium, owed to the insurer (230803); DOWN_PAYMENT_AMOUNT the down "
             + "payment we take, held for the supplier.",
-            "COL", ["PAYMENT_AMOUNT", "CHARGES_PAID_AMOUNT", "INSURANCE_PAID_AMOUNT", "DOWN_PAYMENT_AMOUNT"], "3100", "CONSUMER_FINANCE",
+            "CGF", ["PAYMENT_AMOUNT", "CHARGES_PAID_AMOUNT", "INSURANCE_PAID_AMOUNT", "DOWN_PAYMENT_AMOUNT"], "3100", "CONSUMER_FINANCE",
             "Collection › Customer Payments › Pay Claim (a consumer finance claim)"),
     ];
 
