@@ -303,11 +303,11 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         var today = await businessDay.TodayAsync(ct);
         if (dto.VisitDate is not { } day || day < today) throw new BusinessRuleException("Choose the visit date (today or later).");
         var address = Blank(dto.Address) ?? throw new BusinessRuleException("Enter the address of the visit.");
-        var collector = Blank(dto.Collector) ?? throw new BusinessRuleException("Choose the collector.");
-        if (!(await collections.CollectorsAsync(ct)).Any(c => string.Equals(c.UserName, collector, StringComparison.OrdinalIgnoreCase)))
-            throw new BusinessRuleException($"{collector} is not a collector.");
         var loan = await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
         if (loan.StatusCode == St.Closed) throw new BusinessRuleException(ColCollectionsService.ClosedFinance(loan.LoanNumber));
+        // the visit goes to the finance's own collector (Ahmed, 19 Dec 2026); to send someone else, the finance is reassigned first
+        var collector = await db.Set<ColCollectionCase>().AsNoTracking().Where(x => x.LoanId == loanId).Select(x => x.CollectorUserName).FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(collector)) throw new BusinessRuleException("Assign the finance to a collector first.");
         var v = new ColVisit { LoanId = loanId, ClientId = loan.ClientId, VisitDate = day, CollectorUserName = collector, Address = Cut(address, 300)!, Note = Cut(Blank(dto.Note), 500) };
         db.Set<ColVisit>().Add(v);
         await db.SaveChangesAsync(ct);

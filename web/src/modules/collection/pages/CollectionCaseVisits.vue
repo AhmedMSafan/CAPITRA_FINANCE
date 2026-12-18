@@ -5,16 +5,17 @@
     <div class="sx-head"><div class="sx-ic"><span class="fa fa-map-marker" aria-hidden="true"></span></div>
       <div><h3>{{ tr('Field visits') }}</h3><small>{{ tr('Planned by a supervisor; the collector records the result from My visits') }}</small></div>
       <span class="sx-sp"></span>
-      <button v-if="canPlan" type="button" class="cl-btn cl-btn--pri" @click="plan = !plan"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Plan a visit') }}</button>
+      <span v-if="canPlan && !collector" class="cv-hint">{{ tr('Assign the finance to a collector first.') }}</span>
+      <button v-if="canPlan && collector" type="button" class="cl-btn cl-btn--pri" @click="plan = !plan"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Plan a visit') }}</button>
     </div>
     <div v-if="plan" class="lg2-body cv-plan">
       <label class="lg2-f"><small>{{ tr('Visit date') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="f.visitDate" type="date" :min="today"></span></label>
-      <label class="lg2-f"><small>{{ tr('Collector') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-user" aria-hidden="true"></span>
-        <select v-model="f.collector"><option value="">—</option><option v-for="x in collectors" :key="x.userName" :value="x.userName">{{ x.name }}</option></select></span></label>
+      <div class="lg2-f"><small>{{ tr('Collector') }}</small><span class="cv-who"><span class="fa fa-user" aria-hidden="true"></span>{{ collectorName }}</span>
+        <span class="cv-hint">{{ tr('The finance\'s collector. To send someone else, change the collector first.') }}</span></div>
       <label class="lg2-f lg2-w"><small>{{ tr('Address') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-home" aria-hidden="true"></span><input v-model="f.address" maxlength="300"></span></label>
       <label class="lg2-f lg2-w"><small>{{ tr('Note for the collector') }}</small><span class="lg2-in"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="f.note" maxlength="500"></span></label>
       <div class="lg2-w cv-btns"><button type="button" class="lg2-btn" @click="plan = false">{{ tr('Cancel') }}</button>
-        <button type="button" class="lg2-btn p" :disabled="!ready" @click="save"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Plan the visit') }}</button></div>
+        <button type="button" class="lg2-btn cv-book" :disabled="!ready" @click="save"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Book visit') }}</button></div>
     </div>
     <table class="cl-t cs-t">
       <thead><tr><th>{{ tr('Visit date') }}</th><th>{{ tr('Collector') }}</th><th>{{ tr('Address') }}</th><th>{{ tr('Result') }}</th></tr></thead>
@@ -41,6 +42,7 @@ import { phase3Api, VISIT_OUTCOMES, type ColVisit } from '../api/phase3.api'
 import { messageOf } from './collection'
 
 const props = defineProps<{ loanId: number; today: string; address: string | null; collector: string | null; collectors: { userName: string; name: string }[]; canPlan: boolean }>()
+const collectorName = computed(() => props.collectors.find((x) => x.userName === props.collector)?.name ?? props.collector ?? '')
 const visits = ref<ColVisit[]>([])
 const plan = ref(false)
 const f = reactive({ visitDate: '', collector: props.collector ?? '', address: props.address ?? '', note: '' })
@@ -60,5 +62,10 @@ onMounted(load)
 
 <style scoped>
 .cv-plan { border-top: 1px solid #e3e8ec; border-bottom: 1px solid #e3e8ec; background: #fbfcfd; }
+.cv-who { display: flex; align-items: center; gap: 8px; min-height: 40px; color: #10223a; }
+.cv-who .fa { color: #8a97a6; }
+.cv-hint { color: #5b6b7b; font-size: 12.5px; }
+.cv-book { background: #146b43; border-color: #146b43; color: #fff; font-size: 14px; font-weight: 500; padding: 7px 14px; }
+.cv-book:hover:not(:disabled) { background: #0f5735; border-color: #0f5735; }
 .cv-btns { display: flex; justify-content: flex-end; gap: 10px; }
 </style>
