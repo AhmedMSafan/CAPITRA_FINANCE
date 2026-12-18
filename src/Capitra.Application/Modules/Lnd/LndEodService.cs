@@ -6,6 +6,7 @@ using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Domain.Modules.Adm;
+using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
@@ -174,7 +175,10 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
         Dictionary<string, int> writeOffDays, CancellationToken cancellationToken)
     {
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
+        // a finance whose goods are repossessed (approved, not sold yet) accrues nothing: the sale settles it at the repossession day's pay off
+        // (Collections Phase 3 C, 18 Dec 2026)
         var loans = await db.Set<LndLoan>()
+            .Where(l => !db.Set<ColRepossession>().Any(r => r.LoanId == l.LoanId && (r.StatusCode == "APPROVED" || r.StatusCode == "TAKEN")))
             .Where(l => (l.LastEodDate == null || l.LastEodDate < day) && l.DisbursementDate <= day
                 && (l.StatusCode == St.Active
                     || (l.StatusCode == St.Closed && (l.InterestSuspenseAmount > 0 || l.LateFeeSuspenseAmount > 0

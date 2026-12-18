@@ -32,7 +32,7 @@ public sealed record ColWorkRowDto(
     long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientName, string? Mobile, int DaysLate, string Bucket,
     decimal OverdueAmount, int OverdueBills, DateTime? LastContactAt, string? LastContactChannel, string? LastContactOutcome,
     decimal? PromiseAmount, DateOnly? PromiseDate, string? PromiseStatus, string? Collector, string? CollectorName, string? NextActionCode,
-    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false, string? LegalClosedReason = null);
+    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false, string? LegalClosedReason = null, string? RepossessionStatus = null);
 
 public sealed record ColBucketCountDto(string Bucket, int Count, decimal Amount);
 
@@ -118,7 +118,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
     /// <summary>The worklist group of finances with a bill falling due within the reminder days.</summary>
     public const string DueSoon = "Due soon";
 
-    private static readonly string[] PaymentEvents = ["RECEIPT", "RESCHEDULE", "SETTLEMENT", "PREPAYMENT"];
+    internal static readonly string[] PaymentEvents = ["RECEIPT", "RESCHEDULE", "SETTLEMENT", "PREPAYMENT"];
     private static readonly TimeZoneInfo Cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
 
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
@@ -157,7 +157,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
     /// Every active finance with a bill past its due date and not fully paid; with none, the ones with a bill not paid falling due from
     /// today to the reminder days ahead (Due soon).
     /// </summary>
-    private async Task<List<ColWorkRowDto>> RowsAsync(DateOnly today, CancellationToken ct)
+    internal async Task<List<ColWorkRowDto>> RowsAsync(DateOnly today, CancellationToken ct)
     {
         var horizon = await HorizonAsync(today, ct);
         var last = horizon < today ? today.AddDays(-1) : horizon;
@@ -214,6 +214,10 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         rows = [.. rows.Select(r => legal.Contains(r.LoanId) ? r with { InLegal = true }
             : closedLegal.TryGetValue(r.LoanId, out var why)
                 ? r with { LegalClosedReason = ColLegalService.ClosingReasons.FirstOrDefault(o => o.Code == why)?.Name ?? why ?? "—" } : r)];
+        // a repossession in progress (Collections Phase 3 C, 18 Dec 2026): shown on the row
+        var repos = (await db.Set<ColRepossession>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && (x.StatusCode == "PENDING" || x.StatusCode == "APPROVED" || x.StatusCode == "TAKEN"))
+            .Select(x => new { x.LoanId, x.StatusCode }).ToListAsync(ct)).GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.First().StatusCode);
+        rows = [.. rows.Select(r => repos.TryGetValue(r.LoanId, out var rs) ? r with { RepossessionStatus = rs } : r)];
         // broken promises first, then the next action that is due soonest, then the most days late
         return [.. rows.OrderBy(r => r.PromiseStatus == "BROKEN" ? 0 : 1).ThenBy(r => r.NextActionDate ?? DateOnly.MaxValue)
             .ThenByDescending(r => r.DaysLate)];
@@ -243,7 +247,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
     }
 
     /// <summary>The finance's case, made the first time it is needed.</summary>
-    private async Task<ColCollectionCase> CaseAsync(long loanId, CancellationToken ct)
+    internal async Task<ColCollectionCase> CaseAsync(long loanId, CancellationToken ct)
     {
         var c = await db.Set<ColCollectionCase>().FirstOrDefaultAsync(x => x.LoanId == loanId, ct);
         if (c is not null) return c;
@@ -371,7 +375,13 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         }, ct);
     }
 
-    private async Task<ColCaseDto> LogAsync(ColContactSaveDto dto, Func<Task>? send, CancellationToken ct)
+    /// <summary>
+    /// A planned field visit's result (Collections Phase 3 B, 18 Dec 2026): logged as a Visit contact. The visit was planned by a supervisor and
+    /// done in the hours, so the contact hours and counts are not checked again, nor the finance's collector (the visit's collector records it).
+    /// </summary>
+    internal Task<ColCaseDto> LogVisitAsync(ColContactSaveDto dto, CancellationToken ct) => LogAsync(dto, null, ct, true);
+
+    private async Task<ColCaseDto> LogAsync(ColContactSaveDto dto, Func<Task>? send, CancellationToken ct, bool plannedVisit = false)
     {
         var channel = (dto.ChannelCode ?? "").Trim().ToUpperInvariant();
         var outcome = (dto.OutcomeCode ?? "").Trim().ToUpperInvariant();
@@ -387,7 +397,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
             ?? throw new NotFoundException($"Finance {dto.LoanId} was not found.");
         if (loan.StatusCode == St.Closed) throw new BusinessRuleException(ClosedFinance(loan.LoanNumber));
         var c = await CaseAsync(loan.LoanId, ct);
-        if (!await CanAssignAsync(ct))
+        if (!plannedVisit && !await CanAssignAsync(ct))
         {
             if (!await CanWorkAsync(ct)) throw new BusinessRuleException("You are not a collector.");
             if (c.CollectorUserName is null) throw new BusinessRuleException(NotAssignedYet);
@@ -398,7 +408,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         // the contact rules (consumer protection): hours for calls and visits, calls a day, contacts a week; letters are not counted
         var rules = await RulesAsync(loan.ClientId, ct);
         var hour = TimeZoneInfo.ConvertTimeFromUtc(clock.UtcNow, Cairo).Hour;
-        if (RuleProblem(channel, hour, rules) is { } problem) throw new BusinessRuleException(problem);
+        if (!plannedVisit && RuleProblem(channel, hour, rules) is { } problem) throw new BusinessRuleException(problem);
 
         // the email goes out only once every check has passed
         if (send is not null) await send();
@@ -653,7 +663,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
 
     // ---------------------------------------------------------------- who
 
-    private async Task<IReadOnlyList<ColCollectorDto>> CollectorsAsync(CancellationToken ct)
+    internal async Task<IReadOnlyList<ColCollectorDto>> CollectorsAsync(CancellationToken ct)
     {
         var list = (await users.UsersWithPermissionAsync(Permissions.Collection.Work, ct))
             .Concat(await users.UsersWithPermissionAsync(Permissions.Collection.Assign, ct));
@@ -661,7 +671,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
             .Select(u => new ColCollectorDto(u.UserName, u.FullName ?? u.UserName)).OrderBy(u => u.Name)];
     }
 
-    private Task<bool> CanAssignAsync(CancellationToken ct) => users.HasPermissionAsync(User, Permissions.Collection.Assign, ct);
+    internal Task<bool> CanAssignAsync(CancellationToken ct) => users.HasPermissionAsync(User, Permissions.Collection.Assign, ct);
 
-    private Task<bool> CanWorkAsync(CancellationToken ct) => users.HasPermissionAsync(User, Permissions.Collection.Work, ct);
+    internal Task<bool> CanWorkAsync(CancellationToken ct) => users.HasPermissionAsync(User, Permissions.Collection.Work, ct);
 }

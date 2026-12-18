@@ -23,6 +23,27 @@ public sealed class ColSettlementsEodJob(ColSettlementService settlements) : IEo
     }
 }
 
+/// <summary>End of Day job COL_AUTO_ASSIGN (Collections Phase 3 A, 18 Dec 2026): the assignment rules applied to the overdue finances.</summary>
+public sealed class ColAutoAssignEodJob(ColPhase3Service phase3) : IEodJob
+{
+    public string JobCode => "COL_AUTO_ASSIGN";
+    public string ModuleCode => "COL";
+    public string NameEn => "Collections: automatic assignment";
+    public string NameAr => "التحصيل: التوزيع الآلي على المحصلين";
+    public string DescriptionEn => "Gives each overdue finance not assigned yet the collector of the first approved active assignment rule it matches (Administration > "
+        + "Collection > Assignment rules). Finances assigned by hand are never changed; one assigned by the rules moves to another rule's collectors only when "
+        + "Collection Settings say so.";
+    public string DescriptionAr => "يسند كل تمويل متأخر غير مسند إلى محصل أول قاعدة توزيع معتمدة تنطبق عليه. التمويلات المسندة يدويا لا تتغير.";
+    public IReadOnlyList<EodParameterDefinition> Parameters => [];
+
+    public async Task<EodJobOutcome> RunAsync(EodJobContext context, CancellationToken cancellationToken)
+    {
+        var (assigned, moved, left) = await phase3.AutoAssignAsync(context.BusinessDate, cancellationToken);
+        return new EodJobOutcome(assigned + moved, string.Create(CultureInfo.InvariantCulture,
+            $"{assigned} finance(s) assigned, {moved} moved; {left} still not assigned."));
+    }
+}
+
 /// <summary>End of Day job COL_REMINDERS (Collections Phase 2, 17 Dec 2026, Preview 12): the automatic email reminders.</summary>
 public sealed class ColRemindersEodJob(ColCollectionsService collections) : IEodJob
 {

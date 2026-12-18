@@ -158,6 +158,7 @@ public static class LndProductTerms
             ("Pay & reschedule fee", v => $"{v.PrepaymentFeePct:0.####}%"),
             ("Early settlement fee", v => $"{v.EarlySettlementFeePct:0.####}%"),
             ("Early payment window", v => WindowLabel(v.EarlyPaymentWindow)),
+            ("Resale surplus", v => v.ResaleSurplusCode == "INCOME" ? "Kept as our income" : "Returned to the customer"),
         };
         return [.. fields.Select(f => (f.Field, Old: before is null ? "—" : f.Of(before), New: f.Of(after)))
             .Where(x => before is null || x.Old != x.New).Select(x => new LndTermChangeDto(x.Field, x.Old, x.New))];

@@ -61,6 +61,10 @@
         <button type="button" role="tab" :aria-selected="tab === 'legal'" :class="{ on: tab === 'legal' }" @click="setTab('legal')">
           <span class="fa fa-gavel" aria-hidden="true"></span>{{ tr('Legal') }}
         </button>
+        <!-- repossession of the goods (Collections Phase 3 C, 18 Dec 2026) -->
+        <button type="button" role="tab" :aria-selected="tab === 'repossession'" :class="{ on: tab === 'repossession' }" @click="setTab('repossession')">
+          <span class="fa fa-truck" aria-hidden="true"></span>{{ tr('Repossession') }}
+        </button>
       </div>
 
       <!-- the tab's sections on sub-tabs (Ahmed, 18 Dec 2026, Preview 24) -->
@@ -71,10 +75,14 @@
           <button type="button" role="tab" :class="{ on: ctab === 'promises' }" @click="ctab = 'promises'"><span class="fa fa-handshake-o" aria-hidden="true"></span>{{ tr('Promises') }} · {{ c.promises.length }}</button>
           <button v-if="!c.isClosed" type="button" role="tab" :class="{ on: ctab === 'contact' }" @click="ctab = 'contact'"><span class="fa fa-phone" aria-hidden="true"></span>{{ tr('Log a contact') }}</button>
           <button type="button" role="tab" :class="{ on: ctab === 'history' }" @click="ctab = 'history'"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('Contact history') }} · {{ c.history.length }}</button>
+          <button type="button" role="tab" :class="{ on: ctab === 'visits' }" @click="ctab = 'visits'"><span class="fa fa-map-marker" aria-hidden="true"></span>{{ tr('Visits') }}</button>
           <span class="sx-sp"></span>
           <RouterLink v-if="!c.isClosed" class="cl-btn cl-btn--pri sx-act" :to="{ name: 'collection-customer-payments', query: { clientId: c.clientId, cfLoanId: c.loanId } }">
             <span class="fa fa-credit-card" aria-hidden="true"></span>{{ tr('Pay Customer Dues') }}
           </RouterLink>
+        </div>
+        <div v-if="ctab === 'visits'" class="sx-sec">
+          <CollectionCaseVisits :loan-id="loanId" :today="c.today" :address="c.address" :collector="c.collector" :collectors="c.collectors" :can-plan="c.canAssign && !c.isClosed" />
         </div>
         <div v-show="ctab === 'bills'" class="sx-sec">
           <div class="sx-head"><div class="sx-ic"><span class="fa fa-calendar-times-o" aria-hidden="true"></span></div><div><h3>{{ tr(c.daysLate ? 'Overdue bills' : 'Bill due soon') }}</h3><small>{{ tr(c.daysLate ? 'Unpaid bills, oldest first' : 'The next bill and when it is due') }}</small></div></div>
@@ -301,6 +309,10 @@
        </div>
       </div>
 
+      <div v-if="tab === 'repossession'" class="cs-tab">
+        <CollectionRepossessionTab :loan-id="loanId" />
+      </div>
+
       <div v-show="tab === 'legal'" class="cs-tab">
         <CollectionLegalTab v-if="legal" ref="legalTab" :loan-id="loanId" :loan-number="c.loanNumber" :legal="legal" :today="c.today" :closed-finance="c.isClosed" @changed="legal = $event" />
       </div>
@@ -317,6 +329,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { askConfirm } from '@/shared/feedback/feedback'
 import CollectionLegalTab from './CollectionLegalTab.vue'
+import CollectionCaseVisits from './CollectionCaseVisits.vue'
+import CollectionRepossessionTab from './CollectionRepossessionTab.vue'
 import { tr } from '@/shared/layout/language'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
@@ -474,15 +488,15 @@ const leaveOk = async () => !legalTab.value?.dirty
   || askConfirm(tr('Your changes to the legal case are not saved.'), { title: tr('Leave without saving?'), ok: tr('Leave'), cancel: tr('Stay') })
 
 // the sub-tabs (Preview 24): Collection opens on its bills; Settlement on the approval (from the Inbox), else Propose when possible, else the list
-const ctab = ref<'bills' | 'promises' | 'contact' | 'history'>('bills')
+const ctab = ref<'bills' | 'promises' | 'contact' | 'history' | 'visits'>('bills')
 const approving = computed(() => !!pending.value && !!task.value && task.value.workflowCode === 'COL_SETTLEMENT_APPROVAL')
 const stab = ref<'propose' | 'approval' | 'list' | null>(null)
 const stabNow = computed(() => (c.value?.isClosed ? (stab.value === 'propose' ? 'list' : stab.value ?? 'list')
   : stab.value ?? (approving.value ? 'approval' : st.value?.canPropose ? 'propose' : 'list')))
 
-type Tab = 'collection' | 'settlement' | 'legal'
+type Tab = 'collection' | 'settlement' | 'legal' | 'repossession'
 // from the Inbox approval task or the worklist's Settlements tab the page opens on Settlement
-const tab = ref<Tab>(route.query.inboxId || route.query.tab === 'settlement' ? 'settlement' : 'collection')
+const tab = ref<Tab>(route.query.inboxId || route.query.tab === 'settlement' ? 'settlement' : route.query.tab === 'repossession' ? 'repossession' : 'collection')
 async function setTab(t: Tab) {
   if (t !== tab.value && (tab.value !== 'legal' || await leaveOk())) tab.value = t
 }

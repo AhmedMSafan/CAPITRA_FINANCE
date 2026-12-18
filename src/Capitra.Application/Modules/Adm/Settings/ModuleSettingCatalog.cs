@@ -75,6 +75,7 @@ public static class ModuleSettingCatalog
         public const string ColAutoRemindOverdue = "COL.AUTO_REMIND_OVERDUE";
         public const string ColAutoRemindRepeatDays = "COL.AUTO_REMIND_REPEAT_DAYS";
         public const string ColAutoRemindStopDays = "COL.AUTO_REMIND_STOP_DAYS";
+        public const string ColAssignMoveOnChange = "COL.ASSIGN_MOVE_ON_CHANGE";
     }
 
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
@@ -128,6 +129,11 @@ public static class ModuleSettingCatalog
         new("COL", Codes.ColAutoRemindStopDays, "Automatic reminders (email)", "Stop automatic reminders after",
             "Days late after which only collectors contact the customer (and none once the finance is in legal).",
             ModuleSettingType.WholeNumber, "60", 1, 365, "days late"),
+        // automatic assignment (Collections Phase 3 A, Ahmed, 18 Dec 2026)
+        new("COL", Codes.ColAssignMoveOnChange, "Automatic assignment", "Move a finance when its conditions change",
+            "Yes: a finance the rules assigned moves to another rule's collectors when it matches that rule later (more days late, a larger amount). "
+            + "No: it stays with its collector and a supervisor moves it by hand. Finances assigned by hand are never moved.",
+            ModuleSettingType.YesNo, "true"),
         new("EOD", Codes.EodHolidayInterest, "Weekends and holidays", "Interest of weekends and holidays",
             "The business day that accrues the interest and fees of the days the business is closed. Days of the next month are always accrued in that month.",
             ModuleSettingType.Choice, "BEFORE",

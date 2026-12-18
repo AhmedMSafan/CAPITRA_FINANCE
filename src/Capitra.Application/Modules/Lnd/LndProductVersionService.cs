@@ -15,7 +15,8 @@ public sealed record LndProductVersionDto(
     string LateFeeBaseCode, IReadOnlyList<string> PaymentOrder, bool IsInsuranceRequired, bool IsPrepaymentAllowed, string PrepaymentRecalcCode,
     decimal PrepaymentFeePct, decimal EarlySettlementFeePct, string? ChangeReason,
     string CreatedBy, string? RequestedBy, DateTime? RequestedAt, string? DecidedBy, DateTime? DecidedAt, string? DecisionNotes,
-    bool CanApprove, string? ApproveBlockedReason, int RowVersion, IReadOnlyList<LndTermChangeDto> Changes, string? EarlyPaymentWindow = null);
+    bool CanApprove, string? ApproveBlockedReason, int RowVersion, IReadOnlyList<LndTermChangeDto> Changes, string? EarlyPaymentWindow = null,
+    string ResaleSurplusCode = "CUSTOMER");
 
 public sealed record LndLendingProductDto(
     long ProductId, string ProductCode, string ProductNameEn, string? ProductNameAr, string BusinessLineCode, string LicenceCode,
@@ -34,7 +35,7 @@ public sealed record LndProductVersionSaveDto(
     string? InterestMethodCode, decimal? AnnualRatePct, string? DayCountCode, int? LateFeeGraceDays, string? LateFeeTypeCode, decimal? LateFeeRatePct,
     decimal? LateFeeFlatAmount, string? LateFeeBaseCode, IReadOnlyList<string>? PaymentOrder, bool IsInsuranceRequired, string? ChangeReason, int? RowVersion,
     bool IsPrepaymentAllowed = true, string? PrepaymentRecalcCode = null, decimal? PrepaymentFeePct = null, decimal? EarlySettlementFeePct = null,
-    string? EarlyPaymentWindow = null);
+    string? EarlyPaymentWindow = null, string? ResaleSurplusCode = null);
 
 public sealed record LndProductDecisionDto(string? Notes);
 
@@ -120,6 +121,7 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         v.PrepaymentFeePct = dto.PrepaymentFeePct ?? 0;
         v.EarlySettlementFeePct = dto.EarlySettlementFeePct ?? 0;
         v.EarlyPaymentWindow = string.IsNullOrWhiteSpace(dto.EarlyPaymentWindow) ? null : Code(dto.EarlyPaymentWindow);
+        v.ResaleSurplusCode = string.Equals(Code(dto.ResaleSurplusCode), "INCOME", StringComparison.Ordinal) ? "INCOME" : "CUSTOMER";
         v.ChangeReason = Blank(dto.ChangeReason);
         foreach (var (k, e) in LndProductTerms.Check(v)) missing.TryAdd(k, e);
         if (missing.Count > 0) throw new BusinessValidationException(missing);
@@ -222,7 +224,7 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
             v.CreatedBy, v.RequestedBy, v.RequestedAt, v.DecidedBy, v.DecidedAt, v.DecisionNotes,
             v.StatusCode == S.Pending && canApprove && !SameUser(v.RequestedBy),
             v.StatusCode == S.Pending && SameUser(v.RequestedBy) ? "You sent this change; another user must approve it." : null, v.RowVersion,
-            LndProductTerms.Diff(before, v), v.EarlyPaymentWindow);
+            LndProductTerms.Diff(before, v), v.EarlyPaymentWindow, v.ResaleSurplusCode);
 
     private static LndProductVersion Copy(LndProductVersion f) => new()
     {
@@ -231,7 +233,7 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         DayCountCode = f.DayCountCode, LateFeeGraceDays = f.LateFeeGraceDays, LateFeeTypeCode = f.LateFeeTypeCode, LateFeeRatePct = f.LateFeeRatePct,
         LateFeeFlatAmount = f.LateFeeFlatAmount, LateFeeBaseCode = f.LateFeeBaseCode, PaymentOrder = f.PaymentOrder,
         IsInsuranceRequired = f.IsInsuranceRequired, IsPrepaymentAllowed = f.IsPrepaymentAllowed, PrepaymentRecalcCode = f.PrepaymentRecalcCode,
-        PrepaymentFeePct = f.PrepaymentFeePct, EarlySettlementFeePct = f.EarlySettlementFeePct, EarlyPaymentWindow = f.EarlyPaymentWindow,
+        PrepaymentFeePct = f.PrepaymentFeePct, EarlySettlementFeePct = f.EarlySettlementFeePct, EarlyPaymentWindow = f.EarlyPaymentWindow, ResaleSurplusCode = f.ResaleSurplusCode,
     };
 
     private static string Code(string? s) => (s ?? "").Trim().ToUpperInvariant();

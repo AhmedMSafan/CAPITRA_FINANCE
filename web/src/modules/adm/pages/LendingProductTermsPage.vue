@@ -162,6 +162,9 @@
                     </span>
                   </label>
                   <p class="c3-muted lt-full">{{ tr('Before maturity: inside it, no fee.') }}</p>
+                  <label class="fc-field lt-full"><span :title="help('Resale surplus')">{{ tr('Repossessed goods sold for more than owed') }}</span>
+                    <select v-model="form.resaleSurplusCode" class="fx-select"><option value="CUSTOMER">{{ tr('Return the surplus to the customer') }}</option>
+                      <option value="INCOME">{{ tr('Keep the surplus as our income') }}</option></select></label>
                 </div>
               </section>
             </div>
@@ -254,7 +257,7 @@ const form = reactive<Omit<LendingVersionSave, 'rowVersion'>>({
   repaymentFrequencyCode: '1_MONTH',
   interestMethodCode: 'DECLINING', annualRatePct: null, dayCountCode: 'ACT_365', lateFeeGraceDays: null, lateFeeTypeCode: 'NONE', lateFeeRatePct: null,
   lateFeeFlatAmount: null, lateFeeBaseCode: 'OVERDUE_INSTALMENT', paymentOrder: [], isInsuranceRequired: false, isPrepaymentAllowed: true,
-  prepaymentRecalcCode: 'REDUCE_INSTALMENT', prepaymentFeePct: 0, earlySettlementFeePct: 0, earlyPaymentWindow: null, changeReason: null
+  prepaymentRecalcCode: 'REDUCE_INSTALMENT', prepaymentFeePct: 0, earlySettlementFeePct: 0, earlyPaymentWindow: null, resaleSurplusCode: 'CUSTOMER', changeReason: null
 })
 // "repay every N unit" and the early payment window, kept as N_UNIT in the form (15 Dec 2026)
 const every = reactive({ n: 1 as number | null, unit: 'MONTH' })
@@ -264,6 +267,7 @@ watch(windowPart, () => { form.earlyPaymentWindow = joinCode(windowPart.n, windo
 
 // hover help on every label (15 Dec 2026)
 const HELP: Record<string, string> = {
+  'Resale surplus': 'Repossessed goods sold for more than the finance owed: the surplus goes to the customer\'s account, or to our income. The default of each sale; the sale can change it.',
   'Repay every': 'How often the customer pays: every N weeks, months or years.',
   'Schedule type': 'How each instalment splits into principal and interest. Click ? for a sample.',
   'Yearly rate': 'The contract interest rate a year. A finance keeps the rate it was opened with.',
@@ -333,7 +337,8 @@ function fill(v: LendingVersion | null) {
     lateFeeGraceDays: v.lateFeeGraceDays, lateFeeTypeCode: v.lateFeeTypeCode, lateFeeRatePct: v.lateFeeRatePct, lateFeeFlatAmount: v.lateFeeFlatAmount,
     lateFeeBaseCode: v.lateFeeBaseCode, paymentOrder: [...v.paymentOrder], isInsuranceRequired: v.isInsuranceRequired,
     isPrepaymentAllowed: v.isPrepaymentAllowed, prepaymentRecalcCode: v.prepaymentRecalcCode, prepaymentFeePct: v.prepaymentFeePct,
-    earlySettlementFeePct: v.earlySettlementFeePct, earlyPaymentWindow: v.earlyPaymentWindow, changeReason: v.changeReason
+    earlySettlementFeePct: v.earlySettlementFeePct, earlyPaymentWindow: v.earlyPaymentWindow, resaleSurplusCode: v.resaleSurplusCode ?? 'CUSTOMER',
+    changeReason: v.changeReason
   })
   Object.assign(every, splitCode(v.repaymentFrequencyCode, 'MONTH'))
   Object.assign(windowPart, splitCode(v.earlyPaymentWindow, 'MONTH'))

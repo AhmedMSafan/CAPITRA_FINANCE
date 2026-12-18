@@ -31,6 +31,8 @@ export type LendingVersion = {
   prepaymentFeePct: number
   earlySettlementFeePct: number
   earlyPaymentWindow: string | null
+  /** repossessed goods sold for more than owed (18 Dec 2026): CUSTOMER (default) or INCOME */
+  resaleSurplusCode?: string
   changeReason: string | null
   createdBy: string
   requestedBy: string | null
@@ -84,6 +86,8 @@ export type LendingVersionSave = {
   prepaymentFeePct: number
   earlySettlementFeePct: number
   earlyPaymentWindow: string | null
+  /** repossessed goods sold for more than owed (18 Dec 2026): CUSTOMER (default) or INCOME */
+  resaleSurplusCode?: string
   changeReason: string | null
   rowVersion: number
 }
