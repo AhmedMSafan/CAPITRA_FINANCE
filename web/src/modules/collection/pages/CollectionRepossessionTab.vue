@@ -31,6 +31,8 @@
           <div><small>{{ tr('Condition') }}</small><span>{{ r.conditionCode ? tr(CONDITIONS[r.conditionCode] ?? r.conditionCode) : '—' }}</span></div>
           <div><small>{{ tr('Estimated value') }}</small><span>{{ r.estimatedValue == null ? '—' : formatAmount(r.estimatedValue) }}</span></div>
           <div v-if="r.salePrice != null"><small>{{ tr('Sold') }}</small><span>{{ formatAmount(r.salePrice) }} · {{ r.buyer }}</span></div>
+          <div v-if="r.statusCode === 'SOLD' && (r.resaleLoss ?? 0) > 0"><small>{{ tr('Resale loss') }}</small><span class="rp-o">{{ formatAmount(r.resaleLoss ?? 0) }}</span></div>
+          <div v-if="r.statusCode === 'SOLD' && (r.surplus ?? 0) > 0"><small>{{ tr(r.saleSurplusRule === 'INCOME' ? 'Surplus, kept as our income' : 'Surplus, returned to the customer') }}</small><span class="rp-o">{{ formatAmount(r.surplus ?? 0) }}</span></div>
           <div v-if="r.glTranSetId"><small>{{ tr('GL') }}</small><span class="rp-gl">{{ r.glTranSetId }}</span></div>
         </div>
         <div v-if="r.statusCode === 'PENDING'" class="lg2-foot">
@@ -54,7 +56,24 @@
           <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save · goods taken back') }}</button></div>
       </div>
 
-      <div v-if="r.statusCode === 'TAKEN' && v.canWork" class="lg2-card">
+      <!-- the sale entered, waiting for a second user -->
+      <div v-if="r.saleStatusCode === 'PENDING'" class="lg2-card">
+        <div class="lg2-head"><div class="ic"><span class="fa fa-tags" aria-hidden="true"></span></div><div><h3>{{ tr('Sale waiting for approval') }}</h3>
+          <small>{{ tr('Entered by') }} {{ r.saleByName }} · {{ r.saleDate ? formatDate(r.saleDate) : '' }}</small></div></div>
+        <div class="lg2-facts">
+          <div><small>{{ tr('Buyer') }}</small><span>{{ r.buyer }}</span></div>
+          <div><small>{{ tr('Sale price') }}</small><span>{{ formatAmount(r.salePrice ?? 0) }}</span></div>
+          <div><small>{{ tr('Received in our account') }}</small><span>{{ r.bankAccount }}</span></div>
+          <div><small>{{ tr('Owed when repossessed') }}</small><span>{{ formatAmount(owed) }}</span></div>
+          <div v-if="pendingLoss > 0"><small>{{ tr('Resale loss') }}</small><span class="rp-o">{{ formatAmount(pendingLoss) }}</span></div>
+          <div v-if="pendingSurplus > 0"><small>{{ tr(r.saleSurplusRule === 'INCOME' ? 'Surplus, kept as our income' : 'Surplus, returned to the customer') }}</small><span class="rp-o">{{ formatAmount(pendingSurplus) }}</span></div>
+        </div>
+        <div class="lg2-foot"><small>{{ tr('Approving posts the GL, moves the bank account and closes the finance as settled.') }}</small>
+          <template v-if="r.canDecideSale"><button type="button" class="lg2-btn" @click="decideSale(false)">{{ tr('Reject') }}</button>
+            <button type="button" class="lg2-btn p" @click="decideSale(true)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve the sale') }}</button></template></div>
+      </div>
+
+      <div v-if="r.statusCode === 'TAKEN' && v.canWork && r.saleStatusCode !== 'PENDING'" class="lg2-card">
         <div class="lg2-head"><div class="ic"><span class="fa fa-tags" aria-hidden="true"></span></div><div><h3>{{ tr('Sell the goods') }}</h3>
           <small>{{ tr('The sale settles the finance in full and closes it') }}</small></div></div>
         <div class="lg2-body">
@@ -127,6 +146,9 @@ const price = computed(() => Number(s.salePrice) || 0)
 const owed = computed(() => r.value?.owedAtRepossession ?? 0)
 const loss = computed(() => Math.max(0, Math.round((owed.value - price.value) * 100) / 100))
 const surplus = computed(() => Math.max(0, Math.round((price.value - owed.value) * 100) / 100))
+const pendingLoss = computed(() => Math.max(0, Math.round((owed.value - (r.value?.salePrice ?? 0)) * 100) / 100))
+const pendingSurplus = computed(() => Math.max(0, Math.round(((r.value?.salePrice ?? 0) - owed.value) * 100) / 100))
+const decideSale = (ok: boolean) => run(() => phase3Api.decideSale(props.loanId, ok))
 const account = computed(() => v.value?.accounts.find((a) => a.accountId === s.accountId) ?? null)
 async function run(f: () => Promise<ColRepossessionView>) { try { v.value = await f(); pop.value = null } catch (e) { showError(messageOf(e)) } }
 const openIt = () => run(() => phase3Api.openRepossession(props.loanId, reason.value.trim()))
@@ -139,6 +161,7 @@ defineExpose({ fill: (x: Partial<typeof s>) => Object.assign(s, x) })
 
 <style scoped>
 .rp-gl { color: #0f6e6e; font-weight: 600; }
+.rp-o { color: #b4560c; font-weight: 600; }
 .rp-opts { display: flex; gap: 10px; flex-wrap: wrap; }
 .rp-opts label { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #d5dde6; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
 .rp-opts label.on { border-color: var(--cl-navy); background: #f3f6fa; }

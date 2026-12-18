@@ -144,7 +144,7 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         if (who.Count == 0) throw new BusinessRuleException("Choose at least one collector.");
         if (who.FirstOrDefault(x => !known.Contains(x)) is { } bad) throw new BusinessRuleException($"{bad} is not a collector.");
         var govs = (dto.Governorates ?? []).Where(g => Governorates.Any(x => x.Code == g)).Distinct().ToList();
-        var pick = (dto.PickCode ?? "").Trim().ToUpperInvariant() == "ROTATE" ? "ROTATE" : "FEWEST";
+        var pick = string.Equals((dto.PickCode ?? "").Trim(), "ROTATE", StringComparison.OrdinalIgnoreCase) ? "ROTATE" : "FEWEST";
         var product = Blank(dto.ProductCode)?.ToUpperInvariant();
         if (product is not null && !await db.Set<AdmProduct>().AnyAsync(p => p.ProductCode == product, ct)) throw new BusinessRuleException("Choose a product from the list.");
         var v = new RuleValues(dto.OrderNo, Cut(name, 100)!, dto.DaysFrom, dto.DaysTo, dto.AmountFrom, dto.AmountTo, product, govs.Count == 0 ? null : string.Join(",", govs),
@@ -474,7 +474,7 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         r.Buyer = Cut(Blank(dto.Buyer) ?? throw new BusinessRuleException("Enter the buyer."), 200);
         r.SalePrice = dto.SalePrice;
         r.AccountId = acc;
-        r.SurplusRule = (dto.SurplusRule ?? "").Trim().ToUpperInvariant() == "INCOME" ? "INCOME" : "CUSTOMER";
+        r.SurplusRule = string.Equals((dto.SurplusRule ?? "").Trim(), "INCOME", StringComparison.OrdinalIgnoreCase) ? "INCOME" : "CUSTOMER";
         r.SaleStatusCode = "PENDING";
         r.SaleBy = User;
         await db.SaveChangesAsync(ct);

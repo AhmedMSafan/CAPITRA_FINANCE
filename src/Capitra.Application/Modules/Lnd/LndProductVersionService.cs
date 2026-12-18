@@ -121,7 +121,7 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         v.PrepaymentFeePct = dto.PrepaymentFeePct ?? 0;
         v.EarlySettlementFeePct = dto.EarlySettlementFeePct ?? 0;
         v.EarlyPaymentWindow = string.IsNullOrWhiteSpace(dto.EarlyPaymentWindow) ? null : Code(dto.EarlyPaymentWindow);
-        v.ResaleSurplusCode = Code(dto.ResaleSurplusCode) == "INCOME" ? "INCOME" : "CUSTOMER";
+        v.ResaleSurplusCode = string.Equals(Code(dto.ResaleSurplusCode), "INCOME", StringComparison.Ordinal) ? "INCOME" : "CUSTOMER";
         v.ChangeReason = Blank(dto.ChangeReason);
         foreach (var (k, e) in LndProductTerms.Check(v)) missing.TryAdd(k, e);
         if (missing.Count > 0) throw new BusinessValidationException(missing);

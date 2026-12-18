@@ -49,7 +49,10 @@
               <td>{{ r.collectorNames.join(', ') }}</td>
               <td>{{ tr(r.pickCode === 'FEWEST' ? 'Fewest finances' : 'In turn') }}</td>
               <td class="cl-rr">{{ r.maxPerCollector ?? '—' }}</td>
-              <td><span v-if="r.pendingBy" class="cl-b cl-po">{{ tr('Change waiting for approval') }}</span>
+              <td><template v-if="r.pendingBy"><span class="cl-b cl-po">{{ tr(r.isNew ? 'New rule waiting for approval' : 'Change waiting for approval') }}</span>
+                <div class="cl-sub">{{ tr('by') }} {{ r.pendingBy }}</div>
+                <div v-if="r.canDecide" class="ar-dec"><button type="button" class="lg2-btn p" @click="decide(r, true)">{{ tr('Approve') }}</button>
+                  <button type="button" class="lg2-btn" @click="decide(r, false)">{{ tr('Reject') }}</button></div></template>
                 <span v-else class="cl-b" :class="r.isActive ? 'ar-on' : 'cl-sx'">{{ tr(r.isActive ? 'Active' : 'Off') }}</span></td>
               <td class="cl-rr"><button v-if="data?.canEdit" type="button" class="lg2-edit" @click="edit(r)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button></td>
             </tr>
@@ -124,6 +127,9 @@ async function save() {
   if (!form.value) return
   try { data.value = await phase3Api.saveAssignRule(form.value); form.value = null; showSuccess(tr('Saved; another user must approve the change.')) } catch (e) { showError(messageOf(e)) }
 }
+async function decide(r: ColAssignRule, approve: boolean) {
+  try { data.value = await phase3Api.decideRule(r.ruleId, approve); showSuccess(tr(approve ? 'Approved.' : 'Rejected.')) } catch (e) { showError(messageOf(e)) }
+}
 onMounted(async () => { try { data.value = await phase3Api.assignRules() } catch (e) { showError(messageOf(e)) } })
 </script>
 
@@ -137,6 +143,8 @@ onMounted(async () => { try { data.value = await phase3Api.assignRules() } catch
 .ar-load div { display: flex; justify-content: space-between; border-bottom: 1px solid #eef2f6; padding: 4px 0; }
 .ar-off td { color: #8a96a3; }
 .ar-on { background: #e6f3f3; color: #0f6e6e; }
+.ar-dec { display: flex; gap: 6px; margin-top: 6px; }
+.ar-dec .lg2-btn { padding: 4px 10px; font-size: 12.5px; }
 .ar-pop { width: min(820px, 100%); }
 .ar-ticks { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 1px solid #d5dde6; border-radius: 8px; padding: 9px 12px; font-size: 14px; }
 .ar-ticks label { display: inline-flex; gap: 6px; align-items: center; }

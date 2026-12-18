@@ -9,14 +9,14 @@ export type ColAssignRule = {
   ruleId: number; orderNo: number; name: string; daysFrom: number | null; daysTo: number | null; amountFrom: number | null; amountTo: number | null
   productCode: string | null; productName: string | null; governorates: string[]; collectors: string[]; collectorNames: string[]
   pickCode: 'FEWEST' | 'ROTATE'; maxPerCollector: number | null; isActive: boolean
-  /** a change waiting for a second user's approval */
-  pendingBy?: string | null
+  /** a new rule or a change waiting for a second user's approval: who made it, whether it is a new rule, whether I may decide it */
+  pendingBy?: string | null; isNew?: boolean; canDecide?: boolean
 }
 export type ColAssignRules = {
   rules: ColAssignRule[]; collectors: { userName: string; name: string; finances: number }[]; products: { code: string; name: string }[]
   governorates: { code: string; name: string }[]; moveOnChange: boolean; canEdit: boolean
 }
-export type ColAssignRuleSave = Omit<ColAssignRule, 'ruleId' | 'productName' | 'collectorNames' | 'pendingBy'> & { ruleId: number | null }
+export type ColAssignRuleSave = Omit<ColAssignRule, 'ruleId' | 'productName' | 'collectorNames' | 'pendingBy' | 'isNew' | 'canDecide'> & { ruleId: number | null }
 
 /** B: a planned visit and its result */
 export type ColVisit = {
@@ -25,8 +25,9 @@ export type ColVisit = {
   outcomeCode: string | null; resultNote: string | null; doneAt: string | null; daysLate: number; overdueAmount: number
 }
 export const VISIT_OUTCOMES: { code: string; name: string; promise?: boolean }[] = [
-  { code: 'MET_PROMISED', name: 'Met · promised to pay', promise: true }, { code: 'MET_PAID', name: 'Met · paid' },
-  { code: 'MET_REFUSED', name: 'Met · refused' }, { code: 'NOT_HOME', name: 'Not at home' }, { code: 'WRONG_ADDRESS', name: 'Wrong address' },
+  { code: 'MET_PROMISED', name: 'Met · promised to pay', promise: true }, { code: 'MET_ASKED_TIME', name: 'Met · asked for time' },
+  { code: 'MET_REFUSED', name: 'Met · refused' }, { code: 'NOT_HOME', name: 'Not at home' }, { code: 'RELATIVE', name: 'Spoke to a relative' },
+  { code: 'WRONG_ADDRESS', name: 'Wrong address' },
 ]
 
 /** C: a repossession of the goods of a consumer finance */
@@ -37,6 +38,8 @@ export type ColRepossession = {
   saleStatusCode: 'PENDING' | 'POSTED' | null; resaleLoss: number | null; surplus: number | null
   /** the product's default for a sale above what is owed (CUSTOMER unless the product says INCOME); the sale can change it */
   surplusRule: 'CUSTOMER' | 'INCOME'; glTranSetId: string | null
+  /** the sale entered: its choice, who entered it, whether I may approve it */
+  saleSurplusRule: 'CUSTOMER' | 'INCOME' | null; saleByName: string | null; canDecideSale: boolean
 }
 export type ColRepossessionView = {
   repossession: ColRepossession | null; goods: string; supplier: string; payoffToday: number; canOpen: boolean; canDecide: boolean; canWork: boolean
@@ -53,6 +56,7 @@ export type ColPerformance = { from: string; to: string; rows: ColPerformanceRow
 export const phase3Api = {
   assignRules: () => http.get<ColAssignRules>(`${base}/assignment-rules`),
   saveAssignRule: (r: ColAssignRuleSave) => http.post<ColAssignRules>(`${base}/assignment-rules`, r),
+  decideRule: (ruleId: number, approve: boolean) => http.post<ColAssignRules>(`${base}/assignment-rules/${ruleId}/decide`, { approve }),
   autoAssign: () => http.post<{ message: string }>(`${base}/auto-assign`, {}),
   myVisits: () => http.get<ColVisit[]>(`${base}/visits`),
   visitsOf: (loanId: number) => http.get<ColVisit[]>(`${base}/${loanId}/visits`),
@@ -67,5 +71,6 @@ export const phase3Api = {
     http.post<ColRepossessionView>(`${base}/${loanId}/repossession/taken`, body),
   sale: (loanId: number, body: { saleDate: string; buyer: string; salePrice: number; accountId: number; surplusRule: 'CUSTOMER' | 'INCOME' }) =>
     http.post<ColRepossessionView>(`${base}/${loanId}/repossession/sale`, body),
+  decideSale: (loanId: number, approve: boolean) => http.post<ColRepossessionView>(`${base}/${loanId}/repossession/sale/decide`, { approve }),
   performance: (from: string, to: string) => http.get<ColPerformance>(`${base}/performance?from=${from}&to=${to}`),
 }
