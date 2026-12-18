@@ -1609,6 +1609,7 @@ export const AR: Record<string, string> = {
   'Paid off': 'مسدد بالكامل',
   'This finance is closed; the page is display only.': 'هذا التمويل مغلق؛ الصفحة للعرض فقط.',
   'This finance is closed; it was never sent to legal.': 'هذا التمويل مغلق؛ لم يُحَل إلى الشؤون القانونية.',
+  'Legal closed': 'القضية القانونية مغلقة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

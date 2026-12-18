@@ -34,6 +34,8 @@ export type ColWorkRow = {
   dueInDays?: number | null
   /** a legal case not closed (Phase 2): still on the worklist */
   inLegal?: boolean
+  /** no open legal case, the last one closed: its closing reason */
+  legalClosedReason?: string | null
 }
 
 export type ColBucketCount = { bucket: string; count: number; amount: number }
