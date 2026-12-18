@@ -50,7 +50,7 @@ public sealed record ColRepossessionDto(long RepossessionId, string StatusCode, 
 public sealed record ColBankAccountOptionDto(long AccountId, string Label, string GlCode);
 
 public sealed record ColRepossessionViewDto(ColRepossessionDto? Repossession, string Goods, string Supplier, decimal PayoffToday, bool CanOpen, bool CanDecide,
-    bool CanWork, IReadOnlyList<ColBankAccountOptionDto> Accounts);
+    bool CanWork, IReadOnlyList<ColBankAccountOptionDto> Accounts, decimal? GoodsPrice, DateOnly BoughtOn, DateOnly Today);
 
 public sealed record ColRepossessionOpenDto(string? Reason);
 
@@ -373,7 +373,7 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         return new ColRepossessionViewDto(dto, loan.GoodsDescription ?? "—", loan.MerchantName ?? "—", payoff?.Problem is null ? payoff?.TotalAmount ?? 0 : 0,
             canAssign && loan.StatusCode == St.Active && !live,
             canAssign && r?.StatusCode == "PENDING" && !string.Equals(r.CreatedBy, User, StringComparison.OrdinalIgnoreCase),
-            canWork && loan.StatusCode == St.Active, accounts);
+            canWork && loan.StatusCode == St.Active, accounts, loan.GoodsPriceAmount, loan.DisbursementDate, today);
     }
 
     private static LndInstallment Copy(LndInstallment i) => new()
@@ -439,13 +439,17 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         return await RepossessionAsync(loanId, ct);
     }
 
+    private static string Day(DateOnly d) => d.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
     public async Task<ColRepossessionViewDto> GoodsTakenAsync(long loanId, ColRepossessionTakenDto dto, CancellationToken ct)
     {
         if (!await collections.CanWorkAsync(ct) && !await collections.CanAssignAsync(ct)) throw new BusinessRuleException("You are not a collector.");
         var (_, r) = await LiveAsync(loanId, ct);
         if (r.StatusCode != "APPROVED") throw new BusinessRuleException("The repossession is not approved yet.");
         var today = await businessDay.TodayAsync(ct);
-        if (dto.TakenDate is not { } d || d > today || d < r.OpenedDate) throw new BusinessRuleException("Enter the date the goods were taken back (not after today).");
+        if (dto.TakenDate is not { } d) throw new BusinessRuleException("Enter the date the goods were taken back.");
+        if (d > today) throw new BusinessRuleException($"The goods can't be taken back after today ({Day(today)}).");
+        if (d < r.OpenedDate) throw new BusinessRuleException($"The goods can't be taken back before the repossession was opened ({Day(r.OpenedDate)}).");
         var condition = (dto.ConditionCode ?? "").Trim().ToUpperInvariant();
         if (condition is not ("GOOD" or "USED" or "DAMAGED")) throw new BusinessRuleException("Choose the condition.");
         if (dto.EstimatedValue is not > 0) throw new BusinessRuleException("Enter the estimated value.");
@@ -466,7 +470,9 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         if (r.StatusCode != "TAKEN") throw new BusinessRuleException("Record the goods taken back first.");
         if (r.SaleStatusCode == "PENDING") throw new BusinessRuleException("A sale already waits for approval.");
         var today = await businessDay.TodayAsync(ct);
-        if (dto.SaleDate is not { } d || d > today || d < (r.TakenDate ?? r.OpenedDate)) throw new BusinessRuleException("Enter the sale date (not after today).");
+        if (dto.SaleDate is not { } d) throw new BusinessRuleException("Enter the sale date.");
+        if (d > today) throw new BusinessRuleException($"The sale date can't be after today ({Day(today)}).");
+        if (d < (r.TakenDate ?? r.OpenedDate)) throw new BusinessRuleException($"The sale date can't be before the goods were taken back ({Day(r.TakenDate ?? r.OpenedDate)}).");
         if (dto.SalePrice is not > 0 || decimal.Round(dto.SalePrice.Value, 2) != dto.SalePrice) throw new BusinessRuleException("Enter the sale price (2 decimals at most).");
         if (dto.AccountId is not { } acc || !await db.Set<TrsBankAccount>().AnyAsync(x => x.AccountId == acc && x.IsActive && x.ErpAccountCode != null, ct))
             throw new BusinessRuleException("Choose the account the buyer paid into.");

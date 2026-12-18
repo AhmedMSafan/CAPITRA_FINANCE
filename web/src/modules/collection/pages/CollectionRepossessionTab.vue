@@ -24,6 +24,7 @@
           <div v-for="(s, i) in STEPS" :key="s" :class="i < stepNo ? 'd' : i === stepNo ? 'n' : ''"><i></i>{{ tr(s) }}</div>
         </div>
         <div class="lg2-facts">
+          <div><small>{{ tr('Goods price') }}</small><span>{{ v.goodsPrice == null ? '—' : formatAmount(v.goodsPrice) }} · {{ tr('bought') }} {{ formatDate(v.boughtOn) }}</span></div>
           <div><small>{{ tr('Approved by') }}</small><span>{{ r.decidedByName || '—' }}</span></div>
           <div><small>{{ tr('Owed when repossessed') }}</small><span>{{ r.owedAtRepossession == null ? '—' : formatAmount(r.owedAtRepossession) }}</span></div>
           <div><small>{{ tr('Taken back') }}</small><span>{{ r.takenDate ? formatDate(r.takenDate) : '—' }}</span></div>
@@ -46,11 +47,12 @@
       <div v-if="r.statusCode === 'APPROVED' && v.canWork" class="lg2-card">
         <div class="lg2-head"><div class="ic"><span class="fa fa-cube" aria-hidden="true"></span></div><div><h3>{{ tr('Goods taken back') }}</h3><small>{{ tr('Where the goods are now and what they are worth') }}</small></div></div>
         <div class="lg2-body">
-          <label class="lg2-f"><small>{{ tr('Date taken back') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="t.takenDate" type="date"></span></label>
+          <label class="lg2-f"><small>{{ tr('Date taken back') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="t.takenDate" type="date" :min="r.openedDate" :max="v.today"></span></label>
           <label class="lg2-f"><small>{{ tr('Stored at') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-home" aria-hidden="true"></span><input v-model="t.storage" maxlength="200"></span></label>
           <label class="lg2-f"><small>{{ tr('Condition') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-wrench" aria-hidden="true"></span>
             <select v-model="t.conditionCode"><option value="">—</option><option v-for="(n, c) in CONDITIONS" :key="c" :value="c">{{ tr(n) }}</option></select></span></label>
-          <label class="lg2-f"><small>{{ tr('Estimated value') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="t.estimatedValue" type="number" min="0" step="0.01"></span></label>
+          <label class="lg2-f"><small>{{ tr('Estimated value') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="t.estimatedValue" type="number" min="0" step="0.01"></span>
+            <span v-if="v.goodsPrice != null" class="rp-hint">{{ tr('Goods price was') }} {{ formatAmount(v.goodsPrice) }}</span></label>
         </div>
         <div class="lg2-foot"><button type="button" class="lg2-btn p" :disabled="!t.takenDate || !t.storage || !t.conditionCode || !t.estimatedValue" @click="taken">
           <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save · goods taken back') }}</button></div>
@@ -77,9 +79,10 @@
         <div class="lg2-head"><div class="ic"><span class="fa fa-tags" aria-hidden="true"></span></div><div><h3>{{ tr('Sell the goods') }}</h3>
           <small>{{ tr('The sale settles the finance in full and closes it') }}</small></div></div>
         <div class="lg2-body">
-          <label class="lg2-f"><small>{{ tr('Sale date') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="s.saleDate" type="date"></span></label>
+          <label class="lg2-f"><small>{{ tr('Sale date') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="s.saleDate" type="date" :min="r.takenDate ?? r.openedDate" :max="v.today"></span></label>
           <label class="lg2-f"><small>{{ tr('Buyer') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-user" aria-hidden="true"></span><input v-model="s.buyer" maxlength="200"></span></label>
-          <label class="lg2-f"><small>{{ tr('Sale price') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="s.salePrice" type="number" min="0" step="0.01"></span></label>
+          <label class="lg2-f"><small>{{ tr('Sale price') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-money" aria-hidden="true"></span><input v-model.number="s.salePrice" type="number" min="0" step="0.01"></span>
+            <span v-if="v.goodsPrice != null" class="rp-hint">{{ tr('Goods price was') }} {{ formatAmount(v.goodsPrice) }}<template v-if="r.estimatedValue != null"> · {{ tr('estimated value') }} {{ formatAmount(r.estimatedValue) }}</template></span></label>
           <label class="lg2-f"><small>{{ tr('Received in our account') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-university" aria-hidden="true"></span>
             <select v-model="s.accountId"><option :value="null">—</option><option v-for="a in v.accounts" :key="a.accountId" :value="a.accountId">{{ a.label }}</option></select></span></label>
           <!-- a sale above what is owed (18 Dec 2026): the product's default, changeable on this deal -->
@@ -160,6 +163,7 @@ defineExpose({ fill: (x: Partial<typeof s>) => Object.assign(s, x) })
 </script>
 
 <style scoped>
+.rp-hint { color: #5b6b7b; font-size: 12.5px; margin-top: 4px; }
 .rp-gl { color: #0f6e6e; font-weight: 600; }
 .rp-o { color: #b4560c; font-weight: 600; }
 .rp-opts { display: flex; gap: 10px; flex-wrap: wrap; }
