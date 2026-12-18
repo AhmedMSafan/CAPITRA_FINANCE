@@ -93,6 +93,18 @@ public sealed class LndRescheduleTests
     }
 
     [Fact]
+    public void Pay_bills_takes_any_amount_below_the_payoff_and_sends_the_payoff_to_pay_off()
+    {
+        var shape = new LndDuesPaymentService.Shape(null, null, null, null, null);
+        var payoff = LndDuesPaymentService.Plan(Loan(), Schedule(), LndDuesPaymentService.Payoff, shape, 0, Day, Open).Dto.PayoffTotal;
+        var at = LndDuesPaymentService.Plan(Loan(), Schedule(), LndDuesPaymentService.Bills, shape, payoff, Day, Open).Dto;
+        Assert.Contains("Use Pay off", at.Problem);
+        var below = LndDuesPaymentService.Plan(Loan(), Schedule(), LndDuesPaymentService.Bills, shape, 100m, Day, Open).Dto;
+        Assert.Null(below.Problem);
+        Assert.Equal(100m, below.Used);
+    }
+
+    [Fact]
     public void What_a_payment_changed_is_kept_for_its_reversal()
     {
         var s = Schedule();

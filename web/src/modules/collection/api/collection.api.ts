@@ -223,10 +223,15 @@ export type ClaimSource = {
 }
 
 /** Customer Payments by dues (12 Dec 2026): a factoring claim (FCT) or a consumer finance claim (CF, id = the finance); instalments later */
-export type Due = { kind: 'FCT' | 'CF' | 'INST'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
+export type Due = { kind: 'FCT' | 'CF' | 'INST' | 'CHQ' | 'LGL'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
   outstandingAmount: number; statusCode: string; loanId: number | null; interestDate: string | null }
 /** The new schedule's shape of a Pay & reschedule; empty fields take the finance's own */
 export type NewShape = { newCount: number | null; newFrequency: string | null; newScheduleType: string | null; newFirstDue: string | null; newHolidayRule: string | null }
+/** One bill of a finance (18 Dec 2026): its parts, paid and left; status PAID, PART (part paid), OVERDUE, DUE (today) or NOT_DUE */
+export type FinanceBill = {
+  installmentNo: number; count: number; dueDate: string; principal: number; interest: number; lateFee: number; charges: number; insurance: number
+  total: number; paid: number; left: number; statusCode: 'PAID' | 'PART' | 'OVERDUE' | 'DUE' | 'NOT_DUE'
+}
 /** How an amount would pay a finance (15 Dec 2026): Pay bills, Pay & reschedule or Pay off, nothing saved */
 export type FinancePlan = {
   mode: 'BILLS' | 'RESCHEDULE' | 'PAYOFF'; amount: number; used: number
@@ -237,6 +242,8 @@ export type FinancePlan = {
   payoffPrincipal: number; payoffTotal: number; inWindow: boolean; problem: string | null
   /** an approved Collections settlement (17 Dec 2026): Pay off pays what is still to pay on it and the rest is waived */
   settlementId?: number | null; settlementAmount?: number; settlementPaid?: number; settlementWaived?: number; settlementPayBy?: string | null
+  /** Pay off: the insurance on the bills not yet due, owed to the insurer (in payoffTotal) */
+  payoffInsurance?: number
 }
 /** Customer Payments History (13 Dec 2026): one payment of a due (one GL entry) with each payment source it used */
 export type PaymentHistory = {
@@ -264,6 +271,8 @@ export type Dues = { customerBalance: number; dues: Due[]; sources: ClaimSource[
 export const claimPaymentApi = {
   dues: (clientId: number, from?: string | null, to?: string | null) =>
     http.get<Dues>(`${base}/claims/dues/${clientId}?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
+  /** every bill of a finance with its parts, what is paid and what is left (18 Dec 2026) */
+  financeBills: (loanId: number) => http.get<FinanceBill[]>(`${base}/claims/dues/finance-bills/${loanId}`),
   financePlan: (loanId: number, mode: string, amount: number, shape: NewShape) =>
     http.post<FinancePlan>(`${base}/claims/dues/finance-plan`, { loanId, mode, amount, ...shape }),
   payFinance: (clientId: number, loanId: number, mode: string, sources: { repaymentSourceId: number; amount: number }[], shape: NewShape) =>

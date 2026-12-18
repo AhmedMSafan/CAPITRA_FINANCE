@@ -1613,6 +1613,10 @@ export const AR: Record<string, string> = {
   'Transaction Posting': 'ترحيل المعاملات', 'Open Banks': 'فتح البنوك', 'Open Transaction Posting': 'فتح ترحيل المعاملات',
   'Capital increase and insurance premium to the insurer, approved by a second user.': 'زيادة رأس المال وسداد أقساط التأمين لشركة التأمين، يعتمدها مستخدم ثانٍ.',
   'Give the task back to the shared list': 'إعادة المهمة إلى القائمة المشتركة', 'The task could not be released': 'تعذّر إرجاع المهمة',
+  'Other dues': 'مستحقات أخرى',
+  'This payment': 'هذه الدفعة', 'After payment': 'بعد الدفع',
+  'later bill': 'قسط لاحق', 'later bills': 'أقساط لاحقة', 'not reached by this amount': 'لا يصل إليها هذا المبلغ',
+  'Insurance not yet due': 'تأمين لم يستحق بعد',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

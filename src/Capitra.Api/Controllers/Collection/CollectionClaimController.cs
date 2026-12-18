@@ -48,6 +48,11 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     public Task<ColDuesDto> Dues(long clientId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
         dues.GetAsync(clientId, cancellationToken, from, to);
 
+    /// <summary>Every bill of a finance with its parts, what is paid and what is left (18 Dec 2026).</summary>
+    [HttpGet("dues/finance-bills/{loanId:long}")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<IReadOnlyList<LndFinanceBillDto>> FinanceBills(long loanId, CancellationToken cancellationToken) => finances.BillsAsync(loanId, cancellationToken);
+
     /// <summary>How an amount would pay a finance: Pay bills, Pay &amp; reschedule or Pay off, nothing saved.</summary>
     [HttpPost("dues/finance-plan")]
     [HasPermission(Permissions.Collection.View)]

@@ -55,7 +55,14 @@ public sealed record LndFinancePlanDto(
     decimal FeeAmount, decimal PrincipalReduced, decimal InterestCredit, decimal PrincipalAfter, IReadOnlyList<LndPlanLineDto> NewSchedule,
     int NewCount, string NewFrequency, string NewScheduleType, DateOnly? NewFirstDue, string NewHolidayRule, decimal RatePct,
     decimal PayoffPrincipal, decimal PayoffTotal, bool InWindow, string? Problem, long? SettlementId = null, decimal SettlementAmount = 0,
-    decimal SettlementPaid = 0, decimal SettlementWaived = 0, DateOnly? SettlementPayBy = null);
+    decimal SettlementPaid = 0, decimal SettlementWaived = 0, DateOnly? SettlementPayBy = null, decimal PayoffInsurance = 0);
+
+/// <summary>
+/// One bill of a finance (Pay Customer Dues, 18 Dec 2026): its parts, what is paid and left, and its status: PAID, PART (part paid), OVERDUE,
+/// DUE (today) or NOT_DUE.
+/// </summary>
+public sealed record LndFinanceBillDto(int InstallmentNo, int Count, DateOnly DueDate, decimal Principal, decimal Interest, decimal LateFee, decimal Charges,
+    decimal Insurance, decimal Total, decimal Paid, decimal Left, string StatusCode);
 
 /// <summary>Plan request: the finance, the mode, the amount and, for RESCHEDULE, the new schedule's shape.</summary>
 public sealed record LndFinancePlanRequest(long LoanId, string? Mode, decimal Amount, int? NewCount = null, string? NewFrequency = null,
@@ -79,6 +86,25 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
 
     /// <summary>The new schedule's shape (Pay &amp; reschedule).</summary>
     public sealed record Shape(int? Count, string? Frequency, string? ScheduleType, DateOnly? FirstDue, string? HolidayRule);
+
+    /// <summary>Every bill of the finance (not the ones replaced by a Pay &amp; reschedule), oldest first, with its parts, paid and left.</summary>
+    public async Task<IReadOnlyList<LndFinanceBillDto>> BillsAsync(long loanId, CancellationToken ct)
+    {
+        if (!await db.Set<LndLoan>().AnyAsync(x => x.LoanId == loanId, ct)) throw new NotFoundException($"Finance {loanId} was not found.");
+        var today = await businessDay.TodayAsync(ct);
+        var rows = await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == loanId && x.StatusCode != LndEod.Rescheduled)
+            .OrderBy(x => x.InstallmentNo).ToListAsync(ct);
+        var count = rows.Count == 0 ? 0 : rows.Max(x => x.InstallmentNo);
+        return [.. rows.Select(i =>
+        {
+            var total = i.PrincipalDueAmount + i.InterestDueAmount + i.LateFeeDueAmount + i.ChargesDueAmount + i.InsuranceDueAmount;
+            var paid = i.PrincipalPaidAmount + i.InterestPaidAmount + i.LateFeePaidAmount + i.ChargesPaidAmount + i.InsurancePaidAmount;
+            var left = total - paid;
+            var status = i.StatusCode == "PAID" || left <= 0 ? "PAID" : paid > 0 ? "PART" : i.DueDate < today ? "OVERDUE" : i.DueDate == today ? "DUE" : "NOT_DUE";
+            return new LndFinanceBillDto(i.InstallmentNo, count, i.DueDate, i.PrincipalDueAmount, i.InterestDueAmount, i.LateFeeDueAmount, i.ChargesDueAmount,
+                i.InsuranceDueAmount, total, paid, Math.Max(0, left), status);
+        })];
+    }
 
     public async Task<LndFinancePlanDto> PlanAsync(LndFinancePlanRequest r, CancellationToken ct)
     {
@@ -160,7 +186,8 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         LndFinancePlanDto Dto(decimal used, IReadOnlyList<LndPlanBillDto> bills, decimal dues, decimal interest, decimal feePct, decimal fee,
             decimal reduced, decimal credit, decimal after, IReadOnlyList<LndPlanLineDto> lines, string? problem) =>
             new(mode, amount, used, bills, dues, interest, feePct, fee, reduced, credit, after, lines, nCount, nFrequency, nType, nFirst, nRule,
-                loan.AnnualRatePct, payoff.PrincipalAmount, payoff.Problem is null ? payoff.TotalAmount : 0, inWindow, problem);
+                loan.AnnualRatePct, payoff.PrincipalAmount, payoff.Problem is null ? payoff.TotalAmount : 0, inWindow, problem,
+                PayoffInsurance: payoff.Problem is null ? payoff.InsuranceNotDue : 0);
         (LndFinancePlanDto, List<LndAllocationLine>, List<LndInstallment>) Fail(string p) =>
             (Dto(0, [], 0, 0, 0, 0, 0, 0, 0, [], p), [], []);
 
@@ -171,6 +198,9 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
 
         if (mode == Bills)
         {
+            // any amount below the payoff (Ahmed, 18 Dec 2026); the payoff itself is Pay off, which closes the finance
+            if (payoff.Problem is null && amount + 0.005m >= payoff.TotalAmount)
+                return Fail($"The payoff is {payoff.TotalAmount:#,0.00}: Pay bills takes less than that. Use Pay off to close the finance.");
             var (lines, left) = LndAllocator.Allocate(owed, order, amount, DateOnly.MaxValue);
             Apply(schedule, lines, today);
             var bills = lines.GroupBy(l => l.InstallmentId).Select(g =>
