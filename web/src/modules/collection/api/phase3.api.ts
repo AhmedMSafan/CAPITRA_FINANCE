@@ -73,5 +73,5 @@ export const phase3Api = {
   sale: (loanId: number, body: { saleDate: string; buyer: string; salePrice: number; accountId: number; surplusRule: 'CUSTOMER' | 'INCOME' }) =>
     http.post<ColRepossessionView>(`${base}/${loanId}/repossession/sale`, body),
   decideSale: (loanId: number, approve: boolean) => http.post<ColRepossessionView>(`${base}/${loanId}/repossession/sale/decide`, { approve }),
-  performance: (from: string, to: string) => http.get<ColPerformance>(`${base}/performance?from=${from}&to=${to}`),
+  performance: (from: string, to: string) => http.get<ColPerformance>(`${base}/performance${from && to ? `?from=${from}&to=${to}` : ''}`),
 }

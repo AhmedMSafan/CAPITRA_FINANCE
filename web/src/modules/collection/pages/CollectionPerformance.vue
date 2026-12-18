@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { tr } from '@/shared/layout/language'
 import { formatAmount } from '@/shared/format/money'
 import { formatDate } from '@/shared/format/datetime'
@@ -67,15 +67,24 @@ const keptPct = (r: ColPerformanceRow) => (r.promisesKept + r.promisesBroken ? `
 type Num = 'finances' | 'overdueAmount' | 'contacts' | 'visits' | 'promisesMade' | 'promisesKept' | 'promisesBroken' | 'collected' | 'settlements' | 'sentToLegal'
 const sum = (k: Num) => Math.round(rows.value.reduce((t, r) => t + r[k], 0) * 100) / 100
 const iso = (d: Date) => d.toISOString().slice(0, 10)
+// the period comes from the business date (19 Dec 2026): never the computer's clock; until the business date is known, "This month" asks the
+// server without dates (it uses the business date) and "Last month" waits for it
 function pick(p: P) {
   period.value = p
-  const t = new Date(`${props.today || iso(new Date())}T00:00:00Z`)
+  if (!props.today) {
+    from.value = ''
+    to.value = ''
+    if (p === 'month') void load()
+    return
+  }
+  const t = new Date(`${props.today}T00:00:00Z`)
   if (p === 'month') { from.value = iso(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1))); to.value = iso(t) }
   if (p === 'last') { from.value = iso(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1))); to.value = iso(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 0))) }
   if (p !== 'custom') void load()
 }
 async function load() { try { data.value = await phase3Api.performance(from.value, to.value) } catch (e) { showError(messageOf(e)) } }
 onMounted(() => pick('month'))
+watch(() => props.today, (d) => { if (d && period.value !== 'custom') pick(period.value) })
 </script>
 
 <style scoped>
