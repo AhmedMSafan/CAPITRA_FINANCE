@@ -482,8 +482,9 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         string gl;
         try
         {
-            gl = await posting.PostLinesAsync(rule, glLines, LndProductTerms.TranSetCodeOf(product),
-                "Finance payment", "3100", product.BusinessLineCode, doc, ct);
+            // posted by Collection (18 Dec 2026): CAP-COL, source COLLECTION; the product's accounts
+            gl = await posting.PostLinesAsync(rule, glLines, ColCustomerAccountBook.TranSetCode,
+                "Finance payment", "3100", product.BusinessLineCode, doc, ct, ColCustomerAccountBook.Source);
         }
         catch (ApexProcessException ex)
         {

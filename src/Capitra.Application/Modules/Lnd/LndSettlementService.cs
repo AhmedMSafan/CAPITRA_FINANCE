@@ -3,6 +3,7 @@ using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Apex;
+using Capitra.Application.Modules.Fct;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Col;
@@ -59,8 +60,12 @@ public sealed class LndSettlementService(ICapitraDbContext db, AdmProductEventRu
                 loan.CurrencyCode, $"Settlement of finance {loan.LoanNumber}: waived {r.Waived.Total:#,0.00}");
             try
             {
-                gl = await posting.PostLinesAsync(plan, lines, LndProductTerms.TranSetCodeOf(product), "Finance settlement", "3100",
-                    product.BusinessLineCode, doc, ct);
+                // the waiver of a settlement paid in Pay Customer Dues is posted by Collection (CAP-COL, source COLLECTION, 18 Dec 2026);
+                // one End of Day completes keeps the product's own
+                gl = paymentGl is null
+                    ? await posting.PostLinesAsync(plan, lines, LndProductTerms.TranSetCodeOf(product), "Finance settlement", "3100", product.BusinessLineCode, doc, ct)
+                    : await posting.PostLinesAsync(plan, lines, ColCustomerAccountBook.TranSetCode, "Finance settlement", "3100", product.BusinessLineCode, doc, ct,
+                        ColCustomerAccountBook.Source);
             }
             catch (ApexProcessException ex)
             {

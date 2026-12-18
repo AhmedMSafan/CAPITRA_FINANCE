@@ -26,10 +26,11 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
     private const string Future = "000";
 
     /// <summary>Returns the transaction set ID posted; any problem raises an error, so the caller's transaction rolls back.
-    /// moduleCode: the transaction set code to post under instead of the action's (e.g. the finance's own product code).</summary>
+    /// moduleCode: the transaction set code to post under instead of the action's (e.g. the finance's own product code); sourceCode: the
+    /// journal source instead of the rule's (e.g. COLLECTION when Collection posts it, 18 Dec 2026).</summary>
     public Task<string> PostAsync(string actionCode, ProductActionDocument doc, Func<string, decimal?> amountOf, CancellationToken ct,
-        string? moduleCode = null) =>
-        PostAsync(actionCode, doc, [(null, amountOf)], ct, moduleCode: moduleCode);
+        string? moduleCode = null, string? sourceCode = null) =>
+        PostAsync(actionCode, doc, [(null, amountOf)], ct, moduleCode: moduleCode, sourceCode: sourceCode);
 
     /// <summary>
     /// The same with the rule's lines filled once per part, each with its own bank account for the rule's bank-account lines
@@ -38,10 +39,11 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
     /// </summary>
     public async Task<string> PostAsync(
         string actionCode, ProductActionDocument doc, IReadOnlyList<(string? BankAccount, Func<string, decimal?> AmountOf)> parts, CancellationToken ct,
-        string? ruleCode = null, string? moduleCode = null)
+        string? ruleCode = null, string? moduleCode = null, string? sourceCode = null)
     {
         var (def, plan) = await PlanAsync(actionCode, doc.Date, ct, ruleCode);
-        return await PostLinesAsync(plan, Lines(def, plan, parts), moduleCode ?? def.ModuleCode, def.ActionNameEn, def.CostCenter, def.BusinessLine, doc, ct);
+        return await PostLinesAsync(plan, Lines(def, plan, parts), moduleCode ?? def.ModuleCode, def.ActionNameEn, def.CostCenter, def.BusinessLine, doc, ct,
+            sourceCode);
     }
 
     /// <summary>
@@ -93,11 +95,11 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
 
     /// <summary>
     /// Posts lines already built from a rule (e.g. its charges' lines) under the next CAP-{moduleCode} transaction set ID, in the
-    /// caller's transaction; returns that ID. Every journal must balance.
+    /// caller's transaction; returns that ID. Every journal must balance. sourceCode: the journal source instead of the rule's.
     /// </summary>
     public async Task<string> PostLinesAsync(
         ProductEventPlan plan, IReadOnlyList<ProductEventPostingLine> lines, string moduleCode, string title, string costCenter, string businessLine,
-        ProductActionDocument doc, CancellationToken ct)
+        ProductActionDocument doc, CancellationToken ct, string? sourceCode = null)
     {
         if (lines.Count == 0)
             throw Fail(-20987, $"Rule {plan.RuleCode} gives no GL entries for this {doc.DocumentType.ToLowerInvariant().Replace('_', ' ')}.");
@@ -106,7 +108,7 @@ public sealed class ProductActionPosting(ICapitraDbContext db, AdmProductEventRu
                 throw Fail(-20988, $"Journal {j.Key} of rule {plan.RuleCode} is not balanced: debit {j.Sum(x => x.Dr):#,##0.00}, credit {j.Sum(x => x.Cr):#,##0.00}. Check its GL lines.");
 
         var ts = await tranSetIds.NextAsync(moduleCode, doc.Date, ct);
-        var res = await gl.PostTranSetAsync(Payload(title, costCenter, businessLine, doc, ts, plan.SourceCode, plan.CategoryCode, plan.RuleCode, lines), ct);
+        var res = await gl.PostTranSetAsync(Payload(title, costCenter, businessLine, doc, ts, sourceCode ?? plan.SourceCode, plan.CategoryCode, plan.RuleCode, lines), ct);
         var r = JsonElement.Parse(res);
         if (Str(r, "status") != "OK")
             throw Fail(-20989, "GL refused the entries: " + Str(r, "message") + " " + FirstError(r));
