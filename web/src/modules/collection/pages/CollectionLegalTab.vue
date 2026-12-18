@@ -19,7 +19,7 @@
         <button type="button" class="lg2-btn p" :disabled="busy || !sendReady" @click="send"><span class="fa fa-gavel" aria-hidden="true"></span>{{ tr('Send to legal') }}</button>
       </div>
     </div>
-    <div v-else-if="!legal.case" class="lg2-card"><div class="lg2-empty">{{ tr('Not in legal. A Collections supervisor sends a finance to legal.') }}</div></div>
+    <div v-else-if="!legal.case" class="lg2-card"><div class="lg2-empty">{{ tr(closedFinance ? 'This finance is closed; it was never sent to legal.' : 'Not in legal. A Collections supervisor sends a finance to legal.') }}</div></div>
 
     <template v-else>
       <!-- the case: fixed data, shown once -->
@@ -169,7 +169,7 @@ import { formatAmount } from '@/shared/format/money'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { collectionsApi, type ColLegal, type ColLegalCase, type ColLegalFee, type ColLegalUpdate, type ColOption } from '../api/collections.api'
 
-const props = defineProps<{ loanId: number; loanNumber: string; legal: ColLegal; today: string }>()
+const props = defineProps<{ loanId: number; loanNumber: string; legal: ColLegal; today: string; closedFinance?: boolean }>()
 const emit = defineEmits<{ changed: [legal: ColLegal] }>()
 
 const busy = ref(false)

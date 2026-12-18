@@ -55,7 +55,7 @@ public sealed record ColCaseDto(
     string? NextActionCode, DateOnly? NextActionDate, IReadOnlyList<ColBillDto> Bills, IReadOnlyList<ColPromiseDto> Promises,
     IReadOnlyList<ColHistoryDto> History, ColContactRulesDto Rules, bool CanWork, bool CanAssign, IReadOnlyList<ColCollectorDto> Collectors,
     IReadOnlyList<ColOptionDto> Channels, IReadOnlyList<ColOutcomeDto> Outcomes, IReadOnlyList<ColOptionDto> Actions, DateOnly Today,
-    decimal DueSoonAmount = 0, int? DueInDays = null);
+    decimal DueSoonAmount = 0, int? DueInDays = null, bool IsClosed = false, DateOnly? ClosedDate = null);
 
 public sealed record ColContactSaveDto(
     long LoanId, string? ChannelCode, string? OutcomeCode, string? Note, string? NextActionCode, DateOnly? NextActionDate,
@@ -222,6 +222,8 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         var collector = string.IsNullOrWhiteSpace(dto.CollectorUserName) ? null : dto.CollectorUserName.Trim();
         if (collector is not null && !(await CollectorsAsync(ct)).Any(c => string.Equals(c.UserName, collector, StringComparison.OrdinalIgnoreCase)))
             throw new BusinessRuleException($"{collector} is not a collector. Give the user the Collector role first.");
+        var closed = await db.Set<LndLoan>().AsNoTracking().Where(l => ids.Contains(l.LoanId) && l.StatusCode == St.Closed).Select(l => l.LoanNumber).FirstOrDefaultAsync(ct);
+        if (closed is not null) throw new BusinessRuleException(ClosedFinance(closed));
         var now = clock.UtcNow;
         foreach (var id in ids)
         {
@@ -272,7 +274,13 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         var days = bills.Count == 0 ? 0 : Math.Max(0, bills.Max(b => b.DaysLate));
         var coming = bills.Where(b => b.DaysLate <= 0).ToList();
         var address = string.Join(", ", new[] { client.AddressLine, client.Governorate }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        var canAssign = await CanAssignAsync(ct);
+        // a closed (paid off) finance is display only (Ahmed, 18 Dec 2026): no contact, no assignment
+        var closed = loan.StatusCode == St.Closed;
+        var canAssign = !closed && await CanAssignAsync(ct);
+        DateOnly? closedOn = closed
+            ? await db.Set<LndLoanStatusHist>().AsNoTracking().Where(h => h.LoanId == loanId && h.ToStatusCode == St.Closed)
+                .OrderByDescending(h => h.LoanStatusHistId).Select(h => (DateTime?)h.CreatedAt).FirstOrDefaultAsync(ct) is { } at ? DateOnly.FromDateTime(at) : null
+            : null;
         return new ColCaseDto(loan.LoanId, loan.LoanNumber, loan.GoodsDescription, loan.MerchantName, client.ClientId, client.ClientNumber,
             client.ClientName, client.MobileNumber, address.Length == 0 ? null : address, client.Email, days,
             days == 0 && coming.Count > 0 ? DueSoon : LndFinanceSummaryService.Bucket(days, ends),
@@ -281,10 +289,13 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
             [.. promises.Select(p => new ColPromiseDto(p.PromiseId, p.MadeDate, names.GetValueOrDefault(p.CreatedBy, p.CreatedBy), p.PayByDate, p.Amount,
                 p.PaidAmount, p.StatusCode))],
             await HistoryAsync(loanId, promises, names, ct), await RulesAsync(loan.ClientId, ct),
-            canAssign || (await CanWorkAsync(ct) && c?.CollectorUserName is not null && string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase)),
+            !closed && (canAssign || (await CanWorkAsync(ct) && c?.CollectorUserName is not null && string.Equals(c.CollectorUserName, User, StringComparison.OrdinalIgnoreCase))),
             canAssign, canAssign ? await CollectorsAsync(ct) : [], Channels, Outcomes, Actions, today,
-            coming.Sum(b => b.Amount + b.LateFee), coming.Count == 0 ? null : -coming.Max(b => b.DaysLate));
+            coming.Sum(b => b.Amount + b.LateFee), coming.Count == 0 ? null : -coming.Max(b => b.DaysLate), closed, closedOn);
     }
+
+    /// <summary>The message when something is asked of a closed (paid off) finance: its page is display only.</summary>
+    public static string ClosedFinance(string loanNumber) => $"Finance {loanNumber} is closed (paid off). Its collection page is display only.";
 
     private async Task<List<ColHistoryDto>> HistoryAsync(long loanId, List<ColPromiseToPay> promises, Dictionary<string, string> names, CancellationToken ct)
     {
@@ -368,6 +379,7 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
 
         var loan = await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == dto.LoanId, ct)
             ?? throw new NotFoundException($"Finance {dto.LoanId} was not found.");
+        if (loan.StatusCode == St.Closed) throw new BusinessRuleException(ClosedFinance(loan.LoanNumber));
         var c = await CaseAsync(loan.LoanId, ct);
         if (!await CanAssignAsync(ct))
         {

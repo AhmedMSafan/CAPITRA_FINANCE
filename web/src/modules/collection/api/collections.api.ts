@@ -88,6 +88,9 @@ export type ColCase = {
   /** the bill(s) falling due within the reminder days */
   dueSoonAmount: number
   dueInDays: number | null
+  /** a closed (paid off) finance: the page is display only (18 Dec 2026) */
+  isClosed: boolean
+  closedDate: string | null
 }
 
 export type ColContactSave = {

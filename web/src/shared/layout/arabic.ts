@@ -1605,6 +1605,10 @@ export const AR: Record<string, string> = {
   'A settlement cannot be proposed now.': 'لا يمكن اقتراح تسوية الآن.',
   'The settlement waiting for your decision': 'التسوية التي تنتظر قرارك',
   'Every settlement of this finance and its status': 'كل تسويات هذا التمويل وحالتها',
+  // Customer collection page > a closed (paid off) finance
+  'Paid off': 'مسدد بالكامل',
+  'This finance is closed; the page is display only.': 'هذا التمويل مغلق؛ الصفحة للعرض فقط.',
+  'This finance is closed; it was never sent to legal.': 'هذا التمويل مغلق؛ لم يُحَل إلى الشؤون القانونية.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
