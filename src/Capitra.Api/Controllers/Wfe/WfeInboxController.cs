@@ -30,6 +30,13 @@ public sealed class WfeInboxController(WfeInbox inbox) : ControllerBase
     [HttpPost("{id:long}/claim")]
     public Task<WfeInboxItemDto> Claim(long id, CancellationToken cancellationToken) => inbox.ClaimAsync(id, cancellationToken);
 
+    [HttpPost("{id:long}/release")]
+    public async Task<IActionResult> Release(long id, CancellationToken cancellationToken)
+    {
+        await inbox.ReleaseAsync(id, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("{id:long}/start")]
     public Task<WfeInboxItemDto> Start(long id, CancellationToken cancellationToken) => inbox.StartAsync(id, cancellationToken);
 

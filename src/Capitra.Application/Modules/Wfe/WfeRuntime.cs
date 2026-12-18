@@ -100,6 +100,31 @@ public sealed class WfeRuntime(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The user who claimed a task gives it back (Ahmed, 18 Dec 2026): it is open again for everyone it is assigned to, with no one's claim on it.
+    /// </summary>
+    public async Task ReleaseAsync(long taskId, string user, CancellationToken cancellationToken)
+    {
+        var task = await LoadTaskAsync(taskId, cancellationToken);
+        if (task.TaskStatus is not (Claimed or InProgress))
+            throw new BusinessRuleException("Only a claimed task can be released.");
+        if (!string.Equals(task.ClaimedBy, user, StringComparison.OrdinalIgnoreCase))
+            throw new BusinessRuleException("Only the user who claimed the task can release it.");
+
+        task.TaskStatus = Open;
+        task.ClaimedBy = null;
+        task.ClaimedAt = null;
+        if (task.InboxItem is { } inbox)
+        {
+            inbox.InboxStatus = Open;
+            inbox.ClaimedBy = null;
+            inbox.ClaimedAt = null;
+        }
+
+        AddHistory(task.StepInstance!.WorkflowInstanceId, "TASK_RELEASED", task.StepInstance.ElementId, "RELEASE", user, null);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>A delegate takes over a task the away user had claimed: it becomes claimed by the delegate.</summary>
     public async Task TakeOverAsync(long taskId, string user, CancellationToken cancellationToken)
     {
