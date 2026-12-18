@@ -79,8 +79,16 @@
               <select v-model="form.productCode"><option :value="null">{{ tr('Any product') }}</option><option v-for="p in data?.products ?? []" :key="p.code" :value="p.code">{{ p.name }}</option></select></span></label>
             <label class="lg2-f"><small>{{ tr('How to pick the collector') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-random" aria-hidden="true"></span>
               <select v-model="form.pickCode"><option value="FEWEST">{{ tr('Fewest finances') }}</option><option value="ROTATE">{{ tr('In turn') }}</option></select></span></label>
-            <div class="lg2-f lg2-w"><small>{{ tr('Customer governorate') }} <span class="cl-sub">({{ tr('none ticked: any') }})</span></small>
-              <div class="ar-ticks"><label v-for="g in data?.governorates ?? []" :key="g.code"><input v-model="form.governorates" type="checkbox" :value="g.code">{{ g.name }}</label></div></div>
+            <!-- governorates: one field that opens a short list to tick (18 Dec 2026) -->
+            <div class="lg2-f lg2-w ar-gov"><small>{{ tr('Customer governorate') }}</small>
+              <button type="button" class="lg2-in ar-gov-btn" :aria-expanded="govOpen" @click="govOpen = !govOpen">
+                <span class="fa fa-map-o" aria-hidden="true"></span><span class="ar-gov-v">{{ form.governorates.length ? form.governorates.map(govName).join(', ') : tr('Any governorate') }}</span>
+                <span class="fa fa-caret-down ar-gov-c" aria-hidden="true"></span></button>
+              <div v-if="govOpen" class="ar-gov-list">
+                <label v-for="g in data?.governorates ?? []" :key="g.code"><input v-model="form.governorates" type="checkbox" :value="g.code">{{ g.name }}</label>
+                <div class="ar-gov-foot"><button type="button" class="lg2-btn" @click="form.governorates = []">{{ tr('Any governorate') }}</button>
+                  <button type="button" class="lg2-btn p" @click="govOpen = false">{{ tr('Done') }}</button></div>
+              </div></div>
             <div class="lg2-f lg2-w"><small>{{ tr('Collectors') }} <b>*</b></small>
               <div class="ar-ticks"><label v-for="c in data?.collectors ?? []" :key="c.userName"><input v-model="form.collectors" type="checkbox" :value="c.userName">{{ c.name }} <span class="cl-sub">· {{ c.finances }}</span></label></div></div>
             <label class="lg2-f"><small>{{ tr('Max finances per collector') }}</small><span class="lg2-in"><span class="fa fa-hand-paper-o" aria-hidden="true"></span><input v-model.number="form.maxPerCollector" type="number" min="1" :placeholder="tr('no limit')"></span></label>
@@ -109,6 +117,7 @@ import { messageOf } from './collection'
 
 const data = ref<ColAssignRules | null>(null)
 const form = ref<ColAssignRuleSave | null>(null)
+const govOpen = ref(false)
 const govName = (c: string) => data.value?.governorates.find((g) => g.code === c)?.name ?? c
 const range = (a: number | null, b: number | null, money: boolean) => {
   const f = (n: number) => (money ? formatAmount(n) : String(n))
@@ -117,6 +126,7 @@ const range = (a: number | null, b: number | null, money: boolean) => {
   return `${f(a ?? 0)} – ${f(b)}`
 }
 function edit(r: ColAssignRule | null) {
+  govOpen.value = false
   form.value = r ? { ruleId: r.ruleId, orderNo: r.orderNo, name: r.name, daysFrom: r.daysFrom, daysTo: r.daysTo, amountFrom: r.amountFrom, amountTo: r.amountTo,
     productCode: r.productCode, governorates: [...r.governorates], collectors: [...r.collectors], pickCode: r.pickCode, maxPerCollector: r.maxPerCollector, isActive: r.isActive }
     : { ruleId: null, orderNo: (data.value?.rules.length ?? 0) + 1, name: '', daysFrom: 1, daysTo: null, amountFrom: null, amountTo: null, productCode: null,
@@ -148,5 +158,15 @@ onMounted(async () => { try { data.value = await phase3Api.assignRules() } catch
 .ar-pop { width: min(820px, 100%); }
 .ar-ticks { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 1px solid #d5dde6; border-radius: 8px; padding: 9px 12px; font-size: 14px; }
 .ar-ticks label { display: inline-flex; gap: 6px; align-items: center; }
+.ar-gov { position: relative; }
+.ar-gov-btn { width: 100%; padding: 0; cursor: pointer; font: inherit; text-align: left; align-items: center; }
+.ar-gov-v { flex: 1; min-width: 0; padding: 7px 12px; font-size: 14px; color: var(--cl-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-gov-c { padding: 0 12px; color: #7a8896; }
+.ar-gov-list { margin-top: 4px; background: #fff; border: 1px solid #d5dde6; border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .15); max-height: 260px; overflow-y: auto; padding: 6px 0; }
+.ar-gov-list label { display: flex; gap: 8px; align-items: center; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.ar-gov-list label:hover { background: #f3f6fa; }
+.ar-gov-foot { position: sticky; bottom: -6px; z-index: 1; display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #fff; border-top: 1px solid #eef2f6; }
+.ar-gov-foot .lg2-btn { padding: 5px 12px; font-size: 13px; }
 .ar-act { display: flex; align-items: center; gap: 8px; font-size: 14px; padding-top: 22px; }
 </style>
