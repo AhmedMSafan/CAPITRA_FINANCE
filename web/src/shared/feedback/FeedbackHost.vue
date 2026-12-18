@@ -17,14 +17,15 @@ watch(popup, async p => {
   if (p.kind === 'success') autoClose = window.setTimeout(() => closePopup(p.id), SUCCESS_MS)
 })
 
-function close(): void {
-  if (popup.value) closePopup(popup.value.id)
+function close(yes = false): void {
+  if (popup.value) closePopup(popup.value.id, yes)
 }
 
 function onKey(event: KeyboardEvent): void {
   if (event.key === 'Escape' || event.key === 'Enter') {
     event.preventDefault()
-    close()
+    // a question: Enter answers its OK button, Escape its Cancel
+    close(event.key === 'Enter' && !!popup.value?.ask)
   }
 }
 
@@ -142,20 +143,25 @@ onUnmounted(() => {
 
   <!-- pop-up -->
   <Transition name="fb-pop">
-    <div v-if="popup" :key="popup.id" class="fb-veil" @click.self="close" @keydown="onKey">
+    <div v-if="popup" :key="popup.id" class="fb-veil" @click.self="close()" @keydown="onKey">
       <div class="fb-popup" :class="`fb-popup--${popup.kind}`" role="alertdialog" aria-modal="true" :aria-labelledby="`fb-t-${popup.id}`" :aria-describedby="`fb-m-${popup.id}`">
         <div class="fb-icon" aria-hidden="true">
           <svg viewBox="0 0 80 80">
             <circle class="fb-icon__circle" cx="40" cy="40" r="34" />
             <path v-if="popup.kind === 'success'" class="fb-icon__mark" d="M25 41 l10 10 l21 -22" />
             <g v-else-if="popup.kind === 'error'" class="fb-icon__mark"><path d="M29 29 l22 22" /><path d="M51 29 l-22 22" /></g>
+            <g v-else-if="popup.kind === 'question'" class="fb-icon__mark"><path d="M31 31 q0 -9 9 -9 q9 0 9 8 q0 6 -9 9 v5" /><path d="M40 55 v1" /></g>
             <g v-else class="fb-icon__mark"><path d="M40 24 v20" /><path d="M40 55 v1" /></g>
           </svg>
           <svg v-if="popup.kind === 'success'" class="fb-timer" viewBox="0 0 80 80"><circle cx="40" cy="40" r="38" :style="{ animationDuration: `${SUCCESS_MS}ms` }" /></svg>
         </div>
         <h2 :id="`fb-t-${popup.id}`">{{ popup.title }}</h2>
         <p :id="`fb-m-${popup.id}`">{{ popup.message }}</p>
-        <button ref="okButton" type="button" class="fb-ok" @click="close">OK</button>
+        <div v-if="popup.ask" class="fb-ask">
+          <button type="button" class="fb-no" @click="close(false)">{{ popup.ask.cancel }}</button>
+          <button ref="okButton" type="button" class="fb-ok" :class="{ 'fb-ok--danger': popup.ask.danger }" @click="close(true)">{{ popup.ask.ok }}</button>
+        </div>
+        <button v-else ref="okButton" type="button" class="fb-ok" @click="close()">OK</button>
         <small v-if="feedback.popups.length > 1" class="fb-more">{{ feedback.popups.length - 1 }} more message{{ feedback.popups.length > 2 ? 's' : '' }}</small>
       </div>
     </div>
@@ -213,6 +219,12 @@ onUnmounted(() => {
 }
 .fb-ok:hover { transform: translateY(-1px); filter: brightness(1.06); }
 .fb-ok:focus-visible { outline: 3px solid var(--tone-bg); outline-offset: 2px; }
+.fb-popup--question { --tone: #2b4c7e; --tone-bg: #eef2f8; }
+.fb-ask { display: flex; gap: 10px; justify-content: center; }
+.fb-no { min-width: 120px; height: 42px; border: 1px solid var(--cap-border, #d5dde6); border-radius: 12px; background: var(--cap-surface, #fff);
+  color: var(--cap-ink, #10223a); font: inherit; font-weight: 700; cursor: pointer; }
+.fb-no:hover { background: #f3f6fa; }
+.fb-ok--danger { background: var(--cap-danger) !important; }
 .fb-more { display: block; margin-top: 10px; color: var(--cap-faint); font-size: 12px; }
 
 /* ---------- progress screen ---------- */

@@ -114,7 +114,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { tr } from '@/shared/layout/language'
 import { hasPermission } from '@/shared/auth/session'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { showError, showSuccess, askConfirm } from '@/shared/feedback/feedback'
 import { formatDate, todayInCairo } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { fieldErrors, messageOf } from '@/modules/collection/pages/collection'
@@ -243,7 +243,7 @@ const save = () => check() && run(async () => {
   showSuccess(tr('Action Processed.'))
 })
 
-const remove = () => window.confirm(tr('Would you like to perform this delete action?')) && run(async () => {
+const remove = async () => (await askConfirm(tr('Would you like to perform this delete action?'), { ok: tr('Delete'), cancel: tr('Keep it'), danger: true })) && run(async () => {
   await disbursementApi.remove(props.disbursementId!)
   showSuccess(tr('Action Processed.'))
   await router.push(back.value)

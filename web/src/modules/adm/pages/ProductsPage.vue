@@ -9,7 +9,7 @@ import { hasPermission } from '@/shared/auth/session'
 import { tr } from '@/shared/layout/language'
 import { todayInCairo } from '@/shared/format/datetime'
 import { getLookupValues, type LookupValue } from '../api/lookups.api'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { showError, showSuccess, askConfirm } from '@/shared/feedback/feedback'
 import { lineHub } from '../moduleSetup'
 import { getCurrencies } from '../api/currencies.api'
 import { productsApi, type Product } from '../api/products.api'
@@ -75,7 +75,7 @@ const api = computed<CrudApi<ProductRow>>(() => (void reloads.value, {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : tr('Something went wrong.'))
 async function deactivate(row: ProductRow) {
-  if (!window.confirm(`${tr('Deactivate')} ${row.productCode}?`)) return
+  if (!(await askConfirm(`${tr('Deactivate')} ${row.productCode}?`, { ok: tr('Deactivate'), cancel: tr('Keep it') }))) return
   try {
     await productsApi.update(row.productId, toBody({ ...row, recourse: row.recourseLabel, isActive: false } as unknown as FormValues, row.rowVersion))
     showSuccess(tr('Product deactivated.'))
@@ -83,7 +83,7 @@ async function deactivate(row: ProductRow) {
   } catch (e) { showError(message(e)) }
 }
 async function removeProduct(row: ProductRow) {
-  if (!window.confirm(`${tr('Delete')} ${row.productCode}?`)) return
+  if (!(await askConfirm(`${tr('Delete')} ${row.productCode}?`, { ok: tr('Delete'), cancel: tr('Keep it'), danger: true }))) return
   try {
     await productsApi.remove(row.productId, row.rowVersion)
     showSuccess(tr('Product deleted.'))

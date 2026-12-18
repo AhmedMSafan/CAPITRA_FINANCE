@@ -39,7 +39,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import ScrDocViewer from '@/modules/scr/components/ScrDocViewer.vue'
@@ -110,7 +110,7 @@ async function upload(e: Event) {
 }
 
 async function remove(d: LoanDocument) {
-  if (!window.confirm(`${tr('Remove this document?')} ${d.documentTitle}`)) return
+  if (!(await askConfirm(`${tr('Remove this document?')} ${d.documentTitle}`, { ok: tr('Remove'), cancel: tr('Keep it'), danger: true }))) return
   busy.value = true
   try {
     await loansApi.removeDocument(d.documentId)

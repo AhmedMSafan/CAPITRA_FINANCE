@@ -3,6 +3,8 @@
 // the Create / Apply Changes / Delete buttons run Process form (automatic row processing), Cancel leaves.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { http } from '@/shared/api/http'
+import { askConfirm } from '@/shared/feedback/feedback'
+import { tr } from '@/shared/layout/language'
 import { buttonIcon } from './buttonIcon'
 import type { WizardButton, WizardItem, WizardRegion } from './wizard'
 
@@ -94,7 +96,7 @@ async function submit(button: WizardButton) {
     emit('cancel', button)
     return
   }
-  if (button.name === 'DELETE' && !window.confirm('Would you like to perform this delete action?')) return
+  if (button.name === 'DELETE' && !(await askConfirm(tr('Would you like to perform this delete action?'), { ok: tr('Delete'), cancel: tr('Keep it'), danger: true }))) return
   if (button.name !== 'DELETE' && !validate()) return
   busy.value = true
   try {

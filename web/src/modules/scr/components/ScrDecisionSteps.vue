@@ -64,7 +64,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { showError, showSuccess, askConfirm } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import { formatDateTime } from '../utils/dates'
 import ScrDocViewer from './ScrDocViewer.vue'
@@ -142,7 +142,7 @@ async function upload(e: Event) {
 }
 
 async function remove(doc: ScrDocument) {
-  if (!window.confirm(`${tr('Remove this document?')} ${doc.documentTitle}`)) return
+  if (!(await askConfirm(`${tr('Remove this document?')} ${doc.documentTitle}`, { ok: tr('Remove'), cancel: tr('Keep it'), danger: true }))) return
   busy.value = true
   try {
     await scrApi.removeDocument(doc.documentId)

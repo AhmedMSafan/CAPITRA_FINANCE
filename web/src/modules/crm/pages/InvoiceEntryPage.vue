@@ -589,7 +589,7 @@ import '@/modules/collection/pages/collection.css'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { tr } from '@/shared/layout/language'
 import { hasPermission } from '@/shared/auth/session'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { showError, showSuccess, askConfirm } from '@/shared/feedback/feedback'
 import { formatAmount, formatPct } from '@/shared/format/money'
 import { formatDate, todayIso as localToday } from '@/shared/format/datetime'
 import { fieldErrors, messageOf } from '@/modules/collection/pages/collection'
@@ -834,9 +834,9 @@ function dropCheque(c: ChequeRow) {
 // Create Cheques from Schedule (Ahmed, 2 Nov 2026): one draft cheque per due date for its total due, numbered 1, 2, 3; the user
 // edits the numbers and enters the bank (Complete refuses "Enter Bank Name"). Nothing is saved until Save Draft.
 const BANK_PLACEHOLDER = 'Enter Bank Name'
-function chequesFromSchedule() {
+async function chequesFromSchedule() {
   const open = cheques.value.filter((c) => c.statusCode !== 'IN_WALLET' && c.statusCode !== 'CANCELLED')
-  if (open.length && !window.confirm(tr('Replace the {0} cheques with cheques from the schedule?').replace('{0}', String(open.length)))) return
+  if (open.length && !(await askConfirm(tr('Replace the {0} cheques with cheques from the schedule?').replace('{0}', String(open.length)), { ok: tr('Replace'), cancel: tr('Keep them') }))) return
   open.forEach(dropCheque)
   if (chequeFile.value) { chequeFile.value = null; chequesPreviewed.value = false; if (chequeInput.value) chequeInput.value.value = '' }
   const dues = new Map<string, number>()
@@ -960,7 +960,7 @@ const createClaimRun = () => run(async () => {
 // Cancel Claim, while nothing of it is paid: the charges can change again
 const cancelClaim = () => claim.value?.claim && run(async () => {
   const no = claim.value!.claim!.claim.claimNumber
-  if (!window.confirm(tr('Cancel claim {0}?').replace('{0}', no))) return
+  if (!(await askConfirm(tr('Cancel claim {0}?').replace('{0}', no), { ok: tr('Cancel the claim'), cancel: tr('Keep it'), danger: true }))) return
   claim.value = await disbursementClaimApi.cancel(props.disbursementId, claim.value!.claim!.claim.claimId)
   showSuccess(tr('Claim {0} cancelled.').replace('{0}', no))
 })

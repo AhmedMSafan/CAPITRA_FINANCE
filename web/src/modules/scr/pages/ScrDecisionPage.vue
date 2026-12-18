@@ -177,7 +177,7 @@ import '../components/scr.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { showError, showSuccess, askConfirm } from '@/shared/feedback/feedback'
 import { formatDateTime } from '../utils/dates'
 import { tr } from '@/shared/layout/language'
 import { workflowService } from '@/modules/wfe/services/workflowService'
@@ -278,7 +278,7 @@ const save = () => run(async () => {
 })
 
 const cancelDecision = () => run(async () => {
-  if (!window.confirm(tr('Cancel this decision? It will not be published.'))) return
+  if (!(await askConfirm(tr('Cancel this decision? It will not be published.'), { ok: tr('Cancel the decision'), cancel: tr('Keep it'), danger: true }))) return
   fill(await scrApi.cancel(decision.value!.decisionId))
 })
 
