@@ -86,7 +86,10 @@
               <td><b v-if="r.t.isClaimedByMe" class="ib-me">{{ tr('You') }}</b><template v-else>{{ r.t.claimedByName || r.t.claimedBy || '—' }}</template></td>
               <td class="fx-r">
                 <button v-if="r.claimable" type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="claim([r.t.inboxId])">{{ r.t.claimedBy ? tr('Take over') : tr('Claim') }}</button>
-                <RouterLink v-else class="fx-btn fx-btn--teal fx-btn--sm" :to="taskLink(r.t)">{{ tr('Open') }} ›</RouterLink>
+                <template v-else>
+                  <button v-if="r.t.isClaimedByMe" type="button" class="fx-btn fx-btn--sm" style="margin-inline-end: 6px" :disabled="busy" :title="tr('Give the task back to the shared list')" @click="release(r.t)">{{ tr('Release') }}</button>
+                  <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="taskLink(r.t)">{{ tr('Open') }} ›</RouterLink>
+                </template>
               </td>
             </tr>
           </tbody>
@@ -232,6 +235,18 @@ async function claim(ids: number[]) {
       : tr('Nothing was claimed.'),
     failed,
     open: done.length === 1 ? done[0] : undefined
+  }
+}
+
+async function release(t: WorkflowInboxTask) {
+  busy.value = true
+  try {
+    await workflowService.release(t.inboxId)
+    await load()
+  } catch (e) {
+    notice.value = { bad: true, title: tr('The task could not be released'), detail: e instanceof Error ? e.message : '', failed: [] }
+  } finally {
+    busy.value = false
   }
 }
 

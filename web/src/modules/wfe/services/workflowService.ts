@@ -12,6 +12,8 @@ export const workflowService = {
   /** The workflow data of the task's instance: the declared fields, then other stored values. */
   getTaskData: (id: number) => http.get<WorkflowInstanceData>(`${INBOX_API}/${id}/data`),
   claim: (id: number) => http.post<WorkflowInboxTask>(`${INBOX_API}/${id}/claim`),
+  /** gives a task I claimed back to the shared list */
+  release: (id: number) => http.post<void>(`${INBOX_API}/${id}/release`),
   start: (id: number) => http.post<WorkflowInboxTask>(`${INBOX_API}/${id}/start`),
   complete: (id: number, payload: CompleteWorkflowTaskRequest) => http.post<WorkflowInboxTask>(`${INBOX_API}/${id}/complete`, payload)
 }

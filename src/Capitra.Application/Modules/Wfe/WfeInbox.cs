@@ -221,6 +221,13 @@ public sealed class WfeInbox(ICapitraDbContext db, ICurrentUser currentUser, Wfe
         return await GetAsync(inboxId, cancellationToken);
     }
 
+    /// <summary>Gives a task I claimed back to the shared list.</summary>
+    public async Task ReleaseAsync(long inboxId, CancellationToken cancellationToken)
+    {
+        var row = await AccessibleAsync(inboxId, cancellationToken);
+        await runtime.ReleaseAsync(row.TaskId, Me, cancellationToken);
+    }
+
     public async Task<WfeInboxItemDto> StartAsync(long inboxId, CancellationToken cancellationToken)
     {
         var row = await AccessibleAsync(inboxId, cancellationToken);
