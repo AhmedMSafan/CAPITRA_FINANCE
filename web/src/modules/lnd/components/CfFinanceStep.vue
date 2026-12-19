@@ -451,6 +451,10 @@ const commissionNow = computed(() => {
   return v === null || v === '' || Number.isNaN(Number(v)) ? step.value?.supplierDue?.commissionAmount ?? 0 : Math.round(Number(v) * 100) / 100
 })
 const inboxId = () => (route.query.inboxId ? Number(route.query.inboxId) : null)
+// the commission box starts with the agreed commission (Ahmed, 19 Dec 2026): the value used is always shown
+watch(() => step.value?.supplierDue?.commissionAmount, (v) => {
+  if (v != null && (sp.commissionAmount === null || sp.commissionAmount === '')) sp.commissionAmount = v
+}, { immediate: true })
 const money = (n: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
 
 const charges = computed(() => step.value?.charges ?? null)
