@@ -157,8 +157,13 @@
             <div class="tb-nums">
               <div class="n1"><small>{{ tr('Limit') }}</small><b>{{ formatAmount(f.approvedLimit) }}</b></div>
               <div class="n2"><small>{{ tr('Tranches received') }}</small><b>{{ formatAmount(f.received) }}</b></div>
+              <!-- what the received money did (Ahmed, 20 Dec 2026): used for payments and left to use -->
+              <div class="n6"><small>{{ tr('Used for payments') }}</small><b>{{ formatAmount(f.used) }}</b></div>
+              <div class="n7"><small>{{ tr('Left to use') }}</small><b>{{ formatAmount(f.available) }}</b></div>
               <div class="n3"><small>{{ tr('Still free to request') }}</small><b>{{ formatAmount(f.free) }}</b></div>
-              <div class="n4"><small>{{ tr('Outstanding') }}</small><b>{{ formatAmount(f.outstanding) }}</b></div>
+              <!-- what we pay back: principal and interest due (was Outstanding, principal only) -->
+              <div class="n4"><small>{{ tr('Due to the bank') }}</small><b>{{ formatAmount(f.outstanding + interestOf(f)) }}</b>
+                <span class="tb-feeline">{{ tr('principal') }} {{ formatAmount(f.outstanding) }} · {{ tr('interest') }} {{ formatAmount(interestOf(f)) }}</span></div>
               <div class="n5"><small>{{ tr('Limit fee due') }}</small><b>{{ formatAmount(f.feeDue) }}</b>
                 <span class="tb-feeline">{{ f.limitFeePct ? `${f.limitFeePct.toFixed(2)}% ${tr('a year on the')} ${tr(f.limitFeeBaseCode === 'UNUSED' ? 'unused part' : 'total limit')}` : tr('No limit fee') }}
                   <button v-if="f.limitFeePct || f.feeDue" type="button" class="tb-link" @click="openFees(f)">{{ tr('Fees') }}</button></span></div>
@@ -189,8 +194,8 @@
                 <div><small>{{ tr('Received · matures') }}</small>{{ t.releasedDate ? formatDate(t.releasedDate) : '—' }} · {{ t.maturityDate ? formatDate(t.maturityDate) : '—' }}</div>
                 <div class="fx-r"><small>{{ tr('Amount') }}</small>{{ formatAmount(t.amount) }}</div>
                 <div class="fx-r"><small>{{ tr('Used · available') }}</small><template v-if="t.statusCode === 'ACTIVE'">{{ formatAmount(t.used) }} · <b>{{ formatAmount(t.available) }}</b></template><template v-else>—</template></div>
-                <div class="fx-r"><small>{{ tr('Outstanding') }}</small><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding) }}</b><template v-else>—</template>
-                  <small v-if="t.statusCode !== 'DRAFT'" class="tb-int">{{ tr('Interest accrued') }} {{ formatAmount(t.interestAccrued) }}</small></div>
+                <div class="fx-r"><small>{{ tr('Due to the bank') }}</small><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding + t.interestAccrued) }}</b><template v-else>—</template>
+                  <small v-if="t.statusCode !== 'DRAFT'" class="tb-int">{{ tr('principal') }} {{ formatAmount(t.outstanding) }} · {{ tr('interest') }} {{ formatAmount(t.interestAccrued) }}</small></div>
                 <div v-if="t.pendingActionCode" class="tb-btns tb-tpend">
                   <span class="tb-wait">{{ t.pendingActionCode === 'REVERSE' ? tr('Reversal waiting for approval') : tr('Activation waiting for approval') }}
                     <template v-if="t.pendingDate"> · {{ tr('received') }} {{ formatDate(t.pendingDate) }}</template> · {{ t.pendingBy }}</span>
@@ -622,6 +627,8 @@ const ruleBank = computed(() => bank.value
   ? { bankId: bank.value.bankId, bankName: bank.value.bankNameEn, facilities: bank.value.facilities.map((f) => ({ facilityId: f.facilityId, facilityRef: f.facilityRef })) }
   : null)
 const RULE_NAMES: Record<string, string> = { EXCLUDE: 'Exclude', CONCENTRATION: 'Maximum share', MAX_TENOR: 'Maximum invoice tenor' }
+/** the interest due on a limit: what its tranches have accrued and not paid */
+const interestOf = (f: { tranches: { interestAccrued: number }[] }) => f.tranches.reduce((n, t) => n + (t.interestAccrued || 0), 0)
 const ACTION_NAMES: Record<string, string> = { BLOCK: 'Not allowed', OVERRIDE: 'Allowed with approval' }
 const STATUS_NAMES: Record<string, string> = { ACTIVE: 'Active', PENDING: 'To verify', INACTIVE: 'Inactive' }
 const BASIS_NAMES: Record<string, string> = { FUNDED_POOL: 'of the funded pool', FACILITY_LIMIT: 'of the facility limit' }
@@ -795,6 +802,10 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-tr.req { border-inline-start-color: #e8a15c; }
 .tb-tr.closed { border-inline-start-color: #9aa8b2; }
 .tb-tr small { display: block; color: var(--tb-ink2); font-size: 11.5px; }
+.tb-nums .n6 { border-top: 4px solid #2b4c7e; background: #e6edf7; }
+.tb-nums .n6 b { color: #2b4c7e; }
+.tb-nums .n7 { border-top: 4px solid #0f6e6e; background: #e1f0f0; }
+.tb-nums .n7 b { color: #0f6e6e; }
 .tb-nums .n5 { border-top: 4px solid #8a6d00; background: #fdf8e6; }
 .tb-nums .n5 b { color: #7a5c00; }
 .tb-feeline { display: block; font-size: 11.5px; color: #2b3d4f; margin-top: 2px; }
@@ -823,11 +834,11 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-ubar { display: inline-block; width: 90px; height: 6px; border-radius: 4px; background: #eef1f4; overflow: hidden; vertical-align: middle; margin-inline-end: 6px; }
 .tb-ubar span { display: block; height: 100%; background: #0f6e6e; }
 .tb-fh small { color: var(--tb-ink2); }
-.tb-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--fin-line); }
-.tb-nums div { padding: 10px 16px; border-inline-end: 1px solid var(--fin-line); min-width: 0; }
+.tb-nums { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--fin-line); }
+.tb-nums div { padding: 10px 12px; border-inline-end: 1px solid var(--fin-line); min-width: 0; }
 .tb-nums div:last-child { border-inline-end: 0; }
 .tb-nums small { color: var(--tb-ink2); font-size: 12px; }
-.tb-nums b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.tb-nums b { display: block; font-size: 15.5px; font-variant-numeric: tabular-nums; }
 .tb-pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .tb-pill.ok { background: #dff3e8; color: #146b43; }
 .tb-pill.wait { background: #fff1e6; color: #8a3a0a; }
