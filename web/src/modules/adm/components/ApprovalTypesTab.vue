@@ -1,7 +1,7 @@
 <template>
-  <!-- the module's approvals (Ahmed, 19 Dec 2026, Preview 42e): needs approval, approver role, maker picks; a change waits for another user -->
+  <!-- the module's approvals (Ahmed, 19 Dec 2026, Preview 42e): needs approval, approver role, maker selects a specific approver; a change is saved at once -->
   <section class="c3-panel at">
-    <div class="at-row at-h"><span>{{ tr('Approval') }}</span><span>{{ tr('Needs approval') }}</span><span>{{ tr('Approver role') }}</span><span>{{ tr('Maker picks the approver') }}</span><span></span></div>
+    <div class="at-row at-h"><span>{{ tr('Approval') }}</span><span>{{ tr('Needs approval') }}</span><span>{{ tr('Approver role') }}</span><span>{{ tr('Maker selects a specific approver') }}</span><span></span></div>
     <div v-for="t in types" :key="t.typeCode" class="at-row">
       <div><b>{{ tr(t.name) }}</b><small v-if="t.description">{{ tr(t.description) }}</small>
         <small v-if="t.pendingBy" class="at-wait">{{ tr('Waiting for approval') }}: {{ t.pendingIsRequired ? tr('Yes') : tr('No') }} · {{ t.pendingApproverRole }} ·
@@ -17,22 +17,21 @@
         <button v-else-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="open(t)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Change') }}</button>
       </span>
     </div>
-    <p class="at-note">{{ tr('The maker can never approve their own request. The approval goes to the Inbox of the role (or of the user the maker picks).') }}</p>
+    <p class="at-note">{{ tr('The maker can never approve their own request. The approval goes to the Inbox of the approver role, or of the user the maker selects.') }}</p>
   </section>
 
-  <Crm360Dialog v-model:visible="show" :title="tr('Change') + ': ' + tr(edit?.name ?? '')" :subtitle="tr('The change waits for another user\'s approval')" icon="fa-check-square-o" :busy="busy" :width="560">
+  <Crm360Dialog v-model:visible="show" :title="tr('Change') + ': ' + tr(edit?.name ?? '')" :subtitle="tr('The change is saved at once')" icon="fa-check-square-o" :busy="busy" :width="560">
     <div v-if="edit" class="at-form">
       <label><span>{{ tr('Needs approval') }}</span>
         <select v-model="form.isRequired" class="fx-select" :disabled="edit.isAlways"><option :value="true">{{ tr('Yes') }}</option><option :value="false">{{ tr('No') }}</option></select></label>
       <label><span>{{ tr('Approver role') }}</span>
         <select v-model="form.approverRole" class="fx-select"><option v-for="r in roles" :key="r" :value="r">{{ r }}</option></select></label>
-      <label><span>{{ tr('Maker picks the approver') }}</span>
-        <select v-model="form.isMakerPicks" class="fx-select"><option :value="false">{{ tr('No: anyone in the role') }}</option><option :value="true">{{ tr('Yes: the maker chooses a user of this role') }}</option></select></label>
-      <label><span>{{ tr('Reason for the change') }}<b> *</b></span><input v-model="form.reason" class="fx-search" maxlength="300"></label>
+      <label><span>{{ tr('Maker selects a specific approver') }}</span>
+        <select v-model="form.isMakerPicks" class="fx-select"><option :value="false">{{ tr('No: anyone with the approver role') }}</option><option :value="true">{{ tr('Yes: the maker selects one user of the approver role') }}</option></select></label>
     </div>
     <template #footer>
       <button type="button" class="fx-btn" :disabled="busy" @click="show = false">{{ tr('Cancel') }}</button>
-      <button type="button" class="fx-btn at-send" :disabled="busy || !form.reason.trim() || !form.approverRole" @click="send">{{ tr('Send for approval') }}</button>
+      <button type="button" class="fx-btn at-send" :disabled="busy || !form.approverRole" @click="send">{{ tr('Save') }}</button>
     </template>
   </Crm360Dialog>
 </template>
@@ -52,7 +51,7 @@ const roles = ref<string[]>([])
 const busy = ref(false)
 const show = ref(false)
 const edit = ref<ApprovalType | null>(null)
-const form = reactive({ isRequired: true, approverRole: '', isMakerPicks: false, reason: '' })
+const form = reactive({ isRequired: true, approverRole: '', isMakerPicks: false })
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 onMounted(async () => { try { roles.value = await approvalApi.roles() } catch { roles.value = [] } })
@@ -60,15 +59,15 @@ watch(() => props.module, () => { show.value = false })
 
 function open(t: ApprovalType) {
   edit.value = t
-  Object.assign(form, { isRequired: t.isRequired, approverRole: t.approverRole, isMakerPicks: t.isMakerPicks, reason: '' })
+  Object.assign(form, { isRequired: t.isRequired, approverRole: t.approverRole, isMakerPicks: t.isMakerPicks })
   show.value = true
 }
 async function send() {
   if (!edit.value) return
   busy.value = true
   try {
-    await approvalApi.changeType(edit.value.typeCode, { ...form, reason: form.reason.trim() })
-    showSuccess(tr('Sent for approval. Another user approves it here.'))
+    await approvalApi.changeType(edit.value.typeCode, { ...form, reason: null })
+    showSuccess(tr('Saved.'))
     show.value = false
     emit('changed')
   } catch (e) { showError(msg(e)) } finally { busy.value = false }

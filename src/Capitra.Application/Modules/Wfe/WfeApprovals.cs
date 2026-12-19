@@ -253,7 +253,7 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
     /// <summary>Every role's name, for the approver role list.</summary>
     public Task<IReadOnlyList<string>> RolesAsync(CancellationToken cancellationToken) => directory.RoleNamesAsync(cancellationToken);
 
-    /// <summary>A change to an approval type waits for another user (as every module setting does).</summary>
+    /// <summary>Changes an approval type at once (no second user, as for every module setting since 19 Dec 2026).</summary>
     public async Task ChangeTypeAsync(string typeCode, WfeApprovalTypeChangeDto dto, CancellationToken cancellationToken)
     {
         var t = await db.Set<WfeApprovalType>().FirstOrDefaultAsync(x => x.TypeCode == typeCode, cancellationToken)
@@ -263,12 +263,15 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         if (!(await directory.RoleNamesAsync(cancellationToken)).Contains(role, StringComparer.OrdinalIgnoreCase))
             throw new BusinessRuleException($"There is no role {role}.");
         if (t.IsAlways && !dto.IsRequired) throw new BusinessRuleException($"\"{t.TypeName}\" always needs approval.");
-        if (string.IsNullOrWhiteSpace(dto.Reason)) throw new BusinessRuleException("Write the reason for the change.");
         if (dto.IsRequired == t.IsRequired && Same(role, t.ApproverRole) && dto.IsMakerPicks == t.IsMakerPicks)
             throw new BusinessRuleException("Nothing changed.");
-        t.PendingJson = JsonSerializer.Serialize(new Pending(dto.IsRequired, role, dto.IsMakerPicks, dto.Reason.Trim()));
-        t.PendingBy = Me;
-        t.PendingAt = clock.UtcNow;
+        // a setup change takes effect at once, no second user (Ahmed, 19 Dec 2026)
+        t.IsRequired = dto.IsRequired || t.IsAlways;
+        t.ApproverRole = role;
+        t.IsMakerPicks = dto.IsMakerPicks;
+        t.PendingJson = null;
+        t.PendingBy = null;
+        t.PendingAt = null;
         await db.SaveChangesAsync(cancellationToken);
     }
 

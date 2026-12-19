@@ -34,7 +34,7 @@ export type ModuleSetting = {
 export type ModuleSettingsModule = { code: string; title: string; description: string; icon: string; pendingCount: number; settings: ModuleSetting[] }
 
 export type ModuleSettingHistory = {
-  historyId: number; code: string; label: string; actionCode: 'REQUEST' | 'APPROVE' | 'REJECT' | 'CANCEL'
+  historyId: number; code: string; label: string; actionCode: 'CHANGE' | 'REQUEST' | 'APPROVE' | 'REJECT' | 'CANCEL'
   oldValue: string | null; newValue: string | null; notes: string | null; by: string; at: string
 }
 
@@ -45,7 +45,7 @@ const at = (code: string, action: string) => `${API}/${encodeURIComponent(code)}
 
 export const moduleSettingsApi = {
   get: () => http.get<ModuleSettingsPage>(API),
-  request: (code: string, value: string, reason: string) => http.post<ModuleSettingsPage>(at(code, 'request'), { value, reason }),
+  request: (code: string, value: string, reason: string | null) => http.post<ModuleSettingsPage>(at(code, 'request'), { value, reason }),
   approve: (code: string, notes: string | null) => http.post<ModuleSettingsPage>(at(code, 'approve'), { notes }),
   reject: (code: string, notes: string) => http.post<ModuleSettingsPage>(at(code, 'reject'), { notes }),
   cancel: (code: string) => http.post<ModuleSettingsPage>(at(code, 'cancel'), { notes: null })

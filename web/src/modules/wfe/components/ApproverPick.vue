@@ -1,7 +1,7 @@
 <template>
   <!-- the approver the maker picks, when the approval type says the maker picks (Ahmed, 19 Dec 2026); hidden otherwise -->
   <label v-if="users.length" class="apk">
-    <span>{{ tr('Who approves it') }}<b> *</b></span>
+    <span>{{ tr('Approver') }}<b> *</b></span>
     <select class="fx-select" :value="modelValue ?? ''" @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value || null)">
       <option value="">—</option>
       <option v-for="u in users" :key="u.userName" :value="u.userName">{{ u.fullName || u.userName }}</option>
