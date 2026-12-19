@@ -144,7 +144,8 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
   { title: 'Controls', sub: 'approvals and checks', icon: 'fa-lock', tone: 't-navy', rows: [
     S('LND.CF_SEGREGATION', 'The person who entered a finance cannot approve or pay it', 'Segregation of duties for Credit approval and Supplier payment.', 'fa-user-times'),
     S('LND.CF_DOWN_PAYMENT_PROOF', 'Down payment taken by the supplier needs its receipt', 'Delivery needs the receipt before the finance is booked.', 'fa-file-text-o'),
-    S('LND.CF_WAIT_FOR_CLAIM', 'Wait for the claim before the schedule', 'Yes: the workflow stops until the claim (charges, insurance, down payment) is paid.', 'fa-flag-o')
+    S('LND.CF_WAIT_FOR_CLAIM', 'Wait for the claim before the schedule', 'Yes: the workflow stops until the claim (charges, insurance, down payment) is paid.', 'fa-flag-o'),
+    S('LND.CF_DEFAULT_SOURCE', 'Default source of funds', 'What the supplier payment starts with: a bank limit or our own funds. The user can change it on each payment.', 'fa-university')
   ] },
   { title: 'Delinquency', sub: 'days late', icon: 'fa-clock-o', tone: 't-amber', rows: [
     P(['LND.NON_ACCRUAL_DAYS'], 'Stop accruing interest after', 'Days late before interest goes to suspense (non-accrual).', 'fa-pause-circle'),
