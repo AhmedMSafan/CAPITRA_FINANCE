@@ -1,0 +1,32 @@
+// The generic approval (Ahmed, 19 Dec 2026): the approval screen, and the approval types of a module's settings.
+import { http } from '@/shared/api/http'
+
+export type ApprovalFact = { label: string; value: string }
+export type ApprovalDetail = {
+  facts: ApprovalFact[]; changes: string[]; linkLabel: string | null; linkRoute: string | null; linkParams: Record<string, string> | null; linkQuery: string | null
+}
+export type ApprovalScreen = {
+  inboxId: number; typeCode: string; typeName: string; moduleCode: string; title: string; entityRef: string; amount: number | null; clientName: string | null
+  maker: string; askedAt: string; assignedRole: string | null; assignedUser: string | null; status: string; claimedBy: string | null; claimedAt: string | null
+  isMaker: boolean; isClaimedByMe: boolean; isClaimedByOther: boolean; canDecide: boolean; isDocumentNeeded: boolean; outcome: string | null
+  decidedBy: string | null; decidedAt: string | null; detail: ApprovalDetail
+}
+export type ApprovalType = {
+  typeCode: string; moduleCode: string; name: string; description: string | null; isRequired: boolean; isAlways: boolean; approverRole: string
+  isMakerPicks: boolean; isDocumentNeeded: boolean; pendingIsRequired: boolean | null; pendingApproverRole: string | null; pendingIsMakerPicks: boolean | null
+  pendingReason: string | null; pendingBy: string | null; pendingAt: string | null; canApprovePending: boolean
+}
+export type PickableUser = { userId: string; userName: string; fullName: string | null; roles: string[] }
+
+const base = '/api/wfe/approvals'
+export const approvalApi = {
+  screen: (inboxId: number) => http.get<ApprovalScreen>(`${base}/${inboxId}`),
+  decide: (inboxId: number, approve: boolean, comment: string | null) => http.post<{ message: string }>(`${base}/${inboxId}/decide`, { approve, comment }),
+  claim: (inboxId: number) => http.post<unknown>(`/api/wfe/inbox/${inboxId}/claim`, {}),
+  release: (inboxId: number) => http.post<void>(`/api/wfe/inbox/${inboxId}/release`, {}),
+  pickable: (typeCode: string) => http.get<PickableUser[]>(`${base}/types/${typeCode}/pickable`),
+  types: (module: string) => http.get<ApprovalType[]>(`${base}/types?module=${encodeURIComponent(module)}`),
+  roles: () => http.get<string[]>(`${base}/roles`),
+  changeType: (typeCode: string, body: { isRequired: boolean; approverRole: string; isMakerPicks: boolean; reason: string }) => http.post<void>(`${base}/types/${typeCode}`, body),
+  decideType: (typeCode: string, approve: boolean) => http.post<void>(`${base}/types/${typeCode}/${approve ? 'approve' : 'reject'}`, {}),
+}

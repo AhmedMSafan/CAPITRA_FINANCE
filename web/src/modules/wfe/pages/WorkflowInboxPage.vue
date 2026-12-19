@@ -87,7 +87,10 @@
               <td><b v-if="r.t.isClaimedByMe" class="ib-me">{{ tr('You') }}</b><template v-else>{{ r.t.claimedByName || r.t.claimedBy || '—' }}</template></td>
               <td class="fx-r">
                 <RouterLink v-if="view === 'done'" class="fx-btn fx-btn--sm" :to="taskLink(r.t)">{{ tr('View') }}</RouterLink>
-                <button v-else-if="r.claimable" type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="claim([r.t.inboxId])">{{ r.t.claimedBy ? tr('Take over') : tr('Claim') }}</button>
+                <template v-else-if="r.claimable">
+                  <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="claim([r.t.inboxId])">{{ r.t.claimedBy ? tr('Take over') : tr('Claim') }}</button>
+                  <RouterLink v-if="r.t.workflowCode === 'APPROVAL' && !r.t.claimedBy" class="fx-btn fx-btn--sm ib-approve" :to="taskLink(r.t)">{{ tr('Approve') }}</RouterLink>
+                </template>
                 <template v-else>
                   <button v-if="r.t.isClaimedByMe" type="button" class="fx-btn fx-btn--sm" style="margin-inline-end: 6px" :disabled="busy" :title="tr('Give the task back to the shared list')" @click="release(r.t)">{{ tr('Release') }}</button>
                   <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="taskLink(r.t)">{{ tr('Open') }} ›</RouterLink>
@@ -218,6 +221,8 @@ const allChecked = computed(() => claimableShown.value.length > 0 && claimableSh
 function selectAll(on: boolean) { selected.value = on ? [...claimableShown.value] : [] }
 
 function taskLink(t: WorkflowInboxTask) {
+  // a generic approval opens its approval screen in one click (Ahmed, 19 Dec 2026)
+  if (t.workflowCode === 'APPROVAL') return { name: 'workflow-approval', params: { inboxId: t.inboxId } }
   return { name: 'workflow-task', params: { inboxId: t.inboxId } }
 }
 
@@ -323,4 +328,5 @@ tr.ib-od td:first-child { box-shadow: inset 3px 0 #c0392b; }
 .ib-tab[aria-selected=true] { background: #dde3e9; color: #10223a; border-color: #c3ced8; }
 .ib-tab em { font-style: normal; padding: 0 7px; border-radius: 999px; background: #fff; font-size: 11px; color: #34495e; }
 .ib-tab em.bad { background: #fdecea; color: #c0392b; }
+.ib-approve { margin-inline-start: 6px; background: #e87722; border-color: #e87722; color: #fff; }
 </style>
