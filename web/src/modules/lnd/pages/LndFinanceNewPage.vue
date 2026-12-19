@@ -26,100 +26,96 @@
       <div class="fx-empty"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('The customer is inactive, so a new finance cannot be started.') }}
         <RouterLink :to="back" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</RouterLink></div>
     </section>
-    <section v-else class="fx-card nf-card">
-      <div class="cfl-cols nf-cols">
-        <div class="cfl-stack">
-          <div class="cfl-box">
-            <h3>{{ tr('Customer and product') }}</h3>
-            <table class="cfl-rows"><tbody>
-              <tr><td class="cfl-l">{{ tr('Customer') }} *</td><td class="cfl-v" :class="bad('clientId')">
-                <input v-if="fixedClientId" :value="clientLabel" class="fx-search" readonly>
-                <template v-else>
-                  <input v-model="clientSearch" class="fx-search" :placeholder="tr('Type a name, number or national ID')" @input="findClients">
-                  <select v-if="clients.length" v-model="form.clientId" class="fx-select nf-pick" :size="clients.length > 1 ? Math.min(clients.length, 5) : undefined">
-                    <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }} · {{ c.code }}</option>
-                  </select>
-                </template></td></tr>
+    <!-- the layout of Preview 51 (Ahmed, 20 Dec 2026): the customer on a navy bar, the form on the left in three numbered sections with the
+         titles above the boxes, the finance and the DBR on the right, staying in view -->
+    <template v-else>
+      <div v-if="fixedClientId" class="nf-cust">
+        <span class="nf-av" aria-hidden="true"><span class="fa fa-user"></span></span>
+        <div><small>{{ tr('Customer') }}</small><b>{{ clientLabel }}</b></div>
+        <div v-if="check?.incomeVerifiedDate"><small>{{ tr('Income verified on') }}</small><b>{{ formatDate(check.incomeVerifiedDate) }}</b></div>
+      </div>
+      <div class="nf-grid2">
+        <div>
+          <section class="cfl-box nf-sec">
+            <h3><span class="nf-n"><i>1</i></span>{{ tr('Supplier and product') }}</h3>
+            <div class="nf-fs">
+              <label v-if="!fixedClientId" class="nf-f nf-w3" :class="bad('clientId')"><span>{{ tr('Customer') }} <b>*</b></span>
+                <input v-model="clientSearch" class="fx-search" :placeholder="tr('Type a name, number or national ID')" @input="findClients">
+                <select v-if="clients.length" v-model="form.clientId" class="fx-select nf-pick" :size="clients.length > 1 ? Math.min(clients.length, 5) : undefined">
+                  <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }} · {{ c.code }}</option>
+                </select></label>
               <!-- the supplier the goods are bought from (Ahmed, 26 Nov 2026): active suppliers only; its agreement decides the goods and the down payment -->
-              <tr><td class="cfl-l">{{ tr('Supplier') }} *</td><td class="cfl-v" :class="bad('supplierApplicationId')">
+              <label class="nf-f" :class="bad('supplierApplicationId')"><span>{{ tr('Supplier') }} <b>*</b></span>
                 <select v-model="form.supplierApplicationId" class="fx-select">
                   <option :value="null" disabled>{{ suppliers.length ? tr('Choose the supplier') : tr('No active supplier') }}</option>
                   <option v-for="sup in suppliers" :key="sup.applicationId" :value="sup.applicationId">{{ sup.supplierName }} · {{ sup.clientNumber }}</option>
-                </select></td></tr>
-              <tr><td class="cfl-l">{{ tr('Product') }} *</td><td class="cfl-v" :class="bad('goodsCategoryCode')">
+                </select>
+                <small v-if="supplier" class="nf-hint">{{ tr('Agreement') }} <span dir="ltr">{{ supplier.applicationRef }}</span> · {{ tr('commission') }} {{ supplier.commissionPct }}% ·
+                  {{ tr('we pay after') }} {{ supplier.paymentDays }} {{ tr('days') }} · {{ tr('delivers within') }} {{ supplier.deliveryDays }} {{ tr('days') }}</small></label>
+              <label class="nf-f" :class="bad('goodsCategoryCode')"><span>{{ tr('Product') }} <b>*</b></span>
                 <select v-model="form.goodsCategoryCode" class="fx-select" :disabled="!supplier">
                   <option :value="null" disabled>{{ supplier ? tr('Choose the product') : tr('Choose the supplier first') }}</option>
                   <option v-for="g in supplierGoods" :key="g.code" :value="g.code">{{ tr(g.name) }}</option>
-                </select></td></tr>
-              <tr><td class="cfl-l">{{ tr('Notes') }}</td><td class="cfl-v"><input v-model="form.notes" class="fx-search" maxlength="2000"></td></tr>
-            </tbody></table>
-          </div>
-          <div class="cfl-box">
-            <h3>{{ tr('Financed item') }}</h3>
-            <table class="cfl-rows"><tbody>
-              <tr><td class="cfl-l">{{ tr('Item description') }} *</td><td class="cfl-v" :class="bad('goodsDescription')">
-                <input v-model="form.goodsDescription" class="fx-search" maxlength="300" :placeholder="tr('e.g. Samsung 55 inch TV')"></td></tr>
-              <tr><td class="cfl-l">{{ tr('Brand / model') }}</td><td class="cfl-v" :class="bad('goodsBrandModel')"><input v-model="form.goodsBrandModel" class="fx-search" maxlength="200"></td></tr>
-              <tr><td class="cfl-l">{{ tr('Item price') }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('goodsPriceAmount')">
-                <input v-model.number="form.goodsPriceAmount" type="number" min="0" step="any" class="fx-search"></td></tr>
-              <tr><td class="cfl-l">{{ tr('Down payment') }} ({{ tr('EGP') }})<template v-if="minDown"> *</template></td><td class="cfl-v" :class="bad('downPaymentAmount')">
+                </select></label>
+              <label class="nf-f"><span>{{ tr('Down payment collected by') }}</span>
+                <input :value="supplier ? tr(supplier.downPaymentCollectorCode === 'COMPANY' ? 'Us' : 'Supplier') : '—'" class="fx-search" readonly></label>
+              <label class="nf-f nf-w3"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="2000"></label>
+            </div>
+          </section>
+
+          <section class="cfl-box t-teal nf-sec">
+            <h3><span class="nf-n"><i>2</i></span>{{ tr('Financed item') }}</h3>
+            <div class="nf-fs">
+              <label class="nf-f nf-w2" :class="bad('goodsDescription')"><span>{{ tr('Item description') }} <b>*</b></span>
+                <input v-model="form.goodsDescription" class="fx-search" maxlength="300" :placeholder="tr('e.g. Samsung 55 inch TV')"></label>
+              <label class="nf-f" :class="bad('goodsBrandModel')"><span>{{ tr('Brand / model') }}</span><input v-model="form.goodsBrandModel" class="fx-search" maxlength="200"></label>
+              <label class="nf-f" :class="bad('goodsPriceAmount')"><span>{{ tr('Item price') }} ({{ tr('EGP') }}) <b>*</b></span>
+                <input v-model.number="form.goodsPriceAmount" type="number" min="0" step="any" class="fx-search"></label>
+              <label class="nf-f" :class="bad('downPaymentAmount')"><span>{{ tr('Down payment') }} ({{ tr('EGP') }})<b v-if="minDown"> *</b></span>
                 <input v-model.number="form.downPaymentAmount" type="number" min="0" step="any" class="fx-search">
-                <small v-if="minDown !== null" class="c3-muted nf-hint">{{ tr('At least') }} {{ supplier!.minDownPaymentPct }}% = {{ money(minDown) }}</small></td></tr>
-              <tr><td class="cfl-l">{{ tr('Term (months)') }} *</td><td class="cfl-v" :class="bad('termMonths')">
-                <input v-model.number="form.termMonths" type="number" min="1" step="1" class="fx-search"></td></tr>
-            </tbody></table>
-          </div>
+                <small v-if="minDown !== null" class="nf-hint">{{ tr('At least') }} {{ supplier!.minDownPaymentPct }}% = {{ money(minDown) }}</small></label>
+              <label class="nf-f" :class="bad('termMonths')"><span>{{ tr('Term (months)') }} <b>*</b></span>
+                <input v-model.number="form.termMonths" type="number" min="1" step="1" class="fx-search"></label>
+            </div>
+          </section>
+
           <!-- FRA income check (Ahmed, 15 Dec 2026): all monthly instalments cannot be over the limit of the verified income -->
-          <div class="cfl-box">
-            <h3>{{ tr('Income (DBR)') }}</h3>
-            <table class="cfl-rows"><tbody>
-              <tr><td class="cfl-l">{{ tr('Verified monthly income') }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('monthlyIncomeAmount')">
-                <input v-model.number="form.monthlyIncomeAmount" type="number" min="0" step="any" class="fx-search"></td></tr>
-              <tr><td class="cfl-l">{{ tr("Other lenders' instalments / month") }} ({{ tr('EGP') }}) *</td><td class="cfl-v" :class="bad('otherLendersInstalmentsAmount')">
-                <input v-model.number="form.otherLendersInstalmentsAmount" type="number" min="0" step="any" class="fx-search">
-                <small class="c3-muted nf-hint">{{ tr('Banks and other finance companies; 0 if none') }}</small></td></tr>
-            </tbody></table>
-            <p v-if="check?.isVerificationOld" class="nf-old"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>
-              {{ tr('Income verified more than') }} {{ check.verifyMonths }} {{ tr('months ago, please verify again.') }}</p>
-            <p v-else-if="check?.incomeVerifiedDate" class="c3-muted nf-from">{{ tr('From the customer record') }} · {{ tr('verified on') }} {{ formatDate(check.incomeVerifiedDate) }}</p>
+          <section class="cfl-box t-brown nf-sec">
+            <h3><span class="nf-n"><i>3</i></span>{{ tr('Income') }}</h3>
+            <div class="nf-fs">
+              <label class="nf-f" :class="bad('monthlyIncomeAmount')"><span>{{ tr('Verified monthly income') }} ({{ tr('EGP') }}) <b>*</b></span>
+                <input v-model.number="form.monthlyIncomeAmount" type="number" min="0" step="any" class="fx-search">
+                <small v-if="check?.isVerificationOld" class="nf-hint nf-old">{{ tr('Income verified more than') }} {{ check.verifyMonths }} {{ tr('months ago, please verify again.') }}</small></label>
+              <label class="nf-f" :class="bad('otherLendersInstalmentsAmount')"><span>{{ tr("Other lenders' instalments / month") }} ({{ tr('EGP') }}) <b>*</b></span>
+                <input v-model.number="form.otherLendersInstalmentsAmount" type="number" min="0" step="any" class="fx-search"></label>
+            </div>
+          </section>
+
+          <div class="nf-actions">
+            <RouterLink :to="back" class="fx-btn"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</RouterLink>
+            <button type="button" class="fx-btn fx-btn--primary" :disabled="busy" @click="create">
+              <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Create Finance') }}
+            </button>
           </div>
         </div>
-        <div class="cfl-stack">
+
+        <div class="nf-side">
           <div class="cfl-key">
             <!-- New Finance posts nothing: its Rules and GL shows this step only -->
-            <h3>{{ tr('Finance') }}<CfRulesButton :loan-id="null" step="CF_NEW" :title="tr('New Finance')" /></h3>
+            <h3>{{ tr('Finance') }}<small>{{ tr('indicative') }}</small><CfRulesButton :loan-id="null" step="CF_NEW" :title="tr('New Finance')" /></h3>
             <div class="cfl-tiles">
               <div class="cfl-tile"><small>{{ tr('Item price') }}</small><b>{{ form.goodsPriceAmount ? money(Number(form.goodsPriceAmount)) : '—' }}</b></div>
               <div class="cfl-tile"><small>{{ tr('Down payment') }}</small><b>{{ form.downPaymentAmount ? money(Number(form.downPaymentAmount)) : '—' }}</b></div>
-              <div class="cfl-tile hl" :class="bad('principalAmount')"><small>{{ tr('Finance amount') }}</small><b>{{ financeAmount === null ? '—' : money(financeAmount) }}</b></div>
-              <div class="cfl-tile hl"><small>{{ tr('About, per instalment') }}</small><b>{{ indicative ? money(indicative.installmentAmount) : '—' }}</b></div>
+              <div class="cfl-tile" :class="bad('principalAmount')"><small>{{ tr('Finance amount') }}</small><b>{{ financeAmount === null ? '—' : money(financeAmount) }}</b></div>
+              <div class="cfl-tile"><small>{{ tr('About, per instalment') }}</small><b>{{ indicative ? money(indicative.installmentAmount) : '—' }}</b></div>
             </div>
-            <p class="cfl-note"><span class="fa fa-info-circle" aria-hidden="true"></span>
-              <template v-if="indicative">{{ indicative.installmentCount }} × {{ money(indicative.installmentAmount) }} {{ tr('at the product rate') }} {{ indicative.annualRatePct }}%. </template>
-              {{ tr('Indicative only: Credit decides the charges, and the schedule is built at the Schedule and contract step.') }}</p>
+            <p v-if="indicative" class="cfl-note">{{ indicative.installmentCount }} × {{ money(indicative.installmentAmount) }} {{ tr('at the product rate') }} {{ indicative.annualRatePct }}%</p>
           </div>
-          <DbrBox :check="check" :income="income" :others="others" :this-instalment="indicative ? indicative.installmentAmount : null"
+          <DbrBox class="t-brown" :check="check" :income="income" :others="others" :this-instalment="indicative ? indicative.installmentAmount : null"
                   :this-text="indicative ? `${indicative.installmentCount} × ${money(indicative.installmentAmount)} ${tr('at')} ${indicative.annualRatePct}%` : null" />
-          <div v-if="supplier" class="cfl-box">
-            <h3>{{ tr('Supplier agreement') }}</h3>
-            <table class="cfl-rows"><tbody>
-              <tr><td class="cfl-l">{{ tr('Agreement') }}</td><td class="cfl-v" dir="ltr">{{ supplier.applicationRef }}</td></tr>
-              <tr><td class="cfl-l">{{ tr('Min down payment') }}</td><td class="cfl-v">{{ supplier.minDownPaymentPct }}%</td></tr>
-              <tr><td class="cfl-l">{{ tr('Down payment collected by') }}</td><td class="cfl-v">{{ tr(supplier.downPaymentCollectorCode === 'COMPANY' ? 'Us' : 'Supplier') }}</td></tr>
-              <tr><td class="cfl-l">{{ tr('Commission') }}</td><td class="cfl-v">{{ supplier.commissionPct }}%</td></tr>
-              <tr><td class="cfl-l">{{ tr('We pay after') }}</td><td class="cfl-v">{{ supplier.paymentDays }} {{ tr('days') }}</td></tr>
-              <tr><td class="cfl-l">{{ tr('Delivers within') }}</td><td class="cfl-v">{{ supplier.deliveryDays }} {{ tr('days') }}</td></tr>
-            </tbody></table>
-          </div>
         </div>
       </div>
-      <div class="nf-actions">
-        <RouterLink :to="back" class="fx-btn"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</RouterLink>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="create">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Create Finance') }}
-        </button>
-      </div>
-    </section>
+    </template>
   </div>
 </template>
 
@@ -291,13 +287,28 @@ onMounted(async () => {
 .nf-title .fa { color: var(--fin-teal, #00636d); }
 .nf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; }
 .nf-ind { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 0; padding: 8px 10px; border-radius: var(--fin-radius-sm, 8px); background: var(--fin-teal-50, #eef9f8); font-size: 13px; color: #34495a; }
-.nf-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #eef1f3; }
+.nf-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.nf-cust { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 32px; padding: 12px 20px; margin-bottom: 16px; border-radius: 10px; background: #2b4c7e; color: #fff; }
+.nf-cust small { display: block; font-size: 12.5px; color: #c9d6e8; }
+.nf-cust b { font-size: 16px; font-weight: 600; }
+.nf-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .18); }
+.nf-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+.nf-side { position: sticky; top: 12px; display: grid; gap: 16px; }
+.nf-sec { margin-bottom: 16px; }
+.nf-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: currentColor; font-size: 12px; }
+.nf-n i { color: #fff; font-style: normal; font-weight: 600; }
+.nf-fs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 18px; padding: 16px 18px; }
+.nf-f { display: flex; flex-direction: column; min-width: 0; }
+.nf-f > span { margin-bottom: 6px; font-size: 13px; color: #34495e; }
+.nf-f > span b { color: #c0392b; font-weight: 400; }
+.nf-f .fx-search, .nf-f .fx-select { width: 100%; max-width: none; height: 40px; flex: none; }
+.nf-w2 { grid-column: span 2; }
+.nf-w3 { grid-column: 1 / -1; }
 .nf-cols { margin-top: 0; }
 .nf-pick { margin-top: 6px; }
-.nf-hint { display: block; margin-top: 3px; font-weight: 400; }
-.nf-old { margin: 0; padding: 8px 14px; background: #fdf6ea; color: #9a5b13; font-weight: 600; }
+.nf-hint { display: block; margin-top: 5px; font-size: 12.5px; color: #34495e; }
+.nf-old { color: #9a5b13; font-weight: 600; }
 .nf-from { margin: 0; padding: 8px 14px; }
-@media (max-width: 900px) {
-  .nf-grid { grid-template-columns: 1fr; }
-}
+@media (max-width: 1100px) { .nf-grid2 { grid-template-columns: 1fr; } .nf-side { position: static; } }
+@media (max-width: 800px) { .nf-fs { grid-template-columns: 1fr; } .nf-w2, .nf-w3 { grid-column: auto; } }
 </style>
