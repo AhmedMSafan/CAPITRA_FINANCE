@@ -1887,6 +1887,12 @@ export const AR: Record<string, string> = {
   'Used for payments': 'المستخدم في المدفوعات',
   'Left to use': 'المتبقي للاستخدام',
   'Due to the bank': 'المستحق للبنك',
+  'Supplier and product': 'المورد والمنتج',
+  'Income verified on': 'تاريخ التحقق من الدخل',
+  'commission': 'العمولة',
+  'we pay after': 'نسدد بعد',
+  'delivers within': 'يسلّم خلال',
+  'indicative': 'استرشادي',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
