@@ -1894,6 +1894,8 @@ export const AR: Record<string, string> = {
   'delivers within': 'يسلّم خلال',
   'indicative': 'استرشادي',
   'From the agreement': 'من الاتفاقية',
+  'Amount and repayment': 'المبلغ والسداد',
+  'Interest and schedule': 'الفائدة والجدول',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
