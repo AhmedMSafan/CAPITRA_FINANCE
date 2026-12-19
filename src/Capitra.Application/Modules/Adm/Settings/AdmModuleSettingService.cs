@@ -76,7 +76,7 @@ public sealed class AdmModuleSettingService(ICapitraDbContext db, ICurrentUser c
         var r = await RowAsync(d, cancellationToken);
         if (value == r.ValueText) throw new BusinessRuleException("The setting already has this value.");
         var old = r.ValueText;
-        r.ValueText = value;
+        r.ValueText = value!;
         r.ChangedBy = User;
         r.ChangedAt = clock.UtcNow;
         r.ApprovedBy = null;

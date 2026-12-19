@@ -60,7 +60,7 @@ public sealed record WfeApprovalTypeChangeDto(bool IsRequired, string ApproverRo
 /// to the Inbox: to the approval type's role, or to the user the maker picked. The approver decides on one screen; Approve carries the action
 /// out through the module's handler. The maker never approves their own request.
 /// </summary>
-public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, WfeRuntime runtime, WfeInbox inbox, IUserDirectory directory,
+public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser, WfeRuntime runtime, WfeInbox inbox, IUserDirectory directory,
     IEnumerable<IWfeApprovalHandler> handlers)
 {
     public const string WorkflowCode = "APPROVAL";
