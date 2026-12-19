@@ -234,8 +234,11 @@ function findClients() {
 const body = (): LoanRequest => ({
   ...form, productId: null, principalAmount: financeAmount.value, termMonths: Number(form.termMonths) || null, notes: form.notes || null,
   goodsDescription: form.goodsDescription || null, goodsBrandModel: form.goodsBrandModel || null, merchantName: null,
-  downPaymentAmount: form.downPaymentAmount || 0, scenarioId: null, calculation: null, ratePct: null
+  downPaymentAmount: form.downPaymentAmount || 0, scenarioId: null, calculation: null, ratePct: null,
+  // an emptied number box is '' (not a number): sent as nothing, so the API says the field is required
+  monthlyIncomeAmount: num(form.monthlyIncomeAmount), otherLendersInstalmentsAmount: num(form.otherLendersInstalmentsAmount)
 })
+const num = (v: unknown): number | null => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v))
 
 async function call<T>(action: () => Promise<T>): Promise<T | null> {
   busy.value = true
