@@ -37,7 +37,7 @@
         <label class="fc-field"><span>{{ tr('Or Maximum Amount') }}</span><input v-model.number="form.limitAmount" type="number" min="0" step="1000" class="fx-search"></label>
         <label class="fc-field"><span>{{ tr('Warn At %') }}</span><input v-model.number="form.warningPct" type="number" min="0" max="100" step="0.1" class="fx-search"></label>
       </template>
-      <label class="fc-field"><span>{{ tr('If Broken') }}<b> *</b></span>
+      <label class="fc-field"><span>{{ tr('Payment above the rule') }}<b> *</b></span>
         <select v-model="form.breachActionCode" class="fx-select"><option v-for="o in options.breachActions" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select></label>
       <label class="fc-field"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="1000" :placeholder="tr('e.g. term sheet clause 7.2')"></label>
     </div>
@@ -87,7 +87,7 @@ const sentence = computed(() => {
   const f = form.value
   const bank = props.bank?.bankName ?? tr('The bank')
   const facility = f.facilityId ? ` (${props.bank?.facilities.find((x) => x.facilityId === f.facilityId)?.facilityRef ?? ''})` : ''
-  const broken = `${tr('If broken')}: ${tr(optionLabel(props.options.breachActions, f.breachActionCode))}.`
+  const broken = `${tr('Payment above the rule')}: ${tr(optionLabel(props.options.breachActions, f.breachActionCode))}.`
   if (f.ruleTypeCode === 'MAX_TENOR') return `${bank}${facility} ${tr('funds no invoice longer than')} ${f.maxTenorDays || '…'} ${tr('days')}. ${broken}`
   const kind = tr(subjectName.value)
   const who = members.value ? tr(optionLabel(members.value, f.subjectValue)) || '…'

@@ -67,7 +67,7 @@ public sealed class TrsApprovalHandler(ICapitraDbContext db, IServiceProvider se
             var limit = r.LimitPct is decimal p ? p.ToString("0.##", CultureInfo.InvariantCulture) + "%" : r.LimitAmount is decimal a ? N(a) : r.MaxTenorDays is int d ? $"{d} days" : "—";
             return new([new("Bank", bank), new("Limit", facility ?? "Every limit of the bank"), new("Rule", r.RuleTypeCode.Replace('_', ' ').ToLowerInvariant()),
                     new("Applies to", $"{r.SubjectTypeCode.Replace('_', ' ').ToLowerInvariant()} {r.SubjectValue ?? r.SubjectClientId?.ToString(CultureInfo.InvariantCulture) ?? ""}".Trim()),
-                    new("At most", limit), new("If above", r.BreachActionCode == "OVERRIDE" ? "Needs approval" : "Block")],
+                    new("At most", limit), new("Payment above the rule", r.BreachActionCode == "OVERRIDE" ? "Allowed with approval" : "Not allowed")],
                 [], "Open the bank", "trs-banks", null, $"bank={r.BankId}");
         }
         {

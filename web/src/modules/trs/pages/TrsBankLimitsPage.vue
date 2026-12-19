@@ -113,7 +113,7 @@
             <span class="trs-rule-subject">{{ u.subjectLabel }}</span>
             <span class="fx-chip fx-chip--plain" :class="ruleChip(u.ruleTypeCode)">{{ tr(ruleName(u.ruleTypeCode)) }}</span>
           </div>
-          <small class="trs-muted">{{ ruleLimit(u) }} · {{ tr('on breach:') }} {{ tr(actionName(u.breachActionCode)) }}</small>
+          <small class="trs-muted">{{ ruleLimit(u) }} · {{ tr('payment above the rule:') }} {{ tr(actionName(u.breachActionCode)) }}</small>
           <small v-if="u.highest" :class="'trs-lvl-' + u.highest.level">
             {{ tr('Highest now:') }} {{ u.highest.subjectName }} {{ u.highest.pct !== null ? u.highest.pct + '%' : money(u.highest.exposure) }}</small>
           <div class="trs-rule-foot">

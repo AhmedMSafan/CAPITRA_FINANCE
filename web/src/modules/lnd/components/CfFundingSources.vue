@@ -52,7 +52,7 @@
             <div><dt>{{ tr('Paid from account') }}</dt><dd>{{ limit.accountNo ? `No. ${limit.accountNo}` : '—' }}<span v-if="limit.accountName">{{ limit.accountName }}</span></dd></div>
             <div><dt>{{ tr('Account balance') }}</dt><dd :class="{ bad: limit.accountBalance + 0.005 < net }">{{ money(limit.accountBalance) }}</dd></div>
             <div><dt>{{ tr('Business line share') }}</dt><dd>{{ limit.lineText ?? tr('Open to every product') }}</dd></div>
-            <div><dt>{{ tr('If above the share') }}</dt><dd>{{ limit.lineBreachCode ? tr(limit.lineBreachCode === 'OVERRIDE' ? 'Needs approval' : 'Block') : '—' }}</dd></div>
+            <div><dt>{{ tr('Payment above the share') }}</dt><dd>{{ limit.lineBreachCode ? tr(limit.lineBreachCode === 'OVERRIDE' ? 'Allowed with approval' : 'Not allowed') : '—' }}</dd></div>
           </dl>
 
           <div class="fs-group cff-gt">{{ tr('From each tranche') }}</div>
