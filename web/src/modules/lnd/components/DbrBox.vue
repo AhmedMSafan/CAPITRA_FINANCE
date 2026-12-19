@@ -15,7 +15,12 @@
       <tr v-if="clientId"><td class="cfl-l">{{ tr('Verified monthly income') }}</td><td class="cfl-v">{{ income === null ? '—' : money(income) }}</td></tr>
       <tr><td class="cfl-l">{{ tr('Our other active finances') }}</td><td class="cfl-v">{{ check ? money(check.ourInstalments) : '—' }}</td></tr>
       <tr><td class="cfl-l">{{ tr('Other lenders') }}</td><td class="cfl-v">{{ others === null ? '—' : money(others) }}</td></tr>
-      <tr><td class="cfl-l">{{ tr('This finance (about)') }}</td><td class="cfl-v">{{ thisInstalment === null ? '—' : money(thisInstalment) }}</td></tr>
+      <!-- at Credit approval the term can be changed right here (Ahmed, 20 Dec 2026): the DBR follows a moment later -->
+      <tr v-if="term !== undefined"><td class="cfl-l">{{ tr('Term (months)') }}</td><td class="cfl-v">
+        <input :value="term ?? ''" type="number" min="1" max="120" class="fx-search dbr-term" :aria-label="tr('Term (months)')"
+               @input="emit('update:term', ($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value))"></td></tr>
+      <tr><td class="cfl-l">{{ tr('This finance (about)') }}</td><td class="cfl-v">{{ thisInstalment === null ? '—' : money(thisInstalment) }}
+        <small v-if="thisInstalment === null && check?.thisProblem" class="dbr-why">{{ tr(check.thisProblem) }}</small></td></tr>
       <tr class="dbr-drill" :class="{ on: drill }" :title="tr('Show how it is calculated')" @click="drill = !drill">
         <td class="cfl-l"><b>{{ tr('Total monthly instalments') }}</b></td><td class="cfl-v"><b>{{ total === null ? '—' : money(total) }}</b></td></tr>
       <tr class="dbr-drill" :class="{ on: drill }" :title="tr('Show how it is calculated')" @click="drill = !drill"><td class="cfl-l"><b>DBR</b></td><td class="cfl-v">
@@ -64,8 +69,10 @@ const props = defineProps<{
   thisText?: string | null
   /** At Credit approval: the customer, for Update in CRM and Recalculate. */
   clientId?: number | null
+  /** At Credit approval: the term in months, changed here too (v-model:term). */
+  term?: number | null
 }>()
-const emit = defineEmits<{ refresh: [] }>()
+const emit = defineEmits<{ refresh: []; 'update:term': [value: number | null] }>()
 
 const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Active', APPROVED: 'Approved', IN_APPROVAL: 'In approval' }
 const drill = ref(false)
@@ -80,6 +87,8 @@ const share = computed(() => (total.value !== null && props.income ? Math.round(
 .dbr-act { float: inline-end; display: inline-flex; gap: 12px; align-items: center; text-transform: none; letter-spacing: normal; font-size: 13px; font-weight: 600; }
 .dbr-act a, .dbr-act button { color: #2b4c7e; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-decoration: none; }
 .dbr-act a:hover, .dbr-act button:hover { text-decoration: underline; }
+.dbr-term.dbr-term { width: 110px; max-width: 110px; }
+.dbr-why { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 400; color: #b4560c; white-space: normal; }
 .dbr-drill { cursor: zoom-in; }
 .dbr-drill td { text-decoration: underline dotted #2b4c7e; text-underline-offset: 4px; }
 .dbr-drill:hover td, .dbr-drill.on td { background: #eef2f8; }

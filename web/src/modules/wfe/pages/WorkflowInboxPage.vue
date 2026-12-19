@@ -270,6 +270,8 @@ async function load() {
   notice.value = null
   try {
     tasks.value = await workflowService.getMyInbox()
+    // Open to me empty but tasks on my desk (on opening, or after claiming the last one): show Claimed by me (Ahmed, 20 Dec 2026)
+    if (view.value === 'unclaimed' && !rows.value.some((r) => !r.t.isClaimedByMe) && rows.value.some((r) => r.t.isClaimedByMe)) view.value = 'mine'
     workflowService.getMyDone().then((x) => (doneTasks.value = x)).catch(() => (doneTasks.value = []))
     outOfOfficeApi.covering().then((x) => (covering.value = x)).catch(() => (covering.value = []))
   } catch (e) {

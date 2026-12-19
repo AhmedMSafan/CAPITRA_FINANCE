@@ -121,6 +121,8 @@ export type IncomeCheck = {
   finances: { loanId: number; loanNumber: string; statusCode: string; installmentAmount: number; nextDueDate: string | null }[] | null
   /** At Credit approval: this finance's instalment and number. */
   thisInstalment: number | null; thisLoanNumber: string | null
+  /** Why this finance's instalment cannot be worked out yet (20 Dec 2026). */
+  thisProblem?: string | null
 }
 
 export type LoanPreview = {
