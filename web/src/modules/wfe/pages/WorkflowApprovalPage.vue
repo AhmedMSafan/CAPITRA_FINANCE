@@ -38,6 +38,18 @@
         </dl>
         <ul v-if="a.detail.changes.length" class="ap-changes"><li v-for="c in a.detail.changes" :key="c">{{ c }}</li></ul>
 
+        <!-- the approval document (Ahmed, 19 Dec 2026): needed by Going above a rule; Approve waits for it -->
+        <div v-if="a.isDocumentNeeded || a.documentName" class="fc-field ap-f ap-doc">
+          <span>{{ tr('Approval document') }}<b v-if="a.isDocumentNeeded && !decided && a.canDecide"> *</b></span>
+          <div class="ap-docrow">
+            <button v-if="a.documentName" type="button" class="fx-btn fx-btn--sm" @click="openDoc"><span class="fa fa-paperclip" aria-hidden="true"></span>{{ a.documentName }}</button>
+            <span v-else class="ap-nodoc">{{ tr('No document attached yet.') }}</span>
+            <label v-if="!decided && a.canDecide" class="fx-btn fx-btn--sm ap-pick"><span class="fa fa-upload" aria-hidden="true"></span>{{ tr(a.documentName ? 'Replace' : 'Attach the document') }}
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" :disabled="busy" @change="attach"></label>
+          </div>
+          <small v-if="a.isDocumentNeeded && !decided && a.canDecide && !a.documentName">{{ tr('Attach the document that allows it (a bank letter, for example) before Approve.') }}</small>
+        </div>
+
         <label v-if="!decided && a.canDecide" class="fc-field ap-f"><span>{{ tr('Comment') }}</span>
           <textarea v-model="comment" rows="2" maxlength="1000" class="fc-textarea" :placeholder="tr('Optional; required to reject')"></textarea></label>
       </div>
@@ -45,7 +57,7 @@
       <footer v-if="!decided" class="ap-foot">
         <small>{{ tr('After Approve or Reject you go back to the Inbox.') }}</small><span class="ap-sp"></span>
         <button type="button" class="fx-btn ap-reject" :disabled="busy || !a.canDecide" @click="decide(false)">{{ tr('Reject') }}</button>
-        <button type="button" class="fx-btn fx-btn--primary ap-approve" :disabled="busy || !a.canDecide" @click="decide(true)">{{ tr('Approve') }}</button>
+        <button type="button" class="fx-btn fx-btn--primary ap-approve" :disabled="busy || !a.canDecide || (a.isDocumentNeeded && !a.documentName)" @click="decide(true)">{{ tr('Approve') }}</button>
       </footer>
     </div>
   </div>
@@ -93,6 +105,17 @@ async function release() {
   busy.value = true
   try { await approvalApi.release(Number(props.inboxId)); await load() } catch (e) { showError(msg(e)) } finally { busy.value = false }
 }
+async function attach(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  busy.value = true
+  try { await approvalApi.attach(Number(props.inboxId), file); showSuccess(tr('Document attached.')); await load() } catch (err) { showError(msg(err)) } finally { busy.value = false }
+}
+async function openDoc() {
+  try { window.open(URL.createObjectURL(await approvalApi.document(Number(props.inboxId))), '_blank') } catch (err) { showError(msg(err)) }
+}
 async function decide(approve: boolean) {
   if (!approve && !comment.value.trim()) { showError(tr('Write why you reject it.')); return }
   busy.value = true
@@ -131,6 +154,11 @@ onMounted(load)
 .ap-f { display: flex; flex-direction: column; margin-top: 6px; }
 .ap-f textarea { width: 100%; min-height: 64px; font: inherit; resize: vertical; }
 .ap-facts dd { font-size: 15px; }
+.ap-doc { margin-bottom: 14px; }
+.ap-docrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-nodoc { color: #7a8794; font-size: 14px; }
+.ap-pick { position: relative; overflow: hidden; }
+.ap-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .ap-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #eef1f4; }
 .ap-foot small { color: #5b6b7b; }
 .fx .fx-btn.ap-approve { background: #e87722; border-color: #e87722; color: #fff; font-weight: 500; }

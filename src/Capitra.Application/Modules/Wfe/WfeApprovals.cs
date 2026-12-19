@@ -42,7 +42,7 @@ public sealed record WfeApprovalScreenDto(
     long InboxId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, decimal? Amount, string? ClientName,
     string Maker, DateTime AskedAt, string? AssignedRole, string? AssignedUser, string Status, string? ClaimedBy, DateTime? ClaimedAt,
     bool IsMaker, bool IsClaimedByMe, bool IsClaimedByOther, bool CanDecide, bool IsDocumentNeeded, string? Outcome, string? DecidedBy,
-    DateTime? DecidedAt, WfeApprovalDetailDto Detail);
+    DateTime? DecidedAt, WfeApprovalDetailDto Detail, string? DocumentName = null);
 
 /// <summary>Approve or reject; a comment is needed to reject.</summary>
 public sealed record WfeApprovalDecisionDto(bool Approve, string? Comment);
@@ -190,7 +190,35 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         return new WfeApprovalScreenDto(item.InboxItemId, typeCode, t.TypeName, t.ModuleCode, vars.GetValueOrDefault("title") ?? t.TypeName,
             vars.GetValueOrDefault("entity_ref") ?? "", amount, vars.GetValueOrDefault("client_name"), maker, item.CreatedAt, item.AssignedRole,
             item.AssignedTo, item.InboxStatus, item.ClaimedBy, item.ClaimedAt, isMaker, claimedByMe, claimedByOther, open && !isMaker && !claimedByOther,
-            t.IsDocumentNeeded, item.Outcome, open ? null : item.ClaimedBy, open ? null : item.CompletedAt, detail);
+            t.IsDocumentNeeded, item.Outcome, open ? null : item.ClaimedBy, open ? null : item.CompletedAt, detail,
+            await db.Set<WfeApprovalDocument>().AsNoTracking().Where(x => x.InboxItemId == inboxId).Select(x => x.FileName).FirstOrDefaultAsync(cancellationToken));
+    }
+
+    /// <summary>The approver attaches the approval document (one per task; a new one replaces it), before Approve.</summary>
+    public async Task AttachAsync(long inboxId, string fileName, string mimeType, byte[] content, CancellationToken cancellationToken)
+    {
+        var (item, vars) = await LoadAsync(inboxId, cancellationToken);
+        if (item.InboxStatus is not (WfeRuntime.Open or WfeRuntime.Claimed or WfeRuntime.InProgress))
+            throw new BusinessRuleException("This approval is already decided.");
+        if (Same(vars.GetValueOrDefault("maker"), Me)) throw new BusinessRuleException("You asked for this; the approver attaches the document.");
+        if (content.Length == 0) throw new BusinessRuleException("The file is empty.");
+        if (content.Length > 10 * 1024 * 1024) throw new BusinessRuleException("The file is larger than 10 MB.");
+        var name = Path.GetFileName(fileName.Trim());
+        var doc = await db.Set<WfeApprovalDocument>().FirstOrDefaultAsync(x => x.InboxItemId == inboxId, cancellationToken);
+        if (doc is null) db.Set<WfeApprovalDocument>().Add(doc = new WfeApprovalDocument { InboxItemId = inboxId });
+        doc.FileName = name.Length > 260 ? name[^260..] : name;
+        doc.MimeType = string.IsNullOrWhiteSpace(mimeType) ? "application/octet-stream" : mimeType.Trim();
+        doc.FileSizeBytes = content.Length;
+        doc.FileBlob = content;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The approval document of a task, for the approver, the maker and whoever decided it.</summary>
+    public async Task<WfeApprovalDocument> DocumentAsync(long inboxId, CancellationToken cancellationToken)
+    {
+        _ = await LoadAsync(inboxId, cancellationToken);
+        return await db.Set<WfeApprovalDocument>().AsNoTracking().FirstOrDefaultAsync(x => x.InboxItemId == inboxId, cancellationToken)
+            ?? throw new NotFoundException("No document is attached.");
     }
 
     /// <summary>
@@ -209,6 +237,9 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         if (Same(vars.GetValueOrDefault("maker"), Me)) throw new BusinessRuleException("You asked for this; another user must approve it.");
         if (item.ClaimedBy is not null && !Same(item.ClaimedBy, Me))
             throw new BusinessRuleException($"{item.ClaimedBy} has this approval on their desk; only they can decide while it is there.");
+        if (dto.Approve && (await TypeAsync(typeCode, cancellationToken)).IsDocumentNeeded
+            && !await db.Set<WfeApprovalDocument>().AnyAsync(x => x.InboxItemId == inboxId, cancellationToken))
+            throw new BusinessRuleException("Attach the approval document first.");
         if (item.ClaimedBy is null) await inbox.ClaimAsync(inboxId, cancellationToken);
         var entityId = long.Parse(vars.GetValueOrDefault("entity_id") ?? "0", CultureInfo.InvariantCulture);
         var handler = HandlerOf(typeCode);

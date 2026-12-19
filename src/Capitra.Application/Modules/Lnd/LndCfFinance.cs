@@ -757,8 +757,13 @@ public sealed class LndCfFinanceService(
             loan.SupplierCommissionReason = commission == due.CommissionAmount ? null : p.CommissionReason!.Trim();
             loan.SupplierPaymentReference = p.Reference!.Trim();
             await db.SaveChangesAsync(ct);
-            // where the money comes from (13 Dec 2026): own capital or from banks, one of our current accounts, within its balance
-            await funding.SaveAsync(loan, p.Sources, due.PayableAmount - commission, ct);
+            // where the money comes from (13 Dec 2026; bank limits 19 Dec 2026): our own funds or a bank limit, checked. Above a business-line rule
+            // set to Needs approval the source is saved and sent for approval; the step stays open (Accept again once it is approved)
+            if (await funding.SaveAsync(loan, p.Sources, due.PayableAmount - commission, ct) is { } waiting)
+            {
+                await tx.CommitAsync(ct);
+                throw new BusinessRuleException(waiting);
+            }
         }
         await inbox.CompleteAsync(inboxId, new CompleteInboxItemRequest(action, comment), ct);
         var note = string.Join(" ", new[] { changes.Count > 0 ? $"Changed: {string.Join("; ", changes)}." : null, comment }.OfType<string>());

@@ -2,9 +2,12 @@
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
+using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Trs;
+using Capitra.Application.Modules.Wfe;
+using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Gl;
 using Capitra.Domain.Modules.Lnd;
 using Capitra.Domain.Modules.Trs;
@@ -12,27 +15,45 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Capitra.Application.Modules.Lnd;
 
-/// <summary>The source chosen at Supplier payment: own capital (OWN_FUNDS) or from banks (BANK), our current account and the amount.</summary>
-public sealed record LndCfFundingLineDto(string? SourceTypeCode, long? AccountId, decimal Amount);
+/// <summary>
+/// The source chosen at Supplier payment: our own funds (OWN_FUNDS, one of our current accounts) or a bank limit (BANK, the limit and what each
+/// of its tranches gives; no split: the proposed one, oldest tranche first), and the amount.
+/// </summary>
+public sealed record LndCfFundingLineDto(string? SourceTypeCode, long? AccountId, decimal Amount, long? FacilityId = null,
+    IReadOnlyList<TrsLimitSplitDto>? Splits = null);
 
 /// <summary>One of our active current accounts in the finance's currency: its description (purpose), balance and GL account.</summary>
 public sealed record LndCfFundingAccountDto(long AccountId, long BankId, string BankName, string AccountNo, string? Purpose, decimal Balance, string? GlCode,
     string? GlName);
 
-/// <summary>A saved source: own capital or from banks, its amount, the account that pays it and, once paid, the GL transaction set.</summary>
-public sealed record LndCfFundingPaidDto(string SourceTypeCode, decimal Amount, string StatusCode, long? AccountId, string? BankName, string? AccountNo,
-    string? Purpose, string? GlTranSetId);
-
-/// <summary>The supplier payment's source of funds: our accounts to choose from and what was chosen. Status NONE, RESERVED (chosen) or EXECUTED (paid).</summary>
-public sealed record LndCfFundingDto(string CurrencyCode, IReadOnlyList<LndCfFundingAccountDto> Accounts, IReadOnlyList<LndCfFundingPaidDto> Lines, string Status);
+/// <summary>What a tranche gives to the payment.</summary>
+public sealed record LndCfFundingSplitDto(long TrancheId, string TrancheName, decimal Amount);
 
 /// <summary>
-/// Consumer finance Supplier payment funding (agreed with Ahmed, 13 Dec 2026, sof-preview): own capital or from banks, both paid from one of
-/// our current accounts, where the money already is (a tranche is received into a current account in Treasury and booked there). No
-/// tranches, sublimits or bank rules here. Paying the supplier posts CF_SUPPLIER_PAYMENT once: the payable settled and the commission
-/// earned, the net credited to the account's GL; the account's own balance goes down. The amount cannot be more than its balance.
+/// A saved source: our own funds or a bank limit, its amount, the account that pays it, the limit and its tranches, the approval of going above a
+/// rule (ApprovalStatus PENDING with ApprovalWith, APPROVED or REJECTED) and, once paid, the GL transaction set.
 /// </summary>
-public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting)
+public sealed record LndCfFundingPaidDto(string SourceTypeCode, decimal Amount, string StatusCode, long? AccountId, string? BankName, string? AccountNo,
+    string? Purpose, string? GlTranSetId, long? FacilityId = null, string? FacilityRef = null, IReadOnlyList<LndCfFundingSplitDto>? Splits = null,
+    string? ApprovalStatus = null, string? ApprovalWith = null, string? ApprovalReason = null);
+
+/// <summary>
+/// The supplier payment's source of funds: our accounts and the bank limits to choose from, what was chosen, and the default choice (Consumer
+/// finance settings). Status NONE, RESERVED (chosen) or EXECUTED (paid).
+/// </summary>
+public sealed record LndCfFundingDto(string CurrencyCode, IReadOnlyList<LndCfFundingAccountDto> Accounts, IReadOnlyList<LndCfFundingPaidDto> Lines, string Status,
+    string DefaultSource = LndCfFundingService.OwnFunds, IReadOnlyList<TrsLimitOptionDto>? Limits = null, string? BusinessLine = null);
+
+/// <summary>
+/// Consumer finance Supplier payment funding (agreed with Ahmed, 13 Dec 2026, sof-preview; bank limits 19 Dec 2026): our own funds, paid from one
+/// of our current accounts with no limit checks, or a bank limit, paid from the limit's account and taken from its tranches (oldest first unless
+/// changed), checked against each tranche, the limit, the business line's share and the account balance (TrsLimitFunding). Above a business-line
+/// rule set to Needs approval the source is saved and waits for approval ("Going above a rule"); Accept again once it is approved. Paying the
+/// supplier posts CF_SUPPLIER_PAYMENT once: the payable settled and the commission earned, the net credited to the account's GL; the account's own
+/// balance goes down and the limit's usage becomes USED.
+/// </summary>
+public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, TrsLimitFunding limits,
+    WfeApprovals approvals, IModuleSettings settings)
 {
     public const string OwnFunds = "OWN_FUNDS";
     public const string FromBanks = "BANK";
@@ -46,6 +67,9 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
         return await GetAsync(loan, ct);
     }
 
+    private async Task<string> LineOfAsync(LndLoan loan, CancellationToken ct) =>
+        (await TrsFundingProfiles.LoadLoansAsync(db, [loan.LoanId], ct)).GetValueOrDefault(loan.LoanId)?.BusinessLine ?? "CONSUMER_FINANCE";
+
     public async Task<LndCfFundingDto> GetAsync(LndLoan loan, CancellationToken ct)
     {
         var accounts = await AccountsAsync(loan.CurrencyCode, null, ct);
@@ -53,14 +77,32 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
             .Where(x => x.LoanId == loan.LoanId && (x.StatusCode == "RESERVED" || x.StatusCode == "EXECUTED")).OrderBy(x => x.FundingId).ToListAsync(ct);
         var ids = fundings.Where(x => x.PaidFromAccountId is not null).Select(x => x.PaidFromAccountId!.Value).ToList();
         var used = ids.Count == 0 ? [] : await AccountsAsync(null, ids, ct);
-        var lines = fundings.Select(f =>
+        var usages = await db.Set<TrsLimitUsage>().AsNoTracking().Where(x => x.LoanId == loan.LoanId && x.StatusCode != "RELEASED")
+            .OrderBy(x => x.UsageId).ToListAsync(ct);
+        var trancheIds = usages.Select(x => x.TrancheId).ToList();
+        var trancheNames = await db.Set<TrsFacilityTranche>().AsNoTracking().Where(x => trancheIds.Contains(x.TrancheId))
+            .ToDictionaryAsync(x => x.TrancheId, x => x.TrancheName, ct);
+        var facilityIds = fundings.Where(x => x.FacilityId is not null).Select(x => x.FacilityId!.Value).ToList();
+        var facilityRefs = await db.Set<TrsCreditFacility>().AsNoTracking().Where(x => facilityIds.Contains(x.FacilityId))
+            .ToDictionaryAsync(x => x.FacilityId, x => x.FacilityRef, ct);
+        var overrides = await db.Set<TrsLimitOverride>().AsNoTracking().Where(x => x.LoanId == loan.LoanId).OrderByDescending(x => x.OverrideId).ToListAsync(ct);
+        var lines = new List<LndCfFundingPaidDto>();
+        foreach (var f in fundings)
         {
             var a = used.FirstOrDefault(x => x.AccountId == f.PaidFromAccountId);
-            return new LndCfFundingPaidDto(f.SourceTypeCode == FromBanks ? FromBanks : OwnFunds, f.FundedAmount, f.StatusCode, a?.AccountId, a?.BankName,
-                a?.AccountNo, a?.Purpose, f.GlTranSetId);
-        }).ToList();
+            var bank = f.SourceTypeCode == FromBanks;
+            var ov = bank && f.IsOverrideRequired ? overrides.FirstOrDefault(x => x.FacilityId == f.FacilityId && x.StatusCode != "WITHDRAWN") : null;
+            var with = ov?.StatusCode == "PENDING" ? (await approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, ov.OverrideId, ct))?.With : null;
+            lines.Add(new LndCfFundingPaidDto(bank ? FromBanks : OwnFunds, f.FundedAmount, f.StatusCode, a?.AccountId, a?.BankName, a?.AccountNo, a?.Purpose,
+                f.GlTranSetId, f.FacilityId, f.FacilityId is long fid ? facilityRefs.GetValueOrDefault(fid) : null,
+                bank ? usages.Select(u => new LndCfFundingSplitDto(u.TrancheId, trancheNames.GetValueOrDefault(u.TrancheId) ?? $"Tranche {u.TrancheId}", u.Amount)).ToList() : null,
+                ov?.StatusCode, with, ov is null ? null : $"Share {ov.ShareAmount:N2}, used {ov.UsedBefore:N2}, this payment {ov.Amount:N2}."));
+        }
         var status = fundings.Any(x => x.StatusCode == "EXECUTED") ? "EXECUTED" : fundings.Count > 0 ? "RESERVED" : "NONE";
-        return new LndCfFundingDto(loan.CurrencyCode, accounts, lines, status);
+        var line = await LineOfAsync(loan, ct);
+        var limitOptions = status == "EXECUTED" ? new List<TrsLimitOptionDto>() : await limits.OptionsAsync(loan.CurrencyCode, line, loan.LoanId, null, ct);
+        var defaultSource = (await settings.TextAsync(ModuleSettingCatalog.Codes.LndCfDefaultSource, ct)) == FromBanks ? FromBanks : OwnFunds;
+        return new LndCfFundingDto(loan.CurrencyCode, accounts, lines, status, defaultSource, limitOptions, line);
     }
 
     private async Task<List<LndCfFundingAccountDto>> AccountsAsync(string? currencyCode, List<long>? ids, CancellationToken ct)
@@ -77,29 +119,81 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
             x.a.ErpAccountCode?.Trim(), x.a.ErpAccountCode is { } c ? names.GetValueOrDefault(c.Trim()) : null))];
     }
 
-    /// <summary>Saves the source for the net paid to the supplier (inside Supplier payment's Accept): one account, the whole net, within its balance.</summary>
-    public async Task SaveAsync(LndLoan loan, IReadOnlyList<LndCfFundingLineDto>? request, decimal net, CancellationToken ct)
+    /// <summary>
+    /// Saves the source for the net paid to the supplier (inside Supplier payment's Accept): our own funds from one account within its balance, or a
+    /// bank limit with its tranche split, checked. Returns a message when the payment goes above a business-line rule and waits for approval (the
+    /// source is saved; the step stays open): Accept again once it is approved.
+    /// </summary>
+    public async Task<string?> SaveAsync(LndLoan loan, IReadOnlyList<LndCfFundingLineDto>? request, decimal net, CancellationToken ct)
     {
         var lines = (request ?? []).Where(x => x.Amount != 0).ToList();
-        if (lines.Count != 1 || lines[0].AccountId is not long accountId)
-            throw BusinessValidationException.For("sources", "Choose own capital or from banks, then the current account the supplier is paid from.");
+        if (lines.Count != 1) throw BusinessValidationException.For("sources", "Choose a bank limit or our own funds.");
         var line = lines[0];
         var type = (line.SourceTypeCode ?? "").Trim().ToUpperInvariant();
-        if (type is not (OwnFunds or FromBanks)) throw BusinessValidationException.For("sources", "Choose own capital or from banks.");
+        if (type is not (OwnFunds or FromBanks)) throw BusinessValidationException.For("sources", "Choose a bank limit or our own funds.");
         if (Math.Abs(Money.Round(line.Amount, 2) - net) > Tolerance)
             throw BusinessValidationException.For("sources", $"The amount must be the net paid to the supplier, {net:N2}.");
-        await CheckAccountAsync(loan, accountId, net, ct);
 
         var current = await db.Set<LndCfFunding>().Where(x => x.LoanId == loan.LoanId && (x.StatusCode == "RESERVED" || x.StatusCode == "EXECUTED")).ToListAsync(ct);
         if (current.Any(x => x.StatusCode == "EXECUTED")) throw new BusinessRuleException("The supplier is already paid.");
-        await ReleaseAsync(current, ct);
-        var bankId = await db.Set<TrsBankAccount>().Where(x => x.AccountId == accountId).Select(x => x.BankId).FirstAsync(ct);
-        db.Set<LndCfFunding>().Add(new LndCfFunding
+
+        if (type == OwnFunds)
         {
-            LoanId = loan.LoanId, SourceTypeCode = type, BankId = bankId, PaidFromAccountId = accountId, FundedAmount = net, StatusCode = "RESERVED",
-        });
+            if (line.AccountId is not long accountId) throw BusinessValidationException.For("sources", "Choose the current account the supplier is paid from.");
+            await CheckAccountAsync(loan, accountId, net, ct);
+            await ReleaseAsync(loan.LoanId, current, ct);
+            var bankId = await db.Set<TrsBankAccount>().Where(x => x.AccountId == accountId).Select(x => x.BankId).FirstAsync(ct);
+            db.Set<LndCfFunding>().Add(new LndCfFunding
+            {
+                LoanId = loan.LoanId, SourceTypeCode = OwnFunds, BankId = bankId, PaidFromAccountId = accountId, FundedAmount = net, StatusCode = "RESERVED",
+            });
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+
+        if (line.FacilityId is not long facilityId) throw BusinessValidationException.For("sources", "Choose the bank limit.");
+        var businessLine = await LineOfAsync(loan, ct);
+        var check = await limits.CheckAsync(facilityId, line.Splits, net, loan.CurrencyCode, businessLine, loan.LoanId, null, ct);
+        var held = await limits.HeldAsync(loan.LoanId, null, ct);
+        var same = current.Count == 1 && current[0].SourceTypeCode == FromBanks && current[0].FacilityId == facilityId
+            && Math.Abs(current[0].FundedAmount - net) <= Tolerance && TrsLimitFunding.SameSplit(held, check.Splits);
+        var needsApproval = check.NeedsApproval && await approvals.IsNeededAsync(TrsLimitFunding.OverrideApproval, ct);
+        if (same && needsApproval)
+        {
+            var ov = await db.Set<TrsLimitOverride>().AsNoTracking().Where(x => x.LoanId == loan.LoanId && x.FacilityId == facilityId && x.StatusCode != "WITHDRAWN")
+                .OrderByDescending(x => x.OverrideId).FirstOrDefaultAsync(ct);
+            if (ov?.StatusCode == "APPROVED" && Math.Abs(ov.Amount - net) <= Tolerance) return null;
+            if (ov?.StatusCode == "PENDING")
+                return $"Going above the rule is waiting for approval with {(await approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, ov.OverrideId, ct))?.With ?? "the approver"}. Accept again once it is approved.";
+        }
+        else if (same) return null;
+
+        await ReleaseAsync(loan.LoanId, current, ct);
+        var funding = new LndCfFunding
+        {
+            LoanId = loan.LoanId, SourceTypeCode = FromBanks, BankId = check.Limit.BankId, FacilityId = facilityId, PaidFromAccountId = check.Limit.AccountId,
+            FundedAmount = net, StatusCode = "RESERVED", IsOverrideRequired = needsApproval, OverrideReason = needsApproval ? Cut(check.ApprovalReason, 500) : null,
+        };
+        db.Set<LndCfFunding>().Add(funding);
         await db.SaveChangesAsync(ct);
+        await limits.ReserveAsync(check, businessLine, loan.LoanId, null, $"Finance {loan.LoanNumber}", ct);
+        if (!needsApproval) return null;
+
+        var o = new TrsLimitOverride
+        {
+            FacilityId = facilityId, BusinessLineCode = businessLine, LoanId = loan.LoanId, Amount = net, ShareAmount = check.ShareAmount,
+            UsedBefore = check.UsedBefore, Reference = loan.LoanNumber, StatusCode = "PENDING",
+        };
+        db.Set<TrsLimitOverride>().Add(o);
+        await db.SaveChangesAsync(ct);
+        var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
+        await approvals.RequestAsync(new WfeApprovalRequest(TrsLimitFunding.OverrideApproval, o.OverrideId, loan.LoanNumber,
+            $"Above the rule of {check.Limit.FacilityRef} · finance {loan.LoanNumber}", net, client), ct);
+        var with = (await approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, o.OverrideId, ct))?.With ?? "the approver";
+        return $"This payment goes above the rule of {check.Limit.FacilityRef}. {check.ApprovalReason} It was sent for approval to {with}; Accept again once it is approved.";
     }
+
+    private static string? Cut(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];
 
     private async Task<TrsBankAccount> CheckAccountAsync(LndLoan loan, long accountId, decimal net, CancellationToken ct)
     {
@@ -115,19 +209,28 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
         return a;
     }
 
-    /// <summary>Gives back the room the finance held: a RELEASE movement per reserved bank line, and the facility's reserved balance.</summary>
-    private async Task ReleaseAsync(List<LndCfFunding> fundings, CancellationToken ct)
+    /// <summary>
+    /// Gives back what the finance held: its reserved sources, what it took from a bank limit, and a request to go above a rule still waiting
+    /// (WITHDRAWN: the approver rejects it). Old reservations on bank sublimits get a RELEASE movement.
+    /// </summary>
+    private async Task ReleaseAsync(long loanId, List<LndCfFunding> fundings, CancellationToken ct)
     {
+        await limits.ReleaseAsync(loanId, null, ct);
+        foreach (var o in await db.Set<TrsLimitOverride>().Where(x => x.LoanId == loanId && (x.StatusCode == "PENDING" || x.StatusCode == "APPROVED")).ToListAsync(ct))
+            o.StatusCode = "WITHDRAWN";
         var reserved = fundings.Where(x => x.StatusCode == "RESERVED").ToList();
-        if (reserved.Count == 0) return;
-        var facilityIds = reserved.Where(x => x.FacilityId is not null).Select(x => x.FacilityId!.Value).ToHashSet();
+        if (reserved.Count == 0)
+        {
+            await db.SaveChangesAsync(ct);
+            return;
+        }
+        var facilityIds = reserved.Where(x => x.FacilityId is not null && x.SublimitId is not null).Select(x => x.FacilityId!.Value).ToHashSet();
         var facilities = await db.Set<TrsCreditFacility>().Where(x => facilityIds.Contains(x.FacilityId)).ToDictionaryAsync(x => x.FacilityId, ct);
         var today = LndLoanService.CairoToday(clock);
         foreach (var f in reserved)
         {
             f.StatusCode = "RELEASED";
             if (f.SublimitId is not long sid) continue;
-            var loanId = f.LoanId;
             var held = await db.Set<TrsSublimitMovement>().AsNoTracking().Where(x => x.LoanId == loanId && x.SublimitId == sid).SumAsync(x => x.ReservedChange, ct);
             if (held != 0)
                 db.Set<TrsSublimitMovement>().Add(new TrsSublimitMovement
@@ -145,17 +248,30 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
 
     /// <summary>
     /// Pays the supplier from the saved source (the Supplier payment step's completion): CF_SUPPLIER_PAYMENT posts once, the net credited to the
-    /// account's GL, and the account's own balance goes down. Returns the tran set and the account.
+    /// account's GL, and the account's own balance goes down. A bank limit is checked again (and its approval, when it went above a rule); its usage
+    /// becomes USED. Returns the tran set and the account.
     /// </summary>
     public async Task<(string TranSetId, long MainAccountId)> PayAsync(LndLoan loan, ProductEventPlan plan, decimal payable, decimal commission,
         string module, string businessLine, ProductActionDocument doc, CancellationToken ct)
     {
         var fundings = await db.Set<LndCfFunding>().Where(x => x.LoanId == loan.LoanId && x.StatusCode == "RESERVED").OrderBy(x => x.FundingId).ToListAsync(ct);
         var f = fundings.Count == 1 && fundings[0].PaidFromAccountId is not null ? fundings[0]
-            : throw new BusinessRuleException("Choose own capital or from banks, and the current account, on the finance page first.");
+            : throw new BusinessRuleException("Choose a bank limit or our own funds, on the finance page first.");
         var net = payable - commission;
         if (Math.Abs(f.FundedAmount - net) > Tolerance)
             throw new BusinessRuleException($"The source is {f.FundedAmount:N2}; it must be the net paid to the supplier, {net:N2}. Choose it again.");
+        var bank = f.SourceTypeCode == FromBanks && f.FacilityId is not null;
+        if (bank)
+        {
+            if (f.IsOverrideRequired && !await db.Set<TrsLimitOverride>().AnyAsync(x => x.LoanId == loan.LoanId && x.FacilityId == f.FacilityId && x.StatusCode == "APPROVED", ct))
+                throw new BusinessRuleException("Going above the bank limit's rule is waiting for approval.");
+            var line = await LineOfAsync(loan, ct);
+            var check = await limits.CheckAsync(f.FacilityId!.Value, await limits.HeldAsync(loan.LoanId, null, ct), net, loan.CurrencyCode, line, loan.LoanId, null, ct);
+            if (check.NeedsApproval && !f.IsOverrideRequired && await approvals.IsNeededAsync(TrsLimitFunding.OverrideApproval, ct))
+                throw new BusinessRuleException("The bank limit's share changed: this payment now goes above its rule. Accept again to send it for approval.");
+            if (check.Limit.AccountId != f.PaidFromAccountId)
+                throw new BusinessRuleException("The bank limit's account changed. Accept again.");
+        }
         var account = await CheckAccountAsync(loan, f.PaidFromAccountId!.Value, net, ct);
 
         var gl = account.ErpAccountCode!.Trim();
@@ -174,6 +290,7 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
 
         await TrsAccountBook.MoveAsync(db, account.AccountId, doc.Date, -net, TrsAccountBook.CfSupplierPayment, loan.LoanNumber,
             $"Supplier payment · finance {loan.LoanNumber}", ts, ct);
+        if (bank) await limits.UseAsync(loan.LoanId, null, ts, ct);
         f.StatusCode = "EXECUTED";
         f.ExecutedBy = User;
         f.ExecutedAt = clock.UtcNow;

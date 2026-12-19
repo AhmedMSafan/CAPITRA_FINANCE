@@ -298,3 +298,18 @@ public sealed class WfeApprovalTypeConfiguration : IEntityTypeConfiguration<WfeA
         builder.ConfigureAudit();
     }
 }
+
+public sealed class WfeApprovalDocumentConfiguration : IEntityTypeConfiguration<WfeApprovalDocument>
+{
+    public void Configure(EntityTypeBuilder<WfeApprovalDocument> builder)
+    {
+        builder.ToTable("WFE_APPROVAL_DOCUMENTS");
+        builder.HasKey(x => x.DocumentId);
+        builder.HasIndex(x => x.InboxItemId).IsUnique();
+
+        builder.Property(x => x.DocumentId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.FileName).HasMaxLength(260);
+        builder.Property(x => x.MimeType).HasMaxLength(100);
+        builder.ConfigureAudit();
+    }
+}

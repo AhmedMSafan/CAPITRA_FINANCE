@@ -51,6 +51,7 @@ public static class ModuleSettingCatalog
         public const string LndCfMaxAgeAtEnd = "LND.CF_MAX_AGE_AT_END";
         public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
         public const string LndCfWaitForClaim = "LND.CF_WAIT_FOR_CLAIM";
+        public const string LndCfDefaultSource = "LND.CF_DEFAULT_SOURCE";
         public const string LndReturnedChequeCharge = "LND.RETURNED_CHEQUE_CHARGE";
         public const string LndIncomeVerifyMonths = "LND.INCOME_VERIFY_MONTHS";
         public const string LndDbrOverLimit = "LND.DBR_OVER_LIMIT";
@@ -199,6 +200,11 @@ public static class ModuleSettingCatalog
         new("LND", Codes.LndCfWaitForClaim, "Controls", "Wait for the claim before the schedule",
             "Yes: Schedule and contract waits until the upfront claim (charges, insurance, down payment) is paid. No: it goes on; the claim stays a customer due.",
             ModuleSettingType.YesNo, "true"),
+        // the supplier payment's source of funds (Ahmed, 19 Dec 2026): what it starts with; the user can change it on each payment
+        new("LND", Codes.LndCfDefaultSource, "Supplier payment", "Default source of funds",
+            "What the supplier payment starts with. Bank limit: a bank limit pays, checked against its tranches and the business line's share. Our own funds: one of our current accounts, no limit checks. The user can change it on each payment.",
+            ModuleSettingType.Choice, "OWN_FUNDS",
+            Choices: [new("BANK", "Bank limit"), new("OWN_FUNDS", "Our own funds")]),
         // FRA income check (Ahmed, 16 Dec 2026)
         new("LND", Codes.LndIncomeVerifyMonths, "Controls", "Verify the income again after",
             "New Finance warns when the customer's income was verified longer ago than this.",
