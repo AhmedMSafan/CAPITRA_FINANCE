@@ -205,7 +205,7 @@ export type LimitTranche = { trancheId: number; trancheName: string; receivedDat
 export type LimitOption = {
   facilityId: number; facilityRef: string; bankId: number; bankName: string; accountId: number | null; accountNo: string | null; accountName: string | null
   accountBalance: number; accountGlCode: string | null; available: number; lineText: string | null; lineAvailable: number | null
-  lineBreachCode: 'BLOCK' | 'OVERRIDE' | null; unavailable: string | null; tranches: LimitTranche[]
+  lineBreachCode: 'BLOCK' | 'OVERRIDE' | null; unavailable: string | null; tranches: LimitTranche[]; lineName: string | null
 }
 
 /** One of our current accounts in the finance's currency, with its description, balance and GL account. */
