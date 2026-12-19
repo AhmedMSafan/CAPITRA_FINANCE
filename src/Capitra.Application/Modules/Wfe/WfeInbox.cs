@@ -103,6 +103,18 @@ public sealed class WfeInbox(ICapitraDbContext db, ICurrentUser currentUser, Wfe
     }
 
     /// <summary>Every open, claimed or in-progress task of every user, for the live operations of the Workflow Engine home.</summary>
+    /// <summary>The tasks I completed, the latest 200 first (Ahmed, 19 Dec 2026: the Inbox's Done tab).</summary>
+    public async Task<IReadOnlyList<WfeInboxItemDto>> MyDoneAsync(CancellationToken cancellationToken)
+    {
+        var me = Me;
+        var rows = await Query()
+            .Where(x => x.InboxStatus == WfeRuntime.Completed && x.ClaimedBy == me)
+            .OrderByDescending(x => x.CompletedAt)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+        return await WithEntityAsync(rows.Select(Map).ToList(), cancellationToken);
+    }
+
     public async Task<IReadOnlyList<WfeInboxItemDto>> AllOpenAsync(CancellationToken cancellationToken)
     {
         var rows = await Query()
