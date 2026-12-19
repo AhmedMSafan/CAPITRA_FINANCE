@@ -23,7 +23,7 @@
             <select v-model.number="form.rateIndexId" class="fx-select"><option :value="null">—</option>
               <option v-for="o in rateIndexes" :key="o.rateIndexId" :value="o.rateIndexId">{{ indexLabel(o) }}</option></select></label>
           <label class="fc-field"><span>{{ tr('Margin %') }}</span><input v-model.number="form.marginPct" type="number" step="0.01" class="fx-search" placeholder="2.50 / -0.50"></label>
-          <label class="fc-field"><span>{{ tr('All-in rate today') }}</span><input :value="allIn" class="fx-search" readonly></label>
+          <div class="fc-field"><span>{{ tr('All-in rate today') }}</span><span class="fs-val">{{ allIn }}</span></div>
         </template>
         <label v-else class="fc-field"><span>{{ tr('Fixed rate %') }}<b> *</b></span><input v-model.number="form.allInRatePct" type="number" step="0.01" class="fx-search"></label>
       </template>
@@ -51,7 +51,7 @@
         <select v-model="r.businessLineCode" class="fx-select" :disabled="locked"><option value="">—</option>
           <option v-for="o in lineOptions" :key="o.value" :value="o.value" :disabled="taken(o.value, i)">{{ tr(o.label) }}</option></select>
         <input v-model.number="r.pct" type="number" min="0" max="100" step="0.01" class="fx-search r" :disabled="locked">
-        <input :value="formatAmount(share(r.pct))" class="fx-search r" readonly>
+        <span class="fs-val r">{{ formatAmount(share(r.pct)) }}</span>
         <select v-model="r.breachActionCode" class="fx-select" :disabled="locked">
           <option v-for="o in actions" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
         <button v-if="!locked" type="button" class="fx-btn fx-btn--sm" :aria-label="tr('Remove')" @click="form.lineRules.splice(i, 1)"><span class="fa fa-times" aria-hidden="true"></span></button>

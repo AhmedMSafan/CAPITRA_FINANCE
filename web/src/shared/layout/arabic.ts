@@ -1893,6 +1893,7 @@ export const AR: Record<string, string> = {
   'we pay after': 'نسدد بعد',
   'delivers within': 'يسلّم خلال',
   'indicative': 'استرشادي',
+  'From the agreement': 'من الاتفاقية',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
