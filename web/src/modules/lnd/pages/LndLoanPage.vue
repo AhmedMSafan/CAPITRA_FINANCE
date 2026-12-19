@@ -1,6 +1,6 @@
 <template>
   <!-- One retail loan: its terms (copied from the product version at creation), its schedule and its status history. -->
-  <div class="fx fc">
+  <div class="fx fc lnp">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -407,6 +407,7 @@ import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import '../components/cf-layout.css'
+import '../components/cf-page.css'
 import CfClaimDialog from '../components/CfClaimDialog.vue'
 import CfFinanceStep from '../components/CfFinanceStep.vue'
 import CfStepsStrip from '../components/CfStepsStrip.vue'
