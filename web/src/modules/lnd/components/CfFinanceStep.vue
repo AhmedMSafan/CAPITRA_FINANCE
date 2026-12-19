@@ -6,9 +6,8 @@
     <header class="cfs-head">
       <span class="cfs-ic" aria-hidden="true"><span class="fa fa-random"></span></span>
       <h3>{{ tr(step.stepName) }}</h3>
-      <p v-if="step.isMine">— {{ tr(HINT[step.stepCode] ?? 'Check the finance, then accept or reject the step.') }}</p>
-      <p v-else-if="view">— {{ tr('completed') }}</p>
-      <p v-else>— {{ tr('Waiting for') }} {{ tr(ROLE[step.stepCode] ?? 'the step holder') }}. {{ tr('Open it from the inbox to work on it.') }}</p>
+      <p v-if="!step.isMine && view">— {{ tr('completed') }}</p>
+      <p v-else-if="!step.isMine">— {{ tr('Waiting for') }} {{ tr(ROLE[step.stepCode] ?? 'the step holder') }}. {{ tr('Open it from the inbox to work on it.') }}</p>
       <span class="cfs-grow"></span>
       <CfRulesButton v-if="!rulesInBox" :loan-id="loan.loanId" :step="step.stepCode" :title="`${loan.loanNumber} · ${tr(step.stepName)}`" :choices="rulesChoices" />
     </header>
@@ -315,8 +314,8 @@
 
     <!-- Supplier payment: the payment on the left, what the supplier gets on the right -->
     <div v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT' && (step.isMine || view) && step.supplierDue" class="cfl-cols">
-      <div class="cfl-box">
-        <h3>{{ tr('Supplier payment') }}</h3>
+      <div class="cfl-box t-teal">
+        <h3>{{ tr('Payment') }}</h3>
         <table v-if="view" class="cfl-rows"><tbody>
           <tr><td class="cfl-l">{{ tr('Transfer reference') }}</td><td class="cfl-v">{{ loan.supplierPayment?.reference ?? '—' }}</td></tr>
           <tr><td class="cfl-l">{{ tr('Commission') }}</td><td class="cfl-v">{{ money(loan.supplierPayment?.commissionAmount ?? 0) }}<template v-if="loan.supplierPayment?.commissionReason"> · {{ loan.supplierPayment.commissionReason }}</template></td></tr>
@@ -341,7 +340,6 @@
           <div class="cfl-tile hl"><small>{{ tr('Net paid to the supplier') }} ({{ tr('Cr') }})</small><b>{{ money(step.supplierDue.payableAmount - commissionNow) }}</b></div>
           <div class="cfl-tile"><small>{{ tr('Pay by') }}</small><b>{{ step.supplierDue.dueDate ?? '—' }}</b></div>
         </div>
-        <p class="cfl-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('A bank line is drawn into our account at that bank, then the supplier is paid from it. The workflow ends; the finance stays active and is collected by its schedule.') }}</p>
       </div>
     </div>
     <!-- before money leaves: every line must be green (9 Dec 2026) -->
@@ -362,7 +360,7 @@
     <div v-if="step.isMine" class="cfs-actions">
       <input v-model="comment" class="fx-search cfs-comment" maxlength="2000" :placeholder="tr('Comment (required to reject)')" :aria-label="tr('Comment')">
         <button type="button" class="fx-btn fc-btn-reject" :disabled="busy" @click="complete('REJECT')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || (step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk) || (step.stepCode === 'CF_SCHEDULE' && !loan.installments.length)"
+        <button type="button" class="fx-btn fx-btn--primary" :disabled="busy || (step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk) || (step.stepCode === 'CF_SCHEDULE' && !loan.installments.length)"
                 :title="step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk ? tr('Every line of the checklist must be met first.')
                   : step.stepCode === 'CF_SCHEDULE' && !loan.installments.length ? tr('Create the schedule first.') : undefined" @click="complete('ACCEPT')">
           <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr(ACCEPT[step.stepCode] ?? 'Accept') }}
@@ -393,13 +391,6 @@ const router = useRouter()
 
 const UPFRONT = 'PAID_UPFRONT'
 const FINANCED = 'FINANCE_WITH_PRINCIPAL'
-const HINT: Record<string, string> = {
-  CF_CREDIT: "Check the deal; every value below is this finance's own copy, change any of them. Approving needs the customer's compliance to be clear and creates the upfront claim.",
-  CF_CHARGES: 'Create the claim of the upfront charges; once Collection has it paid, accept. Charges added to the schedule are part of the principal.',
-  CF_SCHEDULE: 'Once the claim is paid, check the finance amount and term, then accept to build the schedule.',
-  CF_DELIVERY: "Record the delivery and the customer's receipt; accepting books the finance.",
-  CF_SUPPLIER_PAYMENT: 'Check what is due to the supplier and its commission, choose where the money comes from (own capital or bank lines), then pay.',
-}
 const ACCEPT: Record<string, string> = { CF_CREDIT: 'Approve', CF_SCHEDULE: 'Accept', CF_DELIVERY: 'Accept and book', CF_SUPPLIER_PAYMENT: 'Pay the supplier' }
 const ROLE: Record<string, string> = {
   CF_CREDIT: 'Credit (CREDIT_OFFICER)', CF_CHARGES: 'Operations (OPERATIONS_OFFICER)', CF_SCHEDULE: 'Operations (OPERATIONS_OFFICER)',
@@ -661,12 +652,14 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .cfl-pair { display: flex; gap: 6px; width: 100%; }
 .cfl-pair .fx-search.fx-search { width: 70px; flex: none; }
 .cfl-pair .fx-select.fx-select { flex: 1 1 auto; width: auto; min-width: 0; }
-.cfs { padding: 14px 18px; }
-.cfs-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.cfs-head h3 { margin: 0; font-size: 15px; }
-.cfs-head p { margin: 0; color: #34495a; font-size: 13.5px; }
+.cfs { padding: 0 18px 16px; border: 1px solid #8ea4c2; overflow: hidden; }
+/* the step's title on a navy bar (Ahmed, 19 Dec 2026, Preview 49b) */
+.cfs-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 -18px 12px; padding: 10px 18px; background: #2b4c7e; color: #fff; }
+.cfs-head h3 { margin: 0; font-size: 16px; font-weight: 600; color: #fff; }
+.cfs-head p { margin: 0; color: #dfe7f2; font-size: 13.5px; }
+.cfs-head p:empty { display: none; }
 .cfs-deal { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.cfs-deal > span { padding: 3px 10px; border-radius: 999px; background: #f2f4f6; color: #34495a; font-size: 12.5px; }
+.cfs-deal > span { padding: 4px 12px; border-radius: 999px; background: #eef3fa; border: 1px solid #b9c8dc; color: #34495e; font-size: 13px; }
 .cfs-deal b { color: var(--fin-ink); }
 .cfs-terms { margin-top: 10px; }
 .cfs-grow { flex: 1; }
@@ -693,15 +686,15 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .cfs-cost h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 14.5px; }
 .cfs-cost h3 small { font-weight: 400; color: #34495a; font-size: 13px; }
 .cfs-cost h3 .fx-btn { margin-inline-start: auto; }
-.cfs-check { margin-top: 14px; padding: 12px 16px; border: 1px solid #f0c9c4; border-radius: 10px; background: #fff7f6; }
-.cfs-check.ok { border-color: #b9e2cf; background: #f3fbf7; }
-.cfs-check h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14.5px; color: var(--fin-ink); }
-.cfs-check h3 .fa { color: #c0392b; }
-.cfs-check.ok h3 .fa { color: #1e8e5a; }
-.cfs-check h3 small { margin-inline-start: auto; font-size: 13px; color: #34495a; }
-.cfs-check ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
-.cfs-check li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; color: #1f2d3a; }
-.cfs-check li .fa-check { color: #1e8e5a; }
+.cfs-check { margin-top: 14px; border: 1px solid #c49a6c; border-radius: 9px; background: #fff; overflow: hidden; }
+.cfs-check:not(.ok) { border-color: #e0a59d; }
+.cfs-check h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; font-size: 14.5px; font-weight: 600; color: #7a4510; background: #f5e9dc; border-bottom: 1px solid #e0c3a2; }
+.cfs-check:not(.ok) h3 { color: #c0392b; background: #fdecea; border-bottom-color: #f2b8b0; }
+.cfs-check h3 .fa { color: inherit; }
+.cfs-check h3 small { margin-inline-start: auto; font-size: 13px; font-weight: 600; color: inherit; }
+.cfs-check ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin: 0; padding: 12px 16px; list-style: none; }
+.cfs-check li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; color: #10223a; }
+.cfs-check li .fa-check { color: #9a5b13; }
 .cfs-check li .fa-times { color: #c0392b; }
 .cfs-check li small { flex-basis: 100%; padding-inline-start: 22px; font-size: 13px; color: #7a2a20; }
 @media (max-width: 900px) { .cfs-check ul { grid-template-columns: minmax(0, 1fr); } }
@@ -712,7 +705,7 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .cfs .cfs-c > * { vertical-align: middle; }
 .cfs-deal { align-items: center; }
 .chg { border-color: #d39b2a !important; background: #fffaf0 !important; }
-.cfs-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--fin-teal-50); color: var(--fin-teal-700); flex: none; }
+.cfs-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: rgba(255, 255, 255, .16); color: #fff; flex: none; }
 .cfs-box { margin-top: 12px; padding-top: 10px; border-top: 1px solid #f0f2f4; }
 .cfs-box h4 { margin: 0 0 6px; font-size: 13px; color: var(--fin-muted); }
 .cfs-box p { margin: 6px 0; font-size: 13px; }
