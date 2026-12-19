@@ -1873,6 +1873,7 @@ export const AR: Record<string, string> = {
   'Allowed with approval': 'مسموح باعتماد',
   'payment above the rule:': 'دفعة تتجاوز القاعدة:',
   'Choose Not allowed or Allowed with approval for each rule.': 'اختر غير مسموح أو مسموح باعتماد لكل قاعدة.',
+  'What the supplier payment starts with: a bank limit or our own funds. The user can change it on each payment.': 'ما تبدأ به شاشة سداد المورد: حد بنكي أو أموالنا الذاتية. يمكن للمستخدم تغييره في كل دفعة.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
