@@ -445,7 +445,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         f.BankId = dto.BankId;
         f.FacilityRef = reference;
         f.FacilityTypeCode = dto.FacilityTypeCode;
-        f.CurrencyCode = dto.CurrencyCode.Trim().ToUpperInvariant();
+        f.CurrencyCode = currency;
         f.ApprovedLimit = dto.ApprovedLimit;
         // the limit fee (11 Dec 2026): a yearly % accrued every day on the whole limit or on its unused part
         f.LimitFeePct = dto.LimitFeePct is > 0m ? dto.LimitFeePct : null;
