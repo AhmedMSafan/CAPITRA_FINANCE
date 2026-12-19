@@ -340,8 +340,23 @@ public sealed class WfeRuntime(
                 else
                 {
                     var byRole = !toUser && string.Equals(element.AssignmentType, "Role", StringComparison.OrdinalIgnoreCase);
-                    await CreateTaskAsync(instance, workflowCode, step, element, parameters,
-                        toUser ? "User" : element.AssignmentType, toUser ? assignNextTo!.Trim() : element.Assignee, user, cancellationToken, byRole);
+                    var assignType = toUser ? "User" : element.AssignmentType;
+                    var assignee = toUser ? assignNextTo!.Trim() : element.Assignee;
+                    // the generic Approval workflow (Ahmed, 19 Dec 2026): its step's assignee "$approver" is decided when the request starts:
+                    // the user the maker picked (variable approver_user), else the approval type's role (variable approver_role)
+                    if (!toUser && string.Equals(element.Assignee?.Trim(), WfeApprovals.ApproverToken, StringComparison.Ordinal))
+                    {
+                        var vars = await db.Set<WfeInstanceVariable>().AsNoTracking()
+                            .Where(x => x.WorkflowInstanceId == instance.WorkflowInstanceId && (x.VariableName == "approver_user" || x.VariableName == "approver_role"))
+                            .ToListAsync(cancellationToken);
+                        var picked = vars.FirstOrDefault(v => v.VariableName == "approver_user")?.VariableValue;
+                        var role = vars.FirstOrDefault(v => v.VariableName == "approver_role")?.VariableValue;
+                        byRole = string.IsNullOrWhiteSpace(picked);
+                        assignType = byRole ? "Role" : "User";
+                        assignee = byRole ? role : picked!.Trim();
+                        if (string.IsNullOrWhiteSpace(assignee)) throw new BusinessRuleException("The approval has no approver: set the approver role of this approval type.");
+                    }
+                    await CreateTaskAsync(instance, workflowCode, step, element, parameters, assignType, assignee, user, cancellationToken, byRole);
                 }
 
                 await db.SaveChangesAsync(cancellationToken);

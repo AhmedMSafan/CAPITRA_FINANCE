@@ -1792,6 +1792,17 @@ export const AR: Record<string, string> = {
   'An escrow account cannot pay. Choose a current account.': 'حساب الضمان لا يمكنه الدفع. اختر حساباً جارياً.',
   'Facility saved. If approvals are on, another user approves it on the Banks page.': 'تم حفظ التسهيل. إذا كانت الاعتمادات مفعلة، يعتمده مستخدم آخر في صفحة البنوك.',
   'Open to me': 'متاحة لي',
+  'Loading…': 'جارٍ التحميل…',
+  'sent to': 'أُرسل إلى',
+  'the role': 'الدور',
+  'You asked for this; another user approves it.': 'أنت من طلب هذا؛ يعتمده مستخدم آخر.',
+  'Only they can decide while it is on their desk.': 'وحده يمكنه القرار طالما المهمة لديه.',
+  'With you since': 'لديك منذ',
+  'Open to': 'متاحة لـ',
+  'You can approve or reject now, or claim it to keep it on your desk.': 'يمكنك الاعتماد أو الرفض الآن، أو استلامها لتبقى لديك.',
+  'Optional; required to reject': 'اختياري؛ مطلوب عند الرفض',
+  'After Approve or Reject you go back to the Inbox.': 'بعد الاعتماد أو الرفض تعود إلى صندوق المهام.',
+  'Write why you reject it.': 'اكتب سبب الرفض.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

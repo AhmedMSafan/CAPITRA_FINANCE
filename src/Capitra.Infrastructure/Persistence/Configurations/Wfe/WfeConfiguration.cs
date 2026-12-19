@@ -277,3 +277,24 @@ public sealed class WfeInstanceHistConfiguration : IEntityTypeConfiguration<WfeI
         builder.ConfigureAudit();
     }
 }
+
+public sealed class WfeApprovalTypeConfiguration : IEntityTypeConfiguration<WfeApprovalType>
+{
+    public void Configure(EntityTypeBuilder<WfeApprovalType> builder)
+    {
+        builder.ToTable("WFE_APPROVAL_TYPES");
+        builder.HasKey(x => x.ApprovalTypeId);
+        builder.HasIndex(x => x.TypeCode).IsUnique();
+
+        builder.Property(x => x.ApprovalTypeId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.ModuleCode).HasMaxLength(10);
+        builder.Property(x => x.TypeCode).HasMaxLength(50);
+        builder.Property(x => x.Name).HasMaxLength(200);
+        builder.Property(x => x.Description).HasMaxLength(500);
+        builder.Property(x => x.ApproverRole).HasMaxLength(100);
+        builder.Property(x => x.PendingJson).HasMaxLength(1000);
+        builder.Property(x => x.PendingBy).HasMaxLength(100);
+
+        builder.ConfigureAudit();
+    }
+}

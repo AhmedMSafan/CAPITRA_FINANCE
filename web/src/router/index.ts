@@ -421,6 +421,14 @@ const router = createRouter({
           component: () => import('@/modules/wfe/pages/WorkflowTaskPage.vue'),
           props: true,
           meta: { moduleName: 'WORKFLOW', functionName: 'Workflow Task' }
+        },
+        {
+          // the generic approval screen (Ahmed, 19 Dec 2026): opened from the Inbox in one click
+          path: 'workflow/approvals/:inboxId',
+          name: 'workflow-approval',
+          component: () => import('@/modules/wfe/pages/WorkflowApprovalPage.vue'),
+          props: true,
+          meta: { moduleName: 'WORKFLOW', functionName: 'Approval' }
         }
       ]
     },
