@@ -1884,6 +1884,9 @@ export const AR: Record<string, string> = {
   'Above the limit · needs approval': 'فوق الحد · يحتاج اعتماد',
   'Above the limit · not allowed': 'فوق الحد · غير مسموح',
   'Payment above the limit': 'دفعة تتجاوز الحد',
+  'Used for payments': 'المستخدم في المدفوعات',
+  'Left to use': 'المتبقي للاستخدام',
+  'Due to the bank': 'المستحق للبنك',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
