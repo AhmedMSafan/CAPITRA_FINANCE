@@ -131,7 +131,7 @@
       </fieldset>
       <div class="cfl-stack">
         <div v-if="charges" class="cfl-key">
-          <h3>{{ tr('Charges — your decision') }}<CfRulesButton :loan-id="loan.loanId" :step="step.stepCode" :title="`${loan.loanNumber} · ${tr(step.stepName)}`" :choices="rulesChoices" /></h3>
+          <h3>{{ tr('Charges and insurance') }}<CfRulesButton :loan-id="loan.loanId" :step="step.stepCode" :title="`${loan.loanNumber} · ${tr(step.stepName)}`" :choices="rulesChoices" /></h3>
           <p v-if="charges.problem" class="cfl-note bad cfl-pad">{{ charges.problem }}</p>
           <fieldset v-else-if="charges.charges.length" class="cfs-fs" :disabled="view"><table class="cfl-rows"><tbody>
             <tr v-for="c in charges.charges" :key="c.chargeCode">
