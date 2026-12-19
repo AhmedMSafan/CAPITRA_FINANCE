@@ -12,6 +12,7 @@ using Capitra.Domain.Modules.Gl;
 using Capitra.Domain.Modules.Lnd;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Capitra.Application.Modules.Lnd;
 
@@ -53,8 +54,11 @@ public sealed record LndCfFundingDto(string CurrencyCode, IReadOnlyList<LndCfFun
 /// balance goes down and the limit's usage becomes USED.
 /// </summary>
 public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, TrsLimitFunding limits,
-    WfeApprovals approvals, IModuleSettings settings)
+    IServiceProvider services, IModuleSettings settings)
 {
+    // taken when needed: the approvals start workflows, and the workflow engine runs this finance's steps (no circular dependency)
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
+
     public const string OwnFunds = "OWN_FUNDS";
     public const string FromBanks = "BANK";
     private const decimal Tolerance = 0.005m;
@@ -92,7 +96,7 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
             var a = used.FirstOrDefault(x => x.AccountId == f.PaidFromAccountId);
             var bank = f.SourceTypeCode == FromBanks;
             var ov = bank && f.IsOverrideRequired ? overrides.FirstOrDefault(x => x.FacilityId == f.FacilityId && x.StatusCode != "WITHDRAWN") : null;
-            var with = ov?.StatusCode == "PENDING" ? (await approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, ov.OverrideId, ct))?.With : null;
+            var with = ov?.StatusCode == "PENDING" ? (await Approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, ov.OverrideId, ct))?.With : null;
             lines.Add(new LndCfFundingPaidDto(bank ? FromBanks : OwnFunds, f.FundedAmount, f.StatusCode, a?.AccountId, a?.BankName, a?.AccountNo, a?.Purpose,
                 f.GlTranSetId, f.FacilityId, f.FacilityId is long fid ? facilityRefs.GetValueOrDefault(fid) : null,
                 bank ? usages.Select(u => new LndCfFundingSplitDto(u.TrancheId, trancheNames.GetValueOrDefault(u.TrancheId) ?? $"Tranche {u.TrancheId}", u.Amount)).ToList() : null,
@@ -157,14 +161,14 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
         var held = await limits.HeldAsync(loan.LoanId, null, ct);
         var same = current.Count == 1 && current[0].SourceTypeCode == FromBanks && current[0].FacilityId == facilityId
             && Math.Abs(current[0].FundedAmount - net) <= Tolerance && TrsLimitFunding.SameSplit(held, check.Splits);
-        var needsApproval = check.NeedsApproval && await approvals.IsNeededAsync(TrsLimitFunding.OverrideApproval, ct);
+        var needsApproval = check.NeedsApproval && await Approvals.IsNeededAsync(TrsLimitFunding.OverrideApproval, ct);
         if (same && needsApproval)
         {
             var ov = await db.Set<TrsLimitOverride>().AsNoTracking().Where(x => x.LoanId == loan.LoanId && x.FacilityId == facilityId && x.StatusCode != "WITHDRAWN")
                 .OrderByDescending(x => x.OverrideId).FirstOrDefaultAsync(ct);
             if (ov?.StatusCode == "APPROVED" && Math.Abs(ov.Amount - net) <= Tolerance) return null;
             if (ov?.StatusCode == "PENDING")
-                return $"Going above the rule is waiting for approval with {(await approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, ov.OverrideId, ct))?.With ?? "the approver"}. Accept again once it is approved.";
+                return $"Going above the rule is waiting for approval with {(await Approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, ov.OverrideId, ct))?.With ?? "the approver"}. Accept again once it is approved.";
         }
         else if (same) return null;
 
@@ -187,9 +191,9 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
         db.Set<TrsLimitOverride>().Add(o);
         await db.SaveChangesAsync(ct);
         var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
-        await approvals.RequestAsync(new WfeApprovalRequest(TrsLimitFunding.OverrideApproval, o.OverrideId, loan.LoanNumber,
+        await Approvals.RequestAsync(new WfeApprovalRequest(TrsLimitFunding.OverrideApproval, o.OverrideId, loan.LoanNumber,
             $"Above the rule of {check.Limit.FacilityRef} · finance {loan.LoanNumber}", net, client), ct);
-        var with = (await approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, o.OverrideId, ct))?.With ?? "the approver";
+        var with = (await Approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, o.OverrideId, ct))?.With ?? "the approver";
         return $"This payment goes above the rule of {check.Limit.FacilityRef}. {check.ApprovalReason} It was sent for approval to {with}; Accept again once it is approved.";
     }
 
@@ -267,7 +271,7 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
                 throw new BusinessRuleException("Going above the bank limit's rule is waiting for approval.");
             var line = await LineOfAsync(loan, ct);
             var check = await limits.CheckAsync(f.FacilityId!.Value, await limits.HeldAsync(loan.LoanId, null, ct), net, loan.CurrencyCode, line, loan.LoanId, null, ct);
-            if (check.NeedsApproval && !f.IsOverrideRequired && await approvals.IsNeededAsync(TrsLimitFunding.OverrideApproval, ct))
+            if (check.NeedsApproval && !f.IsOverrideRequired && await Approvals.IsNeededAsync(TrsLimitFunding.OverrideApproval, ct))
                 throw new BusinessRuleException("The bank limit's share changed: this payment now goes above its rule. Accept again to send it for approval.");
             if (check.Limit.AccountId != f.PaidFromAccountId)
                 throw new BusinessRuleException("The bank limit's account changed. Accept again.");
