@@ -1,6 +1,7 @@
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
+using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Gl.Journals;
@@ -31,7 +32,8 @@ public sealed record TrsBankCurrentAccountDto(long AccountId, string AccountNo, 
 
 public sealed record TrsBankTrancheRowDto(long TrancheId, string TrancheName, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
     decimal Amount, decimal Repaid, decimal Outstanding, long? AccountId, string? AccountName, string? GlTranSetId, bool IsUsed,
-    decimal InterestAccrued, decimal Used = 0, decimal Available = 0);
+    decimal InterestAccrued, decimal Used = 0, decimal Available = 0, string? PendingActionCode = null, DateOnly? PendingDate = null,
+    string? PendingBy = null, bool CanApprove = false);
 
 /// <summary>Activate a tranche: the day the bank paid it and our current account it was paid into.</summary>
 public sealed record TrsActivateTrancheDto(DateOnly ReceivedDate, long AccountId);
@@ -40,7 +42,8 @@ public sealed record TrsBankFacilityRowDto(long FacilityId, string FacilityRef, 
     DateOnly MaturityDate, bool IsBankRateUsed, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches,
     string FacilityTypeCode, DateOnly StartDate, decimal Received, decimal Requested, decimal? LimitFeePct, string? LimitFeeBaseCode, decimal FeeDue,
     long? PaymentAccountId = null, string? PaymentAccountName = null, bool IsLocked = false, decimal Used = 0, decimal Available = 0,
-    IReadOnlyList<TrsLimitLineDto>? Lines = null);
+    IReadOnlyList<TrsLimitLineDto>? Lines = null, string ApprovalStatusCode = "APPROVED", IReadOnlyList<string>? PendingChanges = null,
+    string? PendingBy = null, bool CanApprove = false);
 
 /// <summary>One posted GL line on a current account's GL account: + money in, - money out.</summary>
 public sealed record TrsAccountMoveDto(DateOnly Date, string JournalNo, string? Description, decimal Amount);
@@ -74,7 +77,8 @@ public sealed record TrsCreateBankGlDto(string NameInGl);
 /// expense, fees payable), whose balances are read from the GL, and our current accounts at it, each with its own balance kept on it. The bank's default rate is an
 /// Admin rate index + margin % (or a fixed rate); a facility uses it unless it overrides it.
 /// </summary>
-public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSetup coaSetup, GlTranSetIds tranSetIds, GlPostingApi gl, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
+public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSetup coaSetup, GlTranSetIds tranSetIds, GlPostingApi gl, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay,
+    ICurrentUser currentUser, Capitra.Application.Modules.Adm.Settings.IModuleSettings moduleSettings)
 {
     public static readonly string[] RateTypes = ["FLOATING", "FIXED"];
     public static readonly string[] DayBases = ["ACTUAL_365", "ACTUAL_360", "THIRTY_360"];
@@ -141,6 +145,11 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         var lineRules = await db.Set<TrsBankRule>().AsNoTracking().Where(x => x.FacilityId != null && facilityIds.Contains(x.FacilityId.Value)
             && x.StatusCode != "INACTIVE" && x.RuleTypeCode == "CONCENTRATION" && x.SubjectTypeCode == "BUSINESS_LINE").ToListAsync(cancellationToken);
         var lineNames = await db.Set<AdmLkpBusinessLine>().AsNoTracking().ToDictionaryAsync(x => x.Code, x => x.NameEn, cancellationToken);
+        var me = currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
+        bool Other(string? by, bool secondUser) => !secondUser || by is null || !string.Equals(by, me, StringComparison.OrdinalIgnoreCase);
+        var limitSecond = await moduleSettings.BoolAsync(Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes.TrsLimitSecondUser, cancellationToken);
+        var activateSecond = await moduleSettings.BoolAsync(Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes.TrsTrancheActivateSecondUser, cancellationToken);
+        var reverseSecond = await moduleSettings.BoolAsync(Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes.TrsTrancheReverseSecondUser, cancellationToken);
         var used = (await (from m in db.Set<TrsSublimitMovement>().AsNoTracking()
                            join sl in db.Set<TrsFacilitySublimit>() on m.SublimitId equals sl.SublimitId
                            where trancheIds.Contains(sl.TrancheId) && (m.OutstandingChange != 0 || m.ReservedChange != 0)
@@ -178,7 +187,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                         t.GlTranSetId,
                         used.Contains(t.TrancheId) || usages.Any(u => u.TrancheId == t.TrancheId), t.InterestDueAmount,
                         usages.Where(u => u.TrancheId == t.TrancheId).Sum(u => u.Amount),
-                        t.StatusCode == "ACTIVE" ? Math.Max(0, t.TrancheAmount - usages.Where(u => u.TrancheId == t.TrancheId).Sum(u => u.Amount)) : 0);
+                        t.StatusCode == "ACTIVE" ? Math.Max(0, t.TrancheAmount - usages.Where(u => u.TrancheId == t.TrancheId).Sum(u => u.Amount)) : 0,
+                        t.PendingActionCode, t.PendingDate, t.PendingBy,
+                        t.PendingActionCode is not null && Other(t.PendingBy, t.PendingActionCode == "REVERSE" ? reverseSecond : activateSecond));
                 }).ToList();
                 var fUsed = usages.Where(u => u.FacilityId == f.FacilityId).Sum(u => u.Amount);
                 var fAvailable = rows.Sum(x => x.Available);
@@ -201,8 +212,36 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                     tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "DRAFT").Sum(t => t.TrancheAmount), f.LimitFeePct, f.LimitFeeBaseCode,
                     f.LimitFeeDueAmount, f.PaymentAccountId,
                     payAccount is null ? null : (payAccount.ErpAccountCode is { } pc && names.TryGetValue(pc, out var pn) ? pn + " · No. " : "No. ") + payAccount.AccountNo,
-                    fUsed > 0, fUsed, fAvailable, lines);
+                    fUsed > 0, fUsed, fAvailable, lines, f.ApprovalStatusCode, PendingChanges(f, accounts, names),
+                    f.PendingBy, (f.ApprovalStatusCode == "NEW" || f.PendingJson is not null) && Other(f.PendingBy, limitSecond));
             })], Gl(b.FeesPayableGlCode, Credit(all, b.FeesPayableGlCode)));
+    }
+
+    /// <summary>A change to a limit waiting for approval, in words: "Approved limit: 100,000,000.00 → 120,000,000.00".</summary>
+    private static List<string> PendingChanges(TrsCreditFacility f, List<TrsBankAccount> accounts, Dictionary<string, string> names)
+    {
+        if (f.PendingJson is null) return [];
+        TrsFacilityFormDto? d;
+        try { d = System.Text.Json.JsonSerializer.Deserialize<TrsFacilityFormDto>(f.PendingJson); }
+        catch (System.Text.Json.JsonException) { return ["The change cannot be read; reject it and save it again."]; }
+        if (d is null) return [];
+        var list = new List<string>();
+        static string Day(DateOnly x) => x.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        string Acc(long? id) => accounts.FirstOrDefault(a => a.AccountId == id) is { } a ? "No. " + a.AccountNo : "—";
+        void Add(string what, string from, string to) { if (from != to) list.Add($"{what}: {from} → {to}"); }
+        Add("Reference", f.FacilityRef, d.FacilityRef?.Trim() ?? "");
+        Add("Type", f.FacilityTypeCode, d.FacilityTypeCode);
+        Add("Approved limit", f.ApprovedLimit.ToString("N2", CultureInfo.InvariantCulture), d.ApprovedLimit.ToString("N2", CultureInfo.InvariantCulture));
+        Add("Currency", f.CurrencyCode, d.CurrencyCode?.Trim().ToUpperInvariant() ?? "");
+        Add("Status", f.FacilityStatus, d.FacilityStatus);
+        Add("Start date", Day(f.StartDate), Day(d.StartDate));
+        Add("Maturity date", Day(f.MaturityDate), Day(d.MaturityDate));
+        Add("Paid from account", Acc(f.PaymentAccountId), Acc(d.PaymentAccountId));
+        Add("Limit fee %", f.LimitFeePct?.ToString("0.####", CultureInfo.InvariantCulture) ?? "—", d.LimitFeePct is > 0m ? d.LimitFeePct.Value.ToString("0.####", CultureInfo.InvariantCulture) : "—");
+        Add("Revolving", f.IsRevolving ? "Yes" : "No", d.IsRevolving ? "Yes" : "No");
+        Add("Rate", f.IsBankRateUsed ? "Bank default" : "Own rate", d.IsBankRateUsed ? "Bank default" : "Own rate");
+        if (list.Count == 0) list.Add("No visible change (saved again).");
+        return list;
     }
 
     /// <summary>"CBE corridor + 2.50% = 23.75% today" or "Fixed 18.00%"; a facility from before rate indexes shows its old base rate text.</summary>
@@ -228,13 +267,19 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
     /// Cr the bank's principal GL under the next CAP-TRS transaction set (category TRS_TRANCHE, business line TREASURY), then the tranche is
     /// Active and can no longer be changed. Refused when the bank has no current account. All or nothing.
     /// </summary>
-    public async Task<string> ActivateTrancheAsync(long trancheId, TrsActivateTrancheDto dto, CancellationToken cancellationToken)
+    public Task<string> ActivateTrancheAsync(long trancheId, TrsActivateTrancheDto dto, CancellationToken cancellationToken) =>
+        ActivateTrancheAsync(trancheId, dto, false, cancellationToken);
+
+    /// <summary>Returns the GL transaction set, or an empty text when the activation now waits for another user (TRS.TRANCHE_ACTIVATE_SECOND_USER).</summary>
+    private async Task<string> ActivateTrancheAsync(long trancheId, TrsActivateTrancheDto dto, bool approving, CancellationToken cancellationToken)
     {
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var t = await db.Set<TrsFacilityTranche>().SingleOrDefaultAsync(x => x.TrancheId == trancheId, cancellationToken)
             ?? throw new NotFoundException($"Tranche {trancheId} was not found.");
         if (t.StatusCode != "DRAFT") throw new BusinessRuleException("This tranche is already active.");
+        if (!approving && t.PendingActionCode is not null) throw new BusinessRuleException("This tranche's activation is already waiting for approval.");
         var f = await db.Set<TrsCreditFacility>().AsNoTracking().SingleAsync(x => x.FacilityId == t.FacilityId, cancellationToken);
+        if (f.ApprovalStatusCode != "APPROVED") throw new BusinessRuleException("The limit is waiting for approval; its tranches cannot be received yet.");
         var bank = await db.Set<TrsBank>().AsNoTracking().SingleAsync(x => x.BankId == f.BankId, cancellationToken);
         if (!await db.Set<TrsBankAccount>().AnyAsync(x => x.BankId == bank.BankId && x.IsActive, cancellationToken))
             throw new BusinessRuleException("This bank has no current account. Add one first: a tranche is paid into it.");
@@ -249,6 +294,19 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         if (string.IsNullOrWhiteSpace(account.ErpAccountCode)) throw new BusinessRuleException("The current account has no GL account. Set it first.");
         if (string.IsNullOrWhiteSpace(bank.PrincipalGlCode)) throw new BusinessRuleException("The bank has no principal GL account. Set it on the bank first.");
 
+        // the activation waits for another user (Ahmed, 19 Dec 2026); the GL posts on approval
+        if (!approving && await moduleSettings.BoolAsync(Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes.TrsTrancheActivateSecondUser, cancellationToken))
+        {
+            t.PendingActionCode = "ACTIVATE";
+            t.PendingDate = dto.ReceivedDate;
+            t.AccountId = account.AccountId;
+            t.PendingBy = Me;
+            t.PendingAt = clock.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return "";
+        }
+        ClearPending(t);
         var ts = await PostTrancheAsync(t, f, account.ErpAccountCode.Trim(), bank.PrincipalGlCode.Trim(), dto.ReceivedDate, "New tranche",
             $"Tranche {t.TrancheName} received - {f.FacilityRef} - {bank.BankNameEn}", "activated", cancellationToken);
 
@@ -270,13 +328,28 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
     /// usage on its sublimits): posts the opposite entry, Dr the bank's principal / Cr the current account, under a new CAP-TRS set dated
     /// today, and the tranche is Requested again.
     /// </summary>
-    public async Task<string> ReverseTrancheAsync(long trancheId, CancellationToken cancellationToken)
+    public Task<string> ReverseTrancheAsync(long trancheId, CancellationToken cancellationToken) => ReverseTrancheAsync(trancheId, false, cancellationToken);
+
+    /// <summary>Returns the GL transaction set, or an empty text when the reversal now waits for another user (TRS.TRANCHE_REVERSE_SECOND_USER).</summary>
+    private async Task<string> ReverseTrancheAsync(long trancheId, bool approving, CancellationToken cancellationToken)
     {
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var t = await db.Set<TrsFacilityTranche>().SingleOrDefaultAsync(x => x.TrancheId == trancheId, cancellationToken)
             ?? throw new NotFoundException($"Tranche {trancheId} was not found.");
         if (t.StatusCode != "ACTIVE" || t.GlTranSetId is null) throw new BusinessRuleException("Only an active tranche with a GL entry can be reversed.");
         if (await IsUsedAsync(t.TrancheId, cancellationToken)) throw new BusinessRuleException("This tranche's money is already used; it cannot be reversed.");
+        if (!approving && t.PendingActionCode is not null) throw new BusinessRuleException("This tranche's reversal is already waiting for approval.");
+        if (!approving && await moduleSettings.BoolAsync(Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes.TrsTrancheReverseSecondUser, cancellationToken))
+        {
+            t.PendingActionCode = "REVERSE";
+            t.PendingDate = null;
+            t.PendingBy = Me;
+            t.PendingAt = clock.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return "";
+        }
+        ClearPending(t);
         var f = await db.Set<TrsCreditFacility>().AsNoTracking().SingleAsync(x => x.FacilityId == t.FacilityId, cancellationToken);
         var bank = await db.Set<TrsBank>().AsNoTracking().SingleAsync(x => x.BankId == f.BankId, cancellationToken);
         var account = await db.Set<TrsBankAccount>().AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == t.AccountId, cancellationToken);
@@ -294,6 +367,45 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ts;
+    }
+
+    private string Me => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
+
+    private static void ClearPending(TrsFacilityTranche t)
+    {
+        t.PendingActionCode = null;
+        t.PendingDate = null;
+        t.PendingBy = null;
+        t.PendingAt = null;
+    }
+
+    /// <summary>
+    /// Approve a tranche's activation or reversal waiting for approval (Ahmed, 19 Dec 2026): another user than the one who asked for it; the GL
+    /// posts now. Returns the GL transaction set.
+    /// </summary>
+    public async Task<string> ApproveTrancheAsync(long trancheId, CancellationToken cancellationToken)
+    {
+        var t = await db.Set<TrsFacilityTranche>().AsNoTracking().SingleOrDefaultAsync(x => x.TrancheId == trancheId, cancellationToken)
+            ?? throw new NotFoundException($"Tranche {trancheId} was not found.");
+        var code = t.PendingActionCode == "REVERSE"
+            ? Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes.TrsTrancheReverseSecondUser
+            : Capitra.Application.Modules.Adm.Settings.ModuleSettingCatalog.Codes.TrsTrancheActivateSecondUser;
+        if (t.PendingActionCode is null) throw new BusinessRuleException("Nothing on this tranche is waiting for approval.");
+        if (await moduleSettings.BoolAsync(code, cancellationToken) && string.Equals(t.PendingBy, Me, StringComparison.OrdinalIgnoreCase))
+            throw new BusinessRuleException("You asked for this; another user must approve it.");
+        return t.PendingActionCode == "REVERSE"
+            ? await ReverseTrancheAsync(trancheId, true, cancellationToken)
+            : await ActivateTrancheAsync(trancheId, new TrsActivateTrancheDto(t.PendingDate ?? Today, t.AccountId ?? 0), true, cancellationToken);
+    }
+
+    /// <summary>Reject a tranche's activation or reversal waiting for approval: nothing is posted, the tranche stays as it was.</summary>
+    public async Task RejectTrancheAsync(long trancheId, CancellationToken cancellationToken)
+    {
+        var t = await db.Set<TrsFacilityTranche>().SingleOrDefaultAsync(x => x.TrancheId == trancheId, cancellationToken)
+            ?? throw new NotFoundException($"Tranche {trancheId} was not found.");
+        if (t.PendingActionCode is null) throw new BusinessRuleException("Nothing on this tranche is waiting for approval.");
+        ClearPending(t);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>A tranche is used once any of its sublimits has an amount drawn, held or carried from before CAPITRA.</summary>

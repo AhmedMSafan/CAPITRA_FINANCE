@@ -45,6 +45,15 @@ public sealed class TrsBanksController(TrsBanksService service, TrsInterestServi
     public Task<string> ActivateTranche(long trancheId, TrsActivateTrancheDto dto, CancellationToken cancellationToken) =>
         service.ActivateTrancheAsync(trancheId, dto, cancellationToken);
 
+    // an activation or reversal waiting for another user (Ahmed, 19 Dec 2026)
+    [HttpPost("tranches/{trancheId:long}/approve")]
+    [HasPermission(Permissions.Trs.Verify)]
+    public Task<string> ApproveTranche(long trancheId, CancellationToken cancellationToken) => service.ApproveTrancheAsync(trancheId, cancellationToken);
+
+    [HttpPost("tranches/{trancheId:long}/reject")]
+    [HasPermission(Permissions.Trs.Verify)]
+    public Task RejectTranche(long trancheId, CancellationToken cancellationToken) => service.RejectTrancheAsync(trancheId, cancellationToken);
+
     [HttpGet("facilities/{facilityId:long}/fees")]
     [HasPermission(Permissions.Trs.View)]
     public Task<IReadOnlyList<TrsFeeAccrualDto>> FacilityFees(long facilityId, CancellationToken cancellationToken) =>

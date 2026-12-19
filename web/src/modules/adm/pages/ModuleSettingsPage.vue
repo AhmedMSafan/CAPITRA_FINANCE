@@ -30,7 +30,14 @@
           <p class="c3-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A change takes effect only after another user approves it. Until then the current value stays in force.') }}</p>
 
           <div v-if="!groups.length" class="fx-empty"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('No settings yet.') }}</div>
-          <section v-for="g in groups" :key="g.name" class="c3-panel">
+          <!-- each group is a tab, so the page stays short (Ahmed, 19 Dec 2026) -->
+          <div v-if="groups.length > 1" class="ms-tabs" role="tablist">
+            <button v-for="g in groups" :key="g.name" type="button" role="tab" class="ms-tab" :aria-selected="shownGroup === g.name" @click="groupTab = g.name">
+              <span class="fa" :class="GROUP_ICONS[g.name] ?? module.icon" aria-hidden="true"></span>{{ tr(g.name) }}<em>{{ g.settings.length }}</em>
+              <em v-if="g.settings.some((x) => x.pendingValue !== null)" class="ms-tab-wait">{{ g.settings.filter((x) => x.pendingValue !== null).length }} {{ tr('waiting') }}</em>
+            </button>
+          </div>
+          <section v-for="g in groups.filter((x) => groups.length === 1 || x.name === shownGroup)" :key="g.name" class="c3-panel">
             <header class="c3-panel-head"><h3><span class="fa" :class="GROUP_ICONS[g.name] ?? module.icon" aria-hidden="true"></span>{{ tr(g.name) }}</h3></header>
             <div class="ms-list">
               <article v-for="s in g.settings" :key="s.code" class="ms-row" :class="{ 'ms-row--child': s.shownWhen, 'ms-row--pending': s.pendingValue !== null }">
@@ -176,6 +183,9 @@ const groups = computed(() => {
   return out
 })
 
+const groupTab = ref('')
+const shownGroup = computed(() => (groups.value.some((g) => g.name === groupTab.value) ? groupTab.value : groups.value[0]?.name ?? ''))
+
 const valueChip = (s: ModuleSetting) => (s.type === 'BOOL' ? (s.value === 'true' ? 'fx-chip--ok' : 'fx-chip--bad') : 'fx-chip--teal')
 const mine = (s: ModuleSetting) => !!me && (s.requestedBy ?? '').toLowerCase() === me
 
@@ -281,4 +291,12 @@ onMounted(load)
   .ms-value { justify-content: flex-start; }
   .c3-grid--2 { grid-template-columns: 1fr; }
 }
+.ms-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 -1px; padding: 0 2px; border-block-end: 1px solid #d5dde5; position: relative; z-index: 1; }
+.ms-tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; margin-block-end: -1px; border: 1px solid #d5dde5; border-block-end: 0;
+  border-start-start-radius: 10px; background: #f1f3f5; color: #34495e; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.ms-tab:hover { background: #e7ebef; }
+.ms-tab[aria-selected=true] { background: #dde3e9; color: #10223a; border-color: #c3ced8; }
+.ms-tab .fa { color: #5b6b7b; }
+.ms-tab em { font-style: normal; padding: 0 7px; border-radius: 999px; background: #fff; font-size: 11px; color: #34495e; }
+.ms-tab em.ms-tab-wait { background: #fff1e6; color: #b4560c; }
 </style>

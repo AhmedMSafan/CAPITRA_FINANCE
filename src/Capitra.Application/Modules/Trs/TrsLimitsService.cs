@@ -408,6 +408,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         else if (!await db.Set<TrsBankAccount>().AnyAsync(x => x.AccountId == payAccount && x.BankId == dto.BankId && x.IsActive && x.CurrencyCode == currency,
                      cancellationToken))
             Err("paymentAccountId", "Choose an active current account of this bank in the limit's currency.");
+        else if (await db.Set<TrsBankAccount>().AnyAsync(x => x.AccountId == payAccount && x.AccountTypeCode == "ESCROW", cancellationToken))
+            Err("paymentAccountId", "An escrow account cannot pay. Choose a current account.");
         var lineRules = (dto.LineRules ?? []).Select(x => x with { BusinessLineCode = (x.BusinessLineCode ?? "").Trim().ToUpperInvariant() }).ToList();
         var knownLines = await BusinessLinesAsync(cancellationToken);
         if (lineRules.Any(x => knownLines.All(o => o.Value != x.BusinessLineCode))) Err("lineRules", "Choose each business line from the list.");
@@ -437,13 +439,38 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         }
         if (errors.Count > 0) throw new BusinessValidationException(errors);
 
+        // a new limit, or a change to an approved one, waits for another user (Ahmed, 19 Dec 2026, TRS.LIMIT_SECOND_USER); the business-line
+        // rules have their own verification
+        var secondUser = await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsLimitSecondUser, cancellationToken);
         if (f is null)
         {
-            f = new TrsCreditFacility { CompanyId = 1, IsActive = true };
+            f = new TrsCreditFacility { CompanyId = 1, IsActive = true, ApprovalStatusCode = secondUser ? "NEW" : "APPROVED" };
             db.Set<TrsCreditFacility>().Add(f);
+            await ApplyFacilityAsync(f, dto, currency, cancellationToken);
+            if (secondUser) { f.PendingBy = User; f.PendingAt = clock.UtcNow; }
         }
+        else if (secondUser && f.ApprovalStatusCode == "APPROVED")
+        {
+            f.PendingJson = System.Text.Json.JsonSerializer.Serialize(dto with { LineRules = null });
+            f.PendingBy = User;
+            f.PendingAt = clock.UtcNow;
+        }
+        else
+        {
+            await ApplyFacilityAsync(f, dto, currency, cancellationToken);
+            if (f.ApprovalStatusCode == "NEW") { f.PendingBy = User; f.PendingAt = clock.UtcNow; }
+            f.PendingJson = null;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        await SaveLineRulesAsync(f, lineRules, cancellationToken);
+        return f.FacilityId;
+    }
+
+    /// <summary>Puts the form's values on the limit.</summary>
+    private async Task ApplyFacilityAsync(TrsCreditFacility f, TrsFacilityFormDto dto, string currency, CancellationToken cancellationToken)
+    {
         f.BankId = dto.BankId;
-        f.FacilityRef = reference;
+        f.FacilityRef = dto.FacilityRef?.Trim() ?? "";
         f.FacilityTypeCode = dto.FacilityTypeCode;
         f.CurrencyCode = currency;
         f.ApprovedLimit = dto.ApprovedLimit;
@@ -474,9 +501,52 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         f.FacilityStatus = dto.FacilityStatus;
         f.AvailableBalance = Math.Max(0, f.ApprovedLimit - f.OutstandingBalance - f.ReservedBalance);
         f.PaymentAccountId = dto.PaymentAccountId;
+    }
+
+    /// <summary>
+    /// Approve a new limit or a change waiting for approval (Ahmed, 19 Dec 2026): another user than the one who saved it, while
+    /// TRS.LIMIT_SECOND_USER is Yes. A change is checked again: a limit used since cannot change its amount or account.
+    /// </summary>
+    public async Task ApproveFacilityAsync(long facilityId, CancellationToken cancellationToken)
+    {
+        var f = await db.Set<TrsCreditFacility>().SingleOrDefaultAsync(x => x.FacilityId == facilityId, cancellationToken)
+            ?? throw new NotFoundException($"Facility {facilityId} was not found.");
+        if (f.ApprovalStatusCode != "NEW" && f.PendingJson is null) throw new BusinessRuleException("Nothing on this limit is waiting for approval.");
+        if (await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsLimitSecondUser, cancellationToken) && SameUser(f.PendingBy))
+            throw new BusinessRuleException("You saved this; another user must approve it.");
+        if (f.PendingJson is { } json)
+        {
+            var dto = System.Text.Json.JsonSerializer.Deserialize<TrsFacilityFormDto>(json)
+                ?? throw new BusinessRuleException("The change waiting for approval cannot be read. Save it again.");
+            if (await db.Set<TrsLimitUsage>().AnyAsync(x => x.FacilityId == facilityId && x.StatusCode != "RELEASED", cancellationToken)
+                && (dto.ApprovedLimit != f.ApprovedLimit || dto.PaymentAccountId != f.PaymentAccountId))
+                throw new BusinessRuleException("The limit has been used since; its amount and account can no longer change. Reject the change.");
+            await ApplyFacilityAsync(f, dto, dto.CurrencyCode?.Trim().ToUpperInvariant() ?? f.CurrencyCode, cancellationToken);
+        }
+        f.ApprovalStatusCode = "APPROVED";
+        f.PendingJson = null;
+        f.PendingBy = null;
+        f.PendingAt = null;
         await db.SaveChangesAsync(cancellationToken);
-        await SaveLineRulesAsync(f, lineRules, cancellationToken);
-        return f.FacilityId;
+    }
+
+    /// <summary>Reject a new limit (it is closed) or a change waiting for approval (the approved values stay).</summary>
+    public async Task RejectFacilityAsync(long facilityId, CancellationToken cancellationToken)
+    {
+        var f = await db.Set<TrsCreditFacility>().SingleOrDefaultAsync(x => x.FacilityId == facilityId, cancellationToken)
+            ?? throw new NotFoundException($"Facility {facilityId} was not found.");
+        if (f.ApprovalStatusCode == "NEW")
+        {
+            if (await db.Set<TrsFacilityTranche>().AnyAsync(x => x.FacilityId == facilityId && x.StatusCode != "DRAFT", cancellationToken))
+                throw new BusinessRuleException("A tranche of this limit is already received.");
+            f.ApprovalStatusCode = "REJECTED";
+            f.FacilityStatus = "CLOSED";
+        }
+        else if (f.PendingJson is null) throw new BusinessRuleException("Nothing on this limit is waiting for approval.");
+        f.PendingJson = null;
+        f.PendingBy = null;
+        f.PendingAt = null;
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
@@ -563,6 +633,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
             t = await db.Set<TrsFacilityTranche>().SingleOrDefaultAsync(x => x.TrancheId == id && x.FacilityId == facilityId, cancellationToken)
                 ?? throw new NotFoundException($"Tranche {id} was not found.");
             if (t.StatusCode != "DRAFT") throw new BusinessRuleException("An active tranche cannot be changed.");
+            if (t.PendingActionCode is not null) throw new BusinessRuleException("This tranche is waiting for approval; it cannot be changed now.");
             var subs = await db.Set<TrsFacilitySublimit>().Where(x => x.TrancheId == id && x.StatusCode != "CLOSED")
                 .Select(x => new { x.SublimitId, x.LimitAmount, x.PoolTypeCode }).ToListAsync(cancellationToken);
             var dedicated = subs.Where(x => x.PoolTypeCode == "DEDICATED").Sum(x => x.LimitAmount);

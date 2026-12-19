@@ -43,7 +43,9 @@ public static class ModuleSettingCatalog
         public const string TrsBankRuleMakerChecker = "TRS.BANK_RULE_MAKER_CHECKER";
         public const string TrsOverrideSecondUser = "TRS.OVERRIDE_SECOND_USER";
         public const string TrsSuggestOrder = "TRS.SUGGEST_ORDER";
-        public const string TrsAllowEscrowPayment = "TRS.ALLOW_ESCROW_PAYMENT";
+        public const string TrsLimitSecondUser = "TRS.LIMIT_SECOND_USER";
+        public const string TrsTrancheActivateSecondUser = "TRS.TRANCHE_ACTIVATE_SECOND_USER";
+        public const string TrsTrancheReverseSecondUser = "TRS.TRANCHE_REVERSE_SECOND_USER";
 
         public const string FctMinAdvancePct = "FCT.MIN_ADVANCE_PCT";
         public const string FctMultipleOpenOffers = "FCT.MULTIPLE_OPEN_OFFERS";
@@ -81,7 +83,7 @@ public static class ModuleSettingCatalog
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
     [
         new("CRM", "CRM", "Customer compliance, bank accounts and reviews.", "fa-users"),
-        new("TRS", "Treasury", "Bank rules, overrides and the source of funds.", "fa-university"),
+        new("TRS", "Treasury", "Approvals of limits, tranches and bank rules, and the source of funds.", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
         new("COL", "Collection", "Bank transfers, returned cheques, the rules for contacting customers and the automatic reminders.", "fa-money"),
@@ -171,19 +173,26 @@ public static class ModuleSettingCatalog
             "How many days after the last change the account can be paid.",
             ModuleSettingType.WholeNumber, "2", 1, 90, "days", ShownWhen: Codes.CrmBankAccountWaiting),
 
-        new("TRS", Codes.TrsBankRuleMakerChecker, "Bank rules", "Bank rule needs a maker and a checker",
-            "Yes: a new or changed bank rule is checked only after a second user verifies it. No: the user who saved it can verify it.",
+        // Treasury approvals in one place (agreed with Ahmed, 19 Dec 2026, Preview 41): what posts to the GL or changes what can be drawn
+        new("TRS", Codes.TrsLimitSecondUser, "Approvals (four eyes)", "A new or changed limit needs a second user",
+            "Yes: a new limit, or a change to its amount, account, dates, status or business-line rules, waits for another user to approve it; until then the limit cannot pay (a change keeps the approved values in force). No: it is saved at once.",
             ModuleSettingType.YesNo, "true"),
-        new("TRS", Codes.TrsOverrideSecondUser, "Bank rules", "Override needs a second user",
-            "Yes: when a disbursement breaks a bank rule marked Needs override, another user must approve the override. No: the user who chose the sources can approve it.",
+        new("TRS", Codes.TrsTrancheActivateSecondUser, "Approvals (four eyes)", "Activating a tranche needs a second user",
+            "Yes: Activate saves the tranche as waiting for approval; the GL entry (Dr our account, Cr the bank loan) posts when another user approves it. No: it posts at once.",
+            ModuleSettingType.YesNo, "true"),
+        new("TRS", Codes.TrsTrancheReverseSecondUser, "Approvals (four eyes)", "Reversing a tranche needs a second user",
+            "Yes: Reverse waits for another user to approve it; the opposite GL entry posts on approval. No: it posts at once.",
+            ModuleSettingType.YesNo, "true"),
+        new("TRS", Codes.TrsBankRuleMakerChecker, "Approvals (four eyes)", "A new or changed bank rule needs a second user",
+            "Yes: a new or changed bank rule, a business-line rule included, is checked only after another user verifies it. No: the user who saved it can verify it.",
+            ModuleSettingType.YesNo, "true"),
+        new("TRS", Codes.TrsOverrideSecondUser, "Approvals (four eyes)", "Going above a rule needs a second user",
+            "Yes: when a payment goes above a bank rule set to Needs approval, another user approves it and attaches the approval document. No: the user who chose the source can approve it.",
             ModuleSettingType.YesNo, "true"),
         new("TRS", Codes.TrsSuggestOrder, "Source of funds", "Suggest fills first",
             "The order the Suggest button on Treasury Disburse uses to share the net amount.",
             ModuleSettingType.Choice, "BANK_FIRST",
             Choices: [new("BANK_FIRST", "Bank lines first, then own funds"), new("OWN_FIRST", "Own funds first, then bank lines")]),
-        new("TRS", Codes.TrsAllowEscrowPayment, "Source of funds", "Escrow accounts may pay",
-            "Yes: when we have no other account at a bank, its escrow account pays the client. No: an escrow account never pays a disbursement.",
-            ModuleSettingType.YesNo, "true"),
 
         new("FCT", Codes.FctMinAdvancePct, "Pricing", "Minimum advance rate",
             "The pricing calculator never gives an advance rate below this, whatever the dilution and risk buffer.",

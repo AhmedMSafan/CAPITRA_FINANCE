@@ -100,4 +100,18 @@ public class TrsCreditFacility : AuditableEntity
     /// received into it. It cannot change once the limit is used.
     /// </summary>
     public long? PaymentAccountId { get; set; }
+
+    /// <summary>
+    /// The limit's approval (Ahmed, 19 Dec 2026, module setting TRS.LIMIT_SECOND_USER): APPROVED, NEW (a new limit waiting for another user; it
+    /// cannot pay or receive a tranche) or REJECTED (closed).
+    /// </summary>
+    public string ApprovalStatusCode { get; set; } = "APPROVED";
+
+    /// <summary>A change to an approved limit waiting for another user (the edited values as JSON); the approved values stay in force until then.</summary>
+    public string? PendingJson { get; set; }
+
+    /// <summary>Who saved the new limit or the change waiting for approval.</summary>
+    public string? PendingBy { get; set; }
+
+    public DateTime? PendingAt { get; set; }
 }

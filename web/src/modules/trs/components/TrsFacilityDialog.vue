@@ -136,7 +136,7 @@ async function submit() {
   const body = { ...form.value, marginBps: null, baseRateCode: null, allInRatePct: num(form.value.allInRatePct), marginPct: num(form.value.marginPct),
     limitFeePct: num(form.value.limitFeePct), limitFeeBaseCode: num(form.value.limitFeePct) ? form.value.limitFeeBaseCode : null,
     lineRules: form.value.lineRules.map((r) => ({ ...r, pct: num(r.pct) ?? 0 })) }
-  await save(() => trsLimitsApi.saveFacility(props.facility?.facilityId ?? null, body), 'Facility saved.', () => {
+  await save(() => trsLimitsApi.saveFacility(props.facility?.facilityId ?? null, body), 'Facility saved. If approvals are on, another user approves it on the Banks page.', () => {
     visible.value = false
     emit('saved')
   })
