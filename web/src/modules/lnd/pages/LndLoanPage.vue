@@ -41,11 +41,20 @@
         <h3 class="ln-h"><button type="button" class="ln-tg" :aria-expanded="isOpen('finance')" @click="toggle('finance')"><span class="fa" :class="isOpen('finance') ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Finance') }}</button></h3>
         <div v-show="isOpen('finance')">
         <div class="cfl-grid">
-          <div class="cfl-box">
-            <h3>{{ tr('Terms') }}</h3>
-            <table class="cfl-rows"><tbody>
-              <tr v-for="f in facts" :key="f[0]"><td class="cfl-l">{{ tr(f[0]) }}</td><td class="cfl-v">{{ f[1] }}</td></tr>
-            </tbody></table>
+          <!-- the terms split in two (Ahmed, 20 Dec 2026): the finance, then its interest and schedule -->
+          <div class="ln-stack">
+            <div class="cfl-box">
+              <h3>{{ tr('Terms') }}</h3>
+              <table class="cfl-rows"><tbody>
+                <tr v-for="f in facts" :key="f[0]"><td class="cfl-l">{{ tr(f[0]) }}</td><td class="cfl-v">{{ f[1] }}</td></tr>
+              </tbody></table>
+            </div>
+            <div class="cfl-box t-teal">
+              <h3>{{ tr('Interest and schedule') }}</h3>
+              <table class="cfl-rows"><tbody>
+                <tr v-for="f in scheduleFacts" :key="f[0]"><td class="cfl-l">{{ tr(f[0]) }}</td><td class="cfl-v">{{ f[1] }}</td></tr>
+              </tbody></table>
+            </div>
           </div>
           <div v-if="loan.goods" class="cfl-box">
             <h3>{{ tr('Financed item') }}</h3>
@@ -64,7 +73,7 @@
             </tbody></table>
           </div>
           <!-- the supplier payment first, the charges under it (Ahmed, 14 Dec 2026) -->
-          <div v-if="loan.supplierPayment || loan.charges?.length" class="ln-stack">
+          <div class="ln-stack">
             <div v-if="loan.supplierPayment" class="cfl-box">
               <h3>{{ tr('Supplier payment') }}</h3>
               <table class="cfl-rows"><tbody>
@@ -75,9 +84,11 @@
                 <tr v-if="loan.supplierPayment.glTranSetId"><td class="cfl-l">GL</td><td class="cfl-v">{{ loan.supplierPayment.glTranSetId }}</td></tr>
               </tbody></table>
             </div>
-            <div v-if="loan.charges?.length" class="cfl-box">
-              <h3>{{ tr('Charges') }}<small>{{ tr('decided by Credit') }}</small></h3>
+            <div class="cfl-box t-amber">
+              <h3>{{ tr('Charges') }}<small v-if="loan.charges?.length">{{ tr('decided by Credit') }}</small></h3>
               <table class="cfl-rows"><tbody>
+                <!-- the late fee belongs with the charges (Ahmed, 20 Dec 2026) -->
+                <tr><td class="cfl-l">{{ tr('Late fee') }}</td><td class="cfl-v" colspan="2">{{ lateFee }}</td></tr>
                 <tr v-for="c in loan.charges" :key="c.chargeCode"><td class="cfl-l">{{ tr(c.chargeName) }}</td><td class="cfl-v">{{ money(c.amount + c.taxAmount) }}</td>
                   <td class="cfl-h">{{ tr(c.timingCode === 'PAID_UPFRONT' ? 'Upfront' : 'Added to schedule') }}<template v-if="c.isOverridden"> · {{ tr('changed by Credit') }}</template></td></tr>
               </tbody></table>
@@ -399,7 +410,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { frequencyText, SCHEDULE_TYPES } from '../frequency'
+import { frequencyText, SCHEDULE_TYPES, splitCode } from '../frequency'
 import { ApiError } from '@/shared/api/http'
 import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -461,11 +472,6 @@ async function reloadLoan() {
 const facts = computed<[string, string][]>(() => {
   const l = loan.value
   if (!l) return []
-  const fee = l.lateFeeTypeCode === 'NONE' ? tr('None')
-    : `${l.lateFeeTypeCode === 'FLAT' ? `${tr('EGP')} ${money(l.lateFeeFlatAmount ?? 0)}` : `${l.lateFeeRatePct}%${l.lateFeeTypeCode === 'PCT_DAILY' ? ' ' + tr('a day') : ''}`} · ${l.lateFeeGraceDays} ${tr('grace days')}`
-  // a consumer finance in its workflow has no schedule yet (built at Schedule and contract): no instalment, interest or dates
-  const scheduled = l.installments.length > 0
-  const margin = l.rateMarginPct ? ` (${Math.round((l.annualRatePct - l.rateMarginPct) * 10000) / 10000}% ${l.rateMarginPct > 0 ? '+' : '−'} ${Math.abs(l.rateMarginPct)})` : ''
   return [
     ['Customer', l.clientName],
     ['Product', `${l.productName} · ${tr('Version')} ${l.versionNo}`],
@@ -473,25 +479,45 @@ const facts = computed<[string, string][]>(() => {
     // when the finance was requested (entered), and before the schedule the maturity it would have from today (Ahmed, 10 Dec 2026)
     ['Requested on', formatDate(l.createdAt)],
     ['Financed amount', `${tr('EGP')} ${money(l.principalAmount)}`],
-    ['Term', `${l.termMonths} ${tr('months')}${scheduled ? ` · ${l.installmentCount} × ${money(l.installmentAmount)}` : ''}`],
-    ['Repayment', frequencyText(l.repaymentFrequencyCode, tr)],
-    ['Yearly rate', `${l.annualRatePct}%${margin}`],
-    ['Schedule type', tr(SCHEDULE_TYPES[l.interestMethodCode] ?? l.interestMethodCode)],
-    ...(scheduled ? [
-      ['Total interest', money(l.totalInterestAmount)],
-      ['Disbursement', formatDate(l.disbursementDate)],
-      ['First instalment', formatDate(l.firstDueDate)],
-      ['Maturity', formatDate(l.maturityDate)]
-    ] as [string, string][] : [
-      ['Expected maturity', `${formatDate(l.maturityDate)} · ${tr('final when the schedule is built on the delivery day')}`]
-    ] as [string, string][]),
-    ['Late fee', fee],
     ...(l.lastEodDate ? [
       ['Days late', `${l.daysLate}${l.isNonAccrual ? ' · ' + tr('In non-accrual') : ''}${l.isWriteOffProposed ? ' · ' + tr('Proposed for write-off') : ''}`],
       ['Interest suspense', `${money(l.interestSuspenseAmount)} · ${tr('Late fee suspense')} ${money(l.lateFeeSuspenseAmount)}`],
       ['Last end of day', formatDate(l.lastEodDate)]
     ] as [string, string][] : [])
   ]
+})
+
+/** Interest and schedule (Ahmed, 20 Dec 2026): term, repayment, number of payments, rate, type, and the dates (expected until the schedule is built). */
+const scheduleFacts = computed<[string, string][]>(() => {
+  const l = loan.value
+  if (!l) return []
+  const scheduled = l.installmentCount > 0 && l.installments.length > 0
+  const margin = l.rateMarginPct ? ` (${Math.round((l.annualRatePct - l.rateMarginPct) * 10000) / 10000}% ${l.rateMarginPct > 0 ? '+' : '−'} ${Math.abs(l.rateMarginPct)})` : ''
+  // before the schedule: the number of payments the term and the repayment give
+  const f = splitCode(l.repaymentFrequencyCode, 'MONTH')
+  const every = f.n || 1
+  const expected = f.unit === 'WEEK' ? Math.round((l.termMonths * 52) / 12 / every) : f.unit === 'YEAR' ? Math.ceil(l.termMonths / 12 / every) : Math.ceil(l.termMonths / every)
+  return [
+    ['Term', `${l.termMonths} ${tr('months')}`],
+    ['Repayment', frequencyText(l.repaymentFrequencyCode, tr)],
+    ['Number of payments', scheduled ? `${l.installmentCount} × ${money(l.installmentAmount)}` : String(expected)],
+    ['Yearly rate', `${l.annualRatePct}%${margin}`],
+    ['Schedule type', tr(SCHEDULE_TYPES[l.interestMethodCode] ?? l.interestMethodCode)],
+    ...(scheduled ? [
+      ['Total interest', money(l.totalInterestAmount)],
+      ['Disbursement', formatDate(l.disbursementDate)],
+      ['First instalment', formatDate(l.firstDueDate)],
+      ['Maturity date', formatDate(l.maturityDate)]
+    ] as [string, string][] : [
+      ['Expected maturity date', `${formatDate(l.maturityDate)} · ${tr('final when the schedule is built on the delivery day')}`]
+    ] as [string, string][])
+  ]
+})
+const lateFee = computed(() => {
+  const l = loan.value
+  if (!l) return ''
+  return l.lateFeeTypeCode === 'NONE' ? tr('None')
+    : `${l.lateFeeTypeCode === 'FLAT' ? `${tr('EGP')} ${money(l.lateFeeFlatAmount ?? 0)}` : `${l.lateFeeRatePct}%${l.lateFeeTypeCode === 'PCT_DAILY' ? ' ' + tr('a day') : ''}`} · ${l.lateFeeGraceDays} ${tr('grace days')}`
 })
 
 // ---- payout
