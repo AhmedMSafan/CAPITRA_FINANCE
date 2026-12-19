@@ -55,13 +55,14 @@
           </div>
 
           <table class="cff-tr">
-            <thead><tr><th>{{ tr('Tranche') }}</th><th>{{ tr('Received') }}</th><th class="r">{{ tr('Left') }}</th><th>{{ tr('Business line share') }}</th>
-              <th>{{ tr('Payment above the share') }}</th><th class="r">{{ tr('From this tranche') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Tranche') }}</th><th>{{ tr('Received') }}</th><th class="r">{{ tr('Left') }}</th><th>{{ limit.lineName ?? tr('Business line') }} {{ tr('limit') }}</th>
+              <th>{{ tr('Limit check') }}</th><th class="r">{{ tr('From this tranche') }}</th></tr></thead>
             <tbody>
               <tr v-for="t in limit.tranches" :key="t.trancheId">
                 <td>{{ t.trancheName }}</td><td>{{ t.receivedDate ? day(t.receivedDate) : '—' }}</td><td class="r">{{ money(t.available) }}</td>
-                <td>{{ limit.lineText ?? tr('Open to every product') }}</td>
-                <td><span v-if="limit.lineBreachCode" class="cff-tag" :class="limit.lineBreachCode === 'OVERRIDE' ? 'amber' : 'red'">{{ tr(limit.lineBreachCode === 'OVERRIDE' ? 'Allowed with approval' : 'Not allowed') }}</span><template v-else>—</template></td>
+                <td>{{ limit.lineText ?? '—' }}</td>
+                <!-- the result for this payment (Ahmed, 20 Dec 2026), not the rule: the rule shows only when the payment goes above the limit -->
+                <td><span class="cff-tag" :class="check.tone">{{ check.text }}</span></td>
                 <td class="r"><input v-model.number="split[t.trancheId]" type="number" min="0" step="0.01" class="fx-search cff-amt" :class="{ bad: (split[t.trancheId] ?? 0) > t.available + 0.005 }"
                   :disabled="t.available <= 0 && !split[t.trancheId]"></td>
               </tr>
@@ -71,9 +72,9 @@
           </table>
           <p v-if="Math.abs(splitTotal - net) > 0.005" class="cff-msg bad">{{ tr('The tranches must add up to the net to pay.') }} {{ money(net) }}</p>
           <p v-else-if="aboveShare && limit.lineBreachCode === 'OVERRIDE' && saved?.approvalStatus !== 'APPROVED' && saved?.approvalStatus !== 'PENDING'" class="cff-msg warn">
-            {{ tr('This payment goes above the business line share.') }} {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('Accept sends it for approval; the approver attaches the approval document.') }}</p>
+            {{ tr('This payment goes above the') }} {{ limit.lineName }} {{ tr('limit') }}: {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('Accept sends it for approval; the approver attaches the approval document.') }}</p>
           <p v-else-if="aboveShare && limit.lineBreachCode === 'BLOCK'" class="cff-msg bad">
-            {{ tr('This payment goes above the business line share.') }} {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('The rule blocks it.') }}</p>
+            {{ tr('This payment goes above the') }} {{ limit.lineName }} {{ tr('limit') }}: {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('The rule does not allow it.') }}</p>
         </template>
       </div>
 
@@ -135,6 +136,13 @@ const account = computed(() => props.funding.accounts.find((a) => a.accountId ==
 const short = computed(() => !!account.value && account.value.balance + 0.005 < props.net)
 const limit = computed(() => props.funding.limits.find((l) => l.facilityId === facilityId.value) ?? null)
 const splitTotal = computed(() => Object.values(split.value).reduce((s, v) => s + (Number(v) || 0), 0))
+/** the limit check of this payment: within the business line's limit, above it (needs approval or not allowed), or no business-line limit */
+const check = computed(() => {
+  const l = limit.value
+  if (!l || l.lineAvailable == null) return { text: tr('No business-line limit'), tone: 'navy' }
+  if (props.net <= l.lineAvailable + 0.005) return { text: `${tr('Within the limit')} · ${money(l.lineAvailable - props.net)} ${tr('left')}`, tone: 'navy' }
+  return l.lineBreachCode === 'OVERRIDE' ? { text: tr('Above the limit · needs approval'), tone: 'amber' } : { text: tr('Above the limit · not allowed'), tone: 'red' }
+})
 const aboveShare = computed(() => !!limit.value && limit.value.lineAvailable != null && props.net > limit.value.lineAvailable + 0.005)
 
 /** the screen's proposal: the oldest tranche first, then the next, until the net is covered */
@@ -203,6 +211,7 @@ defineExpose({
 .cff-acct span { color: #34495e; font-size: 14px; }
 .cff-tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12.5px; white-space: nowrap; }
 .cff-tag.amber { background: #fff1e6; color: #b4560c; border: 1px solid #f6c79f; }
+.cff-tag.navy { background: #e6edf7; color: #2b4c7e; border: 1px solid #b9c8dc; }
 .cff-tag.red { background: #fdecea; color: #c0392b; border: 1px solid #f2b8b0; }
 .cff-none { color: #34495e; }
 .cff-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }

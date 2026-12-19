@@ -20,7 +20,7 @@ public sealed record TrsLimitTrancheOptionDto(long TrancheId, string TrancheName
 public sealed record TrsLimitOptionDto(
     long FacilityId, string FacilityRef, long BankId, string BankName, long? AccountId, string? AccountNo, string? AccountName, decimal AccountBalance,
     string? AccountGlCode, decimal Available, string? LineText, decimal? LineAvailable, string? LineBreachCode, string? Unavailable,
-    IReadOnlyList<TrsLimitTrancheOptionDto> Tranches);
+    IReadOnlyList<TrsLimitTrancheOptionDto> Tranches, string? LineName = null);
 
 /// <summary>What a payment takes from one tranche of the limit.</summary>
 public sealed record TrsLimitSplitDto(long TrancheId, decimal Amount);
@@ -87,7 +87,8 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
                 var share = Money.Round(f.ApprovedLimit * p / 100, 2);
                 var used = usages.Where(u => u.FacilityId == f.FacilityId && u.BusinessLineCode == businessLine).Sum(u => u.Amount);
                 lineAvailable = Math.Max(0, share - used);
-                lineText = p == 0 ? $"Not for {lineName}" : $"{lineName} {p.ToString("0.##", CultureInfo.InvariantCulture)}% · {N(lineAvailable.Value)} left";
+                // in our terms (Ahmed, 20 Dec 2026): the business line's limit, a percent of the bank limit, and what is left of it
+                lineText = p == 0 ? $"Not for {lineName}" : $"{p.ToString("0.##", CultureInfo.InvariantCulture)}% of the limit = {N(share)} · {N(lineAvailable.Value)} left";
             }
             string? unavailable = f.FacilityStatus != "ACTIVE" ? $"The limit is {f.FacilityStatus.Replace('_', ' ').ToLowerInvariant()}."
                 : f.ApprovalStatusCode != "APPROVED" ? "The limit is waiting for approval."
@@ -96,11 +97,11 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
                 : rows.Count == 0 ? "No tranche is received yet."
                 : available <= 0 ? "Nothing is left on its tranches."
                 : pct == 0 ? $"This limit is not for {lineName}."
-                : lineAvailable == 0 && breach == "BLOCK" ? $"Nothing is left of {lineName}'s share."
+                : lineAvailable == 0 && breach == "BLOCK" ? $"Nothing is left of the {lineName} limit."
                 : null;
             result.Add(new TrsLimitOptionDto(f.FacilityId, f.FacilityRef, f.BankId, banks.GetValueOrDefault(f.BankId) ?? $"Bank {f.BankId}", account?.AccountId,
                 account?.AccountNo, account?.PurposeEn, account?.CurrentBalance ?? 0, account?.ErpAccountCode?.Trim(), available, lineText, lineAvailable,
-                pct is null ? null : breach, unavailable, rows));
+                pct is null ? null : breach, unavailable, rows, lineName));
         }
         return result;
     }
@@ -166,9 +167,10 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
         var (pct, _) = LineShare(TrsLimitsService.LineRulesOf(rules, facilityId), businessLine);
         var share = Money.Round(f.ApprovedLimit * (pct ?? 100) / 100, 2);
         var usedBefore = Math.Max(0, share - left);
-        var text = $"{limit.LineText?.Split(" · ")[0]}: share {N(share)}, used {N(usedBefore)}, this payment {N(amount)} takes it to {N(usedBefore + amount)}.";
+        var text = $"{limit.LineName} limit {N(share)}, used {N(usedBefore)}; this payment {N(amount)} takes it to {N(usedBefore + amount)}.";
         if (limit.LineBreachCode != "OVERRIDE")
-            throw BusinessValidationException.For("sources", pct == 0 ? $"{limit.FacilityRef} {limit.LineText?.ToLowerInvariant()}." : $"Above the rule of {limit.FacilityRef}. {text}");
+            throw BusinessValidationException.For("sources", pct == 0 ? $"{limit.FacilityRef} is not for {limit.LineName}."
+                : $"This payment goes above the {limit.LineName} limit of {limit.FacilityRef}; the rule does not allow it. {text}");
         return new TrsLimitCheckResult(limit, lines, true, share, usedBefore, text);
     }
 

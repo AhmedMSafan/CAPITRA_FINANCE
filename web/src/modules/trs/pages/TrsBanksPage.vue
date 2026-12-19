@@ -166,8 +166,8 @@
             <!-- the business lines' shares of the limit (Ahmed, 19 Dec 2026): rule, share, used and what is left -->
             <div v-if="f.lines?.length" class="tb-lines fx-table-wrap">
               <table class="fx-table">
-                <thead><tr><th>{{ tr('Business line') }}</th><th class="fx-r">{{ tr('Rule') }}</th><th class="fx-r">{{ tr('Share of the limit') }}</th>
-                  <th class="fx-r">{{ tr('Used') }}</th><th>{{ tr('Use') }}</th><th class="fx-r">{{ tr('Available') }}</th><th>{{ tr('Payment above the share') }}</th></tr></thead>
+                <thead><tr><th>{{ tr('Business line') }}</th><th class="fx-r">{{ tr('Rule') }}</th><th class="fx-r">{{ tr('Limit') }}</th>
+                  <th class="fx-r">{{ tr('Used') }}</th><th>{{ tr('Use') }}</th><th class="fx-r">{{ tr('Left') }}</th><th>{{ tr('Payment above the limit') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="l in f.lines" :key="l.businessLineCode">
                     <td>{{ tr(l.businessLineName) }}<small v-if="l.statusCode === 'PENDING'" class="tb-wait">{{ tr('to verify') }}</small></td>

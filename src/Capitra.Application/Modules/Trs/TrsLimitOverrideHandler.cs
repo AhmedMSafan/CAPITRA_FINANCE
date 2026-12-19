@@ -32,8 +32,8 @@ public sealed class TrsLimitOverrideHandler(ICapitraDbContext db, IClock clock) 
         var pct = f.ApprovedLimit > 0 ? (o.ShareAmount / f.ApprovedLimit * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%" : "—";
         var facts = new List<WfeApprovalFactDto>
         {
-            new("Bank", bank), new("Limit", $"{f.FacilityRef} · {N(f.ApprovedLimit)}"), new("Business line", $"{line} · {pct} = {N(o.ShareAmount)}"),
-            new("Used before", N(o.UsedBefore)), new("This payment", N(o.Amount)), new("After", $"{N(o.UsedBefore + o.Amount)} · {N(o.UsedBefore + o.Amount - o.ShareAmount)} above"),
+            new("Bank", bank), new("Limit", $"{f.FacilityRef} · {N(f.ApprovedLimit)}"), new($"{line} limit", $"{pct} of the limit = {N(o.ShareAmount)}"),
+            new("Used before", N(o.UsedBefore)), new("This payment", N(o.Amount)), new("After", $"{N(o.UsedBefore + o.Amount)} · {N(o.UsedBefore + o.Amount - o.ShareAmount)} above the limit"),
         };
         string? label = null, route = null;
         Dictionary<string, string>? args = null;

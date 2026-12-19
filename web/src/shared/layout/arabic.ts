@@ -1876,6 +1876,14 @@ export const AR: Record<string, string> = {
   'What the supplier payment starts with: a bank limit or our own funds. The user can change it on each payment.': 'ما تبدأ به شاشة سداد المورد: حد بنكي أو أموالنا الذاتية. يمكن للمستخدم تغييره في كل دفعة.',
   'Paid from the limit\'s account and its tranches': 'تُدفع من حساب الحد وشرائحه',
   'One of our current accounts': 'أحد حساباتنا الجارية',
+  'Limit check': 'مراجعة الحد',
+  'This payment goes above the': 'هذه الدفعة تتجاوز حد',
+  'The rule does not allow it.': 'القاعدة لا تسمح بذلك.',
+  'No business-line limit': 'لا يوجد حد لخط الأعمال',
+  'Within the limit': 'ضمن الحد',
+  'Above the limit · needs approval': 'فوق الحد · يحتاج اعتماد',
+  'Above the limit · not allowed': 'فوق الحد · غير مسموح',
+  'Payment above the limit': 'دفعة تتجاوز الحد',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

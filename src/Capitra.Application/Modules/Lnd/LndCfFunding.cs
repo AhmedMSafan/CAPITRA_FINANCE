@@ -100,7 +100,7 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
             lines.Add(new LndCfFundingPaidDto(bank ? FromBanks : OwnFunds, f.FundedAmount, f.StatusCode, a?.AccountId, a?.BankName, a?.AccountNo, a?.Purpose,
                 f.GlTranSetId, f.FacilityId, f.FacilityId is long fid ? facilityRefs.GetValueOrDefault(fid) : null,
                 bank ? usages.Select(u => new LndCfFundingSplitDto(u.TrancheId, trancheNames.GetValueOrDefault(u.TrancheId) ?? $"Tranche {u.TrancheId}", u.Amount)).ToList() : null,
-                ov?.StatusCode, with, ov is null ? null : $"Share {ov.ShareAmount:N2}, used {ov.UsedBefore:N2}, this payment {ov.Amount:N2}."));
+                ov?.StatusCode, with, ov is null ? null : $"Limit {ov.ShareAmount:N2}, used {ov.UsedBefore:N2}, this payment {ov.Amount:N2}."));
         }
         var status = fundings.Any(x => x.StatusCode == "EXECUTED") ? "EXECUTED" : fundings.Count > 0 ? "RESERVED" : "NONE";
         var line = await LineOfAsync(loan, ct);
@@ -194,7 +194,7 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
         await Approvals.RequestAsync(new WfeApprovalRequest(TrsLimitFunding.OverrideApproval, o.OverrideId, loan.LoanNumber,
             $"Above the rule of {check.Limit.FacilityRef} · finance {loan.LoanNumber}", net, client), ct);
         var with = (await Approvals.OpenOfAsync(TrsLimitFunding.OverrideApproval, o.OverrideId, ct))?.With ?? "the approver";
-        return $"This payment goes above the rule of {check.Limit.FacilityRef}. {check.ApprovalReason} It was sent for approval to {with}; Accept again once it is approved.";
+        return $"This payment goes above the {check.Limit.LineName} limit of {check.Limit.FacilityRef}. {check.ApprovalReason} It was sent for approval to {with}; Accept again once it is approved.";
     }
 
     private static string? Cut(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];
@@ -272,7 +272,7 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
             var line = await LineOfAsync(loan, ct);
             var check = await limits.CheckAsync(f.FacilityId!.Value, await limits.HeldAsync(loan.LoanId, null, ct), net, loan.CurrencyCode, line, loan.LoanId, null, ct);
             if (check.NeedsApproval && !f.IsOverrideRequired && await Approvals.IsNeededAsync(TrsLimitFunding.OverrideApproval, ct))
-                throw new BusinessRuleException("The bank limit's share changed: this payment now goes above its rule. Accept again to send it for approval.");
+                throw new BusinessRuleException("The business line's limit changed: this payment now goes above it. Accept again to send it for approval.");
             if (check.Limit.AccountId != f.PaidFromAccountId)
                 throw new BusinessRuleException("The bank limit's account changed. Accept again.");
         }
