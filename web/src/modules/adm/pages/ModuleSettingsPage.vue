@@ -2,7 +2,7 @@
   <!-- Administration > {module} > {module} Settings (Ahmed, 7 Nov 2026; one module per page since 11 Dec 2026): the rules the module used
        to have fixed in code. A change takes effect at once, with no second user (Ahmed, 19 Dec 2026). History keeps every
        change of this module. -->
-  <div class="fx fc">
+  <div class="fx fc" :class="{ fs2: formStyle }">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -139,7 +139,8 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
+import '@/shared/styles/form-style.css'
 import { hubOf } from '../moduleSetup'
 import { ApiError } from '@/shared/api/http'
 import ApprovalTypesTab from '../components/ApprovalTypesTab.vue'
@@ -162,6 +163,9 @@ const loading = ref(false)
 const busy = ref(false)
 // one module per page (Ahmed, 11 Dec 2026): its settings, or its history
 const props = defineProps<{ code: string }>()
+/** the CAPITRA form style (Preview 45): Treasury first, the other modules next */
+const formStyle = computed(() => props.code.toUpperCase() === 'TRS')
+provide('formStyle2', formStyle)
 const tab = ref(props.code)
 // a service whose card opens this page directly goes back to Core Services
 const direct = computed(() => !!hubOf(props.code)?.direct)

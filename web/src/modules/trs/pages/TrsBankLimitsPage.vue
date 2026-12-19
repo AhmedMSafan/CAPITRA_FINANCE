@@ -2,7 +2,7 @@
   <!-- Treasury > Bank Limits (agreed with Ahmed, 5 Nov 2026; simplified 10 Dec 2026): the banks as buttons, one row per facility (its
        tranche › sublimit rows when opened), exact amounts, bars for used (teal) and reserved (orange). What can be drawn at a node is the
        smallest of what is free there and above it. The row clicked opens below the table: movements, details, bank rules. -->
-  <div class="fx fc trs">
+  <div class="fx fc fs2 trs">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -150,7 +150,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch, provide } from 'vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
@@ -166,6 +166,9 @@ import TrsRuleDialog from '../components/TrsRuleDialog.vue'
 import TrsSublimitDialog from '../components/TrsSublimitDialog.vue'
 import TrsTrancheDialog from '../components/TrsTrancheDialog.vue'
 import { label, money, openManual, pct, save, statusChip } from '../components/trs'
+import '@/shared/styles/form-style.css'
+
+provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const canEdit = hasPermission('TRS.EDIT')
 

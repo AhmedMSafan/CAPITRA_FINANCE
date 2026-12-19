@@ -3,7 +3,7 @@
        the net amount: own funds, one bank sublimit or a split. Each bank line shows what it can still take and a live badge for every
        bank rule that covers it (green passes, orange warns or needs an override, red blocks). Save reserves the room; Execute records
        the drawdowns; then the step is completed. -->
-  <div class="fx fc trs">
+  <div class="fx fc fs2 trs">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -257,7 +257,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
@@ -271,6 +271,9 @@ import { useViewOnly } from '@/modules/fct/components/viewOnly'
 import TrsPartyDialog from '../components/TrsPartyDialog.vue'
 import { trsDisburseApi, type TrsDisburse, type TrsDisburseParty, type TrsDisburseRule, type TrsDisburseSource } from '../api/trsDisburse.api'
 import { label, openManual, pct, save } from '../components/trs'
+import '@/shared/styles/form-style.css'
+
+provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const route = useRoute()
 const id = computed(() => Number(route.params.disbursementId))
