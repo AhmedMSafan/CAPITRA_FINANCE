@@ -69,9 +69,39 @@
             <p class="tb-hint">{{ tr('Interest is worked out every day with the base rate in force that day plus the margin.') }}</p>
           </div>
 
-          <div class="tb-sec tb-split">
-            <div>
-              <h3><span class="fa fa-book" aria-hidden="true"></span>{{ tr('GL accounts of this bank') }}</h3>
+          <!-- the bank's accounts as two tabs, each the full width (Ahmed, 19 Dec 2026) -->
+          <div class="tb-sec">
+            <div class="fc-tabs tb-subtabs" role="tablist">
+              <button type="button" role="tab" class="fc-tab" :aria-selected="acctTab === 'current'" @click="acctTab = 'current'">
+                <span class="fa fa-university" aria-hidden="true"></span>{{ tr('Our current accounts') }}<em>{{ bank.accounts.length }}</em></button>
+              <button type="button" role="tab" class="fc-tab" :aria-selected="acctTab === 'gl'" @click="acctTab = 'gl'">
+                <span class="fa fa-book" aria-hidden="true"></span>{{ tr('GL accounts of this bank') }}<em>{{ glRows.length }}</em></button>
+            </div>
+            <div v-if="acctTab === 'current'" class="fx-table-wrap">
+              <table class="fx-table tb-acc">
+                <thead><tr><th>{{ tr('Account no.') }}</th><th>{{ tr('Description') }}</th><th>{{ tr('Currency') }}</th><th>{{ tr('Opened') }}</th>
+                  <th>GL</th><th class="fx-r">{{ tr('Balance') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="a in bank.accounts" :key="a.accountId" :class="{ 'tb-off': !a.isActive }">
+                    <!-- the IBAN behind a small IBAN tag, shown on hover, so each account fits on one line (Ahmed, 19 Dec 2026) -->
+                    <td class="tb-nw">{{ a.accountNo }} · {{ tr(label(a.accountTypeCode)) }}
+                      <span v-if="a.iban" class="tb-iban" tabindex="0" :aria-label="'IBAN ' + a.iban">IBAN<span class="tb-iban-tip" role="tooltip">{{ a.iban }}</span></span></td>
+                    <td>{{ a.purposeEn ?? '—' }}</td>
+                    <td>{{ a.currencyCode }}</td>
+                    <td class="tb-nw">{{ a.openingDate ? formatDate(a.openingDate) : '—' }}</td>
+                    <td class="tb-nw"><span class="tb-code" :title="a.glName ?? undefined">{{ a.glCode ?? '—' }}</span></td>
+                    <td class="fx-r tb-nw">{{ formatAmount(a.balance) }}</td>
+                    <td><span class="tb-pill" :class="a.isActive ? 'ok' : 'plain'">{{ tr(a.isActive ? 'Active' : 'Inactive') }}</span></td>
+                    <td class="fx-r tb-nw">
+                      <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :title="tr('Edit')" :aria-label="tr('Edit')" @click="openAccount(a)"><span class="fa fa-pencil" aria-hidden="true"></span></button>
+                      <button type="button" class="fx-btn fx-btn--sm" :title="tr('History')" :aria-label="tr('History')" @click="openHistory(a)"><span class="fa fa-history" aria-hidden="true"></span></button></td>
+                  </tr>
+                  <tr v-if="!bank.accounts.length"><td colspan="8" class="tb-muted">{{ tr('No current accounts yet.') }}</td></tr>
+                </tbody>
+              </table>
+              <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm tb-mt" @click="openAccount(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Current account') }}</button>
+            </div>
+            <div v-else class="fx-table-wrap">
               <table class="fx-table">
                 <thead><tr><th>{{ tr('Account') }}</th><th>GL</th><th class="fx-r">{{ tr('Balance') }}</th></tr></thead>
                 <tbody>
@@ -83,27 +113,6 @@
                 </tbody>
               </table>
               <button v-if="canEdit && !hasGl" type="button" class="fx-btn fx-btn--sm tb-mt" @click="openGl"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Create its GL accounts') }}</button>
-            </div>
-            <div>
-              <h3><span class="fa fa-university" aria-hidden="true"></span>{{ tr('Our current accounts at this bank') }}</h3>
-              <table class="fx-table">
-                <thead><tr><th>{{ tr('Account') }}</th><th>{{ tr('Currency') }}</th><th>GL</th><th class="fx-r">{{ tr('Balance') }}</th><th></th></tr></thead>
-                <tbody>
-                  <tr v-for="a in bank.accounts" :key="a.accountId" :class="{ 'tb-off': !a.isActive }">
-                    <td :title="a.purposeEn ?? undefined">
-                      <button v-if="canEdit" type="button" class="tb-link" @click="openAccount(a)">{{ a.glName ?? a.accountNo }}</button>
-                      <template v-else>{{ a.glName ?? a.accountNo }}</template>
-                      <br><small class="tb-muted">{{ tr('No.') }} {{ a.accountNo }} · {{ tr(label(a.accountTypeCode)) }}<template v-if="!a.isActive"> · {{ tr('Inactive') }}</template></small>
-                    </td>
-                    <td>{{ a.currencyCode }}</td>
-                    <td class="tb-code">{{ a.glCode ?? '—' }}</td>
-                    <td class="fx-r">{{ formatAmount(a.balance) }}</td>
-                    <td class="fx-r"><button type="button" class="fx-btn fx-btn--sm" @click="openHistory(a)"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('History') }}</button></td>
-                  </tr>
-                  <tr v-if="!bank.accounts.length"><td colspan="5" class="tb-muted">{{ tr('No current accounts yet.') }}</td></tr>
-                </tbody>
-              </table>
-              <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm tb-mt" @click="openAccount(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Current account') }}</button>
             </div>
           </div>
 
@@ -578,6 +587,7 @@ async function loadBank() {
 
 const canVerify = hasPermission('TRS.VERIFY')
 const rules = ref<TrsBankRule[]>([])
+const acctTab = ref<'current' | 'gl'>('current')
 const editRule = ref<TrsBankRule | null>(null)
 const stopReason = ref('')
 const toVerify = computed(() => rules.value.filter((r) => r.statusCode === 'PENDING').length)
@@ -689,6 +699,23 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 <style scoped>
 /* bank rules (rules-preview) */
 .fc-tab em.tb-em-o { background: #fff1e6; color: #b4570e; }
+/* tab headers easy to see (Ahmed, 19 Dec 2026): a thin border, one rounded corner, grey that gets darker on the open tab */
+.tb-main .fc-tabs { gap: 6px; padding: 10px 14px 0; border-block-end: 1px solid #d5dde5; }
+.tb-main .fc-tab { padding: 9px 16px; margin-block-end: -1px; border: 1px solid #d5dde5; border-block-end: 0; border-start-start-radius: 10px;
+  background: #f1f3f5; color: #34495e; font-weight: 500; }
+.tb-main .fc-tab:hover { background: #e7ebef; }
+.tb-main .fc-tab[aria-selected=true] { background: #dde3e9; color: #10223a; border-color: #c3ced8; border-block-end: 0; }
+.tb-main .fc-tab .fa { color: #5b6b7b; }
+.tb-subtabs { padding-inline: 0 !important; margin-bottom: 12px; }
+.tb-acc td, .tb-acc th { white-space: normal; vertical-align: middle; }
+.tb-main .tb-sec .fx-table th { text-transform: none; letter-spacing: 0; font-weight: 500; color: #5b6b7b; }
+.tb-sub { display: block; color: #5b6b7b; font-size: 12px; }
+.tb-acc td { white-space: nowrap; }
+.tb-iban { position: relative; display: inline-block; margin-inline-start: 6px; padding: 0 6px; border: 1px solid #c3ced8; border-radius: 6px;
+  background: #f1f3f5; color: #2b4c7e; font-size: 11px; cursor: default; }
+.tb-iban-tip { display: none; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 5; padding: 6px 10px; border: 1px solid #d5dde5;
+  border-radius: 8px; background: #fff; color: #10223a; font-size: 13px; white-space: nowrap; box-shadow: 0 6px 18px rgba(16, 34, 58, .12); }
+.tb-iban:hover .tb-iban-tip, .tb-iban:focus .tb-iban-tip { display: block; }
 .tb-rsub { color: #2b3d4f; margin-inline-end: auto; }
 .tb-rchip { display: inline-block; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
 .rt-concentration { background: #eef4ff; color: #1d5bbf; } .rt-exclude { background: #fdecea; color: #b4231a; } .rt-max_tenor { background: #f3eefc; color: #5b3fb0; }
