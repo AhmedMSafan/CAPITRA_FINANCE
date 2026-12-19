@@ -24,7 +24,14 @@
 .cfl-rows tr:last-child td { border-bottom: 0; }
 .cfl-rows td.cfl-l { width: 36%; color: #1d2b36; }
 .cfl-rows td.cfl-v { color: var(--fin-ink, #1d2b36); font-weight: 600; }
-.cfl-rows td.cfl-v .fx-search, .cfl-rows td.cfl-v .fx-select { width: 100%; max-width: 240px; height: 32px; font-weight: 400; }
+.cfl-rows td.cfl-v .fx-search, .cfl-rows td.cfl-v .fx-select { width: 100%; max-width: 240px; height: 36px; font-weight: 400; }
+/* the CAPITRA form style on every box of the consumer finance screens (Ahmed, 19 Dec 2026): light grey fill, a clear border, navy in use */
+.fx .cfl-box .fx-search, .fx .cfl-box .fx-select, .fx .cfl-key .fx-search, .fx .cfl-key .fx-select, .fx .cfs .fx-search, .fx .cfs .fx-select {
+  background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 8px; color: #10223a; font-size: 15px; }
+.fx .cfl-box .fx-search:focus, .fx .cfl-box .fx-select:focus, .fx .cfl-key .fx-search:focus, .fx .cfl-key .fx-select:focus,
+.fx .cfs .fx-search:focus, .fx .cfs .fx-select:focus { outline: none; background: #fff; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, .12); }
+.fx .cfl-box .fx-search:disabled, .fx .cfl-box .fx-select:disabled, .fx .cfl-box .fx-search[readonly] { background: #eef1f4; color: #4a5b6b; }
+.fx .cfl-rows .fx-search.chg, .fx .cfl-rows .fx-select.chg { border-color: #c27a12; background: #fff8ec; }
 .cfl-rows td.cfl-h { color: #34495e; font-size: 13px; text-align: end; white-space: nowrap; }
 .cfl-rows tr.chg td.cfl-l { color: #b06a00; font-weight: 600; }
 .cfl-link { border: 0; background: none; padding: 0; color: var(--fin-teal-700, #0b5c64); font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; }
