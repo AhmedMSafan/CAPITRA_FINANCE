@@ -46,7 +46,7 @@
     <div class="trs-lines">
       <h4>{{ tr('Business-line rules') }}</h4>
       <div v-if="form.lineRules.length" class="trs-lrow trs-lhead"><span>{{ tr('Business line') }}</span><span class="r">{{ tr('% of the limit') }}</span>
-        <span class="r">{{ tr('Amount') }}</span><span>{{ tr('If a payment goes above it') }}</span><span></span></div>
+        <span class="r">{{ tr('Amount') }}</span><span>{{ tr('Payment above the share') }}</span><span></span></div>
       <div v-for="(r, i) in form.lineRules" :key="i" class="trs-lrow">
         <select v-model="r.businessLineCode" class="fx-select" :disabled="locked"><option value="">—</option>
           <option v-for="o in lineOptions" :key="o.value" :value="o.value" :disabled="taken(o.value, i)">{{ tr(o.label) }}</option></select>
@@ -119,7 +119,7 @@ const locked = computed(() => !!props.facility?.isLocked)
 const accounts = computed(() => (props.options?.accounts ?? []).filter((a) => a.bankId === form.value.bankId
   && a.currencyCode === (form.value.currencyCode || '').trim().toUpperCase()))
 const lineOptions = computed(() => props.options?.businessLines ?? [])
-const actions = computed(() => props.options?.breachActions ?? [{ value: 'BLOCK', label: 'Block' }, { value: 'OVERRIDE', label: 'Needs approval' }])
+const actions = computed(() => props.options?.breachActions ?? [{ value: 'BLOCK', label: 'Not allowed' }, { value: 'OVERRIDE', label: 'Allowed with approval' }])
 const taken = (code: string, i: number) => form.value.lineRules.some((r, j) => j !== i && r.businessLineCode === code)
 const share = (pct: number | null) => Math.round(((num(form.value.approvedLimit) ?? 0) * (num(pct) ?? 0)) / 100 * 100) / 100
 const totalPct = computed(() => Math.round(form.value.lineRules.reduce((t, r) => t + (num(r.pct) ?? 0), 0) * 100) / 100)

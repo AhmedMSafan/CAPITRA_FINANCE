@@ -1868,6 +1868,11 @@ export const AR: Record<string, string> = {
   'Open the finance': 'فتح التمويل',
   'Attach the document': 'إرفاق المستند',
   'Going above a rule': 'تجاوز قاعدة',
+  'Payment above the share': 'دفعة تتجاوز الحصة',
+  'Payment above the rule': 'دفعة تتجاوز القاعدة',
+  'Allowed with approval': 'مسموح باعتماد',
+  'payment above the rule:': 'دفعة تتجاوز القاعدة:',
+  'Choose Not allowed or Allowed with approval for each rule.': 'اختر غير مسموح أو مسموح باعتماد لكل قاعدة.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -167,7 +167,7 @@
             <div v-if="f.lines?.length" class="tb-lines fx-table-wrap">
               <table class="fx-table">
                 <thead><tr><th>{{ tr('Business line') }}</th><th class="fx-r">{{ tr('Rule') }}</th><th class="fx-r">{{ tr('Share of the limit') }}</th>
-                  <th class="fx-r">{{ tr('Used') }}</th><th>{{ tr('Use') }}</th><th class="fx-r">{{ tr('Available') }}</th><th>{{ tr('If above') }}</th></tr></thead>
+                  <th class="fx-r">{{ tr('Used') }}</th><th>{{ tr('Use') }}</th><th class="fx-r">{{ tr('Available') }}</th><th>{{ tr('Payment above the share') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="l in f.lines" :key="l.businessLineCode">
                     <td>{{ tr(l.businessLineName) }}<small v-if="l.statusCode === 'PENDING'" class="tb-wait">{{ tr('to verify') }}</small></td>
@@ -175,7 +175,7 @@
                     <td><span class="tb-ubar"><span :style="{ width: Math.min(100, l.ruleAmount ? (l.used / l.ruleAmount) * 100 : 0) + '%' }"></span></span>
                       {{ l.ruleAmount ? Math.round((l.used / l.ruleAmount) * 100) : 0 }}%</td>
                     <td class="fx-r"><b>{{ formatAmount(l.available) }}</b></td>
-                    <td>{{ tr(l.breachActionCode === 'OVERRIDE' ? 'Needs approval' : 'Block') }}</td>
+                    <td>{{ tr(l.breachActionCode === 'OVERRIDE' ? 'Allowed with approval' : 'Not allowed') }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -222,7 +222,7 @@
             <button v-if="canEdit && limitOptions" type="button" class="fx-btn fx-btn--teal" @click="openRule(null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New rule') }}</button></div>
           <div class="fx-table-wrap">
             <table class="fx-table tb-rules">
-              <thead><tr><th>{{ tr('Rule') }}</th><th>{{ tr('Applies to') }}</th><th>{{ tr('Limit') }}</th><th>{{ tr('If broken') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
+              <thead><tr><th>{{ tr('Rule') }}</th><th>{{ tr('Applies to') }}</th><th>{{ tr('Limit') }}</th><th>{{ tr('Payment above the rule') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
               <tbody>
                 <tr v-for="r in rules" :key="r.ruleId">
                   <td><span class="tb-rchip" :class="'rt-' + r.ruleTypeCode.toLowerCase()">{{ tr(RULE_NAMES[r.ruleTypeCode] ?? r.ruleTypeCode) }}</span>
@@ -622,7 +622,7 @@ const ruleBank = computed(() => bank.value
   ? { bankId: bank.value.bankId, bankName: bank.value.bankNameEn, facilities: bank.value.facilities.map((f) => ({ facilityId: f.facilityId, facilityRef: f.facilityRef })) }
   : null)
 const RULE_NAMES: Record<string, string> = { EXCLUDE: 'Exclude', CONCENTRATION: 'Maximum share', MAX_TENOR: 'Maximum invoice tenor' }
-const ACTION_NAMES: Record<string, string> = { BLOCK: 'Block', OVERRIDE: 'Needs approval' }
+const ACTION_NAMES: Record<string, string> = { BLOCK: 'Not allowed', OVERRIDE: 'Allowed with approval' }
 const STATUS_NAMES: Record<string, string> = { ACTIVE: 'Active', PENDING: 'To verify', INACTIVE: 'Inactive' }
 const BASIS_NAMES: Record<string, string> = { FUNDED_POOL: 'of the funded pool', FACILITY_LIMIT: 'of the facility limit' }
 function ruleLimit(r: TrsBankRule): string {

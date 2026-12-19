@@ -142,7 +142,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     public static readonly IReadOnlyList<TrsOptionDto> Bases = [new("FUNDED_POOL", "Funded pool"), new("FACILITY_LIMIT", "Facility limit")];
 
     // two choices (Ahmed, 19 Dec 2026): refuse the payment, or let it go above the rule once another user approves it with the approval document
-    public static readonly IReadOnlyList<TrsOptionDto> BreachActions = [new("BLOCK", "Block"), new("OVERRIDE", "Needs approval")];
+    public static readonly IReadOnlyList<TrsOptionDto> BreachActions = [new("BLOCK", "Not allowed"), new("OVERRIDE", "Allowed with approval")];
 
     private static readonly string[] SublimitStatuses = ["ACTIVE", "SUSPENDED", "CLOSED"];
     private static readonly string[] PoolTypes = ["DEDICATED", "SHARED"];
@@ -420,7 +420,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         else if (lineRules.GroupBy(x => x.BusinessLineCode).Any(g => g.Count() > 1)) Err("lineRules", "Each business line can have one rule.");
         else if (lineRules.Any(x => x.Pct <= 0 || x.Pct > 100)) Err("lineRules", "Each percent must be above 0 and at most 100.");
         else if (lineRules.Sum(x => x.Pct) > 100) Err("lineRules", $"The rules add up to {lineRules.Sum(x => x.Pct):0.##}%; they cannot be more than 100%.");
-        else if (lineRules.Any(x => BreachActions.All(o => o.Value != x.BreachActionCode))) Err("lineRules", "Choose Block or Needs approval for each rule.");
+        else if (lineRules.Any(x => BreachActions.All(o => o.Value != x.BreachActionCode))) Err("lineRules", "Choose Not allowed or Allowed with approval for each rule.");
 
         TrsCreditFacility? f = null;
         if (facilityId is long id)
