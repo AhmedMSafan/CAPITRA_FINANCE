@@ -22,6 +22,8 @@ public sealed class TrsFacilityTrancheConfiguration : IEntityTypeConfiguration<T
         builder.Property(x => x.GlTranSetId).HasMaxLength(40);
         builder.Property(x => x.OutstandingAmount).HasPrecision(18, 3);
         builder.Property(x => x.InterestDueAmount).HasPrecision(18, 2);
+        builder.Property(x => x.PendingActionCode).HasMaxLength(20);
+        builder.Property(x => x.PendingBy).HasMaxLength(100);
 
         builder.HasOne<TrsCreditFacility>().WithMany().HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TrsBankAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);

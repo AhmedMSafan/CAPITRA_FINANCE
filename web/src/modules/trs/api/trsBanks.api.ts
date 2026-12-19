@@ -19,6 +19,7 @@ export type TrsBankTrancheRow = {
   trancheId: number; trancheName: string; statusCode: string; releasedDate: string | null; maturityDate: string | null
   amount: number; repaid: number; outstanding: number; accountId: number | null; accountName: string | null; glTranSetId: string | null; isUsed: boolean
   interestAccrued: number; used: number; available: number
+  pendingActionCode: 'ACTIVATE' | 'REVERSE' | null; pendingDate: string | null; pendingBy: string | null; canApprove: boolean
 }
 
 export type TrsTrancheAccrual = { date: string; outstanding: number; ratePct: number; dayBasisCode: string; interest: number; glTranSetId: string | null }
@@ -29,6 +30,7 @@ export type TrsBankFacilityRow = {
   facilityTypeCode: string; startDate: string; received: number; requested: number
   limitFeePct: number | null; limitFeeBaseCode: string | null; feeDue: number
   paymentAccountId: number | null; paymentAccountName: string | null; isLocked: boolean; used: number; available: number; lines: TrsLimitLine[] | null
+  approvalStatusCode: 'APPROVED' | 'NEW' | 'REJECTED'; pendingChanges: string[] | null; pendingBy: string | null; canApprove: boolean
 }
 
 /** A business line on a limit: its rule, its share of the approved limit, what it used and what it can still use (Ahmed, 19 Dec 2026). */
@@ -75,6 +77,8 @@ export const trsBanksApi = {
   fees: (facilityId: number) => http.get<TrsFeeAccrual[]>(`${base}/facilities/${facilityId}/fees`),
   accruals: (trancheId: number) => http.get<TrsTrancheAccrual[]>(`${base}/tranches/${trancheId}/accruals`),
   reverseTranche: (trancheId: number) => http.post<string>(`${base}/tranches/${trancheId}/reverse`, {}),
+  approveTranche: (trancheId: number) => http.post<string>(`${base}/tranches/${trancheId}/approve`, {}),
+  rejectTranche: (trancheId: number) => http.post<void>(`${base}/tranches/${trancheId}/reject`, {}),
   history: (bankId: number, accountId: number) => http.get<TrsAccountHistory>(`${base}/${bankId}/accounts/${accountId}/history`),
   createGl: (bankId: number, nameInGl: string) => http.post<string[]>(`${base}/${bankId}/gl-accounts`, { nameInGl }),
   saveAccount: (bankId: number, id: number | null, body: TrsBankAccountForm) =>

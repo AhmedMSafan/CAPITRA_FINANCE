@@ -401,10 +401,11 @@ public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser curren
                orderby a.AccountId
                select new TrsPayingAccount(a.AccountId, a.BankId, b.BankNameEn, a.AccountRef, a.AccountNo, a.AccountTypeCode, a.CurrencyCode, a.ErpAccountCode))
             .ToListAsync(cancellationToken);
-        return CanPay(accounts, await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsAllowEscrowPayment, cancellationToken));
+        // an escrow account never pays (Ahmed, 19 Dec 2026: the setting that allowed it is removed)
+        return CanPay(accounts, false);
     }
 
-    /// <summary>The accounts that may pay: all of them, or all but the escrow accounts (module setting TRS.ALLOW_ESCROW_PAYMENT).</summary>
+    /// <summary>The accounts that may pay: all of them, or all but the escrow accounts.</summary>
     public static List<TrsPayingAccount> CanPay(IEnumerable<TrsPayingAccount> accounts, bool allowEscrow) =>
         [.. accounts.Where(x => allowEscrow || x.AccountTypeCode != "ESCROW")];
 

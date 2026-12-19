@@ -31,7 +31,7 @@ export const MODULE_HUBS: ModuleHub[] = [
     kind: 'CORE', code: 'TRS', title: 'Treasury', icon: 'pi pi-building-columns',
     description: 'Bank rule maker-checker, overrides, the source of funds and the GL entries of treasury.',
     links: [
-      settings('TRS', 'Treasury Settings', 'Bank rule maker-checker, overrides, Suggest order and escrow accounts.'),
+      settings('TRS', 'Treasury Settings', 'Approvals of limits, tranches and bank rules, and the source of funds.'),
       rules('TREASURY', 'The GL entries of treasury: tranches, drawdowns and repayments.')
     ]
   },

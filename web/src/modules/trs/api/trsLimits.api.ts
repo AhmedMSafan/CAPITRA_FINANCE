@@ -191,6 +191,8 @@ export const trsLimitsApi = {
   get: () => http.get<TrsLimits>(base),
   movements: (sublimitId: number) => http.get<TrsSublimitMovement[]>(`${base}/sublimits/${sublimitId}/movements`),
   options: () => http.get<TrsLimitsOptions>(`${base}/options`),
+  approveFacility: (facilityId: number) => http.post<void>(`${base}/facilities/${facilityId}/approve`, {}),
+  rejectFacility: (facilityId: number) => http.post<void>(`${base}/facilities/${facilityId}/reject`, {}),
   saveFacility: (id: number | null, body: TrsFacilityForm) =>
     id ? http.put<number>(`${base}/facilities/${id}`, body) : http.post<number>(`${base}/facilities`, body),
   saveTranche: (facilityId: number, id: number | null, body: TrsTrancheForm) =>

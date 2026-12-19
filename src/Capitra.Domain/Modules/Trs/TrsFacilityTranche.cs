@@ -34,6 +34,19 @@ public class TrsFacilityTranche : AuditableEntity
     /// <summary>The tranche's own principal still owed to the bank (Ahmed, 11 Dec 2026): set when it is activated, cut by repayments.</summary>
     public decimal OutstandingAmount { get; set; }
 
+    /// <summary>
+    /// An activation or reversal waiting for another user (Ahmed, 19 Dec 2026, module settings TRS.TRANCHE_ACTIVATE_SECOND_USER and
+    /// TRS.TRANCHE_REVERSE_SECOND_USER): ACTIVATE or REVERSE; the GL posts on approval.
+    /// </summary>
+    public string? PendingActionCode { get; set; }
+
+    /// <summary>The day the tranche was received, for an activation waiting for approval.</summary>
+    public DateOnly? PendingDate { get; set; }
+
+    public string? PendingBy { get; set; }
+
+    public DateTime? PendingAt { get; set; }
+
     /// <summary>The tranche's own interest due (Ahmed, 11 Dec 2026): raised by the night batch's accrual, cut by interest paid.</summary>
     public decimal InterestDueAmount { get; set; }
 }

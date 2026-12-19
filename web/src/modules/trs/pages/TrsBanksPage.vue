@@ -145,6 +145,19 @@
                 <button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm" @click="openFacility(f.facilityId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit facility') }}</button>
               </div>
             </div>
+            <!-- a new limit or a change waiting for another user (Ahmed, 19 Dec 2026) -->
+            <div v-if="f.approvalStatusCode === 'NEW' || f.pendingChanges?.length" class="tb-pend">
+              <span class="fa fa-hourglass-half" aria-hidden="true"></span>
+              <div><b>{{ f.approvalStatusCode === 'NEW' ? tr('New limit waiting for approval') : tr('Change waiting for approval') }}</b>
+                <small> · {{ tr('saved by') }} {{ f.pendingBy ?? '—' }}<template v-if="f.approvalStatusCode === 'NEW'"> · {{ tr('it cannot pay or receive a tranche until approved') }}</template>
+                  <template v-else> · {{ tr('the approved values stay in force until then') }}</template></small>
+                <ul v-if="f.pendingChanges?.length"><li v-for="c in f.pendingChanges" :key="c">{{ c }}</li></ul></div>
+              <div v-if="canVerify" class="tb-push tb-btns">
+                <button type="button" class="fx-btn fx-btn--sm" :disabled="busy || !f.canApprove" :title="f.canApprove ? '' : tr('You saved this; another user must approve it.')" @click="decideFacility(f, true)">
+                  <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
+                <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="decideFacility(f, false)"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
+              </div>
+            </div>
             <div class="tb-nums">
               <div class="n1"><small>{{ tr('Limit') }}</small><b>{{ formatAmount(f.approvedLimit) }}</b></div>
               <div class="n2"><small>{{ tr('Tranches received') }}</small><b>{{ formatAmount(f.received) }}</b></div>
@@ -182,11 +195,20 @@
                 <div class="fx-r"><small>{{ tr('Used · available') }}</small><template v-if="t.statusCode === 'ACTIVE'">{{ formatAmount(t.used) }} · <b>{{ formatAmount(t.available) }}</b></template><template v-else>—</template></div>
                 <div class="fx-r"><small>{{ tr('Outstanding') }}</small><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding) }}</b><template v-else>—</template>
                   <small v-if="t.statusCode !== 'DRAFT'" class="tb-int">{{ tr('Interest accrued') }} {{ formatAmount(t.interestAccrued) }}</small></div>
-                <div class="tb-btns">
+                <div v-if="t.pendingActionCode" class="tb-btns tb-tpend">
+                  <span class="tb-wait">{{ t.pendingActionCode === 'REVERSE' ? tr('Reversal waiting for approval') : tr('Activation waiting for approval') }}
+                    <template v-if="t.pendingDate"> · {{ tr('received') }} {{ formatDate(t.pendingDate) }}</template> · {{ t.pendingBy }}</span>
+                  <template v-if="canVerify">
+                    <button type="button" class="fx-btn fx-btn--sm" :disabled="busy || !t.canApprove" :title="t.canApprove ? '' : tr('You asked for this; another user must approve it.')" @click="decideTranche(t, true)">
+                      <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
+                    <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="decideTranche(t, false)"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
+                  </template>
+                </div>
+                <div v-else class="tb-btns">
                   <button v-if="t.statusCode !== 'DRAFT'" type="button" class="fx-btn fx-btn--sm" @click="openInterest(f, t)"><span class="fa fa-line-chart" aria-hidden="true"></span>{{ tr('Interest') }}</button>
                   <template v-if="t.statusCode === 'DRAFT' && canEdit && nodeOf(f.facilityId)">
                     <button type="button" class="fx-btn fx-btn--sm" @click="openTranche(f.facilityId, t.trancheId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
-                    <button type="button" class="fx-btn fx-btn--sm tb-go" @click="openActivate(f, t)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Activate') }}</button>
+                    <button v-if="f.approvalStatusCode === 'APPROVED'" type="button" class="fx-btn fx-btn--sm tb-go" @click="openActivate(f, t)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Activate') }}</button>
                   </template>
                   <template v-else-if="t.glTranSetId">
                     <span class="tb-lock"><span class="fa fa-lock" aria-hidden="true"></span> {{ t.glTranSetId }}</span>
@@ -474,11 +496,27 @@ function openActivate(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
   act.accountId = f.paymentAccountId ?? t.accountId ?? (activeAccounts.value.length === 1 ? activeAccounts.value[0]!.accountId : null)
   dlg.activate = true
 }
+// approvals of a limit or a tranche (Ahmed, 19 Dec 2026): another user approves or rejects on this page
+async function decideFacility(f: TrsBankFacilityRow, approve: boolean) {
+  busy.value = true
+  const ok = await save(() => (approve ? trsLimitsApi.approveFacility(f.facilityId) : trsLimitsApi.rejectFacility(f.facilityId)),
+    approve ? 'Limit approved.' : 'Rejected.')
+  busy.value = false
+  if (ok) await afterFacilitySaved()
+}
+async function decideTranche(t: TrsBankTrancheRow, approve: boolean) {
+  busy.value = true
+  const ok = await save(() => (approve ? trsBanksApi.approveTranche(t.trancheId) : trsBanksApi.rejectTranche(t.trancheId)),
+    approve ? 'Approved and posted.' : 'Rejected. Nothing was posted.')
+  busy.value = false
+  if (ok) await afterFacilitySaved()
+}
 async function activate() {
   if (!act.tranche || !act.accountId) return
   busy.value = true
-  const ok = await save(() => trsBanksApi.activateTranche(act.tranche!.trancheId, { receivedDate: act.receivedDate, accountId: act.accountId! }),
-    'Tranche activated and posted.', () => { dlg.activate = false })
+  let ts = ''
+  const ok = await save(async () => { ts = await trsBanksApi.activateTranche(act.tranche!.trancheId, { receivedDate: act.receivedDate, accountId: act.accountId! }) },
+    () => (ts ? 'Tranche activated and posted.' : 'Activation saved. It posts when another user approves it.'), () => { dlg.activate = false })
   busy.value = false
   if (ok) await afterFacilitySaved()
 }
@@ -491,7 +529,9 @@ function openReverse(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
 async function reverse() {
   if (!act.tranche) return
   busy.value = true
-  const ok = await save(() => trsBanksApi.reverseTranche(act.tranche!.trancheId), 'Tranche reversed and posted.', () => { dlg.reverse = false })
+  let ts = ''
+  const ok = await save(async () => { ts = await trsBanksApi.reverseTranche(act.tranche!.trancheId) },
+    () => (ts ? 'Tranche reversed and posted.' : 'Reversal saved. It posts when another user approves it.'), () => { dlg.reverse = false })
   busy.value = false
   if (ok) await afterFacilitySaved()
 }
@@ -786,6 +826,12 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 @media (max-width: 900px) { .tb-tr { grid-template-columns: 1fr 1fr; margin-inline-start: 0; } .tb-tr::before { display: none; } }
 .tb-fh b { font-size: 17px; color: var(--tb-ink); }
 .tb-missing { color: #b4560c; font-weight: 500; }
+.tb-pend { display: flex; gap: 12px; align-items: flex-start; margin: 0 14px 12px; padding: 10px 14px; border: 1px solid #f6c79f; background: #fff1e6;
+  color: #b4560c; border-radius: 8px; }
+.tb-pend b { font-weight: 600; }
+.tb-pend small { color: #8a4a12; }
+.tb-pend ul { margin: 6px 0 0; padding-inline-start: 18px; color: #10223a; font-size: 13px; }
+.tb-tpend { flex-wrap: wrap; justify-content: flex-end; }
 .tb-lockt { color: #b4560c; margin-inline-start: 8px; }
 .tb-lines { margin: 12px 0 8px 22px; }
 .tb-lines .fx-table td, .tb-lines .fx-table th { padding: 7px 10px; }

@@ -27,11 +27,11 @@ export const label = (code: string | null | undefined) =>
   (code ?? '').toLowerCase().split('_').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 
 /** Runs a save: on success a pop-up and onDone; on failure a pop-up with the server's messages. Returns true when it worked. */
-export async function save(action: () => Promise<unknown>, done: string, onDone: () => void = () => {}): Promise<boolean> {
+export async function save(action: () => Promise<unknown>, done: string | (() => string), onDone: () => void = () => {}): Promise<boolean> {
   try {
     await action()
     onDone()
-    showSuccess(tr(done))
+    showSuccess(tr(typeof done === 'function' ? done() : done))
     return true
   } catch (err) {
     if (err instanceof ApiError && err.problem?.errors) showError(Object.values(err.problem.errors).flat().map((m) => tr(m)).join('\n'))

@@ -45019,6 +45019,28 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("OUTSTANDING_BALANCE");
 
+                    b.Property<string>("ApprovalStatusCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("APPROVED")
+                        .HasColumnName("APPROVAL_STATUS_CODE");
+
+                    b.Property<DateTime?>("PendingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("PENDING_AT");
+
+                    b.Property<string>("PendingBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("PENDING_BY");
+
+                    b.Property<string>("PendingJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("PENDING_JSON");
+
                     b.Property<long?>("PaymentAccountId")
                         .HasColumnType("bigint")
                         .HasColumnName("PAYMENT_ACCOUNT_ID");
@@ -45720,6 +45742,24 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("OUTSTANDING_AMOUNT");
+
+                    b.Property<string>("PendingActionCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("PENDING_ACTION_CODE");
+
+                    b.Property<DateTime?>("PendingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("PENDING_AT");
+
+                    b.Property<string>("PendingBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("PENDING_BY");
+
+                    b.Property<DateOnly?>("PendingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("PENDING_DATE");
 
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()
