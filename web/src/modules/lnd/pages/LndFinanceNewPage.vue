@@ -57,8 +57,9 @@
                   <option :value="null" disabled>{{ supplier ? tr('Choose the product') : tr('Choose the supplier first') }}</option>
                   <option v-for="g in supplierGoods" :key="g.code" :value="g.code">{{ tr(g.name) }}</option>
                 </select></label>
-              <label class="nf-f"><span>{{ tr('Down payment collected by') }}</span>
-                <input :value="supplier ? tr(supplier.downPaymentCollectorCode === 'COMPANY' ? 'Us' : 'Supplier') : '—'" class="fx-search" readonly></label>
+              <div class="nf-f"><span>{{ tr('Down payment taken by') }}</span>
+                <span class="fs-val">{{ supplier ? tr(supplier.downPaymentCollectorCode === 'COMPANY' ? 'Us' : 'Supplier') : '—' }}</span>
+                <small v-if="supplier" class="nf-hint">{{ tr('From the agreement') }}</small></div>
               <label class="nf-f nf-w3"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="2000"></label>
             </div>
           </section>
@@ -123,6 +124,7 @@
 import CfRulesButton from '../components/CfRulesButton.vue'
 import DbrBox from '../components/DbrBox.vue'
 import '../components/cf-layout.css'
+import '@/shared/styles/form-style.css'
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'

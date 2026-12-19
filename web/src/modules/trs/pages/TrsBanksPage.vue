@@ -273,7 +273,7 @@
     <Crm360Dialog v-model:visible="dlg.activate" :title="tr('Activate') + ' ' + (act.tranche?.trancheName ?? '')"
                   :subtitle="(act.facility?.facilityRef ?? '') + ' · ' + tr('once activated the tranche cannot be edited')" icon="fa-check" :busy="busy" :width="680">
       <div class="c3-grid tb-2">
-        <label class="fc-field"><span>{{ tr('Amount') }}</span><input :value="formatAmount(act.tranche?.amount ?? 0)" class="fx-search" readonly></label>
+        <div class="fc-field"><span>{{ tr('Amount') }}</span><span class="fs-val">{{ formatAmount(act.tranche?.amount ?? 0) }}</span></div>
         <label class="fc-field"><span>{{ tr('Received on') }}<b> *</b></span><input v-model="act.receivedDate" type="date" class="fx-search"></label>
         <label class="fc-field c3-wide"><span>{{ tr('Paid into current account') }}<b> *</b></span>
           <select v-model.number="act.accountId" class="fx-select" :disabled="!!act.facility?.paymentAccountId"><option :value="null">—</option>

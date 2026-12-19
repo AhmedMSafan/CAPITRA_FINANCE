@@ -30,7 +30,7 @@
       <label class="fc-field"><span>{{ tr('Interest paid') }}</span>
         <select v-model="form.interestPaymentCode" class="fx-select"><option :value="null">—</option>
           <option v-for="d in payments" :key="d.v" :value="d.v">{{ tr(d.l) }}</option></select></label>
-      <label class="fc-field"><span>{{ tr('All-in rate today') }}</span><input :value="allIn" class="fx-search tb-calc" readonly></label>
+      <div class="fc-field"><span>{{ tr('All-in rate today') }}</span><span class="fs-val">{{ allIn }}</span></div>
     </div>
 
     <h3 class="tb-h">{{ tr('GL accounts of this bank') }}</h3>
