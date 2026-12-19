@@ -12,7 +12,7 @@ namespace Capitra.Application.Modules.Lnd;
 /// <summary>What New Finance needs for the income check: the customer's instalments with us and the limit in force.</summary>
 public sealed record LndIncomeCheckDto(decimal OurInstalments, decimal? LimitPct, decimal? MonthlyIncomeAmount = null,
     decimal? OtherLendersInstalmentsAmount = null, DateOnly? IncomeVerifiedDate = null, int VerifyMonths = 6, bool IsVerificationOld = false,
-    IReadOnlyList<LndIncomeCheckFinanceDto>? Finances = null, decimal? ThisInstalment = null, string? ThisLoanNumber = null);
+    IReadOnlyList<LndIncomeCheckFinanceDto>? Finances = null, decimal? ThisInstalment = null, string? ThisLoanNumber = null, string? ThisProblem = null);
 
 /// <summary>One of the customer's other finances counted in the DBR (16 Dec 2026): its instalment and, when it runs, the next one due.</summary>
 public sealed record LndIncomeCheckFinanceDto(long LoanId, string LoanNumber, string StatusCode, decimal InstallmentAmount, DateOnly? NextDueDate);
@@ -52,13 +52,14 @@ public sealed class LndIncomeCheck(ICapitraDbContext db, ILndParameters paramete
             var productRate = await db.Set<LndProductVersion>().Where(x => x.ProductVersionId == loan.ProductVersionId).Select(x => x.AnnualRatePct).SingleAsync(ct);
             LndCfFinanceRules.ApplyTerms(loan, r.Terms ?? new LndCfTermsRequest(), productRate, r.RateMarginPct);
             var work = await planner.WorkAsync(loan, r.ChargeTimings, ct, loan.DownPaymentAmount, r.ChargeAmounts);
-            if (work.Problem is not null) return dto with { ThisInstalment = null };
+            // why this finance's instalment cannot be worked out yet (Ahmed, 20 Dec 2026): shown on the DBR box instead of a dash
+            if (work.Problem is not null) return dto with { ThisInstalment = null, ThisProblem = work.Problem };
             loan.PrincipalAmount = work.LoanAmount;
             return dto with { ThisInstalment = IndicativeInstalment(loan, LndLoanService.CairoToday(clock)) };
         }
-        catch (BusinessValidationException)
+        catch (BusinessValidationException ex)
         {
-            return dto with { ThisInstalment = null };
+            return dto with { ThisInstalment = null, ThisProblem = string.Join(" ", ex.Errors.Values.SelectMany(x => x)) };
         }
     }
 

@@ -182,7 +182,8 @@
         </div>
         <!-- DBR at Credit approval (16 Dec 2026): from the customer's figures in CRM now; Recalculate after updating them -->
         <DbrBox v-if="step.stepCode === 'CF_CREDIT' && dbr" :check="dbr" :income="dbr.monthlyIncomeAmount" :others="dbr.otherLendersInstalmentsAmount ?? 0"
-                :this-instalment="dbr.thisInstalment" :client-id="loan.clientId" @refresh="loadDbr" />
+                :this-instalment="dbr.thisInstalment" :client-id="loan.clientId" :term="t?.termMonths ?? null" @refresh="loadDbr"
+                @update:term="(v) => { if (t) t.termMonths = v as number }" />
       </div>
     </div>
 

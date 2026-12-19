@@ -584,7 +584,7 @@ function formatDateTime(value?: string | null) {
 .wt-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .wt-facts span { padding: 5px 12px; border-radius: 999px; background: #f2f4f6; color: #34495a; font-size: 13.5px; }
 .wt-facts b { color: #1d2b36; }
-.wt-steps { margin: 14px 0 0; padding: 0; border: 0; box-shadow: none; }
+.wt-steps { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #8ea4c2; border-radius: 9px; box-shadow: none; }
 .wt-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #eef1f3; font-size: 13px; color: #34495a; }
 .wt-meta b { color: #1d2b36; }
 .wt-meta em { margin-inline-start: 6px; font-style: normal; }
