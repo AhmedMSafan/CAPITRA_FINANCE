@@ -1791,6 +1791,7 @@ export const AR: Record<string, string> = {
   'Rejected. Nothing was posted.': 'تم الرفض. لم يُرحّل شيء.',
   'An escrow account cannot pay. Choose a current account.': 'حساب الضمان لا يمكنه الدفع. اختر حساباً جارياً.',
   'Facility saved. If approvals are on, another user approves it on the Banks page.': 'تم حفظ التسهيل. إذا كانت الاعتمادات مفعلة، يعتمده مستخدم آخر في صفحة البنوك.',
+  'Open to me': 'متاحة لي',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

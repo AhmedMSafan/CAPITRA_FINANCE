@@ -44,9 +44,10 @@
     </section>
 
     <!-- the inbox at a glance (Ahmed, 28 Nov 2026): count tiles filter the list; one search; workflow chips -->
-    <div class="ib-tiles">
-      <button v-for="v in views" :key="v.key" type="button" class="ib-tile" :class="{ on: view === v.key, bad: v.key === 'overdue' }" :aria-pressed="view === v.key" @click="view = v.key">
-        <small>{{ tr(v.label) }}</small><b>{{ v.count }}</b>
+    <!-- the views as tabs (Ahmed, 19 Dec 2026): the same lists as before, plus the tasks I completed -->
+    <div class="ib-tabs" role="tablist">
+      <button v-for="v in views" :key="v.key" type="button" role="tab" class="ib-tab" :aria-selected="view === v.key" @click="view = v.key">
+        {{ tr(v.label) }}<em :class="{ bad: v.key === 'overdue' && v.count > 0 }">{{ v.count }}</em>
       </button>
     </div>
     <div class="ib-bar">
@@ -85,7 +86,8 @@
               </td>
               <td><b v-if="r.t.isClaimedByMe" class="ib-me">{{ tr('You') }}</b><template v-else>{{ r.t.claimedByName || r.t.claimedBy || '—' }}</template></td>
               <td class="fx-r">
-                <button v-if="r.claimable" type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="claim([r.t.inboxId])">{{ r.t.claimedBy ? tr('Take over') : tr('Claim') }}</button>
+                <RouterLink v-if="view === 'done'" class="fx-btn fx-btn--sm" :to="taskLink(r.t)">{{ tr('View') }}</RouterLink>
+                <button v-else-if="r.claimable" type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="claim([r.t.inboxId])">{{ r.t.claimedBy ? tr('Take over') : tr('Claim') }}</button>
                 <template v-else>
                   <button v-if="r.t.isClaimedByMe" type="button" class="fx-btn fx-btn--sm" style="margin-inline-end: 6px" :disabled="busy" :title="tr('Give the task back to the shared list')" @click="release(r.t)">{{ tr('Release') }}</button>
                   <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="taskLink(r.t)">{{ tr('Open') }} ›</RouterLink>
@@ -111,9 +113,10 @@ import { outOfOfficeApi, type CoverInfo } from '../services/outOfOfficeService'
 import { tr } from '@/shared/layout/language'
 
 
-type View = 'all' | 'mine' | 'unclaimed' | 'overdue'
+type View = 'all' | 'mine' | 'unclaimed' | 'overdue' | 'done'
 
 const tasks = ref<WorkflowInboxTask[]>([])
+const doneTasks = ref<WorkflowInboxTask[]>([])
 const covering = ref<CoverInfo[]>([])
 function day(d: string) { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) }
 const view = ref<View>('all')
@@ -148,9 +151,14 @@ function dueLabel(d: Date) {
   return `${p(d.getDate())}-${mon} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-const rows = computed(() => {
+const rows = computed(() => toRows(tasks.value))
+// the Done tab: the tasks I completed, newest first
+const doneRows = computed(() => toRows(doneTasks.value).map((r) => ({ ...r, rank: 2, claimable: false, unclaimed: false,
+  sla: r.t.completedOn ? `${tr('Done')} ${received(r.t.completedOn)}` : tr('Done'), slaClass: '' }))
+  .sort((a, b) => (b.t.completedOn ?? '').localeCompare(a.t.completedOn ?? '')))
+function toRows(list: WorkflowInboxTask[]) {
   const now = Date.now()
-  return tasks.value.map((t) => {
+  return list.map((t) => {
     const due = t.dueDate ? new Date(t.dueDate) : null
     const open = (t.status || '').toUpperCase() === 'OPEN'
     const overdue = !!due && due.getTime() < now
@@ -177,13 +185,14 @@ const rows = computed(() => {
       search: [`#${t.taskId}`, t.moduleCode, t.subject, t.entityRef, t.clientName, t.stepName].join(' ').toUpperCase()
     }
   }).sort((a, b) => a.rank - b.rank || a.due - b.due || b.t.createdOn.localeCompare(a.t.createdOn) || b.t.taskId - a.t.taskId)
-})
+}
 
 const views = computed(() => [
   { key: 'all' as View, label: 'All tasks', count: rows.value.length },
+  { key: 'unclaimed' as View, label: 'Open to me', count: rows.value.filter((r) => r.unclaimed).length },
   { key: 'mine' as View, label: 'Claimed by me', count: rows.value.filter((r) => r.t.isClaimedByMe).length },
-  { key: 'unclaimed' as View, label: 'Unclaimed', count: rows.value.filter((r) => r.unclaimed).length },
-  { key: 'overdue' as View, label: 'Overdue', count: rows.value.filter((r) => r.rank === 0).length }
+  { key: 'overdue' as View, label: 'Overdue', count: rows.value.filter((r) => r.rank === 0).length },
+  { key: 'done' as View, label: 'Done', count: doneTasks.value.length }
 ])
 
 const workflows = computed(() => {
@@ -194,6 +203,7 @@ const workflows = computed(() => {
 
 const shown = computed(() => {
   const q = search.value.trim().toUpperCase()
+  if (view.value === 'done') return doneRows.value.filter((r) => (!q || r.search.includes(q)) && (!workflow.value || r.t.workflowCode === workflow.value))
   return rows.value.filter((r) =>
     (!q || r.search.includes(q)) &&
     (!workflow.value || r.t.workflowCode === workflow.value) &&
@@ -255,6 +265,7 @@ async function load() {
   notice.value = null
   try {
     tasks.value = await workflowService.getMyInbox()
+    workflowService.getMyDone().then((x) => (doneTasks.value = x)).catch(() => (doneTasks.value = []))
     outOfOfficeApi.covering().then((x) => (covering.value = x)).catch(() => (covering.value = []))
   } catch (e) {
     notice.value = { bad: true, title: tr('Unable to load the inbox'), detail: e instanceof Error ? e.message : '', failed: [] }
@@ -304,4 +315,12 @@ onMounted(load)
 .ib-me { color: #0b5c64; }
 tr.ib-od td:first-child { box-shadow: inset 3px 0 #c0392b; }
 @media (max-width: 900px) { .ib-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the Inbox views as tabs (Ahmed, 19 Dec 2026): a thin border, one rounded corner, grey that is darker on the open tab */
+.ib-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; border-block-end: 1px solid #d5dde5; }
+.ib-tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; margin-block-end: -1px; border: 1px solid #d5dde5; border-block-end: 0;
+  border-start-start-radius: 10px; background: #f1f3f5; color: #34495e; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.ib-tab:hover { background: #e7ebef; }
+.ib-tab[aria-selected=true] { background: #dde3e9; color: #10223a; border-color: #c3ced8; }
+.ib-tab em { font-style: normal; padding: 0 7px; border-radius: 999px; background: #fff; font-size: 11px; color: #34495e; }
+.ib-tab em.bad { background: #fdecea; color: #c0392b; }
 </style>

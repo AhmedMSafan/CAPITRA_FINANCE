@@ -13,6 +13,9 @@ public sealed class WfeInboxController(WfeInbox inbox) : ControllerBase
     [HttpGet("my")]
     public Task<IReadOnlyList<WfeInboxItemDto>> My(CancellationToken cancellationToken) => inbox.MyInboxAsync(cancellationToken);
 
+    [HttpGet("done")]
+    public Task<IReadOnlyList<WfeInboxItemDto>> Done(CancellationToken cancellationToken) => inbox.MyDoneAsync(cancellationToken);
+
     [HttpGet("all")]
     [HasPermission(Permissions.Wfe.DefinitionView)]
     public Task<IReadOnlyList<WfeInboxItemDto>> All(CancellationToken cancellationToken) => inbox.AllOpenAsync(cancellationToken);
