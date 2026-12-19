@@ -1,7 +1,7 @@
 <template>
   <!-- Treasury > Transaction Posting > History (agreed with Ahmed, 18 Dec 2026): every transaction posted, waiting or rejected, read only, with
        filters by type, status, amount from-to, date from-to and a free search. -->
-  <div class="fx fc">
+  <div class="fx fc fs2">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -68,13 +68,16 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, provide } from 'vue'
 import { tr } from '@/shared/layout/language'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { messageOf, statusChip } from '@/modules/collection/pages/collection'
 import { transactionPostingApi, type TrsPostingRow, type TrsPostingType } from '../api/transactionPosting.api'
+import '@/shared/styles/form-style.css'
+
+provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Pending approval', POSTED: 'Posted', REJECTED: 'Rejected' }
 type F = { typeCode: string; statusCode: string; amountFrom: number | null; amountTo: number | null; dateFrom: string; dateTo: string; q: string }

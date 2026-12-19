@@ -3,7 +3,7 @@
        Transfer. Left: every transaction; right: a new one. Save waits for another user, who approves (the GL is posted and the current
        account's balance moves) or rejects it with a reason. Types: Capital increase (Dr the current account / Cr 310101); Insurance premium to
        insurer (16 Dec 2026: Dr 230803 / Cr the current account, not more than 230803 holds). -->
-  <div class="fx fc">
+  <div class="fx fc fs2">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -129,7 +129,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, provide } from 'vue'
 import { tr } from '@/shared/layout/language'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
@@ -138,6 +138,9 @@ import { hasPermission } from '@/shared/auth/session'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { messageOf, statusChip } from '@/modules/collection/pages/collection'
 import { transactionPostingApi, type TrsLawyerFee, type TrsPostingOptions, type TrsPostingRow } from '../api/transactionPosting.api'
+import '@/shared/styles/form-style.css'
+
+provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Pending approval', POSTED: 'Posted', REJECTED: 'Rejected' }
 const canEdit = hasPermission('TRS.EDIT')

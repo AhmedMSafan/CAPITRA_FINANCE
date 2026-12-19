@@ -2,7 +2,7 @@
   <!-- A small dialog shell for Customer 360 (compliance, bank account, verify, role): header with icon and title, body slot,
        footer slot. Closing is refused while the parent is busy. -->
   <Teleport to="body">
-    <div v-if="visible" class="fx fc fc-modal-back" role="presentation" @mousedown="pressed" @click.self="backClick">
+    <div v-if="visible" class="fx fc fc-modal-back" :class="{ fs2: unref(formStyle) }" role="presentation" @mousedown="pressed" @click.self="backClick">
       <section class="fc-modal c3-dlg" :style="{ width: `min(${width}px, calc(100vw - 32px))` }" role="dialog" aria-modal="true" :aria-labelledby="id">
         <header class="fc-docs-head">
           <span class="fc-sec-ic" aria-hidden="true"><span class="fa" :class="icon"></span></span>
@@ -20,11 +20,15 @@
 </template>
 
 <script setup lang="ts">
+import { inject, unref, type Ref } from 'vue'
 import { tr } from '@/shared/layout/language'
+import '@/shared/styles/form-style.css'
 
 const props = withDefaults(defineProps<{ title: string; subtitle?: string; icon?: string; busy?: boolean; width?: number }>(),
   { subtitle: '', icon: 'fa-pencil', busy: false, width: 760 })
 const visible = defineModel<boolean>('visible', { required: true })
+/** the CAPITRA form style (Preview 45), switched on by the page: provide('formStyle2', true) */
+const formStyle = inject<boolean | Ref<boolean>>('formStyle2', false)
 const id = `c3-dlg-${Math.random().toString(36).slice(2, 8)}`
 
 function close() {

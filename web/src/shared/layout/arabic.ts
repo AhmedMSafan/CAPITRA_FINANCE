@@ -1835,6 +1835,7 @@ export const AR: Record<string, string> = {
   'Changed': 'تم التغيير',
   'Saved. The new value is in force.': 'تم الحفظ. القيمة الجديدة سارية.',
   'A setting changes at once; a lending parameter takes effect only after another user approves it.': 'يتغير الإعداد فورًا؛ أما معامل التمويل فيسري فقط بعد اعتماد مستخدم آخر.',
+  'The approval goes to the Inbox of this role': 'يذهب الاعتماد إلى صندوق مهام هذا الدور',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

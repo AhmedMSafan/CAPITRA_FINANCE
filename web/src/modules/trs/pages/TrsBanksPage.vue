@@ -2,7 +2,7 @@
   <!-- Treasury > Banks (agreed with Ahmed, 10 Dec 2026). A bank has facilities; a facility has tranches, and a tranche is the loan. Each bank
        has three GL accounts (principal, accrued interest payable, interest expense) and our current accounts at it; the totals are read from
        the GL. The bank's default rate is a base rate from Admin + margin %; a facility can override it. -->
-  <div class="fx fc tb">
+  <div class="fx fc fs2 tb">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -395,7 +395,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { hasPermission } from '@/shared/auth/session'
@@ -415,6 +415,9 @@ import TrsFacilityDialog from '../components/TrsFacilityDialog.vue'
 import TrsTrancheDialog from '../components/TrsTrancheDialog.vue'
 import TrsRuleDialog from '../components/TrsRuleDialog.vue'
 import { label, money, save } from '../components/trs'
+import '@/shared/styles/form-style.css'
+
+provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const canEdit = hasPermission('TRS.EDIT')
 const banks = ref<TrsBankListItem[]>([])

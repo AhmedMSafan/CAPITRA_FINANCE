@@ -22,11 +22,13 @@
 
   <Crm360Dialog v-model:visible="show" :title="tr('Change') + ': ' + tr(edit?.name ?? '')" :subtitle="tr('The change is saved at once')" icon="fa-check-square-o" :busy="busy" :width="560">
     <div v-if="edit" class="at-form">
-      <label><span>{{ tr('Needs approval') }}</span>
+      <div class="fs-group">{{ tr('Approval') }}</div>
+      <label class="fc-field"><span>{{ tr('Needs approval') }}</span>
         <select v-model="form.isRequired" class="fx-select" :disabled="edit.isAlways"><option :value="true">{{ tr('Yes') }}</option><option :value="false">{{ tr('No') }}</option></select></label>
-      <label><span>{{ tr('Approver role') }}</span>
-        <select v-model="form.approverRole" class="fx-select"><option v-for="r in roles" :key="r" :value="r">{{ r }}</option></select></label>
-      <label><span>{{ tr('Maker selects a specific approver') }}</span>
+      <label class="fc-field"><span>{{ tr('Approver role') }}</span>
+        <select v-model="form.approverRole" class="fx-select"><option v-for="r in roles" :key="r" :value="r">{{ r }}</option></select>
+        <small>{{ tr('The approval goes to the Inbox of this role') }}</small></label>
+      <label class="fc-field"><span>{{ tr('Maker selects a specific approver') }}</span>
         <select v-model="form.isMakerPicks" class="fx-select"><option :value="false">{{ tr('No: anyone with the approver role') }}</option><option :value="true">{{ tr('Yes: the maker selects one user of the approver role') }}</option></select></label>
     </div>
     <template #footer>
@@ -93,9 +95,8 @@ async function decide(t: ApprovalType, approve: boolean) {
 .at-chip.no { background: #eef1f4; color: #34495e; }
 .at-acts { display: flex; gap: 6px; justify-content: flex-end; }
 .at-note { margin: 10px 0 0; color: #5b6b7b; font-size: 12.5px; }
-.at-form { display: grid; gap: 12px; }
-.at-form label { display: flex; flex-direction: column; gap: 5px; }
-.at-form span { font-size: 13px; color: #34495e; }
-.at-form b { color: #c0392b; font-weight: 400; }
-.at-send { background: #e87722; border-color: #e87722; color: #fff; }
+.at-form { display: grid; gap: 18px; }
+.at-form .fs-group { margin-bottom: -4px; }
+.at-send { background: #e87722; border-color: #e87722; color: #fff; font-weight: 500; }
+.at-send:hover:not(:disabled) { background: #d0661a; border-color: #d0661a; }
 </style>
