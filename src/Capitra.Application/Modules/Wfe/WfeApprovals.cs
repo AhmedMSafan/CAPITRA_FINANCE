@@ -101,7 +101,7 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
     {
         var t = await TypeAsync(request.TypeCode, cancellationToken);
         _ = HandlerOf(t.TypeCode);
-        if (string.IsNullOrWhiteSpace(t.ApproverRole)) throw new BusinessRuleException($"Set the approver role of \"{t.Name}\" first (the module's settings, Approvals).");
+        if (string.IsNullOrWhiteSpace(t.ApproverRole)) throw new BusinessRuleException($"Set the approver role of \"{t.TypeName}\" first (the module's settings, Approvals).");
         var picked = request.PickedUser?.Trim();
         if (!t.IsMakerPicks) picked = null;
         else if (string.IsNullOrEmpty(picked)) throw new BusinessRuleException("Choose who approves it.");
@@ -127,7 +127,7 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         };
         var instance = await runtime.StartAsync(WorkflowCode, request.EntityRef, variables, Me, cancellationToken);
         // the Inbox's Step column: "Approve · Activate a tranche"
-        var name = $"Approve · {t.Name}";
+        var name = $"Approve · {t.TypeName}";
         foreach (var step in await db.Set<WfeStepInstance>().Where(x => x.WorkflowInstanceId == instance.WorkflowInstanceId && x.StepStatus == "WAITING")
                      .ToListAsync(cancellationToken))
             step.StepName = name;
@@ -169,7 +169,7 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         try { detail = await HandlerOf(typeCode).DescribeAsync(typeCode, entityId, cancellationToken); }
         catch (NotFoundException) { detail = new([], ["The item no longer exists."], null, null, null); }
         decimal? amount = decimal.TryParse(vars.GetValueOrDefault("amount"), NumberStyles.Number, CultureInfo.InvariantCulture, out var a) ? a : null;
-        return new WfeApprovalScreenDto(item.InboxItemId, typeCode, t.Name, t.ModuleCode, vars.GetValueOrDefault("title") ?? t.Name,
+        return new WfeApprovalScreenDto(item.InboxItemId, typeCode, t.TypeName, t.ModuleCode, vars.GetValueOrDefault("title") ?? t.TypeName,
             vars.GetValueOrDefault("entity_ref") ?? "", amount, vars.GetValueOrDefault("client_name"), maker, item.CreatedAt, item.AssignedRole,
             item.AssignedTo, item.InboxStatus, item.ClaimedBy, item.ClaimedAt, isMaker, claimedByMe, claimedByOther, open && !isMaker && !claimedByOther,
             t.IsDocumentNeeded, item.Outcome, open ? null : item.ClaimedBy, open ? null : item.CompletedAt, detail);
@@ -222,12 +222,12 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
 
     public async Task<IReadOnlyList<WfeApprovalTypeDto>> TypesAsync(string moduleCode, CancellationToken cancellationToken)
     {
-        var rows = await db.Set<WfeApprovalType>().AsNoTracking().Where(x => x.ModuleCode == moduleCode).OrderBy(x => x.SortOrder).ThenBy(x => x.Name)
+        var rows = await db.Set<WfeApprovalType>().AsNoTracking().Where(x => x.ModuleCode == moduleCode).OrderBy(x => x.SortOrder).ThenBy(x => x.TypeName)
             .ToListAsync(cancellationToken);
         return [.. rows.Select(x =>
         {
             var p = x.PendingJson is null ? null : JsonSerializer.Deserialize<Pending>(x.PendingJson);
-            return new WfeApprovalTypeDto(x.TypeCode, x.ModuleCode, x.Name, x.Description, x.IsRequired, x.IsAlways, x.ApproverRole, x.IsMakerPicks,
+            return new WfeApprovalTypeDto(x.TypeCode, x.ModuleCode, x.TypeName, x.Description, x.IsRequired, x.IsAlways, x.ApproverRole, x.IsMakerPicks,
                 x.IsDocumentNeeded, p?.IsRequired, p?.ApproverRole, p?.IsMakerPicks, p?.Reason, x.PendingBy, x.PendingAt, p is not null && !Same(x.PendingBy, Me));
         })];
     }
@@ -244,7 +244,7 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         if (role.Length == 0) throw new BusinessRuleException("Choose the approver role.");
         if (!(await directory.RoleNamesAsync(cancellationToken)).Contains(role, StringComparer.OrdinalIgnoreCase))
             throw new BusinessRuleException($"There is no role {role}.");
-        if (t.IsAlways && !dto.IsRequired) throw new BusinessRuleException($"\"{t.Name}\" always needs approval.");
+        if (t.IsAlways && !dto.IsRequired) throw new BusinessRuleException($"\"{t.TypeName}\" always needs approval.");
         if (string.IsNullOrWhiteSpace(dto.Reason)) throw new BusinessRuleException("Write the reason for the change.");
         if (dto.IsRequired == t.IsRequired && Same(role, t.ApproverRole) && dto.IsMakerPicks == t.IsMakerPicks)
             throw new BusinessRuleException("Nothing changed.");

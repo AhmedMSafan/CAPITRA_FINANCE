@@ -46623,11 +46623,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("MODULE_CODE");
 
-                    b.Property<string>("Name")
+                    b.Property<string>("TypeName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("NAME");
+                        .HasColumnName("TYPE_NAME");
 
                     b.Property<DateTime?>("PendingAt")
                         .HasColumnType("timestamp with time zone")

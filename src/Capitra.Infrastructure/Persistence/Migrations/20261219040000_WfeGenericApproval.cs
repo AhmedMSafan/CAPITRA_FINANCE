@@ -23,7 +23,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     MODULE_CODE = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
                     TYPE_CODE = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    NAME = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    TYPE_NAME = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     DESCRIPTION = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     IS_REQUIRED = table.Column<bool>(type: "boolean", nullable: false),
                     IS_ALWAYS = table.Column<bool>(type: "boolean", nullable: false),

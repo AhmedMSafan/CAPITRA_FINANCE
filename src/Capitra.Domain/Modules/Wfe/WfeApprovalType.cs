@@ -17,7 +17,7 @@ public class WfeApprovalType : AuditableEntity
     /// <summary>The approval's code, e.g. TRS_TRANCHE_ACTIVATE; the module's handler carries it out.</summary>
     public string TypeCode { get; set; } = string.Empty;
 
-    public string Name { get; set; } = string.Empty;
+    public string TypeName { get; set; } = string.Empty;
 
     public string? Description { get; set; }
 
