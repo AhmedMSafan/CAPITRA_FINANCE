@@ -42,15 +42,12 @@
     <div v-if="deciding && t && o" class="cfl-cols">
       <fieldset class="cfl-stack cfs-fs" :disabled="view">
         <div class="cfl-box">
-          <h3>{{ tr('Amount and term') }}<small>{{ tr('entered value on the right') }}</small></h3>
+          <h3>{{ tr('Amount and repayment') }}<small>{{ tr('entered value on the right') }}</small></h3>
           <table class="cfl-rows"><tbody>
             <tr :class="{ chg: ch('downPaymentAmount') }"><td class="cfl-l">{{ tr('Down payment') }} ({{ tr(loan.goods?.downPaymentCollectorCode === 'COMPANY' ? 'us' : 'supplier') }})</td>
               <td class="cfl-v"><input v-model.number="t.downPaymentAmount" type="number" min="0" step="any" class="fx-search" :class="{ chg: ch('downPaymentAmount') }" @input="downChanged"></td>
               <td class="cfl-h">{{ tr('entered') }} {{ money(o.downPaymentAmount) }}<template v-if="o.minDownPaymentAmount"> · {{ tr('at least') }} {{ money(o.minDownPaymentAmount) }}</template></td></tr>
             <tr><td class="cfl-l">{{ tr('Financed') }}</td><td class="cfl-v">{{ money(o.priceAmount - (Number(t.downPaymentAmount) || 0)) }}</td><td class="cfl-h">{{ tr('price − down payment') }}</td></tr>
-            <tr :class="{ chg: ch('termMonths') }"><td class="cfl-l">{{ tr('Term (months)') }}</td>
-              <td class="cfl-v"><input v-model.number="t.termMonths" type="number" min="1" max="120" class="fx-search" :class="{ chg: ch('termMonths') }"></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ o.termMonths }}</td></tr>
             <tr :class="{ chg: ch('repaymentFrequencyCode') }"><td class="cfl-l">{{ tr('Repayment') }}</td>
               <td class="cfl-v"><span class="cfl-pair">
                 <input v-model.number="every.n" type="number" min="1" max="99" class="fx-search" :class="{ chg: ch('repaymentFrequencyCode') }" :aria-label="tr('Repay every')">
@@ -60,17 +57,20 @@
           </tbody></table>
         </div>
         <div class="cfl-box">
-          <h3>{{ tr('Interest') }}</h3>
+          <h3>{{ tr('Interest and schedule') }}</h3>
           <table class="cfl-rows"><tbody>
             <tr :class="{ chg: ch('annualRatePct') }"><td class="cfl-l">{{ tr('Yearly rate') }} (%)</td>
               <td class="cfl-v"><input v-model.number="t.annualRatePct" type="number" min="0" max="100" step="any" class="fx-search" :class="{ chg: ch('annualRatePct') }"></td>
               <td class="cfl-h">{{ tr('product') }} {{ step.productRatePct }}%<template v-if="marginNow"> · {{ tr('margin') }} {{ marginNow > 0 ? '+' : '' }}{{ marginNow }}</template></td></tr>
-            <tr :class="{ chg: ch('interestMethodCode') }"><td class="cfl-l">{{ tr('Schedule type') }}</td>
-              <td class="cfl-v"><select v-model="t.interestMethodCode" class="fx-select" :class="{ chg: ch('interestMethodCode') }"><option v-for="x in o.options.interestMethods" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.interestMethods, o.interestMethodCode)) }}</td></tr>
             <tr :class="{ chg: ch('dayCountCode') }"><td class="cfl-l">{{ tr('Day count') }}</td>
               <td class="cfl-v"><select v-model="t.dayCountCode" class="fx-select" :class="{ chg: ch('dayCountCode') }"><option v-for="x in o.options.dayCounts" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
               <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.dayCounts, o.dayCountCode)) }}</td></tr>
+            <tr :class="{ chg: ch('interestMethodCode') }"><td class="cfl-l">{{ tr('Schedule type') }}</td>
+              <td class="cfl-v"><select v-model="t.interestMethodCode" class="fx-select" :class="{ chg: ch('interestMethodCode') }"><option v-for="x in o.options.interestMethods" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
+              <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.interestMethods, o.interestMethodCode)) }}</td></tr>
+            <tr :class="{ chg: ch('termMonths') }"><td class="cfl-l">{{ tr('Term (months)') }}</td>
+              <td class="cfl-v"><input v-model.number="t.termMonths" type="number" min="1" max="120" class="fx-search" :class="{ chg: ch('termMonths') }"></td>
+              <td class="cfl-h">{{ tr('entered') }} {{ o.termMonths }}</td></tr>
           </tbody></table>
         </div>
         <div class="cfl-box">
@@ -182,8 +182,7 @@
         </div>
         <!-- DBR at Credit approval (16 Dec 2026): from the customer's figures in CRM now; Recalculate after updating them -->
         <DbrBox v-if="step.stepCode === 'CF_CREDIT' && dbr" :check="dbr" :income="dbr.monthlyIncomeAmount" :others="dbr.otherLendersInstalmentsAmount ?? 0"
-                :this-instalment="dbr.thisInstalment" :client-id="loan.clientId" :term="t?.termMonths ?? null" @refresh="loadDbr"
-                @update:term="(v) => { if (t) t.termMonths = v as number }" />
+                :this-instalment="dbr.thisInstalment" :client-id="loan.clientId" @refresh="loadDbr" />
       </div>
     </div>
 
