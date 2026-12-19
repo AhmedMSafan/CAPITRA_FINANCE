@@ -153,6 +153,24 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         return row is null ? null : (row.InboxItemId, row.ClaimedBy ?? row.AssignedTo ?? row.AssignedRole ?? "—", row.StartedBy);
     }
 
+    /// <summary>Every open approval of a type: entity id → who has it ("Mona", or the role), for the items' pages.</summary>
+    public async Task<Dictionary<long, string>> OpenOfTypeAsync(string typeCode, CancellationToken cancellationToken)
+    {
+        var rows = await (from i in db.Set<WfeWorkflowInstance>().AsNoTracking()
+                          join d in db.Set<WfeWorkflowDefinition>().AsNoTracking() on i.WorkflowDefinitionId equals d.WorkflowDefinitionId
+                          join tv in db.Set<WfeInstanceVariable>().AsNoTracking() on i.WorkflowInstanceId equals tv.WorkflowInstanceId
+                          join ev in db.Set<WfeInstanceVariable>().AsNoTracking() on i.WorkflowInstanceId equals ev.WorkflowInstanceId
+                          join x in db.Set<WfeInboxItem>().AsNoTracking() on i.WorkflowInstanceId equals x.WorkflowInstanceId
+                          where d.WorkflowCode == WorkflowCode && tv.VariableName == "approval_type" && tv.VariableValue == typeCode && ev.VariableName == "entity_id"
+                                && (x.InboxStatus == WfeRuntime.Open || x.InboxStatus == WfeRuntime.Claimed || x.InboxStatus == WfeRuntime.InProgress)
+                          select new { ev.VariableValue, x.ClaimedBy, x.AssignedTo, x.AssignedRole }).ToListAsync(cancellationToken);
+        var map = new Dictionary<long, string>();
+        foreach (var r in rows)
+            if (long.TryParse(r.VariableValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+                map[id] = r.ClaimedBy ?? r.AssignedTo ?? r.AssignedRole ?? "—";
+        return map;
+    }
+
     /// <summary>The approval screen of an Inbox task.</summary>
     public async Task<WfeApprovalScreenDto> ScreenAsync(long inboxId, CancellationToken cancellationToken)
     {

@@ -33,12 +33,4 @@ public sealed class TrsTransactionPostingController(TrsTransactionPostingService
     [HttpPost]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<TrsPostingRowDto> Create(TrsPostingSaveDto dto, CancellationToken cancellationToken) => service.CreateAsync(dto, cancellationToken);
-
-    [HttpPost("{id:long}/approve")]
-    [HasPermission(Permissions.Trs.Edit)]
-    public Task<TrsPostingRowDto> Approve(long id, CancellationToken cancellationToken) => service.ApproveAsync(id, cancellationToken);
-
-    [HttpPost("{id:long}/reject")]
-    [HasPermission(Permissions.Trs.Edit)]
-    public Task<TrsPostingRowDto> Reject(long id, TrsPostingRejectDto dto, CancellationToken cancellationToken) => service.RejectAsync(id, dto, cancellationToken);
 }

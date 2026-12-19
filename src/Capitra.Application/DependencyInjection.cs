@@ -126,6 +126,7 @@ public static class DependencyInjection
         // the generic approval (Ahmed, 19 Dec 2026): one workflow, one screen; each module adds an IWfeApprovalHandler
         services.AddScoped<WfeApprovals>();
         services.AddScoped<Modules.Wfe.IWfeTaskClaimHandler, Modules.Wfe.WfeApprovalClaimHandler>();
+        services.AddScoped<Modules.Wfe.IWfeApprovalHandler, Modules.Trs.TrsApprovalHandler>();
         services.AddScoped<WfeOutOfOfficeService>();
         services.AddScoped<WfeDataSources>();
         services.AddScoped<WfeForms>();

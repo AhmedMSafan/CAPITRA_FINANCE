@@ -143,6 +143,7 @@ export type TrsFacilityForm = {
   limitFeeBaseCode: string | null
   paymentAccountId: number | null
   lineRules: TrsLineRule[]
+  pickedApprover?: string | null
 }
 
 export type TrsTrancheForm = {
@@ -165,6 +166,7 @@ export type TrsSublimitForm = {
 }
 
 export type TrsBankRuleForm = {
+  pickedApprover?: string | null
   bankId: number
   facilityId: number | null
   ruleTypeCode: string
@@ -191,8 +193,6 @@ export const trsLimitsApi = {
   get: () => http.get<TrsLimits>(base),
   movements: (sublimitId: number) => http.get<TrsSublimitMovement[]>(`${base}/sublimits/${sublimitId}/movements`),
   options: () => http.get<TrsLimitsOptions>(`${base}/options`),
-  approveFacility: (facilityId: number) => http.post<void>(`${base}/facilities/${facilityId}/approve`, {}),
-  rejectFacility: (facilityId: number) => http.post<void>(`${base}/facilities/${facilityId}/reject`, {}),
   saveFacility: (id: number | null, body: TrsFacilityForm) =>
     id ? http.put<number>(`${base}/facilities/${id}`, body) : http.post<number>(`${base}/facilities`, body),
   saveTranche: (facilityId: number, id: number | null, body: TrsTrancheForm) =>
@@ -201,6 +201,5 @@ export const trsLimitsApi = {
     id ? http.put<number>(`${base}/tranches/${trancheId}/sublimits/${id}`, body) : http.post<number>(`${base}/tranches/${trancheId}/sublimits`, body),
   saveRule: (id: number | null, body: TrsBankRuleForm) => (id ? http.put<number>(`${base}/rules/${id}`, body) : http.post<number>(`${base}/rules`, body)),
   bankRules: (bankId: number) => http.get<TrsBankRule[]>(`${base}/banks/${bankId}/rules`),
-  verifyRule: (id: number) => http.post<void>(`${base}/rules/${id}/verify`, {}),
   deactivateRule: (id: number, notes: string) => http.post<void>(`${base}/rules/${id}/deactivate`, { notes })
 }

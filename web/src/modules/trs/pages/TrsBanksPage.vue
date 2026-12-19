@@ -152,11 +152,7 @@
                 <small> · {{ tr('saved by') }} {{ f.pendingBy ?? '—' }}<template v-if="f.approvalStatusCode === 'NEW'"> · {{ tr('it cannot pay or receive a tranche until approved') }}</template>
                   <template v-else> · {{ tr('the approved values stay in force until then') }}</template></small>
                 <ul v-if="f.pendingChanges?.length"><li v-for="c in f.pendingChanges" :key="c">{{ c }}</li></ul></div>
-              <div v-if="canVerify" class="tb-push tb-btns">
-                <button type="button" class="fx-btn fx-btn--sm" :disabled="busy || !f.canApprove" :title="f.canApprove ? '' : tr('You saved this; another user must approve it.')" @click="decideFacility(f, true)">
-                  <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-                <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="decideFacility(f, false)"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-              </div>
+              <div class="tb-push tb-with">{{ tr('In the Inbox') }}<template v-if="f.approvalWith"> · {{ tr('with') }} {{ f.approvalWith }}</template></div>
             </div>
             <div class="tb-nums">
               <div class="n1"><small>{{ tr('Limit') }}</small><b>{{ formatAmount(f.approvedLimit) }}</b></div>
@@ -198,11 +194,7 @@
                 <div v-if="t.pendingActionCode" class="tb-btns tb-tpend">
                   <span class="tb-wait">{{ t.pendingActionCode === 'REVERSE' ? tr('Reversal waiting for approval') : tr('Activation waiting for approval') }}
                     <template v-if="t.pendingDate"> · {{ tr('received') }} {{ formatDate(t.pendingDate) }}</template> · {{ t.pendingBy }}</span>
-                  <template v-if="canVerify">
-                    <button type="button" class="fx-btn fx-btn--sm" :disabled="busy || !t.canApprove" :title="t.canApprove ? '' : tr('You asked for this; another user must approve it.')" @click="decideTranche(t, true)">
-                      <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-                    <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="decideTranche(t, false)"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-                  </template>
+                  <span v-if="t.approvalWith" class="tb-muted">{{ tr('with') }} {{ t.approvalWith }}</span>
                 </div>
                 <div v-else class="tb-btns">
                   <button v-if="t.statusCode !== 'DRAFT'" type="button" class="fx-btn fx-btn--sm" @click="openInterest(f, t)"><span class="fa fa-line-chart" aria-hidden="true"></span>{{ tr('Interest') }}</button>
@@ -242,8 +234,7 @@
                     <small v-if="r.statusCode === 'ACTIVE' && r.verifiedBy" class="tb-muted"><br>{{ tr('verified by') }} {{ r.verifiedBy }} · {{ formatDate(r.verifiedAt) }}</small>
                     <small v-else-if="r.statusCode === 'PENDING'" class="tb-muted"><br>{{ tr('saved by') }} {{ r.changedBy }} · {{ formatDate(r.changedAt) }}</small></td>
                   <td class="fx-r"><div class="tb-racts">
-                    <button v-if="r.statusCode === 'PENDING' && r.canVerify && canVerify" type="button" class="fx-btn fx-btn--sm tb-green" :disabled="busy" @click="verifyRule(r)">
-                      <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Verify') }}</button>
+                    <small v-if="r.statusCode === 'PENDING' && r.verifyBlockedReason" class="tb-wait">{{ r.verifyBlockedReason }}</small>
                     <button v-if="canEdit && limitOptions" type="button" class="fx-btn fx-btn--sm" @click="openRule(r)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
                     <button v-if="canEdit && r.statusCode === 'ACTIVE'" type="button" class="fx-btn fx-btn--sm" @click="openStop(r)">{{ tr('Deactivate') }}</button>
                   </div></td>
@@ -294,6 +285,7 @@
           </tbody>
         </table>
       </div>
+      <ApproverPick v-if="dlg.activate" v-model="act.approver" type-code="TRS_TRANCHE_ACTIVATE" />
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="dlg.activate = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
         <button type="button" class="fx-btn tb-go" :disabled="busy || !act.accountId || !act.receivedDate" @click="activate">
@@ -354,6 +346,7 @@
           </tbody>
         </table>
       </div>
+      <ApproverPick v-if="dlg.reverse" v-model="act.approver" type-code="TRS_TRANCHE_REVERSE" />
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="dlg.reverse = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
         <button type="button" class="fx-btn tb-rev" :disabled="busy" @click="reverse">
@@ -403,6 +396,8 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate, todayIso } from '@/shared/format/datetime'
@@ -428,6 +423,7 @@ const options = ref<TrsBanksOptions | null>(null)
 const bankId = ref<number | null>(null)
 const loading = ref(false)
 const busy = ref(false)
+const route = useRoute()
 const tab = ref<'setup' | 'facilities' | 'rules'>('setup')
 const dlg = reactive({ rule: false, stop: false, bank: false, account: false, gl: false, facility: false, tranche: false, history: false, activate: false, reverse: false, interest: false, fees: false })
 const editBank = ref<TrsBankDetail | null>(null)
@@ -440,6 +436,9 @@ async function loadAll() {
     const [list, opts] = await Promise.all([trsBanksApi.list(), trsBanksApi.options()])
     banks.value = list
     options.value = opts
+    // a link from an approval opens that bank (?bank=)
+    const asked = Number(route.query.bank)
+    if (asked && list.some((b) => b.bankId === asked)) { bankId.value = asked; tab.value = 'facilities' }
     if (!list.some((b) => b.bankId === bankId.value)) bankId.value = list[0]?.bankId ?? null
     await loadBank()
   } catch (err) {
@@ -484,38 +483,24 @@ const facilityLine = (f: TrsBankFacilityRow) =>
   `${tr(facilityTypeName(f.facilityTypeCode))} · ${f.rateText} · ${formatDate(f.startDate)} ${tr('to')} ${formatDate(f.maturityDate)}`
 // ------------------------------------------------------------------ activate a tranche: posts Dr current account / Cr the bank's principal
 
-const act = reactive<{ facility: TrsBankFacilityRow | null; tranche: TrsBankTrancheRow | null; receivedDate: string; accountId: number | null }>(
-  { facility: null, tranche: null, receivedDate: '', accountId: null })
+const act = reactive<{ facility: TrsBankFacilityRow | null; tranche: TrsBankTrancheRow | null; receivedDate: string; accountId: number | null; approver: string | null }>(
+  { facility: null, tranche: null, receivedDate: '', accountId: null, approver: null })
 const activeAccounts = computed(() => (bank.value?.accounts ?? []).filter((a) => a.isActive))
 const actAccount = computed(() => activeAccounts.value.find((a) => a.accountId === act.accountId) ?? null)
 function openActivate(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
   act.facility = f
   act.tranche = t
   act.receivedDate = todayIso()
+  act.approver = null
   // a tranche is received into the limit's account (Ahmed, 19 Dec 2026)
   act.accountId = f.paymentAccountId ?? t.accountId ?? (activeAccounts.value.length === 1 ? activeAccounts.value[0]!.accountId : null)
   dlg.activate = true
-}
-// approvals of a limit or a tranche (Ahmed, 19 Dec 2026): another user approves or rejects on this page
-async function decideFacility(f: TrsBankFacilityRow, approve: boolean) {
-  busy.value = true
-  const ok = await save(() => (approve ? trsLimitsApi.approveFacility(f.facilityId) : trsLimitsApi.rejectFacility(f.facilityId)),
-    approve ? 'Limit approved.' : 'Rejected.')
-  busy.value = false
-  if (ok) await afterFacilitySaved()
-}
-async function decideTranche(t: TrsBankTrancheRow, approve: boolean) {
-  busy.value = true
-  const ok = await save(() => (approve ? trsBanksApi.approveTranche(t.trancheId) : trsBanksApi.rejectTranche(t.trancheId)),
-    approve ? 'Approved and posted.' : 'Rejected. Nothing was posted.')
-  busy.value = false
-  if (ok) await afterFacilitySaved()
 }
 async function activate() {
   if (!act.tranche || !act.accountId) return
   busy.value = true
   let ts = ''
-  const ok = await save(async () => { ts = await trsBanksApi.activateTranche(act.tranche!.trancheId, { receivedDate: act.receivedDate, accountId: act.accountId! }) },
+  const ok = await save(async () => { ts = await trsBanksApi.activateTranche(act.tranche!.trancheId, { receivedDate: act.receivedDate, accountId: act.accountId!, pickedApprover: act.approver }) },
     () => (ts ? 'Tranche activated and posted.' : 'Activation saved. It posts when another user approves it.'), () => { dlg.activate = false })
   busy.value = false
   if (ok) await afterFacilitySaved()
@@ -530,7 +515,7 @@ async function reverse() {
   if (!act.tranche) return
   busy.value = true
   let ts = ''
-  const ok = await save(async () => { ts = await trsBanksApi.reverseTranche(act.tranche!.trancheId) },
+  const ok = await save(async () => { ts = await trsBanksApi.reverseTranche(act.tranche!.trancheId, act.approver) },
     () => (ts ? 'Tranche reversed and posted.' : 'Reversal saved. It posts when another user approves it.'), () => { dlg.reverse = false })
   busy.value = false
   if (ok) await afterFacilitySaved()
@@ -625,7 +610,6 @@ async function loadBank() {
 
 // ------------------------------------------------------------------ bank rules (11 Dec 2026): added, edited and verified with the Bank Limits windows
 
-const canVerify = hasPermission('TRS.VERIFY')
 const rules = ref<TrsBankRule[]>([])
 const acctTab = ref<'current' | 'gl'>('current')
 const editRule = ref<TrsBankRule | null>(null)
@@ -655,11 +639,6 @@ function openStop(r: TrsBankRule) {
   editRule.value = r
   stopReason.value = ''
   dlg.stop = true
-}
-async function verifyRule(r: TrsBankRule) {
-  busy.value = true
-  await save(() => trsLimitsApi.verifyRule(r.ruleId), 'Rule verified. It is checked from now on.', loadRules)
-  busy.value = false
 }
 async function stopRule() {
   if (!editRule.value) return
@@ -832,6 +811,7 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-pend small { color: #8a4a12; }
 .tb-pend ul { margin: 6px 0 0; padding-inline-start: 18px; color: #10223a; font-size: 13px; }
 .tb-tpend { flex-wrap: wrap; justify-content: flex-end; }
+.tb-with { color: #8a4a12; font-size: 13px; white-space: nowrap; }
 .tb-lockt { color: #b4560c; margin-inline-start: 8px; }
 .tb-lines { margin: 12px 0 8px 22px; }
 .tb-lines .fx-table td, .tb-lines .fx-table th { padding: 7px 10px; }

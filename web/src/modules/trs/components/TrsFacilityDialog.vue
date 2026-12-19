@@ -63,6 +63,7 @@
       </div>
       <p class="trs-lock"><span class="fa fa-lock" aria-hidden="true"></span>{{ locked ? tr('The limit is already used: its account, amount and business-line rules can no longer change.')
         : tr('The account and these rules cannot change after the first payment from this limit.') }}</p>
+      <ApproverPick v-model="approver" type-code="TRS_LIMIT" />
     </div>
     <template #footer>
       <button type="button" class="fx-btn" :disabled="busy" @click="visible = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
@@ -78,6 +79,7 @@ import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { trsLimitsApi, type TrsBankNode, type TrsFacilityForm, type TrsFacilityNode, type TrsLimitsOptions, type TrsOption } from '../api/trsLimits.api'
 import { formatAmount } from '@/shared/format/money'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { trsBanksApi, rateIndexLabel, type TrsRateIndexOption } from '../api/trsBanks.api'
 import { formatDate } from '@/shared/format/datetime'
 import { label, num, save } from './trs'
@@ -111,6 +113,7 @@ watch(visible, (v) => {
   if (!rateIndexes.value.length) trsBanksApi.options().then((o) => { rateIndexes.value = o.rateIndexes }).catch(() => {})
 })
 
+const approver = ref<string | null>(null)
 // the limit's account and business-line rules (Ahmed, 19 Dec 2026)
 const locked = computed(() => !!props.facility?.isLocked)
 const accounts = computed(() => (props.options?.accounts ?? []).filter((a) => a.bankId === form.value.bankId
@@ -135,8 +138,8 @@ async function submit() {
   busy.value = true
   const body = { ...form.value, marginBps: null, baseRateCode: null, allInRatePct: num(form.value.allInRatePct), marginPct: num(form.value.marginPct),
     limitFeePct: num(form.value.limitFeePct), limitFeeBaseCode: num(form.value.limitFeePct) ? form.value.limitFeeBaseCode : null,
-    lineRules: form.value.lineRules.map((r) => ({ ...r, pct: num(r.pct) ?? 0 })) }
-  await save(() => trsLimitsApi.saveFacility(props.facility?.facilityId ?? null, body), 'Facility saved. If approvals are on, another user approves it on the Banks page.', () => {
+    lineRules: form.value.lineRules.map((r) => ({ ...r, pct: num(r.pct) ?? 0 })), pickedApprover: approver.value }
+  await save(() => trsLimitsApi.saveFacility(props.facility?.facilityId ?? null, body), 'Facility saved. If approval is needed, it is in the Inbox for another user.', () => {
     visible.value = false
     emit('saved')
   })

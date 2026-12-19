@@ -113,8 +113,10 @@ public sealed record TrsDisburseFormDto(IReadOnlyList<TrsDisburseLineFormDto> Li
 /// </summary>
 public sealed class TrsDisburseService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, ProductActionPosting posting, IModuleSettings moduleSettings, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
-    private Task<bool> OverrideNeedsSecondUserAsync(CancellationToken cancellationToken) =>
-        moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsOverrideSecondUser, cancellationToken);
+    // going above a rule: the approval type TRS_OVERRIDE (Treasury Settings, Approvals; Ahmed, 19 Dec 2026) says whether a second user is needed
+    private async Task<bool> OverrideNeedsSecondUserAsync(CancellationToken cancellationToken) =>
+        await db.Set<Capitra.Domain.Modules.Wfe.WfeApprovalType>().AsNoTracking().Where(x => x.TypeCode == "TRS_OVERRIDE")
+            .Select(x => (bool?)(x.IsRequired || x.IsAlways)).FirstOrDefaultAsync(cancellationToken) ?? true;
 
     private const decimal Tolerance = 0.001m;
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";

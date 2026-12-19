@@ -120,8 +120,7 @@
             <span v-if="u.statusCode === 'PENDING'" class="fx-chip fx-chip--warn">{{ tr('Waiting for verification') }}</span>
             <span v-else class="trs-muted">{{ tr('Verified by') }} {{ u.verifiedBy }}</span>
             <span class="trs-rule-btns">
-              <button v-if="u.statusCode === 'PENDING' && canVerify" type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy || !u.canVerify"
-                      :title="u.verifyBlockedReason ? tr(u.verifyBlockedReason) : ''" @click="verify(u)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Verify') }}</button>
+              <small v-if="u.statusCode === 'PENDING' && u.verifyBlockedReason" class="trs-muted">{{ u.verifyBlockedReason }}</small>
               <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openRule(u)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
               <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openDeactivate(u)"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Stop') }}</button>
             </span>
@@ -169,7 +168,6 @@ import TrsTrancheDialog from '../components/TrsTrancheDialog.vue'
 import { label, money, openManual, pct, save, statusChip } from '../components/trs'
 
 const canEdit = hasPermission('TRS.EDIT')
-const canVerify = hasPermission('TRS.VERIFY')
 
 const banks = ref<TrsBankNode[]>([])
 const options = ref<TrsLimitsOptions | null>(null)
@@ -366,11 +364,6 @@ function openDeactivate(r: TrsBankRule) {
   dlg.stop = true
 }
 
-async function verify(r: TrsBankRule) {
-  busy.value = true
-  await save(() => trsLimitsApi.verifyRule(r.ruleId), 'Rule verified. It is checked from now on.', load)
-  busy.value = false
-}
 async function deactivate() {
   if (!editRule.value) return
   busy.value = true
