@@ -41,7 +41,8 @@
         <select v-model="form.breachActionCode" class="fx-select"><option v-for="o in options.breachActions" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select></label>
       <label class="fc-field"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="1000" :placeholder="tr('e.g. term sheet clause 7.2')"></label>
     </div>
-    <p v-if="form.ruleTypeCode === 'CONCENTRATION'" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Funded pool: what we have drawn from this bank. Facility limit: the approved limit. The rule is checked only after another user verifies it.') }}</p>
+    <p v-if="form.ruleTypeCode === 'CONCENTRATION'" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Funded pool: what we have drawn from this bank. Facility limit: the approved limit. The rule is checked once it is approved, if Treasury Settings › Approvals says so.') }}</p>
+    <ApproverPick v-if="visible" v-model="approver" type-code="TRS_BANK_RULE" />
     <template #footer>
       <button type="button" class="fx-btn" :disabled="busy" @click="visible = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
       <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="submit"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save') }}</button>
@@ -56,6 +57,7 @@ import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { trsLimitsApi, type TrsBankNode, type TrsBankRule, type TrsBankRuleForm, type TrsLimitsOptions } from '../api/trsLimits.api'
 import { num, save } from './trs'
 import { formatAmount } from '@/shared/format/money'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 
 /** The bank the rule belongs to: a Bank Limits node, or the Banks page's bank (11 Dec 2026). */
 type RuleBank = Pick<TrsBankNode, 'bankId' | 'bankName'> & { facilities: { facilityId: number; facilityRef: string }[] }
@@ -117,11 +119,13 @@ watch(visible, (v) => {
     : blank()
 })
 
+const approver = ref<string | null>(null)
 async function submit() {
   busy.value = true
   const f = form.value
-  const body = { ...f, limitPct: num(f.limitPct), limitAmount: num(f.limitAmount), warningPct: num(f.warningPct), maxTenorDays: num(f.maxTenorDays), notes: f.notes || null }
-  await save(() => trsLimitsApi.saveRule(props.rule?.ruleId ?? null, body), 'Rule saved. Another user must verify it.', () => {
+  const body = { ...f, limitPct: num(f.limitPct), limitAmount: num(f.limitAmount), warningPct: num(f.warningPct), maxTenorDays: num(f.maxTenorDays), notes: f.notes || null,
+    pickedApprover: approver.value }
+  await save(() => trsLimitsApi.saveRule(props.rule?.ruleId ?? null, body), 'Rule saved. If approval is needed, it is in the Inbox for another user.', () => {
     visible.value = false
     emit('saved')
   })

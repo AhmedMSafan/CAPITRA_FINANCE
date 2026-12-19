@@ -32,15 +32,6 @@ public sealed class TrsLimitsController(TrsLimitsService service) : ControllerBa
     public Task<long> UpdateFacility(long facilityId, TrsFacilityFormDto dto, CancellationToken cancellationToken) =>
         service.SaveFacilityAsync(facilityId, dto, cancellationToken);
 
-    // a new limit or a change waiting for another user (Ahmed, 19 Dec 2026)
-    [HttpPost("facilities/{facilityId:long}/approve")]
-    [HasPermission(Permissions.Trs.Verify)]
-    public Task ApproveFacility(long facilityId, CancellationToken cancellationToken) => service.ApproveFacilityAsync(facilityId, cancellationToken);
-
-    [HttpPost("facilities/{facilityId:long}/reject")]
-    [HasPermission(Permissions.Trs.Verify)]
-    public Task RejectFacility(long facilityId, CancellationToken cancellationToken) => service.RejectFacilityAsync(facilityId, cancellationToken);
-
     [HttpPost("facilities/{facilityId:long}/tranches")]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<long> AddTranche(long facilityId, TrsTrancheFormDto dto, CancellationToken cancellationToken) =>
@@ -72,10 +63,6 @@ public sealed class TrsLimitsController(TrsLimitsService service) : ControllerBa
     [HttpPut("rules/{ruleId:long}")]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<long> UpdateRule(long ruleId, TrsBankRuleFormDto dto, CancellationToken cancellationToken) => service.SaveRuleAsync(ruleId, dto, cancellationToken);
-
-    [HttpPost("rules/{ruleId:long}/verify")]
-    [HasPermission(Permissions.Trs.Verify)]
-    public Task VerifyRule(long ruleId, CancellationToken cancellationToken) => service.VerifyRuleAsync(ruleId, cancellationToken);
 
     [HttpPost("rules/{ruleId:long}/deactivate")]
     [HasPermission(Permissions.Trs.Edit)]

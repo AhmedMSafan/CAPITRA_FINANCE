@@ -31,13 +31,19 @@
 
           <div v-if="!groups.length" class="fx-empty"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('No settings yet.') }}</div>
           <!-- each group is a tab, so the page stays short (Ahmed, 19 Dec 2026) -->
-          <div v-if="groups.length > 1" class="ms-tabs" role="tablist">
+          <div v-if="groups.length + (approvalTypes.length ? 1 : 0) > 1" class="ms-tabs" role="tablist">
+            <!-- the module's approvals (Ahmed, 19 Dec 2026, Preview 42e): first, when it has any -->
+            <button v-if="approvalTypes.length" type="button" role="tab" class="ms-tab" :aria-selected="shownGroup === APPROVALS" @click="groupTab = APPROVALS">
+              <span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Approvals') }}<em>{{ approvalTypes.length }}</em>
+              <em v-if="approvalTypes.some((x) => x.pendingBy)" class="ms-tab-wait">{{ approvalTypes.filter((x) => x.pendingBy).length }} {{ tr('waiting') }}</em>
+            </button>
             <button v-for="g in groups" :key="g.name" type="button" role="tab" class="ms-tab" :aria-selected="shownGroup === g.name" @click="groupTab = g.name">
               <span class="fa" :class="GROUP_ICONS[g.name] ?? module.icon" aria-hidden="true"></span>{{ tr(g.name) }}<em>{{ g.settings.length }}</em>
               <em v-if="g.settings.some((x) => x.pendingValue !== null)" class="ms-tab-wait">{{ g.settings.filter((x) => x.pendingValue !== null).length }} {{ tr('waiting') }}</em>
             </button>
           </div>
-          <section v-for="g in groups.filter((x) => groups.length === 1 || x.name === shownGroup)" :key="g.name" class="c3-panel">
+          <ApprovalTypesTab v-if="approvalTypes.length && shownGroup === APPROVALS" :module="module.code" :types="approvalTypes" @changed="loadApprovals" />
+          <section v-for="g in groups.filter((x) => (groups.length === 1 && !approvalTypes.length) || x.name === shownGroup)" :key="g.name" class="c3-panel">
             <header class="c3-panel-head"><h3><span class="fa" :class="GROUP_ICONS[g.name] ?? module.icon" aria-hidden="true"></span>{{ tr(g.name) }}</h3></header>
             <div class="ms-list">
               <article v-for="s in g.settings" :key="s.code" class="ms-row" :class="{ 'ms-row--child': s.shownWhen, 'ms-row--pending': s.pendingValue !== null }">
@@ -133,9 +139,11 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { hubOf } from '../moduleSetup'
 import { ApiError } from '@/shared/api/http'
+import ApprovalTypesTab from '../components/ApprovalTypesTab.vue'
+import { approvalApi, type ApprovalType } from '@/modules/wfe/services/approvalService'
 import { getUser, hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
@@ -184,7 +192,16 @@ const groups = computed(() => {
 })
 
 const groupTab = ref('')
-const shownGroup = computed(() => (groups.value.some((g) => g.name === groupTab.value) ? groupTab.value : groups.value[0]?.name ?? ''))
+const APPROVALS = '__approvals'
+const approvalTypes = ref<ApprovalType[]>([])
+async function loadApprovals() {
+  const code = module.value?.code
+  if (!code) { approvalTypes.value = []; return }
+  try { approvalTypes.value = await approvalApi.types(code) } catch { approvalTypes.value = [] }
+}
+watch(() => module.value?.code, () => { void loadApprovals() }, { immediate: true })
+const shownGroup = computed(() => (groupTab.value === APPROVALS && approvalTypes.value.length ? APPROVALS
+  : groups.value.some((g) => g.name === groupTab.value) ? groupTab.value : approvalTypes.value.length ? APPROVALS : groups.value[0]?.name ?? ''))
 
 const valueChip = (s: ModuleSetting) => (s.type === 'BOOL' ? (s.value === 'true' ? 'fx-chip--ok' : 'fx-chip--bad') : 'fx-chip--teal')
 const mine = (s: ModuleSetting) => !!me && (s.requestedBy ?? '').toLowerCase() === me

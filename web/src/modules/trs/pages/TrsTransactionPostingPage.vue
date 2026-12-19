@@ -81,6 +81,7 @@
             <div><span>{{ tr('Dr') }} {{ dr.code }} {{ dr.name }}</span><b>{{ formatAmount(Number(form.amount) || 0) }}</b></div>
             <div><span>{{ tr('Cr') }} {{ cr.code }} {{ cr.name }}</span><b>{{ formatAmount(Number(form.amount) || 0) }}</b></div>
           </div>
+          <ApproverPick v-model="approver" type-code="TRS_TRANSACTION" />
           <button type="button" class="fx-btn fx-btn--teal tx-save" :disabled="!canSave" @click="save">
             <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save · another user approves') }}</button>
           </div>
@@ -107,18 +108,10 @@
                     <span class="fx-chip" :class="r.statusCode === 'POSTED' ? 'fx-chip--ok' : statusChip(r.statusCode)">{{ tr(STATUS[r.statusCode] ?? r.statusCode) }}</span>
                     <div v-if="r.statusCode === 'POSTED' && r.decidedBy" class="tx-sub">{{ tr('approved by') }} {{ r.decidedBy }}</div>
                     <div v-else-if="r.statusCode === 'REJECTED'" class="tx-sub">{{ r.rejectReason }}</div>
-                    <div v-if="r.canDecide && canEdit" class="tx-act">
-                      <button type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy" @click="approve(r)">{{ tr('Approve') }}</button>
-                      <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="rejecting = rejecting === r.transactionId ? null : r.transactionId; reason = ''">{{ tr('Reject') }}</button>
-                    </div>
+                    <!-- approved in the Inbox by another user (Ahmed, 19 Dec 2026) -->
+                    <div v-if="r.statusCode === 'PENDING'" class="tx-sub">{{ tr('Waiting for approval') }}<template v-if="r.approvalWith"> · {{ tr('with') }} {{ r.approvalWith }}</template></div>
                   </td>
                   <td class="tx-gl">{{ r.glTranSetId ?? '—' }}</td>
-                </tr>
-                <tr v-if="rejecting === r.transactionId" class="tx-rej">
-                  <td colspan="6">
-                    <input v-model="reason" class="fx-search" maxlength="500" :placeholder="tr('Reason for rejecting')" :aria-label="tr('Reason for rejecting')">
-                    <button type="button" class="fx-btn fx-btn--sm" :disabled="busy || !reason.trim()" @click="reject(r)">{{ tr('Reject') }}</button>
-                  </td>
                 </tr>
               </template>
             </tbody>
@@ -142,6 +135,7 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { hasPermission } from '@/shared/auth/session'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { messageOf, statusChip } from '@/modules/collection/pages/collection'
 import { transactionPostingApi, type TrsLawyerFee, type TrsPostingOptions, type TrsPostingRow } from '../api/transactionPosting.api'
 
@@ -153,11 +147,10 @@ const options = ref<TrsPostingOptions | null>(null)
 const query = ref('')
 const loading = ref(false)
 const busy = ref(false)
-const rejecting = ref<number | null>(null)
-const reason = ref('')
 const bankId = ref<number | null>(null)
 const form = reactive<{ typeCode: string; accountId: number | null; amount: number | null; reference: string; note: string; lawyerCode: string | null }>(
   { typeCode: 'CAPITAL_INCREASE', accountId: null, amount: null, reference: '', note: '', lawyerCode: null })
+const approver = ref<string | null>(null)
 // Legal fees to lawyer (18 Dec 2026)
 const isLawyer = computed(() => form.typeCode === 'LAWYER_PAYMENT')
 const lawyer = computed(() => options.value?.lawyers?.find((l) => l.code === form.lawyerCode) ?? null)
@@ -217,38 +210,11 @@ async function save() {
   busy.value = true
   try {
     const r = await transactionPostingApi.create({ typeCode: form.typeCode, accountId: form.accountId, amount: Number(form.amount),
-      reference: form.reference.trim(), note: form.note.trim() || null, lawyerCode: isLawyer.value ? form.lawyerCode : null })
-    showSuccess(`${r.transactionNo}: ${tr('saved; another user must approve it.')}`)
+      reference: form.reference.trim(), note: form.note.trim() || null, lawyerCode: isLawyer.value ? form.lawyerCode : null, pickedApprover: approver.value })
+    showSuccess(`${r.transactionNo}: ${tr('saved; it is in the Inbox for another user to approve.')}`)
     form.amount = null
     form.reference = ''
     form.note = ''
-    await load()
-  } catch (e) {
-    showError(messageOf(e))
-  } finally {
-    busy.value = false
-  }
-}
-
-async function approve(r: TrsPostingRow) {
-  busy.value = true
-  try {
-    const x = await transactionPostingApi.approve(r.transactionId)
-    showSuccess(`${x.transactionNo}: ${tr('posted')} (${x.glTranSetId})`)
-    await load()
-  } catch (e) {
-    showError(messageOf(e))
-  } finally {
-    busy.value = false
-  }
-}
-
-async function reject(r: TrsPostingRow) {
-  busy.value = true
-  try {
-    const x = await transactionPostingApi.reject(r.transactionId, reason.value.trim())
-    showSuccess(`${x.transactionNo}: ${tr('rejected')}`)
-    rejecting.value = null
     await load()
   } catch (e) {
     showError(messageOf(e))

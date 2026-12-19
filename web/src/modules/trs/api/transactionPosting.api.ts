@@ -16,7 +16,7 @@ export type TrsPostingOptions = {
 export type TrsPostingRow = {
   transactionId: number; transactionNo: string; typeCode: string; typeName: string; accountId: number; bankName: string; accountNo: string
   purpose: string | null; currencyCode: string; amount: number; valueDate: string; reference: string; note: string | null; statusCode: string
-  createdBy: string; decidedBy: string | null; rejectReason: string | null; glTranSetId: string | null; canDecide: boolean
+  createdBy: string; decidedBy: string | null; rejectReason: string | null; glTranSetId: string | null; canDecide: boolean; approvalWith: string | null
   /** Legal fees to lawyer: the lawyer paid */
   lawyerName?: string | null
 }
@@ -29,7 +29,7 @@ export type TrsLawyerFee = {
 }
 /** History filters; empty ones are not applied */
 export type TrsPostingFilter = { typeCode?: string; statusCode?: string; amountFrom?: number; amountTo?: number; dateFrom?: string; dateTo?: string; q?: string }
-export type TrsPostingSave = { typeCode: string; accountId: number; amount: number; reference: string; note: string | null; lawyerCode?: string | null }
+export type TrsPostingSave = { typeCode: string; accountId: number; amount: number; reference: string; note: string | null; lawyerCode?: string | null; pickedApprover?: string | null }
 
 const base = '/api/trs/transaction-posting'
 
@@ -44,6 +44,4 @@ export const transactionPostingApi = {
   list: () => http.get<TrsPostingRow[]>(base),
   options: () => http.get<TrsPostingOptions>(`${base}/options`),
   create: (body: TrsPostingSave) => http.post<TrsPostingRow>(base, body),
-  approve: (id: number) => http.post<TrsPostingRow>(`${base}/${id}/approve`, {}),
-  reject: (id: number, reason: string) => http.post<TrsPostingRow>(`${base}/${id}/reject`, { reason }),
 }

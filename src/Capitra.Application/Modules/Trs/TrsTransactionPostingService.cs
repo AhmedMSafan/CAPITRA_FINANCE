@@ -33,9 +33,10 @@ public sealed record TrsPostingFilterDto(string? TypeCode, string? StatusCode, d
 
 public sealed record TrsPostingRowDto(long TransactionId, string TransactionNo, string TypeCode, string TypeName, long AccountId, string BankName, string AccountNo,
     string? Purpose, string CurrencyCode, decimal Amount, DateOnly ValueDate, string Reference, string? Note, string StatusCode, string CreatedBy,
-    string? DecidedBy, string? RejectReason, string? GlTranSetId, bool CanDecide, string? LawyerName = null);
+    string? DecidedBy, string? RejectReason, string? GlTranSetId, bool CanDecide, string? LawyerName = null, string? ApprovalWith = null);
 
-public sealed record TrsPostingSaveDto(string TypeCode, long AccountId, decimal Amount, string? Reference, string? Note, string? LawyerCode = null);
+public sealed record TrsPostingSaveDto(string TypeCode, long AccountId, decimal Amount, string? Reference, string? Note, string? LawyerCode = null,
+    string? PickedApprover = null);
 
 public sealed record TrsPostingRejectDto(string? Reason);
 
@@ -46,8 +47,11 @@ public sealed record TrsPostingRejectDto(string? Reason);
 /// Legal fees to lawyer (Dr 230105, 18 Dec 2026). The main screen lists what waits for approval; History lists everything with filters.
 /// </summary>
 public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay,
-    GlTranSetIds tranSetIds, GlPostingApi gl)
+    GlTranSetIds tranSetIds, GlPostingApi gl, Capitra.Application.Modules.Wfe.WfeApprovals approvals)
 {
+    /// <summary>A transaction is always approved by another user, from the Inbox (Ahmed, 19 Dec 2026).</summary>
+    public const string PostingApproval = "TRS_TRANSACTION";
+
     public const string CapitalIncrease = "CAPITAL_INCREASE";
     public const string InsurerPayment = "INSURER_PAYMENT";
     public const string LawyerPayment = "LAWYER_PAYMENT";
@@ -95,7 +99,8 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
                           orderby t.TransactionId descending
                           select new { t, a.AccountNo, a.PurposeEn, b.BankNameEn }).Take(500).ToListAsync(ct);
         var lawyers = await LawyerNamesAsync(ct);
-        return [.. rows.Select(r => Row(r.t, r.BankNameEn, r.AccountNo, r.PurposeEn, lawyers))];
+        var with = await approvals.OpenOfTypeAsync(PostingApproval, ct);
+        return [.. rows.Select(r => Row(r.t, r.BankNameEn, r.AccountNo, r.PurposeEn, lawyers) with { ApprovalWith = with.GetValueOrDefault(r.t.TransactionId) })];
     }
 
     public async Task<TrsPostingRowDto> CreateAsync(TrsPostingSaveDto dto, CancellationToken ct)
@@ -129,13 +134,15 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
         };
         db.Set<TrsTransaction>().Add(t);
         await db.SaveChangesAsync(ct);
+        var bankName = await db.Set<TrsBank>().AsNoTracking().Where(x => x.BankId == account.BankId).Select(x => x.BankNameEn).FirstAsync(ct);
+        await approvals.RequestAsync(new(PostingApproval, t.TransactionId, t.TransactionNo, $"{type.Name} {t.TransactionNo}", t.Amount, bankName, dto.PickedApprover), ct);
         return await GetAsync(t.TransactionId, ct);
     }
 
     /// <summary>Another user approves: the GL entry is posted and the current account's own balance moves, in one database transaction.</summary>
-    public async Task<TrsPostingRowDto> ApproveAsync(long id, CancellationToken ct)
+    internal async Task<TrsPostingRowDto> ApproveAsync(long id, CancellationToken ct)
     {
-        await using var tx = await db.BeginTransactionAsync(ct);
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
         var t = await PendingAsync(id, ct);
         var type = Types.First(x => x.Code == t.TypeCode);
         var account = await db.Set<TrsBankAccount>().AsNoTracking().SingleAsync(x => x.AccountId == t.AccountId, ct);
@@ -174,11 +181,11 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
         t.DecidedAt = clock.UtcNow;
         t.GlTranSetId = ts;
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
-    public async Task<TrsPostingRowDto> RejectAsync(long id, TrsPostingRejectDto dto, CancellationToken ct)
+    internal async Task<TrsPostingRowDto> RejectAsync(long id, TrsPostingRejectDto dto, CancellationToken ct)
     {
         var reason = (dto.Reason ?? "").Trim();
         if (reason.Length == 0) throw new BusinessRuleException("Enter the reason for rejecting.");
@@ -214,7 +221,7 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
     private TrsPostingRowDto Row(TrsTransaction t, string bank, string accountNo, string? purpose, Dictionary<string, string> lawyers) =>
         new(t.TransactionId, t.TransactionNo, t.TypeCode, TypeName(t.TypeCode), t.AccountId, bank, accountNo,
             purpose, t.CurrencyCode, t.Amount, t.ValueDate, t.Reference, t.Note, t.StatusCode, t.CreatedBy, t.DecidedBy, t.RejectReason, t.GlTranSetId,
-            t.StatusCode == Pending && !string.Equals(t.CreatedBy, User, StringComparison.OrdinalIgnoreCase),
+            false,
             t.LawyerCode is null ? null : lawyers.GetValueOrDefault(t.LawyerCode, t.LawyerCode));
 
     /// <summary>
@@ -344,7 +351,7 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
             throw new BusinessRuleException($"GL account {code} was not found in the chart of accounts.");
     }
 
-    private static string TypeName(string code)
+    internal static string TypeName(string code)
     {
         var i = Array.FindIndex(Types, x => x.Code == code);
         return i < 0 ? code : Types[i].Name;

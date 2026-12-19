@@ -1,7 +1,7 @@
+using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
-using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Trs;
@@ -69,7 +69,7 @@ public sealed record TrsFacilityFormDto(
     long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, bool IsRevolving, string FacilityStatus,
     bool IsBankRateUsed = true, long? RateIndexId = null, decimal? MarginPct = null, decimal? LimitFeePct = null, string? LimitFeeBaseCode = null,
-    long? PaymentAccountId = null, IReadOnlyList<TrsLineRuleFormDto>? LineRules = null);
+    long? PaymentAccountId = null, IReadOnlyList<TrsLineRuleFormDto>? LineRules = null, string? PickedApprover = null);
 
 /// <summary>A tranche is saved as Requested (DRAFT); it becomes Active only through Activate on the Banks page (Ahmed, 10 Dec 2026).</summary>
 public sealed record TrsTrancheFormDto(string TrancheName, decimal TrancheAmount, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
@@ -80,7 +80,7 @@ public sealed record TrsSublimitFormDto(string SublimitName, decimal LimitAmount
 
 public sealed record TrsBankRuleFormDto(
     long BankId, long? FacilityId, string RuleTypeCode, string SubjectTypeCode, long? SubjectClientId, string? SubjectValue, decimal? LimitPct,
-    decimal? LimitAmount, decimal? WarningPct, int? MaxTenorDays, string BasisCode, string BreachActionCode, string? Notes);
+    decimal? LimitAmount, decimal? WarningPct, int? MaxTenorDays, string BasisCode, string BreachActionCode, string? Notes, string? PickedApprover = null);
 
 public sealed record TrsNotesDto(string? Notes);
 
@@ -94,13 +94,17 @@ public sealed record TrsNotesDto(string? Notes);
 public sealed record TrsSublimitMovementDto(long MovementId, DateOnly MovementDate, string MovementTypeCode, decimal OutstandingChange, decimal ReservedChange,
     string? Reference, long? LoanId, string? Notes, string? CreatedBy);
 
-public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IModuleSettings moduleSettings)
+public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, Capitra.Application.Modules.Wfe.WfeApprovals approvals)
 {
-    /// <summary>Module setting TRS.BANK_RULE_MAKER_CHECKER: No lets the user who saved a rule verify it.</summary>
-    private bool ruleMakerChecker = true;
+    // the approvals of Treasury go through the generic Approval workflow to the Inbox (Ahmed, 19 Dec 2026)
+    public const string LimitApproval = "TRS_LIMIT";
+    public const string RuleApproval = "TRS_BANK_RULE";
+
+    /// <summary>The bank rules waiting for approval: rule id → who has the approval.</summary>
+    private Dictionary<long, string> ruleWith = [];
 
     private async Task LoadSettingsAsync(CancellationToken cancellationToken) =>
-        ruleMakerChecker = await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsBankRuleMakerChecker, cancellationToken);
+        ruleWith = await approvals.OpenOfTypeAsync(RuleApproval, cancellationToken);
 
     /// <summary>
     /// The business lines a bank line can fund, read from Admin (Ahmed, 16 Dec 2026: no list of its own): the active lines with an active
@@ -364,9 +368,9 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
                 }
             }
 
-            var (canVerify, blocked) = r.StatusCode != "PENDING"
-                ? (false, "The rule is already verified.")
-                : ruleMakerChecker && SameUser(r.ChangedBy) ? (false, "You made the last change; another user must verify it.") : (true, (string?)null);
+            // a rule waiting is approved from the Inbox, not here
+            var (canVerify, blocked) = r.StatusCode != "PENDING" ? (false, (string?)null)
+                : (false, ruleWith.TryGetValue(r.RuleId, out var w) ? $"Waiting for approval · with {w}" : "Waiting for approval");
             return new TrsBankRuleDto(r.RuleId, r.BankId, r.FacilityId, r.FacilityId is long fid2 ? refs.GetValueOrDefault(fid2) : null, r.RuleTypeCode,
                 r.SubjectTypeCode, r.SubjectClientId, r.SubjectValue, subject, r.LimitPct, r.LimitAmount, r.WarningPct, r.MaxTenorDays, r.BasisCode,
                 r.BreachActionCode, r.StatusCode, r.ChangedBy, r.ChangedAt, r.VerifiedBy, r.VerifiedAt, r.Notes, canVerify, blocked, highest);
@@ -441,7 +445,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
 
         // a new limit, or a change to an approved one, waits for another user (Ahmed, 19 Dec 2026, TRS.LIMIT_SECOND_USER); the business-line
         // rules have their own verification
-        var secondUser = await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsLimitSecondUser, cancellationToken);
+        var secondUser = await approvals.IsNeededAsync(LimitApproval, cancellationToken);
         if (f is null)
         {
             f = new TrsCreditFacility { CompanyId = 1, IsActive = true, ApprovalStatusCode = secondUser ? "NEW" : "APPROVED" };
@@ -462,7 +466,14 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
             f.PendingJson = null;
         }
         await db.SaveChangesAsync(cancellationToken);
-        await SaveLineRulesAsync(f, lineRules, cancellationToken);
+        await SaveLineRulesAsync(f, lineRules, dto.PickedApprover, cancellationToken);
+        // the new limit or the change goes to the Inbox for approval
+        if ((f.ApprovalStatusCode == "NEW" || f.PendingJson is not null) && await approvals.OpenOfAsync(LimitApproval, f.FacilityId, cancellationToken) is null)
+        {
+            var bank = await db.Set<TrsBank>().AsNoTracking().Where(x => x.BankId == f.BankId).Select(x => x.BankNameEn).FirstOrDefaultAsync(cancellationToken);
+            await approvals.RequestAsync(new(LimitApproval, f.FacilityId, f.FacilityRef,
+                f.ApprovalStatusCode == "NEW" ? $"New limit {f.FacilityRef}" : $"Change limit {f.FacilityRef}", f.ApprovedLimit, bank, dto.PickedApprover), cancellationToken);
+        }
         return f.FacilityId;
     }
 
@@ -507,13 +518,11 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     /// Approve a new limit or a change waiting for approval (Ahmed, 19 Dec 2026): another user than the one who saved it, while
     /// TRS.LIMIT_SECOND_USER is Yes. A change is checked again: a limit used since cannot change its amount or account.
     /// </summary>
-    public async Task ApproveFacilityAsync(long facilityId, CancellationToken cancellationToken)
+    internal async Task ApproveFacilityAsync(long facilityId, CancellationToken cancellationToken)
     {
         var f = await db.Set<TrsCreditFacility>().SingleOrDefaultAsync(x => x.FacilityId == facilityId, cancellationToken)
             ?? throw new NotFoundException($"Facility {facilityId} was not found.");
         if (f.ApprovalStatusCode != "NEW" && f.PendingJson is null) throw new BusinessRuleException("Nothing on this limit is waiting for approval.");
-        if (await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.TrsLimitSecondUser, cancellationToken) && SameUser(f.PendingBy))
-            throw new BusinessRuleException("You saved this; another user must approve it.");
         if (f.PendingJson is { } json)
         {
             var dto = System.Text.Json.JsonSerializer.Deserialize<TrsFacilityFormDto>(json)
@@ -531,7 +540,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     }
 
     /// <summary>Reject a new limit (it is closed) or a change waiting for approval (the approved values stay).</summary>
-    public async Task RejectFacilityAsync(long facilityId, CancellationToken cancellationToken)
+    internal async Task RejectFacilityAsync(long facilityId, CancellationToken cancellationToken)
     {
         var f = await db.Set<TrsCreditFacility>().SingleOrDefaultAsync(x => x.FacilityId == facilityId, cancellationToken)
             ?? throw new NotFoundException($"Facility {facilityId} was not found.");
@@ -553,8 +562,9 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     /// The limit's business-line rules are bank rules on the limit: Concentration on the business line, a percent of the facility limit. A new or
     /// changed one waits for another user to verify it; one taken off stops (Ahmed, 19 Dec 2026).
     /// </summary>
-    private async Task SaveLineRulesAsync(TrsCreditFacility f, List<TrsLineRuleFormDto> lineRules, CancellationToken cancellationToken)
+    private async Task SaveLineRulesAsync(TrsCreditFacility f, List<TrsLineRuleFormDto> lineRules, string? picked, CancellationToken cancellationToken)
     {
+        var changed = new List<TrsBankRule>();
         var current = await db.Set<TrsBankRule>().Where(x => x.FacilityId == f.FacilityId && x.StatusCode != "INACTIVE" && x.RuleTypeCode == "CONCENTRATION"
             && x.SubjectTypeCode == "BUSINESS_LINE").ToListAsync(cancellationToken);
         var now = clock.UtcNow;
@@ -585,8 +595,10 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
             r.ChangedAt = now;
             r.VerifiedBy = null;
             r.VerifiedAt = null;
+            changed.Add(r);
         }
         await db.SaveChangesAsync(cancellationToken);
+        foreach (var r in changed) await RequestRuleAsync(r, picked, cancellationToken);
     }
 
     /// <summary>A limit's business-line rules (not stopped), by business line.</summary>
@@ -818,21 +830,47 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         r.VerifiedBy = null;
         r.VerifiedAt = null;
         await db.SaveChangesAsync(cancellationToken);
+        await RequestRuleAsync(r, dto.PickedApprover, cancellationToken);
         return r.RuleId;
     }
 
-    public async Task VerifyRuleAsync(long ruleId, CancellationToken cancellationToken)
+    /// <summary>The approval of a rule (from the Inbox): it is checked from now on. A rejected rule stops.</summary>
+    internal async Task DecideRuleAsync(long ruleId, bool approve, string approver, string? comment, CancellationToken cancellationToken)
     {
         var r = await db.Set<TrsBankRule>().SingleOrDefaultAsync(x => x.RuleId == ruleId, cancellationToken)
             ?? throw new NotFoundException($"Rule {ruleId} was not found.");
-        if (r.StatusCode != "PENDING") throw new BusinessRuleException("The rule is not waiting for verification.");
-        await LoadSettingsAsync(cancellationToken);
-        if (ruleMakerChecker && SameUser(r.ChangedBy)) throw new BusinessRuleException("You made the last change to this rule. Another user must verify it.");
-        r.StatusCode = "ACTIVE";
-        r.VerifiedBy = User;
-        r.VerifiedAt = clock.UtcNow;
+        if (r.StatusCode != "PENDING") throw new BusinessRuleException("The rule is not waiting for approval.");
+        r.StatusCode = approve ? "ACTIVE" : "INACTIVE";
+        if (approve) { r.VerifiedBy = approver; r.VerifiedAt = clock.UtcNow; }
+        else r.Notes = Cut("Rejected: " + (comment ?? ""), 500);
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>A new or changed rule waits for approval in the Inbox, or is checked at once when the approval type says No.</summary>
+    private async Task RequestRuleAsync(TrsBankRule r, string? picked, CancellationToken cancellationToken)
+    {
+        if (!await approvals.IsNeededAsync(RuleApproval, cancellationToken))
+        {
+            r.StatusCode = "ACTIVE";
+            r.VerifiedBy = User;
+            r.VerifiedAt = clock.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+        if (await approvals.OpenOfAsync(RuleApproval, r.RuleId, cancellationToken) is not null) return;
+        var bank = await db.Set<TrsBank>().AsNoTracking().Where(x => x.BankId == r.BankId).Select(x => x.BankNameEn).FirstOrDefaultAsync(cancellationToken);
+        var facility = r.FacilityId is long fid
+            ? await db.Set<TrsCreditFacility>().AsNoTracking().Where(x => x.FacilityId == fid).Select(x => x.FacilityRef).FirstOrDefaultAsync(cancellationToken) : null;
+        var what = r.RuleTypeCode switch
+        {
+            "CONCENTRATION" => $"{Cap((r.SubjectValue ?? r.SubjectTypeCode).Replace('_', ' ').ToLowerInvariant())} at most {(r.LimitPct is decimal p ? p.ToString("0.##", CultureInfo.InvariantCulture) + "%" : r.LimitAmount?.ToString("N2", CultureInfo.InvariantCulture))}",
+            "EXCLUDE" => $"exclude {(r.SubjectValue ?? r.SubjectClientId?.ToString(CultureInfo.InvariantCulture) ?? "")}",
+            _ => $"maximum tenor {r.MaxTenorDays} days",
+        };
+        await approvals.RequestAsync(new(RuleApproval, r.RuleId, facility ?? bank ?? "", $"Bank rule on {facility ?? bank}: {what}", null, bank, picked), cancellationToken);
+    }
+
+    private static string Cut(string s, int max) => s.Length <= max ? s : s[..max];
 
     public async Task DeactivateRuleAsync(long ruleId, TrsNotesDto dto, CancellationToken cancellationToken)
     {
