@@ -44,7 +44,8 @@
     </section>
 
     <!-- the inbox at a glance (Ahmed, 28 Nov 2026): count tiles filter the list; one search; workflow chips -->
-    <!-- the views as tabs (Ahmed, 19 Dec 2026): the same lists as before, plus the tasks I completed -->
+    <!-- the views as tabs (Ahmed, 19 Dec 2026): Open to me (the default: every task not on my desk, a covered colleague's included),
+         Claimed by me, Overdue, Done; "All tasks" removed the same day -->
     <div class="ib-tabs" role="tablist">
       <button v-for="v in views" :key="v.key" type="button" role="tab" class="ib-tab" :aria-selected="view === v.key" @click="view = v.key">
         {{ tr(v.label) }}<em :class="{ bad: v.key === 'overdue' && v.count > 0 }">{{ v.count }}</em>
@@ -116,13 +117,13 @@ import { outOfOfficeApi, type CoverInfo } from '../services/outOfOfficeService'
 import { tr } from '@/shared/layout/language'
 
 
-type View = 'all' | 'mine' | 'unclaimed' | 'overdue' | 'done'
+type View = 'mine' | 'unclaimed' | 'overdue' | 'done'
 
 const tasks = ref<WorkflowInboxTask[]>([])
 const doneTasks = ref<WorkflowInboxTask[]>([])
 const covering = ref<CoverInfo[]>([])
 function day(d: string) { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) }
-const view = ref<View>('all')
+const view = ref<View>('unclaimed')
 const search = ref('')
 const workflow = ref('')
 const selected = ref<number[]>([])
@@ -191,8 +192,7 @@ function toRows(list: WorkflowInboxTask[]) {
 }
 
 const views = computed(() => [
-  { key: 'all' as View, label: 'All tasks', count: rows.value.length },
-  { key: 'unclaimed' as View, label: 'Open to me', count: rows.value.filter((r) => r.unclaimed).length },
+  { key: 'unclaimed' as View, label: 'Open to me', count: rows.value.filter((r) => !r.t.isClaimedByMe).length },
   { key: 'mine' as View, label: 'Claimed by me', count: rows.value.filter((r) => r.t.isClaimedByMe).length },
   { key: 'overdue' as View, label: 'Overdue', count: rows.value.filter((r) => r.rank === 0).length },
   { key: 'done' as View, label: 'Done', count: doneTasks.value.length }
@@ -210,7 +210,7 @@ const shown = computed(() => {
   return rows.value.filter((r) =>
     (!q || r.search.includes(q)) &&
     (!workflow.value || r.t.workflowCode === workflow.value) &&
-    (view.value === 'all' || (view.value === 'mine' && r.t.isClaimedByMe) || (view.value === 'unclaimed' && r.unclaimed) || (view.value === 'overdue' && r.rank === 0)))
+    ((view.value === 'mine' && r.t.isClaimedByMe) || (view.value === 'unclaimed' && !r.t.isClaimedByMe) || (view.value === 'overdue' && r.rank === 0)))
 })
 
 // a filter change unticks the rows it hides, as the APEX script does
