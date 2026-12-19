@@ -1,7 +1,7 @@
 <template>
   <!-- Consumer Finance › Line parameters (Ahmed, 15 Dec 2026, Preview 6b): one page opened straight from the business line, the lending
        parameters (by effective date) and the consumer finance settings together, in four sections each with its own colour and icon.
-       Every change waits for another user's approval. -->
+       A lending parameter waits for another user's approval; a setting changes at once (19 Dec 2026). -->
   <div class="fx fc">
     <div class="fx-head">
       <div>
@@ -20,7 +20,7 @@
       </div>
     </div>
 
-    <p class="lpx-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A change takes effect only after another user approves it.') }}</p>
+    <p class="lpx-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A setting changes at once; a lending parameter takes effect only after another user approves it.') }}</p>
 
     <div v-if="loading && !ready" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading parameters...') }}</div>
     <div v-else class="lpx-grid">
@@ -76,12 +76,12 @@
             <label class="fc-field" :class="bad('effectiveFromDate')"><span>{{ tr('In force from') }}<b> *</b></span><input v-model="form.from" type="date" class="fx-search" :min="today"></label>
             <label class="fc-field" :class="bad('decisionReference')"><span>{{ tr('FRA decision or policy') }}<b v-if="current.legal"> *</b></span><input v-model="form.ref" class="fx-search" maxlength="200"></label>
           </template>
-          <label class="fc-field c3-wide" :class="bad('reason')"><span>{{ tr('Reason') }}<b> *</b></span><input v-model="form.reason" class="fx-search" maxlength="1000"></label>
+          <label v-if="current.kind === 'P'" class="fc-field c3-wide" :class="bad('reason')"><span>{{ tr('Reason') }}<b> *</b></span><input v-model="form.reason" class="fx-search" maxlength="1000"></label>
         </div>
       </template>
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="changing = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="save"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></span>{{ tr('Ask for approval') }}</button>
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="save"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : (current?.kind === 'S' ? 'fa-check' : 'fa-paper-plane')" aria-hidden="true"></span>{{ tr(current?.kind === 'S' ? 'Save' : 'Ask for approval') }}</button>
       </template>
     </Crm360Dialog>
 
@@ -218,7 +218,7 @@ const history = computed(() => {
     notes: h.decisionNotes ?? h.reason }))
   const b = (settings.value?.history ?? []).filter((h) => codes.has(h.code)).map((h) => ({
     key: `s${h.historyId}`, at: h.at, label: h.label, value: `${h.oldValue ?? '—'} → ${h.newValue ?? '—'}`,
-    status: { REQUEST: 'Asked', APPROVE: 'Approved', REJECT: 'Rejected', CANCEL: 'Withdrawn' }[h.actionCode], by: h.by, notes: h.notes ?? '' }))
+    status: { CHANGE: 'Changed', REQUEST: 'Asked', APPROVE: 'Approved', REJECT: 'Rejected', CANCEL: 'Withdrawn' }[h.actionCode], by: h.by, notes: h.notes ?? '' }))
   return [...a, ...b].sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''))
 })
 
@@ -272,10 +272,10 @@ const save = () => run(async () => {
   for (const [i, c] of r.codes.entries()) {
     const v = String(form.values[i] ?? '').trim()
     if (v === (raw(c) ?? '') && r.codes.length > 1) continue // a bucket left as it is
-    if (r.kind === 'S') settings.value = await moduleSettingsApi.request(c, v, form.reason)
+    if (r.kind === 'S') settings.value = await moduleSettingsApi.request(c, v, null)
     else params.value = await lndParametersApi.request(c, 'CF', { value: v, effectiveFromDate: form.from || null, decisionReference: form.ref.trim() || null, reason: form.reason })
   }
-}, 'Sent for approval. Another user must approve it.', () => (changing.value = false))
+}, current.value?.kind === 'S' ? 'Saved. The new value is in force.' : 'Sent for approval. Another user must approve it.', () => (changing.value = false))
 
 const decide = () => run(async () => {
   for (const p of pendingOf(current.value!)) {

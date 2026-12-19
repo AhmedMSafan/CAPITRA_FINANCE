@@ -27,6 +27,6 @@ export const approvalApi = {
   pickable: (typeCode: string) => http.get<PickableUser[]>(`${base}/types/${typeCode}/pickable`),
   types: (module: string) => http.get<ApprovalType[]>(`${base}/types?module=${encodeURIComponent(module)}`),
   roles: () => http.get<string[]>(`${base}/roles`),
-  changeType: (typeCode: string, body: { isRequired: boolean; approverRole: string; isMakerPicks: boolean; reason: string }) => http.post<void>(`${base}/types/${typeCode}`, body),
+  changeType: (typeCode: string, body: { isRequired: boolean; approverRole: string; isMakerPicks: boolean; reason: string | null }) => http.post<void>(`${base}/types/${typeCode}`, body),
   decideType: (typeCode: string, approve: boolean) => http.post<void>(`${base}/types/${typeCode}/${approve ? 'approve' : 'reject'}`, {}),
 }

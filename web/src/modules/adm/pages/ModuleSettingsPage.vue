@@ -1,7 +1,7 @@
 <template>
   <!-- Administration > {module} > {module} Settings (Ahmed, 7 Nov 2026; one module per page since 11 Dec 2026): the rules the module used
-       to have fixed in code. A change is a request; it takes effect only when another user approves it. History keeps every request and
-       decision of this module. -->
+       to have fixed in code. A change takes effect at once, with no second user (Ahmed, 19 Dec 2026). History keeps every
+       change of this module. -->
   <div class="fx fc">
     <div class="fx-head">
       <div>
@@ -27,7 +27,7 @@
         <div v-if="loading && !data" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading settings...') }}</div>
 
         <div v-else-if="module" class="c3-tab">
-          <p class="c3-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A change takes effect only after another user approves it. Until then the current value stays in force.') }}</p>
+          <p class="c3-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A change takes effect at once. History keeps who changed what and when.') }}</p>
 
           <div v-if="!groups.length" class="fx-empty"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('No settings yet.') }}</div>
           <!-- each group is a tab, so the page stays short (Ahmed, 19 Dec 2026) -->
@@ -51,8 +51,9 @@
                   <b>{{ tr(s.label) }}</b>
                   <p v-if="s.help">{{ tr(s.help) }}</p>
                   <small class="c3-muted">
-                    <template v-if="s.isDefault && !s.approvedBy">{{ tr('Default value') }}</template>
+                    <template v-if="s.isDefault && !s.approvedBy && !s.changedBy">{{ tr('Default value') }}</template>
                     <template v-else-if="s.approvedBy">{{ tr('Changed by') }} {{ s.changedBy }} · {{ tr('approved by') }} {{ s.approvedBy }} · {{ formatDateTime(s.approvedAt) }}</template>
+                    <template v-else-if="s.changedBy">{{ tr('Changed by') }} {{ s.changedBy }} · {{ formatDateTime(s.changedAt) }}</template>
                   </small>
                 </div>
                 <div class="ms-value">
@@ -103,7 +104,7 @@
 
     <Crm360Dialog v-model:visible="changing" :title="tr('Change Setting')" :subtitle="current ? tr(current.label) : ''" icon="fa-sliders" :busy="busy" :width="560">
       <template v-if="current">
-        <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Now:') }} {{ show(current, current.value) }}. {{ tr('Another user must approve the change before it takes effect.') }}</p>
+        <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Now:') }} {{ show(current, current.value) }}. {{ tr('The change takes effect at once.') }}</p>
         <div class="c3-grid c3-grid--2">
           <label class="fc-field" :class="bad('value')"><span>{{ tr('New value') }}<template v-if="current.unit && current.type !== 'BOOL'"> ({{ tr(current.unit) }})</template><b> *</b></span>
             <select v-if="current.type === 'BOOL'" v-model="value" class="fx-select"><option value="true">{{ tr('Yes') }}</option><option value="false">{{ tr('No') }}</option></select>
@@ -111,13 +112,12 @@
             <input v-else v-model="value" class="fx-search" inputmode="decimal">
           </label>
           <div class="fc-field"><span>{{ tr('Default') }}</span><div class="ms-default">{{ defaultLabel }}</div></div>
-          <label class="fc-field c3-wide" :class="bad('reason')"><span>{{ tr('Reason') }}<b> *</b></span><input v-model="reason" class="fx-search" maxlength="1000"></label>
         </div>
         <p v-if="current.min !== null && current.type !== 'BOOL' && current.type !== 'CHOICE'" class="c3-muted">{{ tr('From') }} {{ current.min }} {{ tr('to') }} {{ current.max }}{{ current.unit ? ' ' + tr(current.unit) : '' }}.</p>
       </template>
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="changing = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="request"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></span>{{ tr('Ask for approval') }}</button>
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="request"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save') }}</button>
       </template>
     </Crm360Dialog>
 
@@ -154,8 +154,8 @@ import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '
 const canEdit = hasPermission('ADM.SETTINGS.EDIT')
 const me = (getUser()?.userName ?? '').toLowerCase()
 
-const ACTIONS = { REQUEST: 'Requested', APPROVE: 'Approved', REJECT: 'Rejected', CANCEL: 'Withdrawn' } as const
-const ACTION_CHIP = { REQUEST: 'fx-chip--warn', APPROVE: 'fx-chip--ok', REJECT: 'fx-chip--bad', CANCEL: 'fx-chip--teal' } as const
+const ACTIONS = { CHANGE: 'Changed', REQUEST: 'Requested', APPROVE: 'Approved', REJECT: 'Rejected', CANCEL: 'Withdrawn' } as const
+const ACTION_CHIP = { CHANGE: 'fx-chip--teal', REQUEST: 'fx-chip--warn', APPROVE: 'fx-chip--ok', REJECT: 'fx-chip--bad', CANCEL: 'fx-chip--teal' } as const
 
 const data = ref<ModuleSettingsPage | null>(null)
 const loading = ref(false)
@@ -212,7 +212,6 @@ const deciding = ref(false)
 const decision = ref<'approve' | 'reject'>('approve')
 const current = ref<ModuleSetting | null>(null)
 const value = ref('')
-const reason = ref('')
 const notes = ref('')
 const errors = ref<Record<string, string[]>>({})
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
@@ -229,7 +228,6 @@ function openChange(s: ModuleSetting) {
   current.value = s
   // a yes/no setting proposes the other answer; the others start from the value in force
   value.value = s.type === 'BOOL' ? (s.value === 'true' ? 'false' : 'true') : s.value
-  reason.value = ''
   errors.value = {}
   changing.value = true
 }
@@ -257,8 +255,8 @@ async function run(action: () => Promise<ModuleSettingsPage>, done: string, clos
   }
 }
 
-const request = () => run(() => moduleSettingsApi.request(current.value!.code, String(value.value).trim(), reason.value),
-  'Change sent for approval. Another user must approve it.', () => (changing.value = false))
+const request = () => run(() => moduleSettingsApi.request(current.value!.code, String(value.value).trim(), null),
+  'Saved. The new value is in force.', () => (changing.value = false))
 const decide = () => decision.value === 'approve'
   ? run(() => moduleSettingsApi.approve(current.value!.code, notes.value || null), 'Change approved. It is now in force.', () => (deciding.value = false))
   : run(() => moduleSettingsApi.reject(current.value!.code, notes.value), 'Change rejected.', () => (deciding.value = false))

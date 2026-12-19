@@ -23,8 +23,9 @@ public sealed record ModuleSettingRequestDto(string? Value, string? Reason);
 public sealed record ModuleSettingDecisionDto(string? Notes);
 
 /// <summary>
-/// Administration > Module Settings (Ahmed, 7 Nov 2026). Changing a setting is a request: it takes effect only when another user
-/// approves it (always, whatever the module's own maker-checker settings say). The requester can withdraw it; another user can reject it.
+/// Administration > Module Settings (Ahmed, 7 Nov 2026). Since 19 Dec 2026 a change takes effect at once, with no second user
+/// ("admin changes in setup need no approval"); History records who changed what and when. Approve/reject/withdraw remain only for
+/// requests made before that.
 /// </summary>
 public sealed class AdmModuleSettingService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, CrmSettings crm)
 {
@@ -65,28 +66,23 @@ public sealed class AdmModuleSettingService(ICapitraDbContext db, ICurrentUser c
             })]);
     }
 
-    /// <summary>Asks for a new value. It replaces a pending request of the same user; another user's pending request must be decided first.</summary>
+    /// <summary>Changes the value at once; a reason is optional. Any older request waiting on the setting is dropped.</summary>
     public async Task RequestAsync(string code, ModuleSettingRequestDto dto, CancellationToken cancellationToken)
     {
         var d = Definition(code);
         var (value, error) = ModuleSettingCatalog.Normalize(d, dto.Value);
         if (error is not null) throw BusinessValidationException.For("value", error);
-        var reason = string.IsNullOrWhiteSpace(dto.Reason) ? throw BusinessValidationException.For("reason", "Give the reason for the change.") : dto.Reason.Trim();
 
         var r = await RowAsync(d, cancellationToken);
-        if (r.PendingValue is not null && !SameUser(r.RequestedBy))
-            throw new BusinessRuleException($"{r.RequestedBy} has already asked to change this setting. Approve or reject that request first.");
-        if (value == r.ValueText)
-        {
-            if (r.PendingValue is null) throw new BusinessRuleException("The setting already has this value.");
-            await CancelAsync(code, new ModuleSettingDecisionDto("Asked again for the value in force."), cancellationToken);
-            return;
-        }
-        r.PendingValue = value;
-        r.PendingReason = reason;
-        r.RequestedBy = User;
-        r.RequestedAt = clock.UtcNow;
-        AddHistory(d.Code, "REQUEST", r.ValueText, value, reason);
+        if (value == r.ValueText) throw new BusinessRuleException("The setting already has this value.");
+        var old = r.ValueText;
+        r.ValueText = value!;
+        r.ChangedBy = User;
+        r.ChangedAt = clock.UtcNow;
+        r.ApprovedBy = null;
+        r.ApprovedAt = null;
+        Clear(r);
+        AddHistory(d.Code, "CHANGE", old, value, Blank(dto.Reason));
         await db.SaveChangesAsync(cancellationToken);
     }
 
