@@ -21,6 +21,24 @@ public sealed class WfeApprovalsController(WfeApprovals approvals) : ControllerB
     public async Task<IActionResult> Decide(long inboxId, WfeApprovalDecisionDto dto, CancellationToken cancellationToken) =>
         Ok(new { message = await approvals.DecideAsync(inboxId, dto, cancellationToken) });
 
+    /// <summary>The approver attaches the approval document (when the type asks for one), before Approve.</summary>
+    [HttpPost("{inboxId:long}/document")]
+    [RequestSizeLimit(12 * 1024 * 1024)]
+    public async Task<IActionResult> Attach(long inboxId, IFormFile file, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, cancellationToken);
+        await approvals.AttachAsync(inboxId, file.FileName, file.ContentType, buffer.ToArray(), cancellationToken);
+        return NoContent();
+    }
+
+    [HttpGet("{inboxId:long}/document")]
+    public async Task<IActionResult> Document(long inboxId, CancellationToken cancellationToken)
+    {
+        var d = await approvals.DocumentAsync(inboxId, cancellationToken);
+        return File(d.FileBlob, d.MimeType, d.FileName);
+    }
+
     /// <summary>The users a maker may pick as the approver, when the type lets them (empty otherwise).</summary>
     [HttpGet("types/{typeCode}/pickable")]
     public Task<IReadOnlyList<DirectoryUser>> Pickable(string typeCode, CancellationToken cancellationToken) => approvals.PickableAsync(typeCode, cancellationToken);

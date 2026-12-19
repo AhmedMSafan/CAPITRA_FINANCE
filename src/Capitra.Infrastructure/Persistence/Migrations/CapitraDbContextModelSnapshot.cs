@@ -45805,6 +45805,107 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("TRS_FACILITY_TRANCHES", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsLimitOverride", b =>
+                {
+                    b.Property<long>("OverrideId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("OVERRIDE_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("OverrideId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<string>("BusinessLineCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("BUSINESS_LINE_CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("DECIDED_AT");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("DECIDED_BY");
+
+                    b.Property<long?>("DisbursementId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("DISBURSEMENT_ID");
+
+                    b.Property<long>("FacilityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FACILITY_ID");
+
+                    b.Property<long?>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("REFERENCE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<decimal>("ShareAmount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("SHARE_AMOUNT");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("STATUS_CODE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.Property<decimal>("UsedBefore")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("USED_BEFORE");
+
+                    b.HasKey("OverrideId")
+                        .HasName("PK_TRS_LIMIT_OVERRIDES");
+
+                    b.HasIndex("DisbursementId")
+                        .HasDatabaseName("IX_TRS_LIMIT_OVERRIDES_DISBURSEMENT_ID");
+
+                    b.HasIndex("FacilityId")
+                        .HasDatabaseName("IX_TRS_LIMIT_OVERRIDES_FACILITY_ID");
+
+                    b.HasIndex("LoanId")
+                        .HasDatabaseName("IX_TRS_LIMIT_OVERRIDES_LOAN_ID");
+
+                    b.ToTable("TRS_LIMIT_OVERRIDES", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsLimitUsage", b =>
                 {
                     b.Property<long>("UsageId")
@@ -46569,6 +46670,74 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_WFE_ALERTS_USER_NAME_READ_AT");
 
                     b.ToTable("WFE_ALERTS", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeApprovalDocument", b =>
+                {
+                    b.Property<long>("DocumentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("DOCUMENT_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("DocumentId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<byte[]>("FileBlob")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("FILE_BLOB");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("FILE_NAME");
+
+                    b.Property<long>("FileSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FILE_SIZE_BYTES");
+
+                    b.Property<long>("InboxItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("INBOX_ITEM_ID");
+
+                    b.Property<string>("MimeType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("MIME_TYPE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("DocumentId")
+                        .HasName("PK_WFE_APPROVAL_DOCUMENTS");
+
+                    b.HasIndex("InboxItemId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_WFE_APPROVAL_DOCUMENTS_INBOX_ITEM_ID");
+
+                    b.ToTable("WFE_APPROVAL_DOCUMENTS", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeApprovalType", b =>

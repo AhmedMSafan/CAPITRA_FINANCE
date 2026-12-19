@@ -186,13 +186,26 @@ export type CfRules = { productCode: string | null; productName: string | null; 
 export type CfSupplierPayment = {
   bankAccountId: number | null; reference: string | null; commissionAmount: number | null; commissionReason: string | null
   /** Where the money comes from (13 Dec 2026): own capital or from banks, one of our current accounts, the whole net. */
-  sources?: { sourceTypeCode: 'OWN_FUNDS' | 'BANK'; accountId: number; amount: number }[]
+  sources?: { sourceTypeCode: 'OWN_FUNDS' | 'BANK'; accountId: number | null; amount: number; facilityId?: number | null; splits?: { trancheId: number; amount: number }[] | null }[]
 }
 
 /** A saved source of a supplier payment: own capital or from banks, the account that pays it and, once paid, the GL entry. */
 export type CfFundingLine = {
   sourceTypeCode: 'OWN_FUNDS' | 'BANK'; amount: number; statusCode: string; accountId: number | null; bankName: string | null; accountNo: string | null
   purpose: string | null; glTranSetId: string | null
+  /** a bank limit (19 Dec 2026): the limit, what each tranche gives, and the approval of going above a rule */
+  facilityId: number | null; facilityRef: string | null; splits: { trancheId: number; trancheName: string; amount: number }[] | null
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null; approvalWith: string | null; approvalReason: string | null
+}
+
+/** A tranche of a bank limit a payment can take from. */
+export type LimitTranche = { trancheId: number; trancheName: string; receivedDate: string | null; amount: number; available: number }
+
+/** A bank limit a payment can come from: its account, what is left, the business line's share; unavailable says why it cannot pay. */
+export type LimitOption = {
+  facilityId: number; facilityRef: string; bankId: number; bankName: string; accountId: number | null; accountNo: string | null; accountName: string | null
+  accountBalance: number; accountGlCode: string | null; available: number; lineText: string | null; lineAvailable: number | null
+  lineBreachCode: 'BLOCK' | 'OVERRIDE' | null; unavailable: string | null; tranches: LimitTranche[]
 }
 
 /** One of our current accounts in the finance's currency, with its description, balance and GL account. */
@@ -201,7 +214,10 @@ export type CfFundingAccount = {
 }
 
 /** The source of funds of a consumer finance's supplier payment (13 Dec 2026): our current accounts and what was chosen. */
-export type CfFunding = { currencyCode: string; accounts: CfFundingAccount[]; lines: CfFundingLine[]; status: 'NONE' | 'RESERVED' | 'EXECUTED' }
+export type CfFunding = {
+  currencyCode: string; accounts: CfFundingAccount[]; lines: CfFundingLine[]; status: 'NONE' | 'RESERVED' | 'EXECUTED'
+  defaultSource: 'OWN_FUNDS' | 'BANK'; limits: LimitOption[]; businessLine: string | null
+}
 
 /** The finance summary (13 Dec 2026): balances, interest, delinquency, schedule, payments, booking and every instalment. */
 export type FinanceSummaryInstallment = {

@@ -268,3 +268,25 @@ public sealed class TrsLimitUsageConfiguration : IEntityTypeConfiguration<TrsLim
         builder.ConfigureAudit();
     }
 }
+
+public sealed class TrsLimitOverrideConfiguration : IEntityTypeConfiguration<TrsLimitOverride>
+{
+    public void Configure(EntityTypeBuilder<TrsLimitOverride> builder)
+    {
+        builder.ToTable("TRS_LIMIT_OVERRIDES");
+        builder.HasKey(x => x.OverrideId);
+        builder.HasIndex(x => x.FacilityId);
+        builder.HasIndex(x => x.LoanId);
+        builder.HasIndex(x => x.DisbursementId);
+
+        builder.Property(x => x.OverrideId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.BusinessLineCode).HasMaxLength(30);
+        builder.Property(x => x.Amount).HasPrecision(18, 3);
+        builder.Property(x => x.ShareAmount).HasPrecision(18, 3);
+        builder.Property(x => x.UsedBefore).HasPrecision(18, 3);
+        builder.Property(x => x.Reference).HasMaxLength(60);
+        builder.Property(x => x.StatusCode).HasMaxLength(20);
+        builder.Property(x => x.DecidedBy).HasMaxLength(100);
+        builder.ConfigureAudit();
+    }
+}

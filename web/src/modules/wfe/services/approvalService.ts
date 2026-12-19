@@ -9,7 +9,7 @@ export type ApprovalScreen = {
   inboxId: number; typeCode: string; typeName: string; moduleCode: string; title: string; entityRef: string; amount: number | null; clientName: string | null
   maker: string; askedAt: string; assignedRole: string | null; assignedUser: string | null; status: string; claimedBy: string | null; claimedAt: string | null
   isMaker: boolean; isClaimedByMe: boolean; isClaimedByOther: boolean; canDecide: boolean; isDocumentNeeded: boolean; outcome: string | null
-  decidedBy: string | null; decidedAt: string | null; detail: ApprovalDetail
+  decidedBy: string | null; decidedAt: string | null; detail: ApprovalDetail; documentName: string | null
 }
 export type ApprovalType = {
   typeCode: string; moduleCode: string; name: string; description: string | null; isRequired: boolean; isAlways: boolean; approverRole: string
@@ -23,6 +23,8 @@ export const approvalApi = {
   screen: (inboxId: number) => http.get<ApprovalScreen>(`${base}/${inboxId}`),
   decide: (inboxId: number, approve: boolean, comment: string | null) => http.post<{ message: string }>(`${base}/${inboxId}/decide`, { approve, comment }),
   claim: (inboxId: number) => http.post<unknown>(`/api/wfe/inbox/${inboxId}/claim`, {}),
+  attach: (inboxId: number, file: File) => { const f = new FormData(); f.append('file', file); return http.upload<void>(`${base}/${inboxId}/document`, f) },
+  document: (inboxId: number) => http.blob(`${base}/${inboxId}/document`),
   release: (inboxId: number) => http.post<void>(`/api/wfe/inbox/${inboxId}/release`, {}),
   pickable: (typeCode: string) => http.get<PickableUser[]>(`${base}/types/${typeCode}/pickable`),
   types: (module: string) => http.get<ApprovalType[]>(`${base}/types?module=${encodeURIComponent(module)}`),
