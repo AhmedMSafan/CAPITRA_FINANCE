@@ -45,29 +45,28 @@
             <option v-for="l in funding.limits" :key="l.facilityId" :value="l.facilityId" :disabled="!!l.unavailable">
               {{ l.facilityRef }} · {{ l.bankName }} · {{ money(l.available) }} {{ tr('left') }}{{ l.unavailable ? ` — ${tr(l.unavailable)}` : '' }}</option>
           </select>
-          <small v-if="!funding.limits.length">{{ tr('No bank limit in this currency. Add one in Treasury › Banks.') }}</small></label>
+          <small v-if="!funding.limits.length" class="cff-none">{{ tr('No bank limit in this currency. Add one in Treasury › Banks.') }}</small></label>
 
         <template v-if="limit">
-          <dl class="cff-facts">
-            <div><dt>{{ tr('Paid from account') }}</dt><dd>{{ limit.accountNo ? `No. ${limit.accountNo}` : '—' }}<span v-if="limit.accountName">{{ limit.accountName }}</span></dd></div>
-            <div><dt>{{ tr('Account balance') }}</dt><dd :class="{ bad: limit.accountBalance + 0.005 < net }">{{ money(limit.accountBalance) }}</dd></div>
-            <div><dt>{{ tr('Business line share') }}</dt><dd>{{ limit.lineText ?? tr('Open to every product') }}</dd></div>
-            <div><dt>{{ tr('Payment above the share') }}</dt><dd>{{ limit.lineBreachCode ? tr(limit.lineBreachCode === 'OVERRIDE' ? 'Allowed with approval' : 'Not allowed') : '—' }}</dd></div>
-          </dl>
+          <!-- the limit's account on one line (Preview 49b) -->
+          <div class="cff-acct">
+            <div><small>{{ tr('Paid from account') }}</small><b>{{ limit.accountNo ? `No. ${limit.accountNo}` : '—' }}</b><span v-if="limit.accountName"> · {{ limit.accountName }}</span></div>
+            <div><small>{{ tr('Account balance') }}</small><b :class="{ bad: limit.accountBalance + 0.005 < net }">{{ money(limit.accountBalance) }}</b></div>
+          </div>
 
-          <div class="fs-group cff-gt">{{ tr('From each tranche') }}</div>
           <table class="cff-tr">
-            <thead><tr><th>{{ tr('Tranche') }}</th><th>{{ tr('Received') }}</th><th class="r">{{ tr('Left') }}</th><th class="r">{{ tr('From this tranche') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Tranche') }}</th><th>{{ tr('Received') }}</th><th class="r">{{ tr('Left') }}</th><th>{{ tr('Business line share') }}</th>
+              <th>{{ tr('Payment above the share') }}</th><th class="r">{{ tr('From this tranche') }}</th></tr></thead>
             <tbody>
               <tr v-for="t in limit.tranches" :key="t.trancheId">
                 <td>{{ t.trancheName }}</td><td>{{ t.receivedDate ? day(t.receivedDate) : '—' }}</td><td class="r">{{ money(t.available) }}</td>
+                <td>{{ limit.lineText ?? tr('Open to every product') }}</td>
+                <td><span v-if="limit.lineBreachCode" class="cff-tag" :class="limit.lineBreachCode === 'OVERRIDE' ? 'amber' : 'red'">{{ tr(limit.lineBreachCode === 'OVERRIDE' ? 'Allowed with approval' : 'Not allowed') }}</span><template v-else>—</template></td>
                 <td class="r"><input v-model.number="split[t.trancheId]" type="number" min="0" step="0.01" class="fx-search cff-amt" :class="{ bad: (split[t.trancheId] ?? 0) > t.available + 0.005 }"
                   :disabled="t.available <= 0 && !split[t.trancheId]"></td>
               </tr>
             </tbody>
-            <tfoot><tr><td colspan="3">
-              <button type="button" class="fx-btn fx-btn--sm" @click="propose"><span class="fa fa-sort-amount-asc" aria-hidden="true"></span>{{ tr('Oldest first') }}</button>
-              <small>{{ tr('Proposed oldest tranche first; you can change the amounts.') }}</small></td>
+            <tfoot><tr><td colspan="5"><button type="button" class="fx-btn fx-btn--sm" @click="propose"><span class="fa fa-sort-amount-asc" aria-hidden="true"></span>{{ tr('Oldest first') }}</button></td>
               <td class="r" :class="{ bad: Math.abs(splitTotal - net) > 0.005 }">{{ money(splitTotal) }}</td></tr></tfoot>
           </table>
           <p v-if="Math.abs(splitTotal - net) > 0.005" class="cff-msg bad">{{ tr('The tranches must add up to the net to pay.') }} {{ money(net) }}</p>
@@ -75,7 +74,6 @@
             {{ tr('This payment goes above the business line share.') }} {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('Accept sends it for approval; the approver attaches the approval document.') }}</p>
           <p v-else-if="aboveShare && limit.lineBreachCode === 'BLOCK'" class="cff-msg bad">
             {{ tr('This payment goes above the business line share.') }} {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('The rule blocks it.') }}</p>
-          <p class="cff-gl">{{ tr('GL') }}: {{ tr('Dr') }} {{ tr('supplier payable') }} · {{ tr('Cr') }} {{ limit.accountGlCode ?? '—' }} — {{ tr("one entry; the account's balance goes down.") }}</p>
         </template>
       </div>
 
@@ -100,8 +98,6 @@
           <div><dt>{{ tr('Paid now') }}</dt><dd>{{ money(net) }}</dd></div>
           <div><dt>{{ tr('Balance after') }}</dt><dd :class="{ bad: short }">{{ money(account.balance - net) }}</dd></div>
         </dl>
-        <p v-if="account" class="cff-gl">{{ tr('GL') }}: {{ tr('Dr') }} {{ tr('supplier payable') }} · {{ tr('Cr') }} {{ account.glCode ?? '—' }} {{ account.glName ?? '' }}
-          — {{ tr("one entry; the account's balance goes down.") }}</p>
       </div>
       <p v-if="error" class="cff-msg bad cff-padx">{{ tr(error) }}</p>
     </template>
@@ -119,8 +115,8 @@ const props = defineProps<{ loanId: number; funding: CfFunding; net: number; vie
 
 type Mode = 'BANK' | 'OWN_FUNDS'
 const MODES: { key: Mode; label: string; hint: string }[] = [
-  { key: 'BANK', label: 'Bank limit', hint: "Paid from the limit's account, taken from its tranches; checked against the limit's rules" },
-  { key: 'OWN_FUNDS', label: 'Our own funds', hint: 'One of our current accounts; no limit checks' },
+  { key: 'BANK', label: 'Bank limit', hint: "Paid from the limit's account and its tranches" },
+  { key: 'OWN_FUNDS', label: 'Our own funds', hint: 'One of our current accounts' },
 ]
 const mode = ref<Mode>('OWN_FUNDS')
 const bankId = ref<number | null>(null)
@@ -188,30 +184,37 @@ defineExpose({
 <style scoped>
 .cff { margin-top: 16px; font-size: 15px; color: #10223a; }
 .cff h3 { display: flex; align-items: center; gap: 12px; }
-.cff-head { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 400; color: #5b6b7b; }
-.cff-head b { font-size: 16px; font-weight: 600; color: #10223a; }
+.cff-head { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 400; color: #2b4c7e; }
+.cff-head b { font-size: 16px; font-weight: 600; color: #2b4c7e; }
 .cff-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px 16px; }
-.cff-mode { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #cfd8e3; border-radius: 8px; background: #fff; color: #10223a; text-align: start; font: inherit; cursor: pointer; }
+.cff-mode { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #8ea4c2; border-radius: 8px; background: #fff; color: #10223a; text-align: start; font: inherit; cursor: pointer; }
 .cff-mt { display: block; font-size: 15px; font-weight: 500; }
-.cff-mode small { display: block; margin-top: 3px; font-size: 13px; color: #5b6b7b; }
-.cff-mode.on { border-color: #2b4c7e; background: #f4f7fb; box-shadow: 0 0 0 3px rgba(43, 76, 126, 0.12); }
+.cff-mode small { display: block; margin-top: 3px; font-size: 13px; color: #34495e; }
+.cff-mode.on { border: 2px solid #2b4c7e; background: #e6edf7; }
 .cff-radio { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; border: 1px solid #8796a2; }
 .cff-mode.on .cff-radio { border: 5px solid #2b4c7e; }
 .cff-pad { padding: 0 16px 14px; display: grid; gap: 14px; }
 .cff-padx { margin: 0 16px 14px; }
 .cff-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cff-acct { display: flex; flex-wrap: wrap; gap: 12px 48px; align-items: center; padding: 12px 16px; border-radius: 8px; background: #e1f0f0; border: 1px solid #7fb5b5; }
+.cff-acct small { display: block; font-size: 13px; color: #34495e; }
+.cff-acct b { font-size: 16px; font-weight: 600; color: #0f6e6e; }
+.cff-acct b.bad { color: #c0392b; }
+.cff-acct span { color: #34495e; font-size: 14px; }
+.cff-tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12.5px; white-space: nowrap; }
+.cff-tag.amber { background: #fff1e6; color: #b4560c; border: 1px solid #f6c79f; }
+.cff-tag.red { background: #fdecea; color: #c0392b; border: 1px solid #f2b8b0; }
+.cff-none { color: #34495e; }
 .cff-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
-.cff-facts dt { font-size: 13px; color: #5b6b7b; }
+.cff-facts dt { font-size: 13px; color: #34495e; }
 .cff-facts dd { margin: 3px 0 0; font-size: 15px; }
-.cff-facts dd span { display: block; font-size: 13px; color: #5b6b7b; }
+.cff-facts dd span { display: block; font-size: 13px; color: #34495e; }
 .cff-facts dd.bad { color: #c0392b; }
-.cff-gt { margin: 2px 0 -6px; }
-.cff-tr { width: 100%; border-collapse: collapse; font-size: 14.5px; }
-.cff-tr th { text-align: start; font-weight: 400; font-size: 13px; color: #5b6b7b; padding: 6px 8px; border-bottom: 1px solid #eef1f4; }
-.cff-tr td { padding: 6px 8px; border-bottom: 1px solid #f1f3f5; }
+.cff-tr { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14.5px; border: 1px solid #8ea4c2; border-radius: 8px; overflow: hidden; }
+.cff-tr th { text-align: start; font-weight: 500; font-size: 13px; color: #2b4c7e; background: #e6edf7; padding: 9px 10px; border-bottom: 1px solid #b9c8dc; }
+.cff-tr td { padding: 8px 10px; border-bottom: 1px solid #dde3e9; }
+.cff-tr tfoot td { background: #e6edf7; color: #2b4c7e; font-weight: 600; border-bottom: 0; }
 .cff-tr .r { text-align: end; }
-.cff-tr tfoot td { border-bottom: 0; padding-top: 10px; }
-.cff-tr tfoot small { margin-inline-start: 10px; color: #7a8794; font-size: 12.5px; }
 .cff-tr td.bad { color: #c0392b; }
 .cff-amt.cff-amt { width: 150px; min-width: 0; flex: none; text-align: end; }
 .cff-amt.bad { border-color: #c0392b; }
@@ -221,7 +224,6 @@ defineExpose({
 .cff-msg { margin: 0; padding: 10px 14px; border-radius: 8px; font-size: 14px; }
 .cff-msg.warn { background: #fff1e6; border: 1px solid #f6c79f; color: #b4560c; }
 .cff-msg.bad { background: #fdecea; border: 1px solid #f2b8b0; color: #c0392b; }
-.cff-gl { margin: 0; font-size: 13px; color: #5b6b7b; }
 .cff-table { margin: 0; font-size: 15px; }
 .cff-table td { vertical-align: middle; }
 .cff-sub { display: block; font-size: 13px; color: #5b6b7b; }

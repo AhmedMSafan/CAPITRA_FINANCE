@@ -50,19 +50,21 @@ watch(() => [props.loanId, props.version], async () => {
 </script>
 
 <style scoped>
-.cst { padding: 14px 18px; margin-bottom: 16px; }
-.cst-h { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; color: var(--fin-teal-700, #0b5c64); }
+.cst { padding: 14px 18px; margin-bottom: 16px; background: #e6edf7; border: 1px solid #8ea4c2; }
+.cst-h { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #2b4c7e; }
 .cst-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .cst-li { display: flex; }
-.cst-step { flex: 1; display: flex; color: inherit; text-decoration: none; gap: 10px; padding: 10px 12px; border: 1px solid #e3e8ec; border-radius: 10px; background: #fff; }
-.cst-step--done { background: #f3faf6; border-color: #cfe9da; }
-.cst-step--later { background: #f6f8fa; color: #6b7b88; }
+.cst-step { flex: 1; display: flex; color: inherit; text-decoration: none; gap: 10px; padding: 10px 12px; border: 1px solid #a9b6c3; border-radius: 8px; background: #fff; }
+.cst-step--done { background: #fff; border-color: #a9b6c3; border-left: 4px solid #2b4c7e; }
+.cst-step--later { background: #f4f6f8; color: #4a5b6b; }
 .cst-step--tab { cursor: pointer; }
-.cst-step--tab:hover { border-color: var(--fin-teal-600, #0f7c86); box-shadow: 0 2px 8px rgba(15, 124, 134, .15); }
-.cst-step--here { outline: 2px solid var(--fin-teal-600, #0f7c86); outline-offset: -1px; background: #e6f3f4; }
-.cst-dot { margin-top: 2px; color: #1f8a4c; }
+.cst-step--tab:hover { border-color: #2b4c7e; box-shadow: 0 2px 8px rgba(43, 76, 126, .18); }
+.cst-step--here { border: 2px solid #c27a12; border-left: 6px solid #c27a12; background: #fff8ec; }
+.cst-step--here .cst-body > b, .cst-step--here .cst-body > strong { color: #9a5b13; }
+.cst-dot { margin-top: 2px; color: #2b4c7e; }
+.cst-step--here .cst-dot { color: #c27a12; }
 .cst-step--later .cst-dot { color: #9aa7b1; }
 .cst-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
-.cst-body small { color: #34495a; font-size: 12.5px; }
+.cst-body small { color: #34495e; font-size: 12.5px; }
 .cst-step--later .cst-body small { color: #6b7b88; }
 </style>
