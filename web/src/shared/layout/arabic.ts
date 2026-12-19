@@ -1767,6 +1767,8 @@ export const AR: Record<string, string> = {
   'Share of the limit': 'حصة من الحد',
   'If above': 'عند التجاوز',
   'Used · available': 'المستخدم · المتاح',
+  'Our current accounts': 'حساباتنا الجارية',
+  'Account no.': 'رقم الحساب',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
