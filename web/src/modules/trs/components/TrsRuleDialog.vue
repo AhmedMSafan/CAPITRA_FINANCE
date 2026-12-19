@@ -8,8 +8,9 @@
     <div class="c3-grid">
       <label class="fc-field"><span>{{ tr('Rule') }}<b> *</b></span>
         <select v-model="form.ruleTypeCode" class="fx-select"><option v-for="o in ruleTypes" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select></label>
-      <label class="fc-field"><span>{{ tr('Applies To Facility') }}</span>
-        <select v-model="form.facilityId" class="fx-select"><option :value="null">{{ tr('Every facility of the bank') }}</option>
+      <!-- a rule is on one limit (Ahmed, 19 Dec 2026) -->
+      <label class="fc-field"><span>{{ tr('Applies To Facility') }}<b> *</b></span>
+        <select v-model="form.facilityId" class="fx-select"><option :value="null">—</option>
           <option v-for="f in bank?.facilities ?? []" :key="f.facilityId" :value="f.facilityId">{{ f.facilityRef }}</option></select></label>
 
       <template v-if="form.ruleTypeCode !== 'MAX_TENOR'">
@@ -63,7 +64,8 @@ const emit = defineEmits<{ saved: [] }>()
 const visible = defineModel<boolean>('visible', { required: true })
 const busy = ref(false)
 const form = ref<TrsBankRuleForm>(blank())
-const subjects = computed(() => props.options.subjectTypes.filter((x) => x.value !== 'INVOICE'))
+// a business line's share is set on the limit itself (Edit facility), not here (Ahmed, 19 Dec 2026)
+const subjects = computed(() => props.options.subjectTypes.filter((x) => x.value !== 'INVOICE' && (x.value !== 'BUSINESS_LINE' || props.rule?.subjectTypeCode === 'BUSINESS_LINE')))
 const subjectName = computed(() => props.options.subjectTypes.find((x) => x.value === form.value.subjectTypeCode)?.label ?? '')
 /** The list to pick from for a business line, product or client segment rule; null for a debtor, seller or group. */
 const members = computed(() => {
@@ -101,7 +103,7 @@ watch(() => [form.value.subjectTypeCode, form.value.ruleTypeCode], () => {
 })
 
 function blank(): TrsBankRuleForm {
-  return { bankId: props.bank?.bankId ?? 0, facilityId: props.facilityId, ruleTypeCode: 'CONCENTRATION', subjectTypeCode: 'DEBTOR', subjectClientId: null,
+  return { bankId: props.bank?.bankId ?? 0, facilityId: props.facilityId ?? props.bank?.facilities[0]?.facilityId ?? null, ruleTypeCode: 'CONCENTRATION', subjectTypeCode: 'DEBTOR', subjectClientId: null,
     subjectValue: null, limitPct: 15, limitAmount: null, warningPct: null, maxTenorDays: null, basisCode: 'FUNDED_POOL', breachActionCode: 'BLOCK', notes: null }
 }
 

@@ -132,7 +132,7 @@
       </div>
     </section>
 
-    <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="banks" :types="options?.facilityTypes ?? []" @saved="load" />
+    <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="banks" :types="options?.facilityTypes ?? []" :options="options" @saved="load" />
     <TrsTrancheDialog v-model:visible="dlg.tranche" :facility="ctxFacility" :tranche="editTranche" @saved="load" />
     <TrsSublimitDialog v-model:visible="dlg.sublimit" :tranche="ctxTranche" :sublimit="editSublimit" :lines="options?.businessLines ?? []" @saved="load" />
     <TrsRuleDialog v-if="options" v-model:visible="dlg.rule" :bank="bank" :rule="editRule" :options="options" :facility-id="sel?.facility?.facilityId ?? null" @saved="load" />

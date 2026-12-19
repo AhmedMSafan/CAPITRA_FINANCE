@@ -9,7 +9,7 @@
       <label class="fc-field"><span>{{ tr('Tranche Name') }}<b> *</b></span><input v-model="form.trancheName" class="fx-search" maxlength="100"></label>
       <label class="fc-field"><span>{{ tr('Amount') }}<b> *</b></span><input v-model.number="form.trancheAmount" type="number" min="0" step="1000" class="fx-search"></label>
       <label class="fc-field c3-wide"><span>{{ tr('Paid into current account') }}</span>
-        <select v-model.number="form.accountId" class="fx-select"><option :value="null">—</option>
+        <select v-model.number="form.accountId" class="fx-select" :disabled="!!facility?.paymentAccountId"><option :value="null">—</option>
           <option v-for="a in accounts" :key="a.accountId" :value="a.accountId">{{ a.glName ?? '' }} · {{ tr('No.') }} {{ a.accountNo }}{{ a.glCode ? ' · GL ' + a.glCode : '' }}</option></select></label>
       <label class="fc-field"><span>{{ tr('Matures On') }}</span><input v-model="form.maturityDate" type="date" class="fx-search"></label>
       <label class="fc-field"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="1000"></label>
@@ -46,9 +46,9 @@ watch(visible, (v) => {
   const free = f ? Math.max(0, f.approvedLimit - f.tranches.filter((x) => x.statusCode !== 'CLOSED').reduce((a, x) => a + x.trancheAmount, 0)) : 0
   form.value = t
     ? { trancheName: t.trancheName, trancheAmount: t.trancheAmount, statusCode: 'DRAFT', releasedDate: null, maturityDate: t.maturityDate, notes: t.notes,
-        accountId: t.accountId }
+        accountId: f?.paymentAccountId ?? t.accountId }
     : { trancheName: `Tranche ${(f?.tranches.length ?? 0) + 1}`, trancheAmount: free, statusCode: 'DRAFT', releasedDate: null, maturityDate: f?.maturityDate ?? null,
-        notes: null, accountId: null }
+        notes: null, accountId: f?.paymentAccountId ?? null }
   bankAccounts.value = []
   if (f) trsBanksApi.get(f.bankId).then((b) => {
     bankAccounts.value = b.accounts

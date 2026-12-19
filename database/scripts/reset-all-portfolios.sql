@@ -531,6 +531,7 @@ COMMIT;
 --TRUNCATE TABLE "TRS_FACILITY_REPAYMENT_PLANS" RESTART IDENTITY CASCADE;
 --TRUNCATE TABLE "TRS_FACILITY_RUNOFF_OPTIONS" RESTART IDENTITY CASCADE;
 --Treasury Disburse: the sources of funds go with the disbursements; their reserve and drawdown movements are removed, the opening balances stay
+TRUNCATE TABLE "TRS_LIMIT_USAGES" RESTART IDENTITY CASCADE;
 DELETE FROM "TRS_SUBLIMIT_MOVEMENTS" WHERE "DISBURSEMENT_ID" IS NOT NULL;
 --Consumer finance supplier payments (30 Nov 2026): their reserve and drawdown movements on the bank lines
 DELETE FROM "TRS_SUBLIMIT_MOVEMENTS" WHERE "LOAN_ID" IS NOT NULL;

@@ -18,7 +18,7 @@ export type TrsBankCurrentAccount = {
 export type TrsBankTrancheRow = {
   trancheId: number; trancheName: string; statusCode: string; releasedDate: string | null; maturityDate: string | null
   amount: number; repaid: number; outstanding: number; accountId: number | null; accountName: string | null; glTranSetId: string | null; isUsed: boolean
-  interestAccrued: number
+  interestAccrued: number; used: number; available: number
 }
 
 export type TrsTrancheAccrual = { date: string; outstanding: number; ratePct: number; dayBasisCode: string; interest: number; glTranSetId: string | null }
@@ -28,6 +28,12 @@ export type TrsBankFacilityRow = {
   isBankRateUsed: boolean; rateText: string; outstanding: number; tranches: TrsBankTrancheRow[]
   facilityTypeCode: string; startDate: string; received: number; requested: number
   limitFeePct: number | null; limitFeeBaseCode: string | null; feeDue: number
+  paymentAccountId: number | null; paymentAccountName: string | null; isLocked: boolean; used: number; available: number; lines: TrsLimitLine[] | null
+}
+
+/** A business line on a limit: its rule, its share of the approved limit, what it used and what it can still use (Ahmed, 19 Dec 2026). */
+export type TrsLimitLine = {
+  businessLineCode: string; businessLineName: string; rulePct: number; ruleAmount: number; breachActionCode: string; statusCode: string; used: number; available: number
 }
 
 export type TrsFeeAccrual = { date: string; feeBaseCode: string; baseAmount: number; feePct: number; fee: number; glTranSetId: string | null }

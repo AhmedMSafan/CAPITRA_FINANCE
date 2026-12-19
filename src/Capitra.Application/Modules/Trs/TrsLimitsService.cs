@@ -24,7 +24,21 @@ public sealed record TrsFacilityNodeDto(
     long FacilityId, long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, string FacilityStatus, bool IsRevolving,
     decimal Outstanding, decimal Reserved, decimal Available, decimal NotReleased, IReadOnlyList<TrsTrancheNodeDto> Tranches,
-    bool IsBankRateUsed, long? RateIndexId, decimal? MarginPct, string? RateText = null, decimal? LimitFeePct = null, string? LimitFeeBaseCode = null);
+    bool IsBankRateUsed, long? RateIndexId, decimal? MarginPct, string? RateText = null, decimal? LimitFeePct = null, string? LimitFeeBaseCode = null,
+    long? PaymentAccountId = null, IReadOnlyList<TrsLineRuleFormDto>? LineRules = null, bool IsLocked = false);
+
+/// <summary>A business line's share of a limit (Ahmed, 19 Dec 2026): a percent of the approved limit, and what happens when a payment goes above it.</summary>
+public sealed record TrsLineRuleFormDto(string BusinessLineCode, decimal Pct, string BreachActionCode);
+
+/// <summary>
+/// A business line on a limit: its rule (percent and amount of the approved limit, Block or Needs approval, Active or To verify), what it has used
+/// and what it can still use: the smaller of its share left and what is left in the released tranches.
+/// </summary>
+public sealed record TrsLimitLineDto(string BusinessLineCode, string BusinessLineName, decimal RulePct, decimal RuleAmount, string BreachActionCode,
+    string StatusCode, decimal Used, decimal Available);
+
+/// <summary>One of the bank's current accounts a limit can pay from: active, with its currency.</summary>
+public sealed record TrsLimitAccountOptionDto(long AccountId, long BankId, string AccountNo, string CurrencyCode, string? Name);
 
 /// <summary>The highest exposure under a concentration rule right now; Level is OK, WARN or BREACH.</summary>
 public sealed record TrsRuleUsageDto(string SubjectName, decimal Exposure, decimal? Pct, string Level);
@@ -49,12 +63,13 @@ public sealed record TrsClientOptionDto(long ClientId, string ClientNumber, stri
 public sealed record TrsLimitsOptionsDto(
     IReadOnlyList<TrsOptionDto> BusinessLines, IReadOnlyList<TrsOptionDto> FacilityTypes, IReadOnlyList<TrsOptionDto> RuleTypes,
     IReadOnlyList<TrsOptionDto> SubjectTypes, IReadOnlyList<TrsOptionDto> Bases, IReadOnlyList<TrsOptionDto> BreachActions,
-    TrsSubjectOptionsDto Subjects);
+    TrsSubjectOptionsDto Subjects, IReadOnlyList<TrsLimitAccountOptionDto>? Accounts = null);
 
 public sealed record TrsFacilityFormDto(
     long BankId, string FacilityRef, string FacilityTypeCode, string CurrencyCode, decimal ApprovedLimit, string InterestRateType,
     string? BaseRateCode, decimal? MarginBps, decimal? AllInRatePct, DateOnly StartDate, DateOnly MaturityDate, bool IsRevolving, string FacilityStatus,
-    bool IsBankRateUsed = true, long? RateIndexId = null, decimal? MarginPct = null, decimal? LimitFeePct = null, string? LimitFeeBaseCode = null);
+    bool IsBankRateUsed = true, long? RateIndexId = null, decimal? MarginPct = null, decimal? LimitFeePct = null, string? LimitFeeBaseCode = null,
+    long? PaymentAccountId = null, IReadOnlyList<TrsLineRuleFormDto>? LineRules = null);
 
 /// <summary>A tranche is saved as Requested (DRAFT); it becomes Active only through Activate on the Banks page (Ahmed, 10 Dec 2026).</summary>
 public sealed record TrsTrancheFormDto(string TrancheName, decimal TrancheAmount, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
@@ -122,8 +137,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
 
     public static readonly IReadOnlyList<TrsOptionDto> Bases = [new("FUNDED_POOL", "Funded pool"), new("FACILITY_LIMIT", "Facility limit")];
 
-    public static readonly IReadOnlyList<TrsOptionDto> BreachActions =
-        [new("BLOCK", "Block"), new("OVERRIDE", "Needs override"), new("WARN", "Warn")];
+    // two choices (Ahmed, 19 Dec 2026): refuse the payment, or let it go above the rule once another user approves it with the approval document
+    public static readonly IReadOnlyList<TrsOptionDto> BreachActions = [new("BLOCK", "Block"), new("OVERRIDE", "Needs approval")];
 
     private static readonly string[] SublimitStatuses = ["ACTIVE", "SUSPENDED", "CLOSED"];
     private static readonly string[] PoolTypes = ["DEDICATED", "SHARED"];
@@ -148,8 +163,13 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
             .Distinct().ToListAsync(cancellationToken);
         var segmentOptions = DefaultSegments.Concat(segments.Where(x => DefaultSegments.All(d => d.Value != x)).Order()
             .Select(x => new TrsOptionDto(x, TrsFundingProfiles.Segment(x)))).ToList();
+        var accounts = await (from a in db.Set<TrsBankAccount>().AsNoTracking()
+                              where a.IsActive
+                              orderby a.AccountNo
+                              select new { a.AccountId, a.BankId, a.AccountNo, a.CurrencyCode, a.PurposeEn }).ToListAsync(cancellationToken);
         return new TrsLimitsOptionsDto(await BusinessLinesAsync(cancellationToken), FacilityTypes, RuleTypes, SubjectTypes, Bases, BreachActions,
-            new TrsSubjectOptionsDto(clients, groups, products, segmentOptions));
+            new TrsSubjectOptionsDto(clients, groups, products, segmentOptions),
+            [.. accounts.Select(a => new TrsLimitAccountOptionDto(a.AccountId, a.BankId, a.AccountNo, a.CurrencyCode, a.PurposeEn))]);
     }
 
     /// <summary>A sublimit's movements, newest first (Ahmed, 10 Dec 2026): drawdowns, reservations, releases and repayments.</summary>
@@ -184,8 +204,12 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         // each facility's rate in words: the bank's default or its own (agreed with Ahmed, 10 Dec 2026)
         var indexes = (await TrsBanksService.LoadRateIndexesAsync(db, DateOnly.FromDateTime(clock.UtcNow), cancellationToken)).ToDictionary(x => x.RateIndexId);
         var bankRates = banks.ToDictionary(b => b.BankId, b => TrsBanksService.RateText(b.RateTypeCode, b.RateIndexId, b.MarginPct, b.FixedRatePct, indexes).Text);
+        var used = await LimitUsedAsync(cancellationToken);
         var facilityNodes = facilities.Select(f => FacilityNode(f, tranches, sublimits, scopes, usage) with
         {
+            PaymentAccountId = f.PaymentAccountId,
+            LineRules = LineRulesOf(rules, f.FacilityId),
+            IsLocked = used.ContainsKey(f.FacilityId),
             RateText = f.IsBankRateUsed
                 ? $"Bank default: {bankRates.GetValueOrDefault(f.BankId)}"
                 : TrsBanksService.RateText(f.InterestRateType, f.RateIndexId, f.MarginPct, f.AllInRatePct, indexes, f.BaseRateCode).Text,
@@ -378,6 +402,20 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         if (reference.Length > 0 && await db.Set<TrsCreditFacility>().AnyAsync(x => x.FacilityRef == reference && x.FacilityId != facilityId, cancellationToken))
             Err("facilityRef", "Another facility has this reference.");
 
+        // the limit's account and its business-line rules (Ahmed, 19 Dec 2026)
+        var currency = dto.CurrencyCode?.Trim().ToUpperInvariant() ?? "";
+        if (dto.PaymentAccountId is not long payAccount) Err("paymentAccountId", "Choose the current account the limit pays from.");
+        else if (!await db.Set<TrsBankAccount>().AnyAsync(x => x.AccountId == payAccount && x.BankId == dto.BankId && x.IsActive && x.CurrencyCode == currency,
+                     cancellationToken))
+            Err("paymentAccountId", "Choose an active current account of this bank in the limit's currency.");
+        var lineRules = (dto.LineRules ?? []).Select(x => x with { BusinessLineCode = (x.BusinessLineCode ?? "").Trim().ToUpperInvariant() }).ToList();
+        var knownLines = await BusinessLinesAsync(cancellationToken);
+        if (lineRules.Any(x => knownLines.All(o => o.Value != x.BusinessLineCode))) Err("lineRules", "Choose each business line from the list.");
+        else if (lineRules.GroupBy(x => x.BusinessLineCode).Any(g => g.Count() > 1)) Err("lineRules", "Each business line can have one rule.");
+        else if (lineRules.Any(x => x.Pct <= 0 || x.Pct > 100)) Err("lineRules", "Each percent must be above 0 and at most 100.");
+        else if (lineRules.Sum(x => x.Pct) > 100) Err("lineRules", $"The rules add up to {lineRules.Sum(x => x.Pct):0.##}%; they cannot be more than 100%.");
+        else if (lineRules.Any(x => BreachActions.All(o => o.Value != x.BreachActionCode))) Err("lineRules", "Choose Block or Needs approval for each rule.");
+
         TrsCreditFacility? f = null;
         if (facilityId is long id)
         {
@@ -386,6 +424,16 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
             var tranchesTotal = await db.Set<TrsFacilityTranche>().Where(x => x.FacilityId == id && x.StatusCode != "CLOSED")
                 .SumAsync(x => (decimal?)x.TrancheAmount, cancellationToken) ?? 0;
             if (dto.ApprovedLimit < tranchesTotal) Err("approvedLimit", $"The tranches already add up to {tranchesTotal:N0}; the limit cannot be lower.");
+
+            // once the limit is used, its account, its amount and its business-line rules stay as they are (Ahmed, 19 Dec 2026)
+            if (await db.Set<TrsLimitUsage>().AnyAsync(x => x.FacilityId == id && x.StatusCode != "RELEASED", cancellationToken))
+            {
+                if (dto.PaymentAccountId != f.PaymentAccountId) Err("paymentAccountId", "The limit is already used; its account cannot change.");
+                if (dto.ApprovedLimit != f.ApprovedLimit) Err("approvedLimit", "The limit is already used; its amount cannot change.");
+                var current = LineRulesOf(await db.Set<TrsBankRule>().AsNoTracking().Where(x => x.FacilityId == id && x.StatusCode != "INACTIVE")
+                    .ToListAsync(cancellationToken), id);
+                if (!SameRules(current, lineRules)) Err("lineRules", "The limit is already used; its business-line rules cannot change.");
+            }
         }
         if (errors.Count > 0) throw new BusinessValidationException(errors);
 
@@ -425,9 +473,65 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         f.IsRevolving = dto.IsRevolving;
         f.FacilityStatus = dto.FacilityStatus;
         f.AvailableBalance = Math.Max(0, f.ApprovedLimit - f.OutstandingBalance - f.ReservedBalance);
+        f.PaymentAccountId = dto.PaymentAccountId;
         await db.SaveChangesAsync(cancellationToken);
+        await SaveLineRulesAsync(f, lineRules, cancellationToken);
         return f.FacilityId;
     }
+
+    /// <summary>
+    /// The limit's business-line rules are bank rules on the limit: Concentration on the business line, a percent of the facility limit. A new or
+    /// changed one waits for another user to verify it; one taken off stops (Ahmed, 19 Dec 2026).
+    /// </summary>
+    private async Task SaveLineRulesAsync(TrsCreditFacility f, List<TrsLineRuleFormDto> lineRules, CancellationToken cancellationToken)
+    {
+        var current = await db.Set<TrsBankRule>().Where(x => x.FacilityId == f.FacilityId && x.StatusCode != "INACTIVE" && x.RuleTypeCode == "CONCENTRATION"
+            && x.SubjectTypeCode == "BUSINESS_LINE").ToListAsync(cancellationToken);
+        var now = clock.UtcNow;
+        foreach (var r in current.Where(r => lineRules.All(x => x.BusinessLineCode != r.SubjectValue)))
+        {
+            r.StatusCode = "INACTIVE";
+            r.Notes = "Taken off the limit.";
+            r.ChangedBy = User;
+            r.ChangedAt = now;
+        }
+        foreach (var x in lineRules)
+        {
+            var r = current.FirstOrDefault(c => c.SubjectValue == x.BusinessLineCode);
+            if (r is not null && r.LimitPct == x.Pct && r.BreachActionCode == x.BreachActionCode && r.BankId == f.BankId) continue;
+            if (r is null)
+            {
+                r = new TrsBankRule { RuleTypeCode = "CONCENTRATION", SubjectTypeCode = "BUSINESS_LINE", SubjectValue = x.BusinessLineCode, FacilityId = f.FacilityId };
+                db.Set<TrsBankRule>().Add(r);
+            }
+            r.BankId = f.BankId;
+            r.LimitPct = x.Pct;
+            r.LimitAmount = null;
+            r.WarningPct = null;
+            r.BasisCode = "FACILITY_LIMIT";
+            r.BreachActionCode = x.BreachActionCode;
+            r.StatusCode = "PENDING";
+            r.ChangedBy = User;
+            r.ChangedAt = now;
+            r.VerifiedBy = null;
+            r.VerifiedAt = null;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A limit's business-line rules (not stopped), by business line.</summary>
+    internal static List<TrsLineRuleFormDto> LineRulesOf(IEnumerable<TrsBankRule> rules, long facilityId) =>
+        [.. rules.Where(r => r.FacilityId == facilityId && r.StatusCode != "INACTIVE" && r.RuleTypeCode == "CONCENTRATION" && r.SubjectTypeCode == "BUSINESS_LINE"
+                && r.SubjectValue is not null && r.LimitPct is not null)
+            .OrderBy(r => r.SubjectValue).Select(r => new TrsLineRuleFormDto(r.SubjectValue!, r.LimitPct!.Value, r.BreachActionCode))];
+
+    private static bool SameRules(List<TrsLineRuleFormDto> a, List<TrsLineRuleFormDto> b) =>
+        a.Count == b.Count && a.All(x => b.Any(y => y.BusinessLineCode == x.BusinessLineCode && y.Pct == x.Pct && y.BreachActionCode == x.BreachActionCode));
+
+    /// <summary>What each limit has used (reserved or paid), by facility.</summary>
+    private async Task<Dictionary<long, decimal>> LimitUsedAsync(CancellationToken cancellationToken) =>
+        await db.Set<TrsLimitUsage>().AsNoTracking().Where(x => x.StatusCode != "RELEASED").GroupBy(x => x.FacilityId)
+            .Select(g => new { g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Amount, cancellationToken);
 
     // ---------------------------------------------------------------- tranches
 
@@ -478,7 +582,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         t.StatusCode = "DRAFT";
         t.ReleasedDate = null;
         t.MaturityDate = dto.MaturityDate;
-        t.AccountId = dto.AccountId;
+        // the tranche is received into the limit's account (Ahmed, 19 Dec 2026)
+        t.AccountId = f.PaymentAccountId ?? dto.AccountId;
         t.Notes = Blank(dto.Notes);
         await db.SaveChangesAsync(cancellationToken);
         return t.TrancheId;
@@ -559,8 +664,10 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         var errors = new Dictionary<string, string[]>();
         void Err(string field, string message) => errors[field] = [message];
         if (!await db.Set<TrsBank>().AnyAsync(x => x.BankId == dto.BankId, cancellationToken)) Err("bankId", "Choose the bank.");
-        if (dto.FacilityId is long fid && !await db.Set<TrsCreditFacility>().AnyAsync(x => x.FacilityId == fid && x.BankId == dto.BankId, cancellationToken))
-            Err("facilityId", "The facility is not one of this bank's.");
+        // a rule is on one limit (Ahmed, 19 Dec 2026)
+        if (dto.FacilityId is not long fid) Err("facilityId", "Choose the limit the rule is on.");
+        else if (!await db.Set<TrsCreditFacility>().AnyAsync(x => x.FacilityId == fid && x.BankId == dto.BankId, cancellationToken))
+            Err("facilityId", "The limit is not one of this bank's.");
         if (RuleTypes.All(x => x.Value != dto.RuleTypeCode)) Err("ruleTypeCode", "Choose the rule type.");
         if (SubjectTypes.All(x => x.Value != dto.SubjectTypeCode)) Err("subjectTypeCode", "Choose what the rule applies to.");
         if (Bases.All(x => x.Value != dto.BasisCode)) Err("basisCode", "Choose the basis.");
@@ -576,6 +683,8 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
                 break;
             case "CONCENTRATION":
                 if (dimension && subjectValue is null) Err("subjectValue", "Choose which one the limit is for.");
+                if (dto.SubjectTypeCode == "BUSINESS_LINE")
+                    Err("subjectTypeCode", "A business line's share is set on the limit itself: Edit limit, Business-line rules.");
                 if (dto.LimitPct is null && dto.LimitAmount is null) Err("limitPct", "Enter the limit as a percent or as an amount.");
                 if (dto.LimitPct is decimal p && (p <= 0 || p > 100)) Err("limitPct", "The percent must be above 0 and at most 100.");
                 if (dto.LimitAmount is decimal a && a <= 0) Err("limitAmount", "The amount must be above 0.");

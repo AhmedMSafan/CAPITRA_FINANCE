@@ -245,3 +245,24 @@ public sealed class TrsBankAccountMovementConfiguration : IEntityTypeConfigurati
         builder.ConfigureAudit();
     }
 }
+
+public sealed class TrsLimitUsageConfiguration : IEntityTypeConfiguration<TrsLimitUsage>
+{
+    public void Configure(EntityTypeBuilder<TrsLimitUsage> builder)
+    {
+        builder.ToTable("TRS_LIMIT_USAGES");
+        builder.HasKey(x => x.UsageId);
+        builder.HasIndex(x => x.FacilityId);
+        builder.HasIndex(x => x.TrancheId);
+        builder.HasIndex(x => x.LoanId);
+        builder.HasIndex(x => x.DisbursementId);
+
+        builder.Property(x => x.UsageId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.BusinessLineCode).HasMaxLength(30);
+        builder.Property(x => x.Amount).HasPrecision(18, 3);
+        builder.Property(x => x.StatusCode).HasMaxLength(20);
+        builder.Property(x => x.Reference).HasMaxLength(60);
+        builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+        builder.ConfigureAudit();
+    }
+}

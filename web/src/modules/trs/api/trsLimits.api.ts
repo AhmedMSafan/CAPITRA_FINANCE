@@ -60,7 +60,13 @@ export type TrsFacilityNode = {
   rateText: string | null
   limitFeePct: number | null
   limitFeeBaseCode: string | null
+  paymentAccountId: number | null
+  lineRules: TrsLineRule[] | null
+  isLocked: boolean
 }
+
+/** A business line's share of a limit (Ahmed, 19 Dec 2026): a percent of the approved limit; Block or Needs approval when a payment goes above it. */
+export type TrsLineRule = { businessLineCode: string; pct: number; breachActionCode: string }
 
 export type TrsRuleUsage = { subjectName: string; exposure: number; pct: number | null; level: 'OK' | 'WARN' | 'BREACH' }
 
@@ -113,6 +119,7 @@ export type TrsLimitsOptions = {
   bases: TrsOption[]
   breachActions: TrsOption[]
   subjects: { clients: { clientId: number; clientNumber: string; clientName: string }[]; groups: string[]; products: TrsOption[]; segments: TrsOption[] }
+  accounts: { accountId: number; bankId: number; accountNo: string; currencyCode: string; name: string | null }[] | null
 }
 
 export type TrsFacilityForm = {
@@ -134,6 +141,8 @@ export type TrsFacilityForm = {
   marginPct: number | null
   limitFeePct: number | null
   limitFeeBaseCode: string | null
+  paymentAccountId: number | null
+  lineRules: TrsLineRule[]
 }
 
 export type TrsTrancheForm = {

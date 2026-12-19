@@ -45019,6 +45019,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("OUTSTANDING_BALANCE");
 
+                    b.Property<long?>("PaymentAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PAYMENT_ACCOUNT_ID");
+
                     b.Property<long?>("RateIndexId")
                         .HasColumnType("bigint")
                         .HasColumnName("RATE_INDEX_ID");
@@ -45759,6 +45763,104 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UQ_TRS_FACILITY_TRANCHES_FACILITY_ID_TRANCHE_NAME");
 
                     b.ToTable("TRS_FACILITY_TRANCHES", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsLimitUsage", b =>
+                {
+                    b.Property<long>("UsageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("USAGE_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("UsageId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<string>("BusinessLineCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("BUSINESS_LINE_CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<long?>("DisbursementId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("DISBURSEMENT_ID");
+
+                    b.Property<long>("FacilityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FACILITY_ID");
+
+                    b.Property<string>("GlTranSetId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("GL_TRAN_SET_ID");
+
+                    b.Property<long?>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("REFERENCE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("STATUS_CODE");
+
+                    b.Property<long>("TrancheId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("TRANCHE_ID");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.Property<DateOnly>("UsageDate")
+                        .HasColumnType("date")
+                        .HasColumnName("USAGE_DATE");
+
+                    b.HasKey("UsageId")
+                        .HasName("PK_TRS_LIMIT_USAGES");
+
+                    b.HasIndex("DisbursementId")
+                        .HasDatabaseName("IX_TRS_LIMIT_USAGES_DISBURSEMENT_ID");
+
+                    b.HasIndex("FacilityId")
+                        .HasDatabaseName("IX_TRS_LIMIT_USAGES_FACILITY_ID");
+
+                    b.HasIndex("LoanId")
+                        .HasDatabaseName("IX_TRS_LIMIT_USAGES_LOAN_ID");
+
+                    b.HasIndex("TrancheId")
+                        .HasDatabaseName("IX_TRS_LIMIT_USAGES_TRANCHE_ID");
+
+                    b.ToTable("TRS_LIMIT_USAGES", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Trs.TrsSublimitMovement", b =>
