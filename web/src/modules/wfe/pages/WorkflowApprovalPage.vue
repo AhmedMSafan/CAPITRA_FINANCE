@@ -1,5 +1,5 @@
 <template>
-  <div class="ap-page">
+  <div class="fx fc fs2 ap-page">
     <nav class="ap-crumb"><RouterLink to="/">{{ tr('Home') }}</RouterLink> › <RouterLink :to="{ name: 'workflow-inbox' }">{{ tr('Inbox') }}</RouterLink> › <b>{{ tr('Approval') }}</b></nav>
     <div v-if="loading" class="ap-card ap-body">{{ tr('Loading…') }}</div>
     <div v-else-if="a" class="ap-card">
@@ -38,14 +38,14 @@
         </dl>
         <ul v-if="a.detail.changes.length" class="ap-changes"><li v-for="c in a.detail.changes" :key="c">{{ c }}</li></ul>
 
-        <label v-if="!decided && a.canDecide" class="ap-f"><span>{{ tr('Comment') }}</span>
-          <textarea v-model="comment" rows="2" maxlength="1000" class="fx-search" :placeholder="tr('Optional; required to reject')"></textarea></label>
+        <label v-if="!decided && a.canDecide" class="fc-field ap-f"><span>{{ tr('Comment') }}</span>
+          <textarea v-model="comment" rows="2" maxlength="1000" class="fc-textarea" :placeholder="tr('Optional; required to reject')"></textarea></label>
       </div>
 
       <footer v-if="!decided" class="ap-foot">
         <small>{{ tr('After Approve or Reject you go back to the Inbox.') }}</small><span class="ap-sp"></span>
         <button type="button" class="fx-btn ap-reject" :disabled="busy || !a.canDecide" @click="decide(false)">{{ tr('Reject') }}</button>
-        <button type="button" class="fx-btn ap-approve" :disabled="busy || !a.canDecide" @click="decide(true)">{{ tr('Approve') }}</button>
+        <button type="button" class="fx-btn fx-btn--primary ap-approve" :disabled="busy || !a.canDecide" @click="decide(true)">{{ tr('Approve') }}</button>
       </footer>
     </div>
   </div>
@@ -53,6 +53,9 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/apex-fx-inbox.css'
+import '@/modules/fct/pages/factoring.css'
+import '@/shared/styles/form-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { approvalApi, type ApprovalScreen } from '../services/approvalService'
@@ -104,6 +107,7 @@ onMounted(load)
 
 <style scoped>
 .ap-page { padding: 18px 24px; }
+.ap-head .fx-btn { white-space: nowrap; }
 .ap-crumb { color: #5b6b7b; font-size: 13px; margin-bottom: 10px; }
 .ap-crumb a { color: #5b6b7b; text-decoration: none; }
 .ap-crumb b { color: #b4560c; font-weight: 600; }
@@ -124,12 +128,13 @@ onMounted(load)
 .ap-facts dt { color: #5b6b7b; font-size: 12.5px; }
 .ap-facts dd { margin: 2px 0 0; color: #10223a; }
 .ap-changes { margin: 0 0 12px; padding: 10px 14px 10px 30px; background: #f8fafb; border: 1px solid #e3e8ee; border-radius: 8px; }
-.ap-f { display: flex; flex-direction: column; gap: 5px; }
-.ap-f span { font-size: 13px; color: #34495e; }
+.ap-f { display: flex; flex-direction: column; margin-top: 6px; }
+.ap-f textarea { width: 100%; min-height: 64px; font: inherit; resize: vertical; }
+.ap-facts dd { font-size: 15px; }
 .ap-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #eef1f4; }
 .ap-foot small { color: #5b6b7b; }
-.ap-approve { background: #e87722; border-color: #e87722; color: #fff; font-weight: 500; }
-.ap-approve:hover:not(:disabled) { background: #d0661a; border-color: #d0661a; }
-.ap-reject { color: #c0392b; border-color: #e8b4ae; }
+.fx .fx-btn.ap-approve { background: #e87722; border-color: #e87722; color: #fff; font-weight: 500; }
+.fx .fx-btn.ap-approve:hover:not(:disabled) { background: #d0661a; border-color: #d0661a; }
+.fx .fx-btn.ap-reject { color: #c0392b !important; border-color: #e8b4ae; }
 @media (max-width: 900px) { .ap-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

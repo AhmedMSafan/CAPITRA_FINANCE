@@ -33,7 +33,7 @@
     </div>
     <template #footer>
       <button type="button" class="fx-btn" :disabled="busy" @click="show = false">{{ tr('Cancel') }}</button>
-      <button type="button" class="fx-btn at-send" :disabled="busy || !form.approverRole" @click="send">{{ tr('Save') }}</button>
+      <button type="button" class="fx-btn fx-btn--primary at-send" :disabled="busy || !form.approverRole" @click="send">{{ tr('Save') }}</button>
     </template>
   </Crm360Dialog>
 </template>
