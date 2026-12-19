@@ -128,7 +128,9 @@
           <div v-for="f in bank.facilities" :key="f.facilityId" class="tb-fac">
             <div class="tb-fh">
               <span class="tb-ficon" aria-hidden="true"><span class="fa fa-university"></span></span>
-              <div><span class="tb-kind">{{ tr('Facility') }}</span><br><b>{{ f.facilityRef }}</b><br><small>{{ facilityLine(f) }}</small></div>
+              <div><span class="tb-kind">{{ tr('Facility') }}</span><br><b>{{ f.facilityRef }}</b><br><small>{{ facilityLine(f) }}</small>
+                <br><small>{{ tr('Paid from') }}: <template v-if="f.paymentAccountName">{{ f.paymentAccountName }}</template><b v-else class="tb-missing">{{ tr('no account set: Edit facility') }}</b>
+                  <span v-if="f.isLocked" class="tb-lockt"><span class="fa fa-lock" aria-hidden="true"></span> {{ tr('used: account and rules locked') }}</span></small></div>
               <span class="tb-pill" :class="f.facilityStatus === 'ACTIVE' ? 'ok' : 'plain'">{{ tr(label(f.facilityStatus)) }}</span>
               <div class="tb-push tb-btns">
                 <button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm" @click="openFacility(f.facilityId)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit facility') }}</button>
@@ -143,6 +145,23 @@
                 <span class="tb-feeline">{{ f.limitFeePct ? `${f.limitFeePct.toFixed(2)}% ${tr('a year on the')} ${tr(f.limitFeeBaseCode === 'UNUSED' ? 'unused part' : 'total limit')}` : tr('No limit fee') }}
                   <button v-if="f.limitFeePct || f.feeDue" type="button" class="tb-link" @click="openFees(f)">{{ tr('Fees') }}</button></span></div>
             </div>
+            <!-- the business lines' shares of the limit (Ahmed, 19 Dec 2026): rule, share, used and what is left -->
+            <div v-if="f.lines?.length" class="tb-lines fx-table-wrap">
+              <table class="fx-table">
+                <thead><tr><th>{{ tr('Business line') }}</th><th class="fx-r">{{ tr('Rule') }}</th><th class="fx-r">{{ tr('Share of the limit') }}</th>
+                  <th class="fx-r">{{ tr('Used') }}</th><th>{{ tr('Use') }}</th><th class="fx-r">{{ tr('Available') }}</th><th>{{ tr('If above') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="l in f.lines" :key="l.businessLineCode">
+                    <td>{{ tr(l.businessLineName) }}<small v-if="l.statusCode === 'PENDING'" class="tb-wait">{{ tr('to verify') }}</small></td>
+                    <td class="fx-r">{{ l.rulePct }}%</td><td class="fx-r">{{ formatAmount(l.ruleAmount) }}</td><td class="fx-r">{{ formatAmount(l.used) }}</td>
+                    <td><span class="tb-ubar"><span :style="{ width: Math.min(100, l.ruleAmount ? (l.used / l.ruleAmount) * 100 : 0) + '%' }"></span></span>
+                      {{ l.ruleAmount ? Math.round((l.used / l.ruleAmount) * 100) : 0 }}%</td>
+                    <td class="fx-r"><b>{{ formatAmount(l.available) }}</b></td>
+                    <td>{{ tr(l.breachActionCode === 'OVERRIDE' ? 'Needs approval' : 'Block') }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <div class="tb-trs">
               <div class="tb-trs-h"><span class="fa fa-level-down" aria-hidden="true"></span>{{ tr('Tranches of this facility') }} ({{ f.tranches.length }})
                 <button v-if="canEdit && nodeOf(f.facilityId)" type="button" class="fx-btn fx-btn--sm fx-btn--teal tb-push" @click="openTranche(f.facilityId, null)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New tranche') }}</button></div>
@@ -151,6 +170,7 @@
                 <div><span class="tb-pill" :class="t.statusCode === 'ACTIVE' ? 'ok' : t.statusCode === 'DRAFT' ? 'wait' : 'plain'">{{ trancheStatus(t.statusCode) }}</span></div>
                 <div><small>{{ tr('Received · matures') }}</small>{{ t.releasedDate ? formatDate(t.releasedDate) : '—' }} · {{ t.maturityDate ? formatDate(t.maturityDate) : '—' }}</div>
                 <div class="fx-r"><small>{{ tr('Amount') }}</small>{{ formatAmount(t.amount) }}</div>
+                <div class="fx-r"><small>{{ tr('Used · available') }}</small><template v-if="t.statusCode === 'ACTIVE'">{{ formatAmount(t.used) }} · <b>{{ formatAmount(t.available) }}</b></template><template v-else>—</template></div>
                 <div class="fx-r"><small>{{ tr('Outstanding') }}</small><b v-if="t.statusCode !== 'DRAFT'">{{ formatAmount(t.outstanding) }}</b><template v-else>—</template>
                   <small v-if="t.statusCode !== 'DRAFT'" class="tb-int">{{ tr('Interest accrued') }} {{ formatAmount(t.interestAccrued) }}</small></div>
                 <div class="tb-btns">
@@ -210,7 +230,7 @@
     <TrsBankAccountDialog v-if="options && bank" v-model:visible="dlg.account" :bank-id="bank.bankId" :bank-name="bank.bankNameEn" :account="editAccount"
                           :options="options" @saved="loadBank" />
 
-    <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="bankChoices" :types="limitOptions?.facilityTypes ?? []"
+    <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="bankChoices" :types="limitOptions?.facilityTypes ?? []" :options="limitOptions"
                        :bank-rates="bank ? { [bank.bankId]: bank.rateText } : {}" @saved="afterFacilitySaved" />
     <TrsTrancheDialog v-model:visible="dlg.tranche" :facility="ctxFacility" :tranche="editTranche" @saved="afterFacilitySaved" />
     <TrsRuleDialog v-if="limitOptions" v-model:visible="dlg.rule" :bank="ruleBank" :rule="editRule" :options="limitOptions" :facility-id="null" @saved="loadRules" />
@@ -229,7 +249,7 @@
         <label class="fc-field"><span>{{ tr('Amount') }}</span><input :value="formatAmount(act.tranche?.amount ?? 0)" class="fx-search" readonly></label>
         <label class="fc-field"><span>{{ tr('Received on') }}<b> *</b></span><input v-model="act.receivedDate" type="date" class="fx-search"></label>
         <label class="fc-field c3-wide"><span>{{ tr('Paid into current account') }}<b> *</b></span>
-          <select v-model.number="act.accountId" class="fx-select"><option :value="null">—</option>
+          <select v-model.number="act.accountId" class="fx-select" :disabled="!!act.facility?.paymentAccountId"><option :value="null">—</option>
             <option v-for="a in activeAccounts" :key="a.accountId" :value="a.accountId" :title="a.purposeEn ?? undefined">{{ a.glName ?? '' }} · {{ tr('No.') }} {{ a.accountNo }}{{ a.glCode ? ' · GL ' + a.glCode : '' }}</option></select></label>
       </div>
       <div class="tb-je fx-table-wrap">
@@ -441,7 +461,8 @@ function openActivate(f: TrsBankFacilityRow, t: TrsBankTrancheRow) {
   act.facility = f
   act.tranche = t
   act.receivedDate = todayIso()
-  act.accountId = t.accountId ?? (activeAccounts.value.length === 1 ? activeAccounts.value[0]!.accountId : null)
+  // a tranche is received into the limit's account (Ahmed, 19 Dec 2026)
+  act.accountId = f.paymentAccountId ?? t.accountId ?? (activeAccounts.value.length === 1 ? activeAccounts.value[0]!.accountId : null)
   dlg.activate = true
 }
 async function activate() {
@@ -564,7 +585,7 @@ const ruleBank = computed(() => bank.value
   ? { bankId: bank.value.bankId, bankName: bank.value.bankNameEn, facilities: bank.value.facilities.map((f) => ({ facilityId: f.facilityId, facilityRef: f.facilityRef })) }
   : null)
 const RULE_NAMES: Record<string, string> = { EXCLUDE: 'Exclude', CONCENTRATION: 'Maximum share', MAX_TENOR: 'Maximum invoice tenor' }
-const ACTION_NAMES: Record<string, string> = { BLOCK: 'Block', OVERRIDE: 'Needs override', WARN: 'Warn' }
+const ACTION_NAMES: Record<string, string> = { BLOCK: 'Block', OVERRIDE: 'Needs approval' }
 const STATUS_NAMES: Record<string, string> = { ACTIVE: 'Active', PENDING: 'To verify', INACTIVE: 'Inactive' }
 const BASIS_NAMES: Record<string, string> = { FUNDED_POOL: 'of the funded pool', FACILITY_LIMIT: 'of the facility limit' }
 function ruleLimit(r: TrsBankRule): string {
@@ -719,7 +740,7 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-trs { background: #f6f8fa; border-top: 1px solid var(--fin-line); padding: 12px 18px 16px; }
 .tb-trs-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 800; color: var(--tb-ink2); font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; }
 .tb-trs-h .fx-btn { text-transform: none; letter-spacing: 0; }
-.tb-tr { display: grid; grid-template-columns: 1.4fr .8fr 1.7fr 1fr 1fr auto; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--fin-line);
+.tb-tr { display: grid; grid-template-columns: 1.4fr .8fr 1.6fr 1fr 1.3fr 1fr auto; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--fin-line);
   border-inline-start: 4px solid #0f6e6e; border-radius: 10px; padding: 10px 14px; margin: 0 0 8px 22px; position: relative; color: var(--tb-ink); }
 .tb-tr::before { content: ""; position: absolute; inset-inline-start: -18px; top: 50%; width: 14px; border-top: 2px solid #c3d2da; }
 .tb-tr.req { border-inline-start-color: #e8a15c; }
@@ -737,6 +758,14 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-je { margin-top: 14px; border: 1px solid var(--fin-line); border-radius: 10px; }
 @media (max-width: 900px) { .tb-tr { grid-template-columns: 1fr 1fr; margin-inline-start: 0; } .tb-tr::before { display: none; } }
 .tb-fh b { font-size: 17px; color: var(--tb-ink); }
+.tb-missing { color: #b4560c; font-weight: 500; }
+.tb-lockt { color: #b4560c; margin-inline-start: 8px; }
+.tb-lines { margin: 12px 0 8px 22px; }
+.tb-lines .fx-table td, .tb-lines .fx-table th { padding: 7px 10px; }
+.tb-lines .fx-table th { text-transform: none; letter-spacing: 0; font-weight: 500; color: #5b6b7b; }
+.tb-wait { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: 10px; background: #fff1e6; color: #b4560c; font-size: 11.5px; }
+.tb-ubar { display: inline-block; width: 90px; height: 6px; border-radius: 4px; background: #eef1f4; overflow: hidden; vertical-align: middle; margin-inline-end: 6px; }
+.tb-ubar span { display: block; height: 100%; background: #0f6e6e; }
 .tb-fh small { color: var(--tb-ink2); }
 .tb-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--fin-line); }
 .tb-nums div { padding: 10px 16px; border-inline-end: 1px solid var(--fin-line); min-width: 0; }

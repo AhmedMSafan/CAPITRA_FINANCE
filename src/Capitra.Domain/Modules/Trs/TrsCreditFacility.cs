@@ -94,4 +94,10 @@ public class TrsCreditFacility : AuditableEntity
 
     /// <summary>The facility's own limit fee due (Ahmed, 11 Dec 2026): raised by the night batch's accrual, cut by fees paid.</summary>
     public decimal LimitFeeDueAmount { get; set; }
+
+    /// <summary>
+    /// The current account every payment from this limit goes out of (Ahmed, 19 Dec 2026): the bank's, in the limit's currency. Its tranches are
+    /// received into it. It cannot change once the limit is used.
+    /// </summary>
+    public long? PaymentAccountId { get; set; }
 }

@@ -1,4 +1,5 @@
 using Capitra.Application.Abstractions;
+using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
@@ -30,14 +31,16 @@ public sealed record TrsBankCurrentAccountDto(long AccountId, string AccountNo, 
 
 public sealed record TrsBankTrancheRowDto(long TrancheId, string TrancheName, string StatusCode, DateOnly? ReleasedDate, DateOnly? MaturityDate,
     decimal Amount, decimal Repaid, decimal Outstanding, long? AccountId, string? AccountName, string? GlTranSetId, bool IsUsed,
-    decimal InterestAccrued);
+    decimal InterestAccrued, decimal Used = 0, decimal Available = 0);
 
 /// <summary>Activate a tranche: the day the bank paid it and our current account it was paid into.</summary>
 public sealed record TrsActivateTrancheDto(DateOnly ReceivedDate, long AccountId);
 
 public sealed record TrsBankFacilityRowDto(long FacilityId, string FacilityRef, string FacilityStatus, decimal ApprovedLimit, decimal Free,
     DateOnly MaturityDate, bool IsBankRateUsed, string RateText, decimal Outstanding, IReadOnlyList<TrsBankTrancheRowDto> Tranches,
-    string FacilityTypeCode, DateOnly StartDate, decimal Received, decimal Requested, decimal? LimitFeePct, string? LimitFeeBaseCode, decimal FeeDue);
+    string FacilityTypeCode, DateOnly StartDate, decimal Received, decimal Requested, decimal? LimitFeePct, string? LimitFeeBaseCode, decimal FeeDue,
+    long? PaymentAccountId = null, string? PaymentAccountName = null, bool IsLocked = false, decimal Used = 0, decimal Available = 0,
+    IReadOnlyList<TrsLimitLineDto>? Lines = null);
 
 /// <summary>One posted GL line on a current account's GL account: + money in, - money out.</summary>
 public sealed record TrsAccountMoveDto(DateOnly Date, string JournalNo, string? Description, decimal Amount);
@@ -131,6 +134,13 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
             .OrderBy(x => x.ReleasedDate).ThenBy(x => x.TrancheName).ToListAsync(cancellationToken);
 
         var trancheIds = tranches.Select(x => x.TrancheId).ToList();
+        // what each tranche gave to payments, by business line (Ahmed, 19 Dec 2026)
+        var usages = await db.Set<TrsLimitUsage>().AsNoTracking().Where(x => facilityIds.Contains(x.FacilityId) && x.StatusCode != "RELEASED")
+            .GroupBy(x => new { x.FacilityId, x.TrancheId, x.BusinessLineCode }).Select(g => new { g.Key.FacilityId, g.Key.TrancheId, g.Key.BusinessLineCode, Amount = g.Sum(x => x.Amount) })
+            .ToListAsync(cancellationToken);
+        var lineRules = await db.Set<TrsBankRule>().AsNoTracking().Where(x => x.FacilityId != null && facilityIds.Contains(x.FacilityId.Value)
+            && x.StatusCode != "INACTIVE" && x.RuleTypeCode == "CONCENTRATION" && x.SubjectTypeCode == "BUSINESS_LINE").ToListAsync(cancellationToken);
+        var lineNames = await db.Set<AdmLkpBusinessLine>().AsNoTracking().ToDictionaryAsync(x => x.Code, x => x.NameEn, cancellationToken);
         var used = (await (from m in db.Set<TrsSublimitMovement>().AsNoTracking()
                            join sl in db.Set<TrsFacilitySublimit>() on m.SublimitId equals sl.SublimitId
                            where trancheIds.Contains(sl.TrancheId) && (m.OutstandingChange != 0 || m.ReservedChange != 0)
@@ -166,8 +176,21 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                         // the account it is paid into: its GL name and its number, since several accounts can share one GL (Ahmed, 11 Dec 2026)
                         into is null ? null : (into.ErpAccountCode is { } ec && names.TryGetValue(ec, out var n) ? n + " · No. " : "No. ") + into.AccountNo,
                         t.GlTranSetId,
-                        used.Contains(t.TrancheId), t.InterestDueAmount);
+                        used.Contains(t.TrancheId) || usages.Any(u => u.TrancheId == t.TrancheId), t.InterestDueAmount,
+                        usages.Where(u => u.TrancheId == t.TrancheId).Sum(u => u.Amount),
+                        t.StatusCode == "ACTIVE" ? Math.Max(0, t.TrancheAmount - usages.Where(u => u.TrancheId == t.TrancheId).Sum(u => u.Amount)) : 0);
                 }).ToList();
+                var fUsed = usages.Where(u => u.FacilityId == f.FacilityId).Sum(u => u.Amount);
+                var fAvailable = rows.Sum(x => x.Available);
+                var lines = TrsLimitsService.LineRulesOf(lineRules, f.FacilityId).Select(r =>
+                {
+                    var rule = lineRules.First(x => x.FacilityId == f.FacilityId && x.SubjectValue == r.BusinessLineCode && x.StatusCode != "INACTIVE");
+                    var share = Money.Round(f.ApprovedLimit * r.Pct / 100, 2);
+                    var lineUsed = usages.Where(u => u.FacilityId == f.FacilityId && u.BusinessLineCode == r.BusinessLineCode).Sum(u => u.Amount);
+                    return new TrsLimitLineDto(r.BusinessLineCode, lineNames.GetValueOrDefault(r.BusinessLineCode, TrsLimitsService.LineLabel(r.BusinessLineCode)),
+                        r.Pct, share, r.BreachActionCode, rule.StatusCode, lineUsed, Math.Max(0, Math.Min(share - lineUsed, fAvailable)));
+                }).ToList();
+                var payAccount = f.PaymentAccountId is long pa ? accounts.FirstOrDefault(a => a.AccountId == pa) : null;
                 var requested = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode != "CLOSED").Sum(t => t.TrancheAmount);
                 var receivedTotal = tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "ACTIVE").Sum(t => t.TrancheAmount);
                 var rate = f.IsBankRateUsed
@@ -176,7 +199,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                 return new TrsBankFacilityRowDto(f.FacilityId, f.FacilityRef, f.FacilityStatus, f.ApprovedLimit, Math.Max(0, f.ApprovedLimit - requested),
                     f.MaturityDate, f.IsBankRateUsed, rate, rows.Sum(x => x.Outstanding), rows, f.FacilityTypeCode, f.StartDate, receivedTotal,
                     tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "DRAFT").Sum(t => t.TrancheAmount), f.LimitFeePct, f.LimitFeeBaseCode,
-                    f.LimitFeeDueAmount);
+                    f.LimitFeeDueAmount, f.PaymentAccountId,
+                    payAccount is null ? null : (payAccount.ErpAccountCode is { } pc && names.TryGetValue(pc, out var pn) ? pn + " · No. " : "No. ") + payAccount.AccountNo,
+                    fUsed > 0, fUsed, fAvailable, lines);
             })], Gl(b.FeesPayableGlCode, Credit(all, b.FeesPayableGlCode)));
     }
 
@@ -218,6 +243,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
             ?? throw new BusinessRuleException("Choose an active current account of this bank.");
         if (account.CurrencyCode != f.CurrencyCode)
             throw new BusinessRuleException($"The current account is in {account.CurrencyCode}; the facility is in {f.CurrencyCode}.");
+        // a tranche is received into the limit's account (Ahmed, 19 Dec 2026)
+        if (f.PaymentAccountId is long pay && pay != account.AccountId)
+            throw new BusinessRuleException("A tranche is received into the limit's account. Choose that account.");
         if (string.IsNullOrWhiteSpace(account.ErpAccountCode)) throw new BusinessRuleException("The current account has no GL account. Set it first.");
         if (string.IsNullOrWhiteSpace(bank.PrincipalGlCode)) throw new BusinessRuleException("The bank has no principal GL account. Set it on the bank first.");
 
@@ -269,7 +297,11 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
     }
 
     /// <summary>A tranche is used once any of its sublimits has an amount drawn, held or carried from before CAPITRA.</summary>
-    private Task<bool> IsUsedAsync(long trancheId, CancellationToken cancellationToken) =>
+    private async Task<bool> IsUsedAsync(long trancheId, CancellationToken cancellationToken) =>
+        await db.Set<TrsLimitUsage>().AnyAsync(x => x.TrancheId == trancheId && x.StatusCode != "RELEASED", cancellationToken)
+        || await IsUsedBySublimitsAsync(trancheId, cancellationToken);
+
+    private Task<bool> IsUsedBySublimitsAsync(long trancheId, CancellationToken cancellationToken) =>
         (from m in db.Set<TrsSublimitMovement>()
          join sl in db.Set<TrsFacilitySublimit>() on m.SublimitId equals sl.SublimitId
          where sl.TrancheId == trancheId && (m.OutstandingChange != 0 || m.ReservedChange != 0)
