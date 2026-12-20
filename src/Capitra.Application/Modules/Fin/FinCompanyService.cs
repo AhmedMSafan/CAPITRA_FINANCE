@@ -1,5 +1,6 @@
 using System.Globalization;
 using Capitra.Application.Abstractions;
+using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Domain.Modules.Fin;
@@ -138,7 +139,7 @@ public sealed class FinCompanyService(ICapitraDbContext db, ICurrentUser current
         var today = DateOnly.FromDateTime(clock.UtcNow);
         var sitting = board.Where(b => b.EndDate is null || b.EndDate >= today).ToList();
         var women = sitting.Count(b => b.GenderCode == "F");
-        var womenPct = sitting.Count == 0 ? 0 : Math.Round(women * 100m / sitting.Count, 2);
+        var womenPct = sitting.Count == 0 ? 0 : Money.Round(women * 100m / sitting.Count, 2);
         list.Add(new("BOARD_WOMEN", C.FinCheckBoardWomen, C.FinMinBoardWomenPct, $"Women at least {Pct(Num(C.FinMinBoardWomenPct))} of the board",
             "Decree 53/2018", On(C.FinCheckBoardWomen), $"{Pct(womenPct)} ({women} of {sitting.Count})",
             On(C.FinCheckBoardWomen) ? sitting.Count > 0 && womenPct >= Num(C.FinMinBoardWomenPct) : null));
@@ -270,7 +271,7 @@ public sealed class FinCompanyService(ICapitraDbContext db, ICurrentUser current
         }
         h.ShareholderName = d.ShareholderName!.Trim();
         h.HolderTypeCode = type!;
-        h.SharePct = Math.Round(d.SharePct.Value, 6);
+        h.SharePct = Money.Round(d.SharePct.Value, 6);
         h.BeneficialOwner = Blank(d.BeneficialOwner);
         h.FraStatusCode = fra;
         h.FraReference = fra == "NONE" ? null : Blank(d.FraReference);
