@@ -2,7 +2,7 @@
   <!-- APEX App 136 page 7 "New Bank Transfer": Save Transfer runs save_repayment with method BANK_TRANSFER, then the new
        transaction opens on page 6. Since 11 Dec 2026 (bank-transfer-preview): the bank and our account the customer paid into, and the
        proof of payment; when Collection Settings ask for a second user, Save sends it for approval and nothing posts until then. -->
-  <div class="fx fc">
+  <div class="fx fc fs2">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-exchange"></span></span>
@@ -13,16 +13,17 @@
       </div>
       <div class="col-actions">
         <RouterLink class="fx-btn" :to="back ?? { name: 'collection-repayments' }"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Cancel') }}</RouterLink>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="saving" @click="save">
+        <button type="button" class="fx-btn bt-save" :disabled="saving" @click="save">
           <span class="fa" :class="saving ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr(options?.isApprovalRequired ? 'Save and send for approval' : 'Save') }}
         </button>
       </div>
     </div>
 
-    <!-- the form in four groups and a summary beside it (Ahmed, 11 Dec 2026, form-redesign-preview; no explanations on the screen) -->
+    <!-- four numbered cards with coloured title bars and a summary beside them (Ahmed, 20 Dec 2026, Preview 56) -->
     <div class="bt-layout">
-      <section class="fx-card bt-form">
+      <section class="bt-form">
         <div class="bt-sec">
+          <h3 class="bt-bar t-navy"><span class="fa fa-user" aria-hidden="true"></span>1 · {{ tr('Customer and amount') }}</h3>
           <div class="bt-g2">
             <label class="fc-field" :class="{ 'col-bad': bad('clientId') }">
               <span>{{ tr('Customer') }} <b>*</b></span>
@@ -39,6 +40,7 @@
         </div>
 
         <div class="bt-sec">
+          <h3 class="bt-bar t-teal"><span class="fa fa-university" aria-hidden="true"></span>2 · {{ tr('Into our account') }}</h3>
           <div class="bt-g2">
             <label class="fc-field" :class="{ 'col-bad': bad('depositAccountId') }">
               <span>{{ tr('Bank') }} <b>*</b></span>
@@ -64,6 +66,7 @@
         </div>
 
         <div class="bt-sec">
+          <h3 class="bt-bar t-amber"><span class="fa fa-calendar" aria-hidden="true"></span>3 · {{ tr('Dates and references') }}</h3>
           <div class="bt-g4">
             <label class="fc-field" :class="{ 'col-bad': bad('valueDate') }">
               <span>{{ tr('Value date') }} <b>*</b></span>
@@ -85,6 +88,7 @@
         </div>
 
         <div class="bt-sec">
+          <h3 class="bt-bar t-brown"><span class="fa fa-paperclip" aria-hidden="true"></span>4 · {{ tr('Proof of payment and notes') }}</h3>
           <div class="bt-g2">
             <div class="fc-field" :class="{ 'col-bad': bad('proof') }">
               <span>{{ tr('Proof of payment') }} <b v-if="options?.isProofRequired">*</b></span>
@@ -122,15 +126,16 @@
       </section>
 
       <aside class="bt-side">
-        <div class="fx-card bt-sumcard">
+        <div class="bt-sumcard">
+          <h3 class="bt-bar t-navy"><span class="fa fa-list-alt" aria-hidden="true"></span>{{ tr('Summary') }}</h3>
           <div class="bt-sum">
-            <h3>{{ tr('Summary') }}</h3>
             <div class="bt-total">{{ formatAmount(amount) }} EGP</div>
             <div class="bt-row"><small>{{ tr('Customer') }}</small><b>{{ customerName ?? '—' }}</b></div>
             <div class="bt-row"><small>{{ tr('Into') }}</small><b>{{ account ? (banks.find((b) => b.bankId === account!.bankId)?.bankName ?? '') + ' · ' + account.accountNo : '—' }}</b></div>
             <div class="bt-row"><small>{{ tr('Value date') }}</small><b>{{ form.valueDate ? formatDate(form.valueDate) : '—' }}</b></div>
-            <div class="bt-row"><small>{{ tr('Proof of payment') }}</small><b :class="proof ? 'bt-ok' : 'bt-miss'">{{ tr(proof ? 'Attached' : 'Missing') }}</b></div>
-            <div class="bt-row"><small>{{ tr('Number') }}</small><b>{{ tr('given on Save') }}</b></div>
+            <div class="bt-row"><small>{{ tr('Proof of payment') }}</small><span class="bt-badge" :class="proof ? 'b-navy' : 'b-red'">{{ tr(proof ? 'Attached' : 'Missing') }}</span></div>
+            <div class="bt-row"><small>{{ tr('Approval') }}</small><span class="bt-badge" :class="options?.isApprovalRequired ? 'b-amber' : 'b-grey'">{{ tr(options?.isApprovalRequired ? 'Needs approval' : 'Not needed') }}</span></div>
+            <div class="bt-row"><small>{{ tr('Number') }}</small><span class="bt-badge b-grey">{{ tr('Given on Save') }}</span></div>
             <!-- approval through the Inbox (Collection Settings > Approvals, 20 Dec 2026); the maker picks the approver when the type says so -->
             <ApproverPick v-if="options?.isApprovalRequired" v-model="form.pickedApprover" type-code="COL_BANK_TRANSFER" />
           </div>
@@ -145,6 +150,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
+import '@/shared/styles/form-style.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { tr } from '@/shared/layout/language'
@@ -286,16 +292,29 @@ onMounted(async () => {
 /* form-redesign-preview: four numbered sections, two fields a row, a summary beside the form */
 .bt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
 @media (max-width: 1000px) { .bt-layout { grid-template-columns: 1fr; } }
-.bt-form { padding: 0; overflow: hidden; }
-.bt-sec { padding: 12px 18px; border-top: 1px solid #edf1f4; }
-.bt-sec:first-child { border-top: 0; }
-.bt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
-.bt-g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; }
+.bt-form { display: flex; flex-direction: column; gap: 14px; }
+/* a card each, with a coloured title bar (Preview 56) */
+.bt-sec, .bt-sumcard { background: #fff; border: 1px solid #a9b6c3; border-radius: 10px; overflow: hidden; }
+.bt-sec > :not(.bt-bar) { margin: 16px; }
+.bt-bar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px; border-bottom: 1px solid #a9b6c3; font-size: 15px; font-weight: 500; }
+.bt-bar.t-navy { background: #e6edf7; color: #2b4c7e; }
+.bt-bar.t-teal { background: #e1f0f0; color: #0f6e6e; }
+.bt-bar.t-amber { background: #fbefdc; color: #8a5a0c; }
+.bt-bar.t-brown { background: #f5e9dc; color: #7a4510; }
+.bt-save { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; font-weight: 500; }
+.bt-save:hover:not(:disabled) { background: #d0661a !important; border-color: #d0661a !important; }
+.bt-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 500; border: 1px solid; }
+.bt-badge.b-navy { background: #e6edf7; border-color: #9fb0c3; color: #2b4c7e; }
+.bt-badge.b-red { background: #fdecea; border-color: #f1b0a8; color: #c0392b; }
+.bt-badge.b-amber { background: #fff1e6; border-color: #f6c79f; color: #b4560c; }
+.bt-badge.b-grey { background: #eef1f4; border-color: #cfd8e3; color: #5b6b7b; }
+.bt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+.bt-g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 20px; }
 @media (max-width: 1100px) { .bt-g4 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .bt-g2, .bt-g4 { grid-template-columns: 1fr; } }
 .bt-full { grid-column: 1 / -1; }
 .bt-amt { position: relative; display: block; }
-.bt-amt input { width: 100%; font-size: 17px; font-weight: 800; padding-inline-end: 52px; }
+.bt-amt input { width: 100%; padding-inline-end: 52px; }
 .bt-amt em { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: #5d6b78; font-size: 13px; }
 .bt-acct { display: flex; align-items: center; gap: 10px; border: 1px solid #bfdcdc; background: #f3fafa; border-radius: 10px; padding: 6px 12px; }
 .bt-bk { width: 28px; height: 28px; border-radius: 9px; background: #fff; display: grid; place-items: center; color: #06404a; border: 1px solid #d7dfe6; flex: none; }
@@ -305,10 +324,10 @@ onMounted(async () => {
 .bt-bal { margin-inline-start: auto; text-align: end; }
 .bt-bal b { font-size: 15px; }
 .bt-bal small { color: #2b3d4f; }
-.bt-drop { display: flex; align-items: center; gap: 10px; height: 42px; border: 2px dashed #9fc3c6; border-radius: 10px; padding: 0 12px; background: #f6fbfb; color: #2b3d4f; cursor: pointer; }
-.bt-drop.over { border-color: #0f6e6e; background: #e6f3f4; }
-.bt-drop span { font-size: 13.5px; font-weight: 500; color: #2b3d4f; margin: 0; }
-.bt-drop b { color: #0f6e6e; text-decoration: underline; }
+.bt-drop { display: flex; align-items: center; gap: 10px; min-height: 40px; box-sizing: border-box; border: 1.5px dashed #8ea4c2; border-radius: 8px; padding: 0 12px; background: #f7f9fb; color: #34495e; cursor: pointer; }
+.bt-drop.over { border-color: #2b4c7e; background: #eef3fa; }
+.bt-drop span { font-size: 14px; font-weight: 400; color: #34495e; margin: 0; }
+.bt-drop b { color: #2b4c7e; font-weight: 500; text-decoration: underline; }
 .bt-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .bt-up { font-size: 16px; color: #10223a; }
 .col-bad .bt-drop { border-color: #b4231a; }
@@ -318,14 +337,11 @@ onMounted(async () => {
 .bt-ext { width: 32px; height: 30px; border-radius: 6px; background: #fdecea; color: #b4231a; display: grid; place-items: center; font-weight: 800; font-size: 11px; }
 .bt-side { position: sticky; top: 12px; }
 .bt-sumcard { padding: 0; overflow: hidden; }
-.bt-sum { padding: 16px 18px; }
-.bt-sum h3 { margin: 0 0 10px; font-size: 15px; color: #06404a; }
-.bt-total { font-size: 22px; font-weight: 800; color: #06404a; margin-bottom: 8px; }
-.bt-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px dashed #e3e9ee; }
-.bt-row small { color: #2b3d4f; }
-.bt-row b { text-align: end; color: #10223a; }
-.bt-ok { color: #146b43 !important; }
-.bt-miss { color: #b4570e !important; }
+.bt-sum { padding: 12px 16px; }
+.bt-total { font-size: 26px; font-weight: 600; color: #2b4c7e; margin-bottom: 6px; }
+.bt-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eef1f4; font-size: 14px; }
+.bt-row small { color: #5b6b7b; font-size: 14px; }
+.bt-row b { text-align: end; color: #10223a; font-weight: 500; }
 .bt-pic { position: relative; margin-top: 8px; height: 230px; border: 1px solid #c9dbe3; border-radius: 10px; background: #fff; overflow: hidden; }
 .bt-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .bt-pic.is-reading img { filter: saturate(.85); }
@@ -334,6 +350,6 @@ onMounted(async () => {
 @keyframes bt-scan { from { top: 0; } to { top: calc(100% - 3px); } }
 @media (prefers-reduced-motion: reduce) { .bt-beam { animation: none; top: 50%; } }
 .bt-read { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 600; color: #2b3d4f; }
-.bt-read-ok { color: #146b43; }
+.bt-read-ok { color: #2b4c7e; }
 .bt-read-bad { color: #b4570e; }
 </style>

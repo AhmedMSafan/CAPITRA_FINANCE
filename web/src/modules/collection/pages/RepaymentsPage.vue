@@ -9,20 +9,20 @@
           <h1>{{ tr('Customer Payment Sources') }}</h1>
         </div>
       </div>
-      <RouterLink v-if="canEdit" class="fx-btn fx-btn--teal" :to="{ name: 'collection-bank-transfer' }">
+      <RouterLink v-if="canEdit" class="fx-btn gs-main" :to="{ name: 'collection-bank-transfer' }">
         <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New Bank Transfer') }}
       </RouterLink>
     </div>
 
-    <!-- the totals of the sources listed (14 Dec 2026, payment-sources-preview) -->
+    <!-- the totals of the sources listed; the list in the CAPITRA list style (Ahmed, 20 Dec 2026, Preview 56) -->
     <div class="ps-tiles">
-      <div class="ps-tile"><i class="fa fa-download t1" aria-hidden="true"></i><div><small>{{ tr('Received') }}</small><b>{{ formatAmount(received) }}</b></div></div>
-      <div class="ps-tile"><i class="fa fa-check-circle t2" aria-hidden="true"></i><div><small>{{ tr('Used') }}</small><b>{{ formatAmount(used) }}</b></div></div>
-      <div class="ps-tile"><i class="fa fa-hourglass-half t3" aria-hidden="true"></i><div><small>{{ tr('Available') }}</small><b class="ps-left">{{ formatAmount(received - used) }}</b></div></div>
+      <div class="gs-tile"><small>{{ tr('Received') }}</small><b>{{ formatAmount(received) }}</b></div>
+      <div class="gs-tile amber"><small>{{ tr('Used') }}</small><b>{{ formatAmount(used) }}</b></div>
+      <div class="gs-tile teal"><small>{{ tr('Left to use') }}</small><b>{{ formatAmount(received - used) }}</b></div>
     </div>
 
-    <div class="fx-card">
-      <div class="ps-tools">
+    <div class="gs-card">
+      <div class="gs-tools">
         <select v-model="customer" class="fx-select ps-sel" :aria-label="tr('Customer')" @change="page = 1">
           <option :value="0">{{ tr('All customers') }}</option>
           <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
@@ -34,7 +34,7 @@
         <input v-model="query" class="fx-search ps-search" type="search" :placeholder="tr('Search number, customer, reference...')" :aria-label="tr('Search')" @input="page = 1">
       </div>
       <div class="fx-table-wrap">
-        <table class="fx-table ps-table">
+        <table class="fx-table gs ps-table">
           <thead>
             <tr>
               <th>{{ tr('Source') }}</th>
@@ -42,7 +42,8 @@
               <th>{{ tr('Method') }}</th>
               <th>{{ tr('Value date') }}</th>
               <th class="fx-r">{{ tr('Amount') }}</th>
-              <th class="fx-r">{{ tr('Used') }} · {{ tr('Left') }}</th>
+              <th class="fx-r">{{ tr('Used') }}</th>
+              <th class="fx-r">{{ tr('Left') }}</th>
               <th>{{ tr('Status') }}</th>
               <th class="ps-go"><span class="fx-sr">{{ tr('Open') }}</span></th>
             </tr>
@@ -55,9 +56,9 @@
               <td><span class="ps-m"><span class="fa" :class="METHOD[r.repaymentMethod]?.[0] ?? 'fa-money'" aria-hidden="true"></span>{{ tr(METHOD[r.repaymentMethod]?.[1] ?? r.repaymentMethod) }}</span></td>
               <td>{{ formatDate(r.valueDate) }}<div v-if="r.transactionDate !== r.valueDate" class="ps-sub">{{ tr('entered') }} {{ formatDate(r.transactionDate) }}</div></td>
               <td class="fx-r"><b>{{ formatAmount(r.receiptAmount) }}</b></td>
-              <td class="fx-r">{{ formatAmount(r.allocatedAmount) }} · {{ formatAmount(Math.max(0, r.receiptAmount - r.allocatedAmount)) }}
-                <div class="ps-bar"><i :style="{ width: pct(r) + '%' }"></i></div></td>
-              <td><span class="ps-st" :class="'s-' + r.statusCode.toLowerCase()">{{ tr(STATUS[r.statusCode] ?? r.statusCode) }}</span></td>
+              <td class="fx-r">{{ formatAmount(r.allocatedAmount) }}<div class="ps-bar"><i :style="{ width: pct(r) + '%' }"></i></div></td>
+              <td class="fx-r">{{ formatAmount(Math.max(0, r.receiptAmount - r.allocatedAmount)) }}</td>
+              <td><span class="gs-st" :class="TONE[r.statusCode] ?? 'grey'">{{ tr(STATUS[r.statusCode] ?? r.statusCode) }}</span></td>
               <td class="ps-go"><span class="fa fa-chevron-right" aria-hidden="true"></span></td>
             </tr>
           </tbody>
@@ -69,7 +70,7 @@
         <span class="fc-muted">{{ tr('Showing') }} {{ first }} {{ tr('to') }} {{ last }} {{ tr('of') }} {{ filtered.length }} {{ tr('entries') }}</span>
         <div class="fc-pager">
           <button type="button" class="fx-btn fx-btn--sm" :disabled="page === 1" :aria-label="tr('Previous')" @click="page--"><span class="fa fa-chevron-left" aria-hidden="true"></span></button>
-          <button v-for="p in pages" :key="p" type="button" class="fx-btn fx-btn--sm" :class="{ 'fx-btn--teal': p === page }" @click="page = p">{{ p }}</button>
+          <button v-for="p in pages" :key="p" type="button" class="fx-btn fx-btn--sm" :class="{ 'gs-pg-on': p === page }" @click="page = p">{{ p }}</button>
           <button type="button" class="fx-btn fx-btn--sm" :disabled="page === pageCount" :aria-label="tr('Next')" @click="page++"><span class="fa fa-chevron-right" aria-hidden="true"></span></button>
         </div>
       </div>
@@ -81,6 +82,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
+import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFeedback } from '@/shared/feedback/useFeedback'
@@ -100,6 +102,9 @@ const to = (r: RepaymentRow) => ({ name: openName(r), params: { repaymentTxnId: 
 const open = (r: RepaymentRow) => void router.push(to(r))
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not used', PARTIALLY_ALLOCATED: 'Partly used',
   ALLOCATED: 'Fully used', CANCELLED: 'Rejected', REVERSAL_PENDING: 'Reversal pending', REVERSED: 'Reversed' }
+// the status badge's colour (no green)
+const TONE: Record<string, string> = { PENDING_APPROVAL: 'navy', REVERSAL_PENDING: 'navy', UNALLOCATED: 'teal', PARTIALLY_ALLOCATED: 'amber', ALLOCATED: 'grey',
+  CANCELLED: 'grey', REVERSED: 'grey' }
 const METHOD: Record<string, [string, string]> = { BANK_TRANSFER: ['fa-exchange', 'Bank transfer'], CHEQUE: ['fa-file-text-o', 'Collected cheque'],
   CREDIT_BALANCE: ['fa-user', 'Credit balance'], MIXED: ['fa-random', 'Mixed'] }
 const pct = (r: RepaymentRow) => (r.receiptAmount > 0 ? Math.min(100, Math.round(r.allocatedAmount / r.receiptAmount * 100)) : 0)
@@ -150,31 +155,16 @@ onMounted(async () => {
 
 <style scoped>
 .ps-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
-.ps-tile { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 12px 16px; }
-.ps-tile > i { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; flex: none; }
-.ps-tile .t1 { background: #e6f3f3; color: #0f6e6e; }
-.ps-tile .t2 { background: #fff1e6; color: #b4570e; }
-.ps-tile .t3 { background: #e7f5ee; color: #146b43; }
-.ps-tile small { display: block; color: #2b3d4f; font-size: 13px; }
-.ps-tile b { font-size: 20px; color: #10223a; }
-.ps-tile b.ps-left { color: #146b43; }
-.ps-tools { display: flex; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #e3e8ec; flex-wrap: wrap; }
-.ps-sel { flex: none; width: min(240px, 100%); height: 38px; }
-.ps-search { flex: 1; min-width: 200px; height: 38px; }
+.ps-sel { flex: none; width: min(240px, 100%); }
+.ps-search { flex: 1; min-width: 200px; }
 .ps-row { cursor: pointer; }
-.ps-row:hover td { background: #f4faf9; }
-.ps-no { font-weight: 700; color: #10223a; text-decoration: none; }
-.ps-sub { font-size: 12.5px; color: #2b3d4f; }
-.ps-m { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; white-space: nowrap; }
-.ps-m .fa { color: #0f6e6e; }
-.ps-bar { height: 6px; width: 110px; margin: 4px 0 0 auto; background: #e9eef1; border-radius: 4px; overflow: hidden; }
-.ps-bar i { display: block; height: 100%; background: #0f6e6e; }
-.ps-st { border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: #eef1f4; color: #2b3d4f; }
-.ps-st.s-unallocated { background: #e7f5ee; color: #146b43; }
-.ps-st.s-partially_allocated { background: #e6f3f3; color: #0f6e6e; }
-.ps-st.s-allocated, .ps-st.s-pending_approval, .ps-st.s-reversal_pending { background: #fff1e6; color: #9a4a08; }
-.ps-st.s-cancelled, .ps-st.s-reversed { background: #fdecea; color: #b4231a; }
-.ps-go { width: 32px; color: #0f6e6e; }
+.ps-no { font-weight: 500; color: #2b4c7e; text-decoration: none; }
+.ps-sub { font-size: 12.5px; color: #5b6b7b; }
+.ps-m { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.ps-m .fa { color: #2b4c7e; }
+.ps-bar { height: 6px; width: 90px; margin: 5px 0 0 auto; background: #eef1f4; border-radius: 3px; overflow: hidden; }
+.ps-bar i { display: block; height: 100%; background: #c27a12; }
+.ps-go { width: 32px; color: #2b4c7e; }
 .fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 900px) { .ps-tiles { grid-template-columns: 1fr; } }
 </style>
