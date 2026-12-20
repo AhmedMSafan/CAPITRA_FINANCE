@@ -131,6 +131,8 @@
             <div class="bt-row"><small>{{ tr('Value date') }}</small><b>{{ form.valueDate ? formatDate(form.valueDate) : '—' }}</b></div>
             <div class="bt-row"><small>{{ tr('Proof of payment') }}</small><b :class="proof ? 'bt-ok' : 'bt-miss'">{{ tr(proof ? 'Attached' : 'Missing') }}</b></div>
             <div class="bt-row"><small>{{ tr('Number') }}</small><b>{{ tr('given on Save') }}</b></div>
+            <!-- approval through the Inbox (Collection Settings > Approvals, 20 Dec 2026); the maker picks the approver when the type says so -->
+            <ApproverPick v-if="options?.isApprovalRequired" v-model="form.pickedApprover" type-code="COL_BANK_TRANSFER" />
           </div>
         </div>
       </aside>
@@ -151,6 +153,7 @@ import { formatDate, todayInCairo } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { collectionApi, type BankTransfer, type BankTransferOptions, type Option } from '../api/collection.api'
 import { fieldErrors, messageOf } from './collection'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { proofPicture, proofText, readProof, type ProofFinding } from './proofReader'
 
 const router = useRouter()
@@ -171,7 +174,8 @@ const form = reactive<BankTransfer>({
   notes: null,
   bankStatementReference: null,
   externalReference: null,
-  depositAccountId: null
+  depositAccountId: null,
+  pickedApprover: null
 })
 
 // the bank, then our account at it (with its own balance), and the proof of payment (11 Dec 2026)

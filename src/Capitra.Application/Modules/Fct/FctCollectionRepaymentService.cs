@@ -39,7 +39,7 @@ public sealed record FctRepaymentFormDto(
 /// <summary>App 136 page 7 "New Bank Transfer".</summary>
 public sealed record FctBankTransferDto(
     long? ClientId, decimal? ReceiptAmount, DateOnly? TransactionDate, DateOnly? ValueDate, string? Notes, string? BankStatementReference,
-    string? ExternalReference, long? DepositAccountId = null);
+    string? ExternalReference, long? DepositAccountId = null, string? PickedApprover = null);
 
 public sealed record FctRepaymentSavedDto(long RepaymentTxnId, string RepaymentNumber, string Message);
 

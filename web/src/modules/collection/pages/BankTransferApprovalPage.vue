@@ -1,8 +1,6 @@
 <template>
-  <!-- A bank transfer (agreed with Ahmed, 11 Dec 2026): any user other than the one who saved it approves it here (posts the GL and
-       adds the money to the account) or rejects it with a reason (posts nothing). Both go back to Repayment Transactions.
-       A posted transfer nothing was paid from can be reversed with a reason (12 Dec 2026, reverse-preview); another user approves the
-       reversal when Collection Settings ask for a second user. -->
+  <!-- A bank transfer (agreed with Ahmed, 11 Dec 2026). Its approval and its reversal's are decided in the Inbox (20 Dec 2026, Collection
+       Settings > Approvals); this page shows who has it. A posted transfer nothing was paid from can be reversed with a reason. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
@@ -13,12 +11,6 @@
         </div>
       </div>
       <div class="col-actions">
-        <button v-if="canDecide" type="button" class="fx-btn bta-reject" :disabled="busy" @click="rejecting = true"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-        <button v-if="canDecide" type="button" class="fx-btn bta-approve" :disabled="busy || !!view?.glProblem" @click="decide('ACCEPT')">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Approve and post') }}</button>
-        <button v-if="canDecideReversal" type="button" class="fx-btn bta-reject" :disabled="busy" @click="decide('REJECT')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-        <button v-if="canDecideReversal" type="button" class="fx-btn bta-revbtn" :disabled="busy" @click="decide('ACCEPT')">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-undo'" aria-hidden="true"></span>{{ tr('Approve reversal') }}</button>
         <button v-if="canReverse" type="button" class="fx-btn bta-rev" :disabled="busy" @click="reversing = true"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button>
         <button type="button" class="fx-btn" @click="router.push({ name: 'collection-repayments' })">
           <span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back') }}</button>
@@ -27,6 +19,10 @@
 
     <div v-if="loading && !view" class="fx-card fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
     <template v-else-if="view">
+      <p v-if="view.statusCode === 'PENDING_APPROVAL' || view.statusCode === 'REVERSAL_PENDING'" class="bta-wait">
+        <span class="fa fa-inbox" aria-hidden="true"></span>
+        {{ tr(view.statusCode === 'PENDING_APPROVAL' ? 'Waiting for approval in the Inbox' : 'Reversal waiting for approval in the Inbox') }}<template v-if="view.waitingWith"> · {{ tr('with') }} <b>{{ view.waitingWith }}</b></template>
+      </p>
       <!-- the money: received, used and remaining (14 Dec 2026, bank-transfer-preview) -->
       <div class="bta-tiles">
         <div class="bta-tile"><i class="fa fa-money t1" aria-hidden="true"></i><div><small>{{ tr('Amount received') }}</small><b>{{ formatAmount(view.amount) }} {{ view.currencyCode }}</b></div></div>
@@ -113,6 +109,7 @@
         <div v-if="debit && credit"><span>GL</span><b>Dr {{ debit }} · Cr {{ credit }} · {{ formatAmount(view.amount) }}</b></div>
       </div>
       <label class="fc-field bta-reason"><span>{{ tr('Reason') }}<b> *</b></span><textarea v-model="reverseReason" class="fx-search" rows="3" maxlength="1000"></textarea></label>
+      <ApproverPick v-if="reversing && view?.isApprovalRequired" v-model="reverseApprover" type-code="COL_BANK_TRANSFER_REVERSE" />
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="reversing = false"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
         <button type="button" class="fx-btn bta-revbtn" :disabled="busy || !reverseReason.trim()" @click="reverse">
@@ -120,13 +117,6 @@
       </template>
     </Crm360Dialog>
 
-    <Crm360Dialog v-model:visible="rejecting" :title="tr('Reject bank transfer')" :subtitle="view?.repaymentNumber ?? ''" icon="fa-times" :busy="busy" :width="520">
-      <label class="fc-field bta-reason"><span>{{ tr('Why is it rejected?') }}<b> *</b></span><textarea v-model="reason" class="fx-search" rows="3" maxlength="1000"></textarea></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="rejecting = false"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn bta-reject" :disabled="busy || !reason.trim()" @click="decide('REJECT')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-      </template>
-    </Crm360Dialog>
   </div>
 </template>
 
@@ -142,7 +132,8 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
-import { getUser, hasPermission } from '@/shared/auth/session'
+import { hasPermission } from '@/shared/auth/session'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { collectionApi, type BankTransferView } from '../api/collection.api'
 import { messageOf } from './collection'
 
@@ -151,20 +142,14 @@ const router = useRouter()
 const view = ref<BankTransferView | null>(null)
 const loading = ref(false)
 const busy = ref(false)
-const rejecting = ref(false)
-const reason = ref('')
 const reversing = ref(false)
 const reverseReason = ref('')
+const reverseApprover = ref<string | null>(null)
 
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not used', ALLOCATED: 'Fully used', PARTIALLY_ALLOCATED: 'Partly used',
   CANCELLED: 'Rejected', REVERSAL_PENDING: 'Reversal pending', REVERSED: 'Reversed' }
-// maker-checker: any user with Collection edit rights except the one who saved it
-const me = (getUser()?.userName ?? '').toLowerCase()
-const canDecide = computed(() => view.value?.statusCode === 'PENDING_APPROVAL' && hasPermission('COLLECTION.EDIT') && view.value.savedBy.toLowerCase() !== me)
 // a reversal: asked for on a posted transfer nothing was paid from; approved by anyone but the one who asked
 const canReverse = computed(() => view.value?.statusCode === 'UNALLOCATED' && !!view.value.glTranSetId && view.value.usedAmount === 0 && hasPermission('COLLECTION.EDIT'))
-const canDecideReversal = computed(() => view.value?.statusCode === 'REVERSAL_PENDING' && hasPermission('COLLECTION.EDIT')
-  && (view.value.reversalRequestedBy ?? '').toLowerCase() !== me)
 // the reversal's GL in one line: the opposite of the transfer's entry
 const usedPct = computed(() => (view.value && view.value.amount > 0 ? Math.min(100, Math.round(view.value.usedAmount / view.value.amount * 100)) : 0))
 const debit = computed(() => view.value?.glLines.find((l) => l.cr)?.account)
@@ -190,35 +175,15 @@ async function openProof() {
   }
 }
 
-async function decide(action: 'ACCEPT' | 'REJECT') {
-  busy.value = true
-  const reversal = view.value?.statusCode === 'REVERSAL_PENDING'
-  try {
-    const v = await collectionApi.decideBankTransfer(props.repaymentTxnId, action, action === 'REJECT' && !reversal ? reason.value.trim() : null)
-    rejecting.value = false
-    showSuccess(reversal
-      ? (action === 'ACCEPT' ? `${tr('Bank transfer reversed')} (${v.reversalGlTranSetId ?? ''}).` : tr('Reversal rejected. The transfer stays as it was.'))
-      : action === 'ACCEPT'
-        ? `${tr('Bank transfer approved and posted')} (${v.glTranSetId ?? ''}).`
-        : tr('Bank transfer rejected. Nothing was posted.'))
-    await router.push({ name: 'collection-repayments' })
-  } catch (err) {
-    showError(messageOf(err))
-    await load()
-  } finally {
-    busy.value = false
-  }
-}
-
 async function reverse() {
   busy.value = true
   try {
-    const v = await collectionApi.reverseBankTransfer(props.repaymentTxnId, reverseReason.value.trim())
+    const v = await collectionApi.reverseBankTransfer(props.repaymentTxnId, reverseReason.value.trim(), reverseApprover.value)
     reversing.value = false
     view.value = v
     showSuccess(v.statusCode === 'REVERSED'
       ? `${tr('Bank transfer reversed')} (${v.reversalGlTranSetId ?? ''}).`
-      : tr('Reversal sent for approval. Nothing is posted until another user approves it.'))
+      : tr('Reversal sent to the Inbox for approval. Nothing is posted until it is approved.'))
   } catch (err) {
     showError(messageOf(err))
   } finally {
@@ -232,6 +197,9 @@ onMounted(load)
 <style scoped>
 .bta-st { display: inline-block; border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 12.5px; background: #eef1f4; color: #2b3d4f; }
 .bta-st.s-pending_approval { background: #fff1e6; color: #b4570e; }
+.bta-wait { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f6c79f; border-left: 6px solid #c27a12;
+  border-radius: 8px; background: #fff8ec; color: #8a5a0c; font-size: 14.5px; }
+.bta-wait b { color: #10223a; font-weight: 500; }
 .bta-st.s-unallocated, .bta-st.s-allocated, .bta-st.s-partially_allocated { background: #e7f6ef; color: #146b43; }
 .bta-st.s-cancelled { background: #fdecea; color: #b4231a; }
 .bta-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }

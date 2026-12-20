@@ -6,24 +6,26 @@ using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Lnd;
+using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Chq;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Gl;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
 namespace Capitra.Application.Modules.Fct;
 
 /// <summary>What reversing a payment would undo, one line each, and why it cannot be reversed when it cannot.</summary>
 public sealed record ColReversalPreviewDto(string Kind, string GlTranSetId, string DueReference, decimal Amount, string What, IReadOnlyList<ColReversalStepDto> Steps,
-    string? Blocked);
+    string? Blocked, bool IsApprovalRequired = true);
 
 /// <summary>One thing a reversal undoes: what (money, GL, schedule, bills, claim) and its detail.</summary>
 public sealed record ColReversalStepDto(string Code, string Title, string Detail);
 
 /// <summary>Ask to reverse a payment: its kind (FIN, CF or CHQ), its GL transaction set and the reason.</summary>
-public sealed record ColReversalRequestDto(string? Kind, string? GlTranSetId, string? Reason);
+public sealed record ColReversalRequestDto(string? Kind, string? GlTranSetId, string? Reason, string? PickedApprover = null);
 
 /// <summary>A message for the screen.</summary>
 public sealed record ColMessageDto(string Message);
@@ -39,8 +41,13 @@ public sealed record ColReversalDecisionDto(string? Notes);
 /// of day, as end of day works on the new schedule.
 /// </summary>
 public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock, ICurrentUser currentUser, BusinessDay businessDay, GlPostingApi gl,
-    LndLoanService loans)
+    LndLoanService loans, IServiceProvider services)
 {
+    /// <summary>The approval type (Collection Settings, Approvals; through the Inbox, Ahmed 20 Dec 2026).</summary>
+    public const string ReversalApproval = "COL_PAYMENT_REVERSAL";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
+
     public const string Fin = "FIN";
     public const string Cf = "CF";
     public const string Chq = "CHQ";
@@ -75,7 +82,8 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
     public async Task<ColReversalPreviewDto> PreviewAsync(string? kind, string? glTranSetId, CancellationToken ct)
     {
         var t = await TargetAsync(kind, glTranSetId, ct);
-        return new ColReversalPreviewDto(t.Kind, t.Gl, t.DueReference, t.Amount, t.What, await StepsAsync(t, ct), await BlockedAsync(t, ct));
+        return new ColReversalPreviewDto(t.Kind, t.Gl, t.DueReference, t.Amount, t.What, await StepsAsync(t, ct), await BlockedAsync(t, ct),
+            await Approvals.IsNeededAsync(ReversalApproval, ct));
     }
 
     private async Task<Target> TargetAsync(string? kind, string? glTranSetId, CancellationToken ct)
@@ -194,7 +202,8 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
 
     // ---------------------------------------------------------------- ask, decide
 
-    public async Task<ColPaymentReversal> RequestAsync(ColReversalRequestDto dto, CancellationToken ct)
+    /// <summary>Asks to reverse a payment: it waits in the Inbox when Collection Settings ask for approval; otherwise it is reversed at once.</summary>
+    public async Task<string> RequestAsync(ColReversalRequestDto dto, CancellationToken ct)
     {
         var reason = string.IsNullOrWhiteSpace(dto.Reason) ? throw BusinessValidationException.For("reason", "Give the reason for the reversal.") : dto.Reason.Trim();
         if (reason.Length > 1000) throw BusinessValidationException.For("reason", "The reason is longer than 1000 characters.");
@@ -207,32 +216,41 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
             KindCode = t.Kind, LoanId = t.Finance?.LoanId, ChargeId = t.Charge?.ChargeId, ClientId = t.ClientId, PaymentGlTranSetId = t.Gl, PaymentDate = t.Date, Amount = t.Amount,
             Reason = reason, StatusCode = Pending,
         };
+        await using var tx = await db.BeginTransactionAsync(ct);
         db.Set<ColPaymentReversal>().Add(r);
         await db.SaveChangesAsync(ct);
-        return r;
+        string message;
+        if (await Approvals.IsNeededAsync(ReversalApproval, ct))
+        {
+            var client = await db.Set<Capitra.Domain.Modules.Crm.CrmClient>().AsNoTracking().Where(x => x.ClientId == r.ClientId).Select(x => x.ClientName)
+                .FirstOrDefaultAsync(ct);
+            await Approvals.RequestAsync(new(ReversalApproval, r.ReversalId, t.DueReference, $"Reverse payment {t.Gl} of {t.DueReference}", t.Amount, client,
+                dto.PickedApprover), ct);
+            message = "Reversal sent to the Inbox for approval.";
+        }
+        else message = await ApplyAsync(r, null, ct);
+        await tx.CommitAsync(ct);
+        return message;
     }
 
-    public async Task<string> WithdrawAsync(long id, CancellationToken ct)
-    {
-        var r = await PendingAsync(id, ct);
-        if (!string.Equals(r.CreatedBy, User, StringComparison.OrdinalIgnoreCase)) throw new BusinessRuleException("Only the user who asked can withdraw the reversal.");
-        r.StatusCode = Withdrawn;
-        r.DecidedBy = User;
-        r.DecidedAt = clock.UtcNow;
-        await db.SaveChangesAsync(ct);
-        return "Reversal withdrawn.";
-    }
-
-    public async Task<string> RejectAsync(long id, ColReversalDecisionDto dto, CancellationToken ct)
+    /// <summary>The approver rejects (the Inbox): the payment stays as it is. The caller's transaction holds it.</summary>
+    public async Task RejectAsync(long id, string? notes, CancellationToken ct)
     {
         var r = await PendingAsync(id, ct);
         CheckSecondUser(r);
         r.StatusCode = Rejected;
         r.DecidedBy = User;
         r.DecidedAt = clock.UtcNow;
-        r.DecisionNotes = string.IsNullOrWhiteSpace(dto.Notes) ? throw BusinessValidationException.For("notes", "Give the reason for rejecting.") : dto.Notes.Trim();
+        r.DecisionNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         await db.SaveChangesAsync(ct);
-        return "Reversal rejected.";
+    }
+
+    /// <summary>The approver approves (the Inbox): the payment is reversed now. The caller's transaction holds it.</summary>
+    public async Task ApproveAsync(long id, string? notes, CancellationToken ct)
+    {
+        var r = await PendingAsync(id, ct);
+        CheckSecondUser(r);
+        await ApplyAsync(r, notes, ct);
     }
 
     private async Task<ColPaymentReversal> PendingAsync(long id, CancellationToken ct)
@@ -247,12 +265,9 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
             throw new BusinessRuleException("Another user must approve the reversal: you asked for it.");
     }
 
-    /// <summary>The second user approves: the payment is reversed now, all of it in one transaction.</summary>
-    public async Task<string> ApproveAsync(long id, ColReversalDecisionDto dto, CancellationToken ct)
+    /// <summary>Reverses the payment now: GL, sources and the finance or claim. The caller's transaction holds it.</summary>
+    private async Task<string> ApplyAsync(ColPaymentReversal r, string? notes, CancellationToken ct)
     {
-        await using var tx = await db.BeginTransactionAsync(ct);
-        var r = await PendingAsync(id, ct);
-        CheckSecondUser(r);
         var t = await TargetAsync(r.KindCode, r.PaymentGlTranSetId, ct);
         if (await BlockedAsync(t, ct) is { } blocked) throw new BusinessRuleException(blocked);
         var today = await businessDay.PostingDateAsync(ct);
@@ -269,16 +284,15 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
             {
                 LoanId = t.Loan.LoanId, EventCode = t.Kind == Cf ? "CF_CLAIM_PAYMENT_REVERSED" : "PAYMENT_REVERSED", EventDate = today, EventAmount = t.Amount,
                 GlTranSetId = t.Gl, SourceDocumentType = "COL_PAYMENT_REVERSAL", SourceDocumentId = r.ReversalId,
-                Notes = Cut($"{t.What} {t.Amount:#,0.00} of {t.Date:dd MMM yyyy} reversed (asked by {r.CreatedBy}, approved by {User}): {r.Reason}", 1000),
+                Notes = Cut($"{t.What} {t.Amount:#,0.00} of {t.Date:dd MMM yyyy} reversed ({(string.Equals(r.CreatedBy, User, StringComparison.OrdinalIgnoreCase) ? $"by {User}" : $"asked by {r.CreatedBy}, approved by {User}")}): {r.Reason}", 1000),
             });
         }
         r.StatusCode = Approved;
         r.DecidedBy = User;
         r.DecidedAt = clock.UtcNow;
-        r.DecisionNotes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim();
+        r.DecisionNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         r.ResultNote = Cut($"GL {string.Join(", ", journals)}; {t.Amount:#,0.00} back to the payment sources.", 2000);
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return $"Payment {t.Gl} reversed: {t.Amount:#,0.00} is back on the customer's payment sources.";
     }
 
