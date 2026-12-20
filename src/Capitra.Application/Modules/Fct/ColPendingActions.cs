@@ -102,7 +102,7 @@ public sealed class ColPendingActions(ICapitraDbContext db, IClock clock, IServi
     }
 
     private async Task<string> WaitAsync(string typeCode, string kind, long? clientId, string reference, string title, decimal? amount, object payload,
-        IReadOnlyList<ColSourcePartDto> holds, string? pickedApprover, CancellationToken ct)
+        List<ColSourcePartDto> holds, string? pickedApprover, CancellationToken ct)
     {
         await using var tx = await db.BeginTransactionAsync(ct);
         foreach (var h in holds)
