@@ -212,7 +212,7 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         await db.SaveChangesAsync(ct);
         // through the Inbox when Collection Settings ask for approval; otherwise in force at once (20 Dec 2026)
         if (await Approvals.IsNeededAsync(RuleApproval, ct))
-            await Approvals.RequestAsync(new(RuleApproval, rule.RuleId, rule.Name, (rule.IsApproved ? "Change assignment rule " : "New assignment rule ") + rule.Name,
+            await Approvals.RequestAsync(new(RuleApproval, rule.RuleId, rule.RuleName, (rule.IsApproved ? "Change assignment rule " : "New assignment rule ") + rule.RuleName,
                 null, null, dto.PickedApprover), ct);
         else await DecideRuleAsync(rule.RuleId, true, false, ct);
         await tx.CommitAsync(ct);

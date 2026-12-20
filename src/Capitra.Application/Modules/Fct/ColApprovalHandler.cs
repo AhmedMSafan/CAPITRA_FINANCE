@@ -54,28 +54,28 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
             var view = await services.GetRequiredService<ColPhase3Service>().RepossessionAsync(rp.LoanId, cancellationToken);
             var loan = await db.Set<Domain.Modules.Lnd.LndLoan>().AsNoTracking().Where(x => x.LoanId == rp.LoanId).Select(x => x.LoanNumber).FirstAsync(cancellationToken);
             var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == rp.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(cancellationToken);
-            var facts = new List<WfeApprovalFactDto> { new("Finance", loan), new("Customer", client ?? "—"), new("Goods", view.Goods) };
+            var rfacts = new List<WfeApprovalFactDto> { new("Finance", loan), new("Customer", client ?? "—"), new("Goods", view.Goods) };
             var changes = new List<string>();
             if (typeCode == ColPhase3Service.RepossessionApproval)
             {
-                facts.Add(new("Due today (pay-off)", N(view.PayoffToday)));
-                facts.Add(new("Reason", rp.Reason));
+                rfacts.Add(new("Due today (pay-off)", N(view.PayoffToday)));
+                rfacts.Add(new("Reason", rp.Reason));
                 changes.Add("On approval, interest and late fees stop from today and the collector takes the goods back.");
             }
             else
             {
                 var price = rp.SalePrice ?? 0;
                 var owed = rp.OwedAtRepossession ?? 0;
-                facts.Add(new("Sale date", rp.SaleDate is { } sd ? D(sd) : "—"));
-                facts.Add(new("Buyer", rp.Buyer ?? "—"));
-                facts.Add(new("Sale price", N(price)));
-                facts.Add(new("Due at repossession", N(owed)));
-                facts.Add(new("Paid into", view.Accounts.FirstOrDefault(a => a.AccountId == rp.AccountId)?.Label ?? "—"));
+                rfacts.Add(new("Sale date", rp.SaleDate is { } sd ? D(sd) : "—"));
+                rfacts.Add(new("Buyer", rp.Buyer ?? "—"));
+                rfacts.Add(new("Sale price", N(price)));
+                rfacts.Add(new("Due at repossession", N(owed)));
+                rfacts.Add(new("Paid into", view.Accounts.FirstOrDefault(a => a.AccountId == rp.AccountId)?.Label ?? "—"));
                 if (owed > price) changes.Add($"Resale loss: {N(owed - price)}");
                 if (price > owed) changes.Add(rp.SurplusRule == "INCOME" ? $"Surplus kept as our income: {N(price - owed)}" : $"Surplus returned to the customer: {N(price - owed)}");
                 changes.Add("On approval, the finance is settled in full and closed; the GL posts.");
             }
-            return new(facts, changes, "Open the finance's collection page", "collection-case", Loan(rp.LoanId), "tab=repossession");
+            return new(rfacts, changes, "Open the finance's collection page", "collection-case", Loan(rp.LoanId), "tab=repossession");
         }
         if (typeCode == ColPaymentReversalService.ReversalApproval)
         {
