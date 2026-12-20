@@ -11,12 +11,9 @@
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-products' }">{{ tr('Business Lines') }}</RouterLink><span aria-hidden="true">›</span>
           <template v-if="product"><RouterLink :to="lineLink">{{ tr(LINES[product.businessLineCode] ?? product.businessLineCode) }}</RouterLink><span aria-hidden="true">›</span></template>
-          <b>{{ product?.productCode ?? tr('Consumer Finance Terms') }}</b>
+          <b>{{ product?.productNameEn ?? tr('Consumer Finance Terms') }}</b>
         </nav>
-        <h1>{{ tr('Consumer Finance Terms') }}<template v-if="product"> · {{ product.productNameEn }}</template></h1>
-      </div>
-      <div class="fx-actions">
-        <RouterLink :to="lineLink" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
+        <h1 v-if="!product">{{ tr('Consumer Finance Terms') }}</h1>
       </div>
     </div>
 
@@ -31,20 +28,18 @@
 
     <div v-else-if="data" class="lt-layout">
       <section v-if="product" class="fx-card lt-main">
-        <header class="lt-main-head">
-          <div>
-            <h2>{{ product.productNameEn }}</h2>
-            <small class="c3-muted">{{ product.productCode }} · {{ tr(LINES[product.businessLineCode] ?? '') }} · {{ tr('Type') }} {{ product.productTypeCode }}<template v-if="!product.isActive"> · {{ tr('Inactive') }}</template></small>
+        <!-- one header (Ahmed, 20 Dec 2026, Preview 53): the product, its state and the last approval, the actions on the right -->
+        <header class="lt-hbar">
+          <span class="lt-hbar-ic" aria-hidden="true"><span class="fa fa-cube"></span></span>
+          <div class="lt-hbar-t">
+            <h1>{{ product.productNameEn }}<span v-if="version?.isInForce && !editable" class="lt-force"><span class="fa fa-circle" aria-hidden="true"></span> {{ tr('In force') }}</span></h1>
+            <small>{{ product.productCode }} · {{ tr(LINES[product.businessLineCode] ?? '') }}<template v-if="!product.isActive"> · {{ tr('Inactive') }}</template>
+              <template v-if="version?.decidedBy && !editable"> · {{ tr('last change approved by') }} {{ version.decidedBy }}, {{ formatDateTime(version.decidedAt) }}</template></small>
           </div>
-          <div class="lt-head-btns">
-            <!-- the audit trail opens as a popup (Ahmed, 27 Nov 2026); plain buttons, green is kept for a step's main action -->
-            <button type="button" class="fx-btn" @click="showAudit = true">
-              <span class="fa fa-history" aria-hidden="true"></span>{{ tr('Audit trail') }} <span class="lt-cnt">{{ audit.length }}</span>
-            </button>
-            <button v-if="data.canEdit && !openVersion" type="button" class="fx-btn" :disabled="busy" @click="createDraft">
-              <span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit terms') }}
-            </button>
-          </div>
+          <span class="lt-hbar-sp"></span>
+          <button type="button" class="lt-bb" @click="showAudit = true"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('Audit trail') }} {{ audit.length }}</button>
+          <RouterLink :to="lineLink" class="lt-bb"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
+          <button v-if="data.canEdit && !openVersion" type="button" class="lt-bb pri" :disabled="busy" @click="createDraft"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit terms') }}</button>
         </header>
 
         <!-- a change in preparation or waiting for approval: what it changes, and its actions -->
@@ -67,16 +62,60 @@
         <p v-if="openVersion?.approveBlockedReason" class="c3-muted lt-gap0">{{ tr(openVersion.approveBlockedReason) }}</p>
 
         <article v-if="version" class="lt-version">
-          <header class="lt-version-head">
+          <header v-if="editable || version.statusCode !== 'APPROVED'" class="lt-version-head">
             <h3><span v-if="version.statusCode !== 'APPROVED'" class="fa fa-pencil-square-o lt-edit-ic" aria-hidden="true"></span>{{ tr(version.statusCode === 'APPROVED' ? 'Consumer finance terms' : version.statusCode === 'PENDING' ? 'New version (waiting for approval)' : 'New version (needs approval)') }}
               <span v-if="version.isInForce" class="fx-chip fx-chip--ok">{{ tr('In force') }}</span></h3>
             <small v-if="!editable && version.decidedBy" class="c3-muted">{{ tr('Last change approved by') }} {{ version.decidedBy }} {{ formatDateTime(version.decidedAt) }}</small>
           </header>
 
-          <!-- four headed cards (Ahmed, 15 Dec 2026, Preview 4); every label has a hover help -->
-          <fieldset class="lt-form" :disabled="!editable || busy">
+          <!-- view (Ahmed, 20 Dec 2026, Preview 53): the values as text in four coloured cards, nothing looks like a box to type in -->
+          <div v-if="!editable" class="ltv">
+            <section class="cfl-box">
+              <h3>{{ tr('Repayment and schedule') }}</h3>
+              <table class="cfl-rows"><tbody>
+                <tr><td class="cfl-l">{{ tr('Repay every') }}</td><td class="cfl-v">{{ every.n }} {{ tr(label(data.options.frequencies, every.unit)).toLowerCase() }}</td></tr>
+                <tr><td class="cfl-l">{{ tr('Schedule type') }}</td><td class="cfl-v">{{ tr(label(data.options.interestMethods, form.interestMethodCode)) }}</td></tr>
+                <tr><td class="cfl-l">{{ tr('Yearly rate') }}</td><td class="cfl-v">{{ form.annualRatePct }}%</td></tr>
+                <tr><td class="cfl-l">{{ tr('Day count') }}</td><td class="cfl-v">{{ tr(label(data.options.dayCounts, form.dayCountCode)) }}</td></tr>
+                <tr><td class="cfl-l">{{ tr('Amount and term') }}</td><td class="cfl-v">{{ tr('No limits: set on each finance') }}</td></tr>
+              </tbody></table>
+            </section>
+            <section class="cfl-box t-amber">
+              <h3>{{ tr('Payment order and insurance') }}</h3>
+              <table class="cfl-rows"><tbody>
+                <tr><td class="cfl-l">{{ tr('A payment goes to') }}</td><td class="cfl-v"><span class="ltv-order">
+                  <span v-for="(part, i) in form.paymentOrder" :key="part" class="ltv-o"><i>{{ i + 1 }}</i>{{ tr(label(data.options.paymentParts, part)) }}</span></span></td></tr>
+                <tr><td class="cfl-l">{{ tr('Life and disability insurance') }}</td><td class="cfl-v"><span class="ltv-b">{{ tr(form.isInsuranceRequired ? 'Required' : 'Not required') }}</span></td></tr>
+              </tbody></table>
+            </section>
+            <section class="cfl-box t-brown">
+              <h3>{{ tr('Late fee') }}</h3>
+              <table class="cfl-rows"><tbody>
+                <tr><td class="cfl-l">{{ tr('Late fee type') }}</td><td class="cfl-v">{{ tr(label(data.options.lateFeeTypes, form.lateFeeTypeCode)) }}</td></tr>
+                <tr v-if="form.lateFeeTypeCode === 'FLAT'"><td class="cfl-l">{{ tr('Fee per late instalment') }}</td><td class="cfl-v">{{ form.lateFeeFlatAmount }} {{ tr('EGP') }}</td></tr>
+                <template v-if="form.lateFeeTypeCode === 'PCT_ONCE' || form.lateFeeTypeCode === 'PCT_DAILY'">
+                  <tr><td class="cfl-l">{{ tr(form.lateFeeTypeCode === 'PCT_DAILY' ? 'Yearly rate' : 'Rate') }}</td><td class="cfl-v">{{ form.lateFeeRatePct }}%</td></tr>
+                  <tr><td class="cfl-l">{{ tr('Calculated on') }}</td><td class="cfl-v">{{ tr(label(data.options.lateFeeBases, form.lateFeeBaseCode ?? '')) }}</td></tr>
+                </template>
+                <tr v-if="form.lateFeeTypeCode !== 'NONE'"><td class="cfl-l">{{ tr('Grace days') }}</td><td class="cfl-v">{{ form.lateFeeGraceDays }} · {{ tr('no fee within them; after them, from day 1 · no cap') }}</td></tr>
+              </tbody></table>
+            </section>
+            <section class="cfl-box t-teal">
+              <h3>{{ tr('Pay and reschedule, and Pay off') }}</h3>
+              <table class="cfl-rows"><tbody>
+                <tr><td class="cfl-l">{{ tr('Pay and reschedule') }}</td><td class="cfl-v"><span class="ltv-b">{{ tr(form.isPrepaymentAllowed ? 'Allowed' : 'Not allowed') }}</span>
+                  <template v-if="form.isPrepaymentAllowed"> · {{ tr('fee') }} {{ form.prepaymentFeePct ?? 0 }}%</template></td></tr>
+                <tr><td class="cfl-l">{{ tr('Early settlement fee') }}</td><td class="cfl-v">{{ form.earlySettlementFeePct ?? 0 }}%</td></tr>
+                <tr><td class="cfl-l">{{ tr('Early payment window') }}</td><td class="cfl-v">{{ windowPart.n ? `${windowPart.n} ${tr(label(data.options.windowUnits, windowPart.unit)).toLowerCase()}` : '—' }} · {{ tr('before maturity, no fee inside it') }}</td></tr>
+                <tr><td class="cfl-l">{{ tr('Repossessed goods sold for more than due') }}</td><td class="cfl-v">{{ tr(form.resaleSurplusCode === 'INCOME' ? 'Keep the surplus as our income' : 'Return the surplus to the customer') }}</td></tr>
+              </tbody></table>
+            </section>
+          </div>
+
+          <!-- edit: four headed cards (Ahmed, 15 Dec 2026, Preview 4) in the form style and the same colours; every label has a hover help -->
+          <fieldset v-else class="lt-form fx fs2" :disabled="busy">
             <div class="lt-cards">
-              <section class="lt-card">
+              <section class="lt-card ">
                 <header class="lt-ch"><span class="lt-ic fa fa-calendar" aria-hidden="true"></span><h4>{{ tr('Repayment & schedule') }}</h4></header>
                 <div class="lt-cb">
                   <label class="fc-field" :class="bad('repaymentFrequencyCode')"><span :title="help('Repay every')">{{ tr('Repay every') }}<b> *</b></span>
@@ -115,7 +154,7 @@
                 </div>
               </section>
 
-              <section class="lt-card">
+              <section class="lt-card t-amber">
                 <header class="lt-ch"><span class="lt-ic fa fa-list-ol" aria-hidden="true"></span><h4>{{ tr('Payment order & insurance') }}</h4></header>
                 <div class="lt-cb">
                   <ol class="lt-order lt-full" :class="bad('paymentOrder')" :title="help('Payment order')">
@@ -131,7 +170,7 @@
                 </div>
               </section>
 
-              <section class="lt-card">
+              <section class="lt-card t-brown">
                 <header class="lt-ch"><span class="lt-ic fa fa-clock-o" aria-hidden="true"></span><h4>{{ tr('Late fee') }}</h4></header>
                 <div class="lt-cb">
                   <label class="fc-field" :class="bad('lateFeeTypeCode')"><span :title="help('Late fee type')">{{ tr('Late fee type') }}<b> *</b></span>
@@ -149,7 +188,7 @@
                 </div>
               </section>
 
-              <section class="lt-card">
+              <section class="lt-card t-teal">
                 <header class="lt-ch"><span class="lt-ic fa fa-refresh" aria-hidden="true"></span><h4>{{ tr('Pay & reschedule and Pay off') }}</h4></header>
                 <div class="lt-cb">
                   <label class="fc-field lt-check lt-full"><input v-model="form.isPrepaymentAllowed" type="checkbox"><span :title="help('Pay & reschedule allowed')">{{ tr('Pay & reschedule allowed') }}</span></label>
@@ -175,7 +214,7 @@
           <footer v-if="editable" class="lt-actions">
             <button type="button" class="fx-btn" :disabled="busy" @click="discard"><span class="fa fa-trash" aria-hidden="true"></span>{{ tr('Discard change') }}</button>
             <button type="button" class="fx-btn" :disabled="busy" @click="save(false)"><span class="fa fa-save" aria-hidden="true"></span>{{ tr('Save') }}</button>
-            <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="save(true)"><span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Save and send for approval') }}</button>
+            <button type="button" class="fx-btn fx-btn--primary" :disabled="busy" @click="save(true)"><span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Save and send for approval') }}</button>
           </footer>
         </article>
       </section>
@@ -225,6 +264,8 @@ import { ApiError } from '@/shared/api/http'
 import { getUser } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
+import '@/modules/lnd/components/cf-layout.css'
+import '@/shared/styles/form-style.css'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { lendingProductsApi, type LendingProductsPage, type LendingVersion, type LendingVersionSave, type Option } from '../api/lendingProducts.api'
@@ -431,7 +472,26 @@ onMounted(load)
   background: transparent; text-align: start; cursor: pointer; color: var(--fin-ink); }
 .lt-product small { color: var(--fin-muted); }
 .lt-product--on { border-color: var(--fin-teal, #0f766e); background: var(--fin-teal-50); }
-.lt-main { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.lt-main { display: flex; flex-direction: column; gap: 16px; padding: 0; background: none; border: 0; box-shadow: none; }
+.lt-hbar { flex: none; overflow: visible; display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 14px 20px; border-radius: 10px; background: #2b4c7e; color: #fff; }
+.lt-hbar-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: rgba(255, 255, 255, .16); font-size: 20px; }
+.lt-hbar-t h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; font-weight: 600; color: #fff; }
+.lt-hbar-t small { display: block; margin-top: 2px; color: #c9d6e8; font-size: 13px; }
+.lt-force { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; background: #fff; color: #2b4c7e; font-size: 12.5px; font-weight: 600; }
+.lt-force .fa { font-size: 8px; }
+.lt-hbar-sp { flex: 1; }
+.lt-bb { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 8px; background: transparent; color: #fff; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.lt-bb:hover { background: rgba(255, 255, 255, .1); }
+.lt-bb.pri { background: #e87722; border-color: #e87722; font-weight: 500; }
+.lt-bb.pri:hover { background: #d0661a; }
+.ltv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.ltv .cfl-rows td.cfl-l { width: 42%; }
+.ltv .cfl-rows td.cfl-v { font-weight: 500; }
+.ltv-order { display: flex; flex-wrap: wrap; gap: 6px; }
+.ltv-o { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 14px; background: #fbefdc; border: 1px solid #efcf9c; color: #8a5a0c; font-size: 13.5px; }
+.ltv-o i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #c27a12; color: #fff; font-size: 11px; font-style: normal; }
+.ltv-b { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #e6edf7; border: 1px solid #b9c8dc; color: #2b4c7e; font-size: 13px; font-weight: 500; }
+@media (max-width: 1000px) { .ltv { grid-template-columns: 1fr; } }
 .lt-main-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .lt-main-head h2 { margin: 0 0 2px; font-size: 18px; }
 .lt-ban { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--fin-line); border-radius: 10px; background: var(--fin-teal-50); }
@@ -442,17 +502,20 @@ onMounted(load)
 .lt-head-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lt-cnt { padding: 0 7px; border-radius: 999px; background: #eef1f3; font-size: 11.5px; }
 .lt-h3 { margin: 0; font-size: 15px; color: var(--fin-teal-700); }
-.lt-version { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--fin-line); padding-top: 14px; }
+.lt-version { display: flex; flex-direction: column; gap: 12px; }
 .lt-version-head h3 { margin: 0 0 2px; font-size: 16px; display: flex; gap: 8px; align-items: center; }
 .lt-form { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .lt-check { flex-direction: row; align-items: center; gap: 8px; }
 .lt-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .lt-order li { display: flex; align-items: center; gap: 10px; border: 1px solid #e1e7ec; border-radius: 8px; padding: 5px 10px; font-size: 14px; }
 .lt-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.lt-card { border: 1px solid #e1e7ec; border-radius: 12px; background: #fff; min-width: 0; }
-.lt-ch { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e1e7ec; background: #f7faf9; border-radius: 12px 12px 0 0; }
-.lt-ch h4 { margin: 0; font-size: 15px; color: #10223a; }
-.lt-ic { width: 28px; height: 28px; border-radius: 8px; background: #0f6e6e; color: #fff; display: grid; place-items: center; font-size: 13px; }
+.lt-card { border: 1px solid #8ea4c2; border-radius: 9px; background: #fff; min-width: 0; overflow: hidden; }
+.lt-ch { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #b9c8dc; background: #e6edf7; }
+.lt-ch h4 { margin: 0; font-size: 15px; font-weight: 600; color: #2b4c7e; }
+.lt-ic { display: none; }
+.lt-card.t-amber { border-color: #d9aa63; } .lt-card.t-amber .lt-ch { background: #fbefdc; border-color: #efcf9c; } .lt-card.t-amber .lt-ch h4 { color: #8a5a0c; }
+.lt-card.t-brown { border-color: #c49a6c; } .lt-card.t-brown .lt-ch { background: #f5e9dc; border-color: #e0c3a2; } .lt-card.t-brown .lt-ch h4 { color: #7a4510; }
+.lt-card.t-teal { border-color: #7fb5b5; } .lt-card.t-teal .lt-ch { background: #e1f0f0; border-color: #a9d0d0; } .lt-card.t-teal .lt-ch h4 { color: #0f6e6e; }
 .lt-cb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 12px 14px; align-items: start; }
 .lt-cb .c3-muted { margin: 0; color: #2b3d4f; }
 .lt-full { grid-column: 1 / -1; }
