@@ -50,7 +50,8 @@ loginCompany()
 // ---------- rotating application scenes ----------
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const narrow = window.matchMedia?.('(max-width: 900px)').matches ?? false
-const sceneMs = reduceMotion ? 6000 : 3000
+// each application's scene plays for 8 seconds: long enough for its journey to finish
+const sceneMs = reduceMotion ? 12000 : 8000
 const current = ref(-1)
 const loaded = ref<boolean[]>(SCENES.map(() => false))
 const sources = ref<string[]>(SCENES.map(() => ''))
@@ -120,6 +121,16 @@ function halt(): void {
   window.clearTimeout(preloadTimer)
 }
 
+/** Another window took the focus: the scenes pause, and carry on when the page is back (unless sign-in started). */
+function pause(): void {
+  window.clearTimeout(swapTimer)
+  window.clearTimeout(preloadTimer)
+}
+
+function resume(): void {
+  if (current.value >= 0 && !halted) go((current.value + 1) % SCENES.length)
+}
+
 function onVisibility(): void {
   if (document.hidden) {
     window.clearTimeout(swapTimer)
@@ -132,7 +143,8 @@ function onVisibility(): void {
 onMounted(() => {
   if (narrow) return
   document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('blur', halt)
+  window.addEventListener('blur', pause)
+  window.addEventListener('focus', resume)
   go(0)
 })
 
@@ -140,7 +152,8 @@ onUnmounted(() => {
   window.clearTimeout(swapTimer)
   window.clearTimeout(preloadTimer)
   document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('blur', halt)
+  window.removeEventListener('blur', pause)
+  window.removeEventListener('focus', resume)
 })
 
 // ---------- sign-in ----------
@@ -192,7 +205,7 @@ async function submitLogin(): Promise<void> {
 </script>
 
 <template>
-  <main class="cl-page" dir="ltr" :style="stageStyle">
+  <main class="lg-page" dir="ltr" :style="stageStyle">
     <div class="fm-stage" aria-hidden="true">
       <iframe
         v-for="(scene, k) in SCENES"
@@ -205,9 +218,9 @@ async function submitLogin(): Promise<void> {
       ></iframe>
     </div>
 
-    <div v-if="company" class="cl-co">
-      <span class="cl-co-logo" aria-hidden="true">{{ companyInitials }}</span>
-      <span class="cl-co-name" :dir="rtl ? 'rtl' : 'ltr'">{{ companyName }}</span>
+    <div v-if="company" class="lg-co">
+      <span class="lg-co-logo" aria-hidden="true">{{ companyInitials }}</span>
+      <span class="lg-co-name" :dir="rtl ? 'rtl' : 'ltr'">{{ companyName }}</span>
     </div>
 
     <nav class="fm-rail" aria-label="Capitra applications">
@@ -224,19 +237,19 @@ async function submitLogin(): Promise<void> {
       </button>
     </nav>
 
-    <div class="cl-side">
-      <form class="cl-card" :dir="rtl ? 'rtl' : 'ltr'" :lang="rtl ? 'ar' : 'en'" novalidate @submit.prevent="submitLogin" @focusin="halt" @pointerdown="halt">
-        <header class="cl-head">
-          <span class="cl-mob" aria-hidden="true"></span>
-          <button type="button" class="cl-lang" :title="rtl ? 'English' : 'العربية'" @click="switchLanguage(rtl ? 'EN' : 'AR')">{{ rtl ? 'EN' : 'ع' }}</button>
-          <h1 class="cl-hello">{{ welcome }}</h1>
+    <div class="lg-side">
+      <form class="lg-card" :dir="rtl ? 'rtl' : 'ltr'" :lang="rtl ? 'ar' : 'en'" novalidate @submit.prevent="submitLogin" @focusin="halt" @pointerdown="halt">
+        <header class="lg-head">
+          <span class="lg-mob" aria-hidden="true"></span>
+          <button type="button" class="lg-lang" :title="rtl ? 'English' : 'العربية'" @click="switchLanguage(rtl ? 'EN' : 'AR')">{{ rtl ? 'EN' : 'ع' }}</button>
+          <h1 class="lg-hello">{{ welcome }}</h1>
         </header>
 
-        <div class="cl-field">
-          <label for="cl-user">{{ tr('Username') }}</label>
-          <div class="cl-input cl-input--user">
+        <div class="lg-field">
+          <label for="lg-user">{{ tr('Username') }}</label>
+          <div class="lg-input lg-input--user">
             <input
-              id="cl-user"
+              id="lg-user"
               v-model="userName"
               type="text"
               autocomplete="username"
@@ -247,11 +260,11 @@ async function submitLogin(): Promise<void> {
           </div>
         </div>
 
-        <div class="cl-field">
-          <label for="cl-password">{{ tr('Password') }}</label>
-          <div class="cl-input cl-input--password">
+        <div class="lg-field">
+          <label for="lg-password">{{ tr('Password') }}</label>
+          <div class="lg-input lg-input--password">
             <input
-              id="cl-password"
+              id="lg-password"
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
               autocomplete="current-password"
@@ -262,7 +275,7 @@ async function submitLogin(): Promise<void> {
             />
             <button
               type="button"
-              class="cl-eye"
+              class="lg-eye"
               :aria-label="tr(showPassword ? 'Hide password' : 'Show password')"
               :aria-pressed="showPassword"
               @click="showPassword = !showPassword"
@@ -272,17 +285,17 @@ async function submitLogin(): Promise<void> {
             </button>
           </div>
         </div>
-        <div v-if="capsLock" class="cl-caps" role="status">{{ tr('Caps Lock is on') }}</div>
+        <div v-if="capsLock" class="lg-caps" role="status">{{ tr('Caps Lock is on') }}</div>
 
-        <div class="cl-row">
-          <label class="cl-remember" for="cl-remember">
-            <input id="cl-remember" v-model="remember" type="checkbox" />
+        <div class="lg-row">
+          <label class="lg-remember" for="lg-remember">
+            <input id="lg-remember" v-model="remember" type="checkbox" />
             <span>{{ tr('Remember username') }}</span>
           </label>
-          <RouterLink class="cl-forgot" :to="{ name: 'forgot-password', query: userName ? { user: userName } : {} }">{{ tr('Forgot password?') }}</RouterLink>
+          <RouterLink class="lg-forgot" :to="{ name: 'forgot-password', query: userName ? { user: userName } : {} }">{{ tr('Forgot password?') }}</RouterLink>
         </div>
 
-        <button type="submit" class="cl-button" :disabled="loading">
+        <button type="submit" class="lg-button" :disabled="loading">
           <span>{{ tr(loading ? 'Signing in…' : 'Sign in') }}</span>
           <i :class="loading ? 'pi pi-spin pi-spinner' : (rtl ? 'pi pi-arrow-left' : 'pi pi-arrow-right')"></i>
         </button>
@@ -290,27 +303,27 @@ async function submitLogin(): Promise<void> {
       </form>
     </div>
 
-    <div class="cl-foot" :dir="rtl ? 'rtl' : 'ltr'"><b>CAPITRA</b> {{ tr('powered by') }} <b class="cl-foot-by">CARI-TECH</b> · {{ tr('Release 1.0') }}</div>
+    <div class="lg-foot" :dir="rtl ? 'rtl' : 'ltr'"><b>CAPITRA</b> {{ tr('powered by') }} <b class="lg-foot-by">CARI-TECH</b> · {{ tr('Release 1.0') }}</div>
   </main>
 </template>
 
 <style scoped>
 /* Colours: Capitra Navy (theme option A). */
-.cl-page {
-  --cl-scene: #081c1f;
-  --cl-ink: #14213a;
-  --cl-muted: #5b6880;
-  --cl-label: #2a3b57;
-  --cl-line: #d3dbe6;
-  --cl-field: #f5f7fb;
-  --cl-primary: #2b4c7e;
-  --cl-primary-dark: #1e3a63;
-  --cl-accent: #e0b04a;
+.lg-page {
+  --lg-scene: #081c1f;
+  --lg-ink: #14213a;
+  --lg-muted: #5b6880;
+  --lg-label: #2a3b57;
+  --lg-line: #d3dbe6;
+  --lg-field: #f5f7fb;
+  --lg-primary: #2b4c7e;
+  --lg-primary-dark: #1e3a63;
+  --lg-accent: #e0b04a;
   position: relative;
   min-height: 100vh;
   overflow: hidden;
-  background: var(--cl-scene);
-  color: var(--cl-ink);
+  background: var(--lg-scene);
+  color: var(--lg-ink);
   font-family: Inter, 'Segoe UI', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -372,15 +385,15 @@ async function submitLogin(): Promise<void> {
 }
 .fm-rail button:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
 .fm-rail button.on { color: #fff; background: rgba(255, 255, 255, 0.11); }
-.fm-rail button:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 1px; }
+.fm-rail button:focus-visible { outline: 2px solid var(--lg-accent); outline-offset: 1px; }
 .fm-rail i { display: block; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
 .fm-rail b { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #e0b04a, #c08a1e); }
-.fm-rail button.on b { animation: fmFill var(--fm-ms, 3000ms) linear forwards; }
+.fm-rail button.on b { animation: fmFill var(--fm-ms, 8000ms) linear forwards; }
 .fm-rail button.done b { width: 100%; background: rgba(255, 255, 255, 0.45); }
 @keyframes fmFill { from { width: 0; } to { width: 100%; } }
 
 /* ---------- sign-in side ---------- */
-.cl-side {
+.lg-side {
   position: relative;
   z-index: 2;
   min-height: 100vh;
@@ -391,7 +404,7 @@ async function submitLogin(): Promise<void> {
   justify-content: center;
   padding: 72px clamp(20px, 3vw, 48px) 52px;
 }
-.cl-card {
+.lg-card {
   position: relative;
   width: 100%;
   max-width: 420px;
@@ -406,8 +419,8 @@ async function submitLogin(): Promise<void> {
 }
 @keyframes clCard { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
 
-.cl-head { position: relative; margin: 0 0 22px; }
-.cl-lang {
+.lg-head { position: relative; margin: 0 0 22px; }
+.lg-lang {
   position: absolute;
   top: 0;
   inset-inline-end: 0;
@@ -415,24 +428,24 @@ async function submitLogin(): Promise<void> {
   min-width: 34px;
   height: 30px;
   padding: 0 9px;
-  border: 1px solid var(--cl-line);
+  border: 1px solid var(--lg-line);
   border-radius: 9px;
   background: #fff;
-  color: var(--cl-primary-dark);
+  color: var(--lg-primary-dark);
   font: 700 13px/1 Inter, 'Segoe UI', Arial, sans-serif;
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
 }
-.cl-lang:hover { background: var(--cl-field); border-color: var(--cl-primary); }
-.cl-card[dir='rtl'] { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
-.cl-card[dir='rtl'] .cl-hello { letter-spacing: 0; }
-.cl-head > * { animation: fmRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.cl-head > :nth-child(3) { animation-delay: 0.3s; }
-.cl-head > :nth-child(4) { animation-delay: 0.38s; }
-.cl-mob { display: none; }
-.cl-hello { display: block; margin: 0; padding-inline-end: 44px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--cl-ink); line-height: 1.2; }
+.lg-lang:hover { background: var(--lg-field); border-color: var(--lg-primary); }
+.lg-card[dir='rtl'] { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+.lg-card[dir='rtl'] .lg-hello { letter-spacing: 0; }
+.lg-head > * { animation: fmRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lg-head > :nth-child(3) { animation-delay: 0.3s; }
+.lg-head > :nth-child(4) { animation-delay: 0.38s; }
+.lg-mob { display: none; }
+.lg-hello { display: block; margin: 0; padding-inline-end: 44px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--lg-ink); line-height: 1.2; }
 
-.cl-error {
+.lg-error {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -445,22 +458,22 @@ async function submitLogin(): Promise<void> {
   font-size: 13px;
 }
 
-.cl-field { margin: 0 0 14px; animation: fmRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s both; }
-.cl-field + .cl-field { animation-delay: 0.63s; }
-.cl-field label { display: block; padding: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--cl-label); line-height: 1.2; }
-.cl-input {
+.lg-field { margin: 0 0 14px; animation: fmRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s both; }
+.lg-field + .lg-field { animation-delay: 0.63s; }
+.lg-field label { display: block; padding: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--lg-label); line-height: 1.2; }
+.lg-input {
   display: flex;
   align-items: center;
   height: 48px;
-  border: 1px solid var(--cl-line);
+  border: 1px solid var(--lg-line);
   border-radius: 13px;
-  background: var(--cl-field);
+  background: var(--lg-field);
   overflow: hidden;
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
-.cl-input:hover { border-color: #b5c3d8; }
-.cl-input:focus-within { border-color: var(--cl-primary); background: #fff; box-shadow: 0 0 0 4px rgba(43, 76, 126, 0.13); }
-.cl-input::before {
+.lg-input:hover { border-color: #b5c3d8; }
+.lg-input:focus-within { border-color: var(--lg-primary); background: #fff; box-shadow: 0 0 0 4px rgba(43, 76, 126, 0.13); }
+.lg-input::before {
   content: '';
   flex: 0 0 18px;
   width: 18px;
@@ -468,10 +481,10 @@ async function submitLogin(): Promise<void> {
   margin-inline-start: 15px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6880' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E") center/18px 18px no-repeat;
 }
-.cl-input--password::before {
+.lg-input--password::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6880' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
 }
-.cl-input input {
+.lg-input input {
   flex: 1 1 auto;
   min-width: 0;
   height: 46px;
@@ -480,18 +493,18 @@ async function submitLogin(): Promise<void> {
   outline: 0;
   font: inherit;
   font-size: 15px;
-  color: var(--cl-ink);
+  color: var(--lg-ink);
   padding: 0 12px 0 11px;
   background: transparent;
 }
-.cl-input input::placeholder { color: #8e9ab0; }
-.cl-input input:-webkit-autofill,
-.cl-input input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 100px var(--cl-field) inset;
-  -webkit-text-fill-color: var(--cl-ink);
-  caret-color: var(--cl-ink);
+.lg-input input::placeholder { color: #8e9ab0; }
+.lg-input input:-webkit-autofill,
+.lg-input input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px var(--lg-field) inset;
+  -webkit-text-fill-color: var(--lg-ink);
+  caret-color: var(--lg-ink);
 }
-.cl-eye {
+.lg-eye {
   flex: 0 0 auto;
   width: 44px;
   height: 46px;
@@ -499,28 +512,28 @@ async function submitLogin(): Promise<void> {
   place-items: center;
   border: 0;
   background: transparent;
-  color: var(--cl-muted);
+  color: var(--lg-muted);
   cursor: pointer;
 }
-.cl-eye:hover { color: var(--cl-primary); }
-.cl-eye:focus-visible { outline: 2px solid rgba(43, 76, 126, 0.4); outline-offset: -4px; border-radius: 10px; }
-.cl-caps { margin: -6px 0 12px; font-size: 12.5px; font-weight: 600; color: #a5650a; }
+.lg-eye:hover { color: var(--lg-primary); }
+.lg-eye:focus-visible { outline: 2px solid rgba(43, 76, 126, 0.4); outline-offset: -4px; border-radius: 10px; }
+.lg-caps { margin: -6px 0 12px; font-size: 12.5px; font-weight: 600; color: #a5650a; }
 
-.cl-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.cl-forgot { color: var(--cl-primary); font-size: 13px; font-weight: 600; text-decoration: none; }
-.cl-forgot:hover, .cl-forgot:focus-visible { text-decoration: underline; }
-.cl-remember {
+.lg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lg-forgot { color: var(--lg-primary); font-size: 13px; font-weight: 600; text-decoration: none; }
+.lg-forgot:hover, .lg-forgot:focus-visible { text-decoration: underline; }
+.lg-remember {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 2px 0 4px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--cl-label);
+  color: var(--lg-label);
   cursor: pointer;
   animation: fmRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.71s both;
 }
-.cl-remember input {
+.lg-remember input {
   appearance: none;
   width: 38px;
   height: 22px;
@@ -531,10 +544,10 @@ async function submitLogin(): Promise<void> {
   background: radial-gradient(circle at 11px 50%, #fff 0 7.5px, transparent 8.5px), #c9d2e0;
   transition: background 0.15s;
 }
-.cl-remember input:checked { background: radial-gradient(circle at 27px 50%, #fff 0 7.5px, transparent 8.5px), var(--cl-primary); }
-.cl-remember input:focus-visible { outline: 3px solid rgba(43, 76, 126, 0.25); outline-offset: 2px; }
+.lg-remember input:checked { background: radial-gradient(circle at 27px 50%, #fff 0 7.5px, transparent 8.5px), var(--lg-primary); }
+.lg-remember input:focus-visible { outline: 3px solid rgba(43, 76, 126, 0.25); outline-offset: 2px; }
 
-.cl-button {
+.lg-button {
   position: relative;
   overflow: hidden;
   width: 100%;
@@ -557,7 +570,7 @@ async function submitLogin(): Promise<void> {
   transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
   animation: fmRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s both;
 }
-.cl-button::after {
+.lg-button::after {
   content: '';
   position: absolute;
   top: 0;
@@ -569,15 +582,15 @@ async function submitLogin(): Promise<void> {
   animation: clShine 5.5s 1.2s ease-in-out infinite;
 }
 @keyframes clShine { 0%, 70% { left: -80%; } 100% { left: 130%; } }
-.cl-button:hover:not(:disabled) { transform: translateY(-1px); background: #d0661a; box-shadow: 0 16px 28px -10px rgba(232, 119, 34, 0.7); }
-.cl-button:focus-visible { outline: 3px solid rgba(232, 119, 34, 0.35); outline-offset: 2px; }
-.cl-button:disabled { cursor: progress; filter: saturate(0.8); }
-.cl-button i { transition: transform 0.2s; }
-.cl-button:hover i.pi-arrow-right { transform: translateX(3px); }
-.cl-button:hover i.pi-arrow-left { transform: translateX(-3px); }
+.lg-button:hover:not(:disabled) { transform: translateY(-1px); background: #d0661a; box-shadow: 0 16px 28px -10px rgba(232, 119, 34, 0.7); }
+.lg-button:focus-visible { outline: 3px solid rgba(232, 119, 34, 0.35); outline-offset: 2px; }
+.lg-button:disabled { cursor: progress; filter: saturate(0.8); }
+.lg-button i { transition: transform 0.2s; }
+.lg-button:hover i.pi-arrow-right { transform: translateX(3px); }
+.lg-button:hover i.pi-arrow-left { transform: translateX(-3px); }
 
 
-.cl-foot {
+.lg-foot {
   position: fixed;
   bottom: 16px;
   inset-inline: 0;
@@ -586,11 +599,11 @@ async function submitLogin(): Promise<void> {
   font-size: 13px;
   color: rgba(255, 255, 255, 0.72);
 }
-.cl-foot b { font-weight: 600; color: #fff; }
-.cl-foot .cl-foot-by { color: #f0b44c; }
+.lg-foot b { font-weight: 600; color: #fff; }
+.lg-foot .lg-foot-by { color: #f0b44c; }
 
 /* the company (primary legal entity) next to the applications rail */
-.cl-co {
+.lg-co {
   position: fixed;
   top: 22px;
   right: 490px;
@@ -604,7 +617,7 @@ async function submitLogin(): Promise<void> {
   box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
   animation: fmRise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
 }
-.cl-co-logo {
+.lg-co-logo {
   display: grid;
   place-items: center;
   width: 32px;
@@ -616,20 +629,20 @@ async function submitLogin(): Promise<void> {
   font-size: 13px;
   font-weight: 600;
 }
-.cl-co-name { font-size: 14px; font-weight: 600; color: #10223a; white-space: nowrap; }
+.lg-co-name { font-size: 14px; font-weight: 600; color: #10223a; white-space: nowrap; }
 
 @keyframes fmRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
-@media (max-height: 620px) { .cl-side { padding-top: 60px; } }
-@media (max-width: 1100px) { .cl-co { right: 400px; } .fm-rail button { min-width: 64px; padding: 6px 8px 7px; } .fm-rail span { font-size: 11px; } }
+@media (max-height: 620px) { .lg-side { padding-top: 60px; } }
+@media (max-width: 1100px) { .lg-co { right: 400px; } .fm-rail button { min-width: 64px; padding: 6px 8px 7px; } .fm-rail span { font-size: 11px; } }
 @media (max-width: 900px) {
   .fm-stage iframe, .fm-rail { display: none; }
-  .cl-co { right: auto; left: 16px; top: 12px; }
-  .cl-foot { position: static; padding: 0 16px 16px; }
+  .lg-co { right: auto; left: 16px; top: 12px; }
+  .lg-foot { position: static; padding: 0 16px 16px; }
   .fm-stage { background: linear-gradient(180deg, #0d2a2e, #081c1f); }
-  .cl-side { margin-inline-start: 0; justify-content: flex-start; padding: 56px 16px 40px; }
-  .cl-card { padding: 24px 22px 22px; }
-  .cl-mob {
+  .lg-side { margin-inline-start: 0; justify-content: flex-start; padding: 56px 16px 40px; }
+  .lg-card { padding: 24px 22px 22px; }
+  .lg-mob {
     display: block;
     height: 52px;
     border-radius: 12px;
@@ -640,6 +653,6 @@ async function submitLogin(): Promise<void> {
 @media (prefers-reduced-motion: reduce) {
   .fm-stage iframe { transition: none; }
   .fm-rail button.on b { animation: none; width: 100%; }
-  .cl-card, .cl-head > *, .cl-field, .cl-remember, .cl-button, .cl-button::after, .fm-rail, .cl-co { animation: none !important; }
+  .lg-card, .lg-head > *, .lg-field, .lg-remember, .lg-button, .lg-button::after, .fm-rail, .lg-co { animation: none !important; }
 }
 </style>
