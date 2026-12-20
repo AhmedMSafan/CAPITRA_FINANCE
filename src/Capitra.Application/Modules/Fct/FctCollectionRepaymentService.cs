@@ -212,7 +212,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             if (Trim(r.ReasonCode) is not { } why || !reasons.Contains(why))
                 throw new BusinessRuleException("Choose the reason of every bounced or rejected cheque from the list.");
 
-        await using var tx = await db.BeginTransactionAsync(cancellationToken);
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
         var today = await businessDay.PostingDateAsync(cancellationToken);
         var batch = new ColCollectionBatch { BatchNo = "PENDING-" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant(), BatchDate = today };
         db.Add(batch);
@@ -344,7 +344,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        await tx.CommitAsync(cancellationToken);
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
         var message = $"Cheque bank results were applied successfully. Collection batch {batch.BatchNo}"
                       + (batch.GlTranSetId is null ? "." : $", GL Tran Set ID {batch.GlTranSetId}.");
         return new FctCollectionAppliedDto(message, batch.CollectionBatchId, batch.BatchNo, batch.GlTranSetId);

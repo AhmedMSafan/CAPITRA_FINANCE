@@ -133,6 +133,7 @@
         <span><i class="cc-dot cc-bo"></i>{{ tr('Bounced') }} <b>{{ count('BOUNCED') }}<template v-if="count('BOUNCED')"> · {{ formatAmount(sum('BOUNCED')) }}</template></b></span>
         <span><i class="cc-dot cc-rj"></i>{{ tr('Rejected') }} <b>{{ count('REJECTED') }}<template v-if="count('REJECTED')"> · {{ formatAmount(sum('REJECTED')) }}</template></b></span>
         <span v-if="count('')" class="cc-left">{{ count('') }} {{ tr('without a result') }}</span>
+        <ApproverPick v-if="canEdit" v-model="approver" type-code="COL_CHEQUE_RESULTS" />
         <button v-if="canEdit" type="button" class="fx-btn fx-btn--primary cc-go" :disabled="applying" @click="apply">
           <span class="fa" :class="applying ? 'fa-spinner fa-spin' : 'fa-check-square-o'" aria-hidden="true"></span>{{ tr('Apply bank results') }}
         </button>
@@ -157,6 +158,10 @@ import { collectionApi, type ChequeResult, type DueCheque, type Option } from '.
 import { messageOf } from './collection'
 import { hasAccount, matchCheque, statementRows } from './statementReader'
 import { proofPicture } from './proofReader'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+
+// the approver, when cheque results need approval and the maker picks (20 Dec 2026)
+const approver = ref<string | null>(null)
 
 // the page's static Bank Result list
 const BANK_RESULTS = [
@@ -340,8 +345,10 @@ async function apply() {
   missing.value = false
   applying.value = true
   try {
-    const done = await collectionApi.applyResults(results)
-    showSuccess(`${tr('Cheque bank results were applied successfully.')}\n${tr('Collection Batch')}: ${done.batchNo}\n${tr('GL Tran Set ID')}: ${done.glTranSetId || tr('Not posted')}`)
+    const done = await collectionApi.applyResults(results, approver.value)
+    // waiting for approval in the Inbox (20 Dec 2026): no batch yet
+    if (!done.collectionBatchId) showSuccess(done.message)
+    else showSuccess(`${tr('Cheque bank results were applied successfully.')}\n${tr('Collection Batch')}: ${done.batchNo}\n${tr('GL Tran Set ID')}: ${done.glTranSetId || tr('Not posted')}`)
     await load()
   } catch (err) {
     showError(messageOf(err))

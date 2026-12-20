@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Col;
 
@@ -25,6 +25,9 @@ public class ColRepaymentSource : AuditableEntity
     public decimal SourceAmount { get; set; }
 
     public decimal AllocatedAmount { get; set; }
+
+    /// <summary>Held by a payment waiting for approval in the Inbox (20 Dec 2026): not free to use until it is approved or rejected.</summary>
+    public decimal HeldAmount { get; set; }
 
     /// <summary>One of: ACTIVE, REVERSED, CANCELLED.</summary>
     public string StatusCode { get; set; } = "ACTIVE";

@@ -70,7 +70,7 @@ public sealed record LndFinancePlanRequest(long LoanId, string? Mode, decimal Am
 
 /// <summary>Pay a finance from the customer's payment sources (Collection › Pay Customer Dues), an amount from each.</summary>
 public sealed record LndPayFinanceDto(long ClientId, long LoanId, string? Mode, IReadOnlyList<ColSourcePartDto>? Sources, int? NewCount = null,
-    string? NewFrequency = null, string? NewScheduleType = null, DateOnly? NewFirstDue = null, string? NewHolidayRule = null);
+    string? NewFrequency = null, string? NewScheduleType = null, DateOnly? NewFirstDue = null, string? NewHolidayRule = null, string? PickedApprover = null);
 
 /// <summary>
 /// Paying a finance from the customer's payment sources (agreed with Ahmed, 13 and 15 Dec 2026). Money already received sits in 230104
@@ -343,7 +343,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var parts = (dto.Sources ?? []).Where(x => x.Amount is > 0).ToList();
         if (parts.Count == 0) throw new BusinessRuleException("Enter the amount to use from at least one payment source.");
         if (parts.Select(x => x.RepaymentSourceId).Distinct().Count() != parts.Count) throw new BusinessRuleException("A payment source is used twice.");
-        await using var tx = await db.BeginTransactionAsync(ct);
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
         var loan = await db.Set<LndLoan>().FirstOrDefaultAsync(x => x.LoanId == dto.LoanId, ct) ?? throw new NotFoundException($"Finance {dto.LoanId} was not found.");
         if (loan.ClientId != dto.ClientId) throw new BusinessRuleException("The finance belongs to another customer.");
         var today = await businessDay.PostingDateAsync(ct);
@@ -358,7 +358,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             if (txn.ClientId != loan.ClientId) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} belongs to another customer.");
             if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
                 throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} is not active.");
-            var available = source.SourceAmount - source.AllocatedAmount;
+            var available = source.SourceAmount - source.AllocatedAmount - source.HeldAmount; // money held by a payment waiting in the Inbox is not free
             if (part.Amount > available) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has only {available:#,0.00} available.");
             picked.Add((source, txn, part.Amount!.Value));
         }
@@ -527,7 +527,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         if (mode != Reschedule && schedule.All(x => x.StatusCode is "PAID" or LndEod.Rescheduled))
             await loans.ChangeStatusAsync(loan.LoanId, St.Closed, settlement is not null ? $"Settled from {refs} (settlement {settlement.SettlementId})."
                 : mode == Payoff ? $"Paid off from {refs}." : $"Fully repaid from {refs}.", null, ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return mode switch
         {
             Reschedule => $"Finance {loan.LoanNumber}: {plan.PrincipalReduced:#,0.00} principal reduced ({gl}); new schedule of {plan.NewCount} instalments.",

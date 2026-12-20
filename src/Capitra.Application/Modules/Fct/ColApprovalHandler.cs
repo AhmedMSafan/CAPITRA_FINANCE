@@ -17,7 +17,8 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
 {
     private static readonly string[] Codes =
         [ColBankTransferService.TransferApproval, ColBankTransferService.ReverseApproval, ColPaymentReversalService.ReversalApproval,
-         ColSettlementService.SettlementApproval, ColPhase3Service.RepossessionApproval, ColPhase3Service.SaleApproval, ColPhase3Service.RuleApproval];
+         ColSettlementService.SettlementApproval, ColPhase3Service.RepossessionApproval, ColPhase3Service.SaleApproval, ColPhase3Service.RuleApproval,
+         ColPendingActions.PayDue, ColPendingActions.ChequeResults, ColPendingActions.LegalFee];
 
     public bool Handles(string typeCode) => Codes.Contains(typeCode);
 
@@ -30,6 +31,8 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
 
     public async Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken)
     {
+        if (typeCode is ColPendingActions.PayDue or ColPendingActions.ChequeResults or ColPendingActions.LegalFee)
+            return await services.GetRequiredService<ColPendingActions>().DescribeAsync(entityId, cancellationToken);
         if (typeCode == ColPhase3Service.RuleApproval)
             return await services.GetRequiredService<ColPhase3Service>().DescribeRuleAsync(entityId, cancellationToken);
         if (typeCode == ColSettlementService.SettlementApproval)
@@ -123,6 +126,8 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
     {
         switch (typeCode)
         {
+            case ColPendingActions.PayDue or ColPendingActions.ChequeResults or ColPendingActions.LegalFee:
+                await services.GetRequiredService<ColPendingActions>().DecideAsync(entityId, approve, approver, cancellationToken); return;
             case ColSettlementService.SettlementApproval:
                 await services.GetRequiredService<ColSettlementService>().DecideAsync(entityId, approve, comment, true, cancellationToken); return;
             case ColPhase3Service.RepossessionApproval:

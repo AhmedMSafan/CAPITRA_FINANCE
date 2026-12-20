@@ -410,7 +410,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
          join t in db.Set<ColRepaymentTransaction>() on s.RepaymentTxnId equals t.RepaymentTxnId
          where t.ClientId == clientId && LendingLines.Contains(t.BusinessLineCode) && t.StatusCode == "POSTED" && s.StatusCode == "ACTIVE"
                && s.SourceType != "CREDIT_BALANCE"
-         select s.SourceAmount - s.AllocatedAmount).SumAsync(cancellationToken);
+         select s.SourceAmount - s.AllocatedAmount - s.HeldAmount).SumAsync(cancellationToken);
 
     /// <summary>Uses the credit balance oldest receipt first: each use is a CREDIT_BALANCE source pointing at the receipt it came from.</summary>
     internal async Task UseCreditAsync(ColRepaymentTransaction txn, long clientId, decimal amount, CancellationToken cancellationToken)
@@ -418,14 +418,14 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
         var open = await (from s in db.Set<ColRepaymentSource>()
                           join t in db.Set<ColRepaymentTransaction>() on s.RepaymentTxnId equals t.RepaymentTxnId
                           where t.ClientId == clientId && LendingLines.Contains(t.BusinessLineCode) && t.StatusCode == "POSTED" && s.StatusCode == "ACTIVE"
-                                && s.SourceType != "CREDIT_BALANCE" && s.SourceAmount > s.AllocatedAmount && t.RepaymentTxnId != txn.RepaymentTxnId
+                                && s.SourceType != "CREDIT_BALANCE" && s.SourceAmount > s.AllocatedAmount + s.HeldAmount && t.RepaymentTxnId != txn.RepaymentTxnId
                           orderby t.ValueDate, s.RepaymentSourceId
                           select s).ToListAsync(cancellationToken);
         var left = amount;
         foreach (var s in open)
         {
             if (left <= 0) break;
-            var use = Math.Min(left, s.SourceAmount - s.AllocatedAmount);
+            var use = Math.Min(left, s.SourceAmount - s.AllocatedAmount - s.HeldAmount);
             s.AllocatedAmount += use;
             left -= use;
             db.Set<ColRepaymentSource>().Add(new ColRepaymentSource

@@ -18,7 +18,7 @@ public sealed class ColBankTransferUpload
 /// <summary>Collection and Repayments (APEX App 136). Reading needs COLLECTION.VIEW; saving needs COLLECTION.EDIT.</summary>
 [ApiController]
 [Route("api/collection")]
-public sealed class CollectionRepaymentController(FctCollectionRepaymentService service, ColBankTransferService transfers) : ControllerBase
+public sealed class CollectionRepaymentController(FctCollectionRepaymentService service, ColBankTransferService transfers, ColPendingActions pending) : ControllerBase
 {
     [HttpGet("repayments")]
     [HasPermission(Permissions.Collection.View)]
@@ -93,8 +93,12 @@ public sealed class CollectionRepaymentController(FctCollectionRepaymentService 
 
     [HttpPost("due-cheques/results")]
     [HasPermission(Permissions.Collection.Edit)]
-    public Task<FctCollectionAppliedDto> ApplyResults(IReadOnlyList<FctChequeResultDto> rows, CancellationToken cancellationToken) =>
-        service.ApplyChequeResultsAsync(rows, cancellationToken);
+    public async Task<FctCollectionAppliedDto> ApplyResults(IReadOnlyList<FctChequeResultDto> rows, [FromQuery] string? approver,
+        CancellationToken cancellationToken) =>
+        // through the Inbox when Collection Settings ask for approval (20 Dec 2026): no batch yet
+        await pending.IsNeededAsync(ColPendingActions.ChequeResults, cancellationToken)
+            ? new(await pending.WaitChequesAsync(rows, approver, cancellationToken), 0, "", null)
+            : await service.ApplyChequeResultsAsync(rows, cancellationToken);
 
     [HttpGet("batches")]
     [HasPermission(Permissions.Collection.View)]

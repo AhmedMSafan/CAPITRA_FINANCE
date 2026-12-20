@@ -205,11 +205,11 @@ public sealed class FctCustomerClaimService(
                join c in db.Set<ChqCheque>() on s.ChequeId equals c.ChequeId into cs
                from c in cs.DefaultIfEmpty()
                where t.ClientId == clientId && s.StatusCode == "ACTIVE" && t.StatusCode != "REVERSED" && t.StatusCode != "CANCELLED"
-                     && s.SourceAmount > s.AllocatedAmount
+                     && s.SourceAmount > s.AllocatedAmount + s.HeldAmount
                orderby t.ValueDate, s.RepaymentSourceId
                select new FctClaimSourceDto(s.RepaymentSourceId, t.RepaymentNumber, s.SourceType,
                    c != null ? c.ChequeNo : s.SourceReference ?? t.BankStatementReference ?? t.ExternalReference, t.ValueDate,
-                   s.SourceAmount, s.AllocatedAmount, s.SourceAmount - s.AllocatedAmount))
+                   s.SourceAmount, s.AllocatedAmount + s.HeldAmount, s.SourceAmount - s.AllocatedAmount - s.HeldAmount))
             .ToListAsync(cancellationToken);
 
     private IQueryable<FctClaimRowDto> Rows(IQueryable<FctCustomerClaim> claims) =>
@@ -265,7 +265,7 @@ public sealed class FctCustomerClaimService(
             if (txn.ClientId != claim.ClientId) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} belongs to another customer.");
             if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
                 throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} is not active.");
-            var available = source.SourceAmount - source.AllocatedAmount;
+            var available = source.SourceAmount - source.AllocatedAmount - source.HeldAmount; // money held by a payment waiting in the Inbox is not free
             if (available <= 0) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has no balance left.");
             if (part.Amount > available)
                 throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has only {available:#,##0.00} available.");
