@@ -1,4 +1,4 @@
-import { http } from '@/shared/api/http'
+import { apiBaseUrl, http } from '@/shared/api/http'
 import { clearSession, saveSession, saveUser, type LoginResponse, type SessionUser } from '@/shared/auth/session'
 
 /** The password was right but the account signs in with an authenticator app: CODE (enter it) or SETUP (set it up first). */
@@ -87,5 +87,7 @@ export const setPasswordFromLink = (userId: string, token: string, newPassword: 
 export const forgotPassword = (userNameOrEmail: string) => http.post<{ message: string }>('/api/sec/auth/forgot-password', { userNameOrEmail })
 
 /** The company shown on the sign-in page (the primary legal entity), or null when none is set up. */
-export interface LoginCompany { nameEn: string; nameAr: string | null; shortName: string | null }
+export interface LoginCompany { nameEn: string; nameAr: string | null; shortName: string | null; logoVersion: string | null }
 export const loginCompany = () => http.get<LoginCompany | null>('/api/sec/auth/company')
+/** The company's logo picture (anonymous); the version changes when the logo changes, so the browser fetches the new one. */
+export const loginCompanyLogoUrl = (version: string) => `${apiBaseUrl}/api/sec/auth/company/logo?v=${encodeURIComponent(version)}`

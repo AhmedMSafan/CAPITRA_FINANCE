@@ -105,6 +105,7 @@ const sections: SetupSection[] = [
   {
     title: 'System Setup', description: 'Manage system configuration and application parameters.', icon: 'pi pi-desktop', color: '#014B55', tint: '#E6F0F1',
     items: [
+      { title: 'Company profile', description: 'The company CAPITRA works for: names, FRA licence, capital, owners, board, logo and checks.', icon: 'pi pi-building', route: '/admin/company', perm: 'ADM.SETTINGS.VIEW' },
       { title: 'User Management', description: 'Maintain system users and access configuration.', icon: 'pi pi-users', route: '/admin/users', perm: 'SEC.USER.ADMIN' },
       { title: 'Role Management', description: 'Configure roles and application permissions.', icon: 'pi pi-shield', route: '/admin/roles', perm: 'SEC.USER.ADMIN' },
       { title: 'Business Calendar', description: 'Weekend days and holidays for all of CAPITRA.', icon: 'pi pi-calendar', route: '/admin/business-calendar', perm: 'ADM.SETTINGS.VIEW' },

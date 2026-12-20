@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Fin;
 
@@ -57,4 +57,20 @@ public class FinLegalEntity : AuditableEntity
     public decimal OwnershipPercent { get; set; } = 100m;
 
     public string ConsolidationMethod { get; set; } = "FULL";
+
+    // ---- company profile (Ahmed, 21 Dec 2026; Law 18/2020 Art 9, Decree 53/2018). REGULATOR_CODE holds the FRA licence number. ----
+
+    /// <summary>JSC (joint stock company, S.A.E.) or LLC (limited liability company).</summary>
+    public string? LegalFormCode { get; set; }
+
+    public DateOnly? FraLicenceDate { get; set; }
+
+    public DateOnly? ActivityStartDate { get; set; }
+
+    /// <summary>The activities the FRA licence covers, as written on it.</summary>
+    public string? LicensedActivities { get; set; }
+
+    public decimal? IssuedCapitalAmount { get; set; }
+
+    public decimal? PaidCapitalAmount { get; set; }
 }

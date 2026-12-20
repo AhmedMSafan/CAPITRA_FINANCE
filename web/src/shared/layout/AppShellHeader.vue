@@ -11,6 +11,7 @@ import { alertService, workflowService, type WorkflowAlert } from '@/modules/wfe
 import { eodApi, type BusinessDate } from '@/modules/eod/api/eod.api'
 import { appMenu, type MenuGroup, type MenuLink } from './appMenu'
 import { currentLang, switchLanguage, tr } from './language'
+import { useCompanyBrand } from './companyBrand'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,6 +19,9 @@ const ar = computed(() => currentLang() === 'AR')
 const t = (en: string, arText: string) => (ar.value ? arText : en)
 
 const user = ref<SessionUser | null>(getUser())
+// the company CAPITRA works for, beside the name (Company profile, 21 Dec 2026)
+const company = useCompanyBrand()
+const companyName = computed(() => company.name(ar.value))
 const displayName = computed(() => user.value?.fullName?.trim() || user.value?.userName?.trim() || 'CAPITRA User')
 const employeeNo = computed(() => user.value?.employeeNo?.trim() || '-')
 const department = computed(() => user.value?.department?.trim() || '-')
@@ -178,6 +182,13 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
   <header class="t-Header shell" :dir="ar ? 'rtl' : 'ltr'">
     <div class="t-Header-branding">
       <RouterLink :to="{ name: 'home' }" class="fx-brand" aria-label="CAPITRA Home"><img :src="capitraLogo" alt="" class="fx-logo" />CAPITRA</RouterLink>
+      <template v-if="company.brand.value">
+        <span class="fx-co-sep" aria-hidden="true"></span>
+        <span class="fx-co" :title="company.brand.value.nameEn">
+          <span class="fx-co-logo"><img v-if="company.logoUrl.value" :src="company.logoUrl.value" alt="" /><template v-else>{{ company.initials.value }}</template></span>
+          <span class="fx-co-tx"><small>{{ t('Company', 'الشركة') }}</small><b>{{ companyName }}</b></span>
+        </span>
+      </template>
       <div class="fx-right">
         <!-- the two dates (Ahmed, 11 Dec 2026, dates-preview option A): one box, the business date big, the calendar date under it -->
         <div v-if="dates" class="fxh-dates" :class="{ behind }">
@@ -263,6 +274,15 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
   background: linear-gradient(180deg, #013F48 0%, #014B55 100%);
 }
 .fx-logo { width: 38px; height: 38px; border-radius: 10px; display: block; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+.fx-co-sep { width: 1px; height: 30px; background: rgba(255, 255, 255, .28); }
+.fx-co { display: inline-flex; align-items: center; gap: 9px; color: #fff; min-width: 0; }
+.fx-co-logo { width: 34px; height: 34px; border-radius: 8px; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none;
+  color: #b4560c; font: 600 13px/1 Inter, Arial, sans-serif; }
+.fx-co-logo img { width: 100%; height: 100%; object-fit: contain; }
+.fx-co-tx { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.fx-co-tx small { font-size: 11px; color: #cfe3e6; }
+.fx-co-tx b { font-size: 14.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+@media (max-width: 900px) { .fx-co-tx { display: none; } }
 .fx-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 700 16px/1 Inter, Arial, sans-serif; letter-spacing: .01em; }
 /* the two dates (Ahmed, 11 Dec 2026): white while up to date, orange while the night batch is behind */
 .fxh-dates { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, .08);

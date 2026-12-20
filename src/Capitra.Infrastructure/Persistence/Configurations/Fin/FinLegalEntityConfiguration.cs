@@ -32,6 +32,10 @@ public sealed class FinLegalEntityConfiguration : IEntityTypeConfiguration<FinLe
         builder.Property(x => x.LegalEntityType).HasMaxLength(30);
         builder.Property(x => x.OwnershipPercent).HasPrecision(7, 4);
         builder.Property(x => x.ConsolidationMethod).HasMaxLength(30);
+        builder.Property(x => x.LegalFormCode).HasMaxLength(30);
+        builder.Property(x => x.LicensedActivities).HasMaxLength(500);
+        builder.Property(x => x.IssuedCapitalAmount).HasPrecision(18, 2);
+        builder.Property(x => x.PaidCapitalAmount).HasPrecision(18, 2);
 
         builder.HasOne<FinCurrency>().WithMany().HasForeignKey(x => x.BaseCurrencyCode).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();

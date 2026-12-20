@@ -4,7 +4,7 @@
 // and "Remember username".
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { login, loginCompany, type LoginCompany } from '@/modules/sec/api/auth.api'
+import { login, loginCompany, loginCompanyLogoUrl, type LoginCompany } from '@/modules/sec/api/auth.api'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { language, switchLanguage, tr } from '@/shared/layout/language'
 
@@ -42,6 +42,7 @@ const companyInitials = computed(() =>
     .map((w) => w[0]!.toUpperCase())
     .join('')
 )
+const companyLogo = computed(() => (company.value?.logoVersion ? loginCompanyLogoUrl(company.value.logoVersion) : null))
 const welcome = computed(() => (companyName.value ? `${tr('Welcome to')} ${companyName.value}` : tr('Welcome to Capitra')))
 loginCompany()
   .then((c) => (company.value = c))
@@ -219,7 +220,7 @@ async function submitLogin(): Promise<void> {
     </div>
 
     <div v-if="company" class="lg-co">
-      <span class="lg-co-logo" aria-hidden="true">{{ companyInitials }}</span>
+      <span class="lg-co-logo" aria-hidden="true"><img v-if="companyLogo" :src="companyLogo" alt=""><template v-else>{{ companyInitials }}</template></span>
       <span class="lg-co-name" :dir="rtl ? 'rtl' : 'ltr'">{{ companyName }}</span>
     </div>
 
@@ -628,7 +629,9 @@ async function submitLogin(): Promise<void> {
   color: #b4560c;
   font-size: 13px;
   font-weight: 600;
+  overflow: hidden;
 }
+.lg-co-logo img { width: 100%; height: 100%; object-fit: contain; }
 .lg-co-name { font-size: 14px; font-weight: 600; color: #10223a; white-space: nowrap; }
 
 @keyframes fmRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
