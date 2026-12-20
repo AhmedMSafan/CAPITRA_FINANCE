@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
@@ -9,6 +9,7 @@ using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Application.Modules.Trs;
+using Capitra.Application.Modules.Wfe;
 using Capitra.Application.Security;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Col;
@@ -16,6 +17,7 @@ using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
 namespace Capitra.Application.Modules.Fct;
@@ -30,7 +32,8 @@ public sealed record ColAssignRulesDto(IReadOnlyList<ColAssignRuleDto> Rules, IR
     IReadOnlyList<ColOptionDto> Products, IReadOnlyList<ColOptionDto> Governorates, bool MoveOnChange, bool CanEdit);
 
 public sealed record ColAssignRuleSaveDto(long? RuleId, int OrderNo, string? Name, int? DaysFrom, int? DaysTo, decimal? AmountFrom, decimal? AmountTo,
-    string? ProductCode, IReadOnlyList<string>? Governorates, IReadOnlyList<string>? Collectors, string? PickCode, int? MaxPerCollector, bool IsActive);
+    string? ProductCode, IReadOnlyList<string>? Governorates, IReadOnlyList<string>? Collectors, string? PickCode, int? MaxPerCollector, bool IsActive,
+    string? PickedApprover = null);
 
 public sealed record ColDecisionDto(bool Approve, string? Comment = null);
 
@@ -52,11 +55,12 @@ public sealed record ColBankAccountOptionDto(long AccountId, string Label, strin
 public sealed record ColRepossessionViewDto(ColRepossessionDto? Repossession, string Goods, string Supplier, decimal PayoffToday, bool CanOpen, bool CanDecide,
     bool CanWork, IReadOnlyList<ColBankAccountOptionDto> Accounts, decimal? GoodsPrice, DateOnly BoughtOn, DateOnly Today);
 
-public sealed record ColRepossessionOpenDto(string? Reason);
+public sealed record ColRepossessionOpenDto(string? Reason, string? PickedApprover = null);
 
 public sealed record ColRepossessionTakenDto(DateOnly? TakenDate, string? Storage, string? ConditionCode, decimal? EstimatedValue);
 
-public sealed record ColRepossessionSaleDto(DateOnly? SaleDate, string? Buyer, decimal? SalePrice, long? AccountId, string? SurplusRule);
+public sealed record ColRepossessionSaleDto(DateOnly? SaleDate, string? Buyer, decimal? SalePrice, long? AccountId, string? SurplusRule,
+    string? PickedApprover = null);
 
 public sealed record ColPerformanceRowDto(string Collector, string Name, int Finances, decimal OverdueAmount, int Contacts, int Visits, int PromisesMade,
     int PromisesKept, int PromisesBroken, decimal Collected, int Settlements, int SentToLegal);
@@ -68,8 +72,16 @@ public sealed record ColPerformanceDto(DateOnly From, DateOnly To, IReadOnlyList
 /// supervisor's Assign automatically now), B field visits, C repossession of the goods of a consumer finance, D collector performance.
 /// </summary>
 public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay, IModuleSettings settings,
-    IUserDirectory users, ColCollectionsService collections, AdmProductEventRuleService rules, ProductActionPosting posting, LndLoanService loans)
+    IUserDirectory users, ColCollectionsService collections, AdmProductEventRuleService rules, ProductActionPosting posting, LndLoanService loans,
+    IServiceProvider services)
 {
+    /// <summary>The approval types (Collection Settings, Approvals; through the Inbox, Ahmed 20 Dec 2026).</summary>
+    public const string RuleApproval = "COL_ASSIGN_RULE";
+    public const string RepossessionApproval = "COL_REPOSSESSION";
+    public const string SaleApproval = "COL_REPOSSESSION_SALE";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
+
     public const string Auto = "AUTO";
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
     private static string[] Split(string? s) => (s ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -97,6 +109,34 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
     private static RuleValues ValuesOf(ColAssignRule r) => r.PendingJson is { } j && r.IsApproved
         ? JsonSerializer.Deserialize<RuleValues>(j)!
         : new(r.OrderNo, r.RuleName, r.DaysFrom, r.DaysTo, r.AmountFrom, r.AmountTo, r.ProductCode, r.Governorates, r.Collectors, r.PickCode, r.MaxPerCollector, r.IsActive);
+
+    /// <summary>The rule as the approval screen shows it: the values to approve, and what changes for a rule in force.</summary>
+    public async Task<WfeApprovalDetailDto> DescribeRuleAsync(long id, CancellationToken ct)
+    {
+        var r = await db.Set<ColAssignRule>().AsNoTracking().FirstOrDefaultAsync(x => x.RuleId == id, ct) ?? throw new NotFoundException($"Rule {id} was not found.");
+        var v = ValuesOf(r);
+        static string Range(object? from, object? to) => from is null && to is null ? "Any" : $"{from ?? "0"} to {to ?? "no limit"}";
+        static string Amount(decimal? a) => a?.ToString("N2", CultureInfo.InvariantCulture) ?? "";
+        var facts = new List<WfeApprovalFactDto>
+        {
+            new("Rule", $"{v.OrderNo} · {v.Name}"), new("Days late", Range(v.DaysFrom, v.DaysTo)),
+            new("Overdue amount", v.AmountFrom is null && v.AmountTo is null ? "Any" : $"{(v.AmountFrom is null ? "0" : Amount(v.AmountFrom))} to {(v.AmountTo is null ? "no limit" : Amount(v.AmountTo))}"),
+            new("Product", v.ProductCode ?? "Any"), new("Governorates", string.IsNullOrEmpty(v.Governorates) ? "Any" : v.Governorates),
+            new("Collectors", v.Collectors.Replace(",", ", ", StringComparison.Ordinal)), new("Pick", v.PickCode == "ROTATE" ? "In turn" : "Fewest finances first"),
+            new("At most per collector", v.MaxPerCollector?.ToString(CultureInfo.InvariantCulture) ?? "No limit"), new("Active", v.IsActive ? "Yes" : "No"),
+        };
+        var changes = new List<string>();
+        if (!r.IsApproved) changes.Add("A new rule: it assigns finances once approved.");
+        else
+        {
+            void C(string label, object? was, object? now) { if (!Equals(was, now)) changes.Add($"{label}: {was ?? "—"} → {now ?? "—"}"); }
+            C("Order", r.OrderNo, v.OrderNo); C("Name", r.RuleName, v.Name); C("Days late from", r.DaysFrom, v.DaysFrom); C("Days late to", r.DaysTo, v.DaysTo);
+            C("Overdue amount from", r.AmountFrom, v.AmountFrom); C("Overdue amount to", r.AmountTo, v.AmountTo); C("Product", r.ProductCode, v.ProductCode);
+            C("Governorates", r.Governorates, v.Governorates); C("Collectors", r.Collectors, v.Collectors); C("Pick", r.PickCode, v.PickCode);
+            C("At most per collector", r.MaxPerCollector, v.MaxPerCollector); C("Active", r.IsActive, v.IsActive);
+        }
+        return new(facts, changes, "Open the assignment rules", "collection-assignment-rules", null);
+    }
 
     private static void Apply(ColAssignRule r, RuleValues v)
     {
@@ -149,9 +189,14 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         if (product is not null && !await db.Set<AdmProduct>().AnyAsync(p => p.ProductCode == product, ct)) throw new BusinessRuleException("Choose a product from the list.");
         var v = new RuleValues(dto.OrderNo, Cut(name, 100)!, dto.DaysFrom, dto.DaysTo, dto.AmountFrom, dto.AmountTo, product, govs.Count == 0 ? null : string.Join(",", govs),
             string.Join(",", who), pick, dto.MaxPerCollector, dto.IsActive);
+        await using var tx = await db.BeginTransactionAsync(ct);
+        ColAssignRule rule;
         if (dto.RuleId is { } id)
         {
             var r = await db.Set<ColAssignRule>().FirstOrDefaultAsync(x => x.RuleId == id, ct) ?? throw new NotFoundException($"Rule {id} was not found.");
+            if (r.PendingBy is not null && await Approvals.OpenOfAsync(RuleApproval, r.RuleId, ct) is not null)
+                throw new BusinessRuleException("A change of this rule is waiting for approval in the Inbox.");
+            rule = r;
             if (r.IsApproved) r.PendingJson = JsonSerializer.Serialize(v);
             else Apply(r, v);
             r.PendingBy = User;
@@ -162,18 +207,28 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
             var r = new ColAssignRule { IsApproved = false, PendingBy = User, PendingAt = clock.UtcNow };
             Apply(r, v);
             db.Set<ColAssignRule>().Add(r);
+            rule = r;
         }
         await db.SaveChangesAsync(ct);
+        // through the Inbox when Collection Settings ask for approval; otherwise in force at once (20 Dec 2026)
+        if (await Approvals.IsNeededAsync(RuleApproval, ct))
+            await Approvals.RequestAsync(new(RuleApproval, rule.RuleId, rule.RuleName, (rule.IsApproved ? "Change assignment rule " : "New assignment rule ") + rule.RuleName,
+                null, null, dto.PickedApprover), ct);
+        else await DecideRuleAsync(rule.RuleId, true, false, ct);
+        await tx.CommitAsync(ct);
         return await RulesAsync(ct);
     }
 
-    /// <summary>Another user approves or rejects a new rule or a change.</summary>
-    public async Task<ColAssignRulesDto> DecideRuleAsync(long id, ColDecisionDto dto, CancellationToken ct)
+    /// <summary>
+    /// The approver approves or rejects a new rule or a change (the Inbox); with no approval asked for, the change is put in force at once
+    /// (checkMaker false). The caller's transaction holds it.
+    /// </summary>
+    public async Task DecideRuleAsync(long id, bool approve, bool checkMaker, CancellationToken ct)
     {
         var r = await db.Set<ColAssignRule>().FirstOrDefaultAsync(x => x.RuleId == id, ct) ?? throw new NotFoundException($"Rule {id} was not found.");
         if (r.PendingBy is null) throw new BusinessRuleException("Nothing on this rule waits for approval.");
-        if (string.Equals(r.PendingBy, User, StringComparison.OrdinalIgnoreCase)) throw new BusinessRuleException("You made this change; another user must approve or reject it.");
-        if (dto.Approve)
+        if (checkMaker && string.Equals(r.PendingBy, User, StringComparison.OrdinalIgnoreCase)) throw new BusinessRuleException("You made this change; another user must approve or reject it.");
+        if (approve)
         {
             if (r.IsApproved && r.PendingJson is { } j) Apply(r, JsonSerializer.Deserialize<RuleValues>(j)!);
             r.IsApproved = true;
@@ -184,13 +239,12 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         {
             db.Set<ColAssignRule>().Remove(r);
             await db.SaveChangesAsync(ct);
-            return await RulesAsync(ct);
+            return;
         }
         r.PendingJson = null;
         r.PendingBy = null;
         r.PendingAt = null;
         await db.SaveChangesAsync(ct);
-        return await RulesAsync(ct);
     }
 
     /// <summary>
@@ -413,34 +467,44 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         if (loan.StatusCode != St.Active) throw new BusinessRuleException("Only an active finance's goods can be repossessed.");
         if (await db.Set<ColRepossession>().AnyAsync(x => x.LoanId == loanId && Live.Contains(x.StatusCode), ct))
             throw new BusinessRuleException("This finance already has a repossession in progress.");
-        db.Set<ColRepossession>().Add(new ColRepossession
-        {
-            LoanId = loanId, ClientId = loan.ClientId, Reason = Cut(reason, 500)!, OpenedDate = await businessDay.TodayAsync(ct),
-        });
+        await using var tx = await db.BeginTransactionAsync(ct);
+        var rp = new ColRepossession { LoanId = loanId, ClientId = loan.ClientId, Reason = Cut(reason, 500)!, OpenedDate = await businessDay.TodayAsync(ct) };
+        db.Set<ColRepossession>().Add(rp);
         await db.SaveChangesAsync(ct);
+        // through the Inbox when Collection Settings ask for approval; otherwise approved at once (20 Dec 2026)
+        if (await Approvals.IsNeededAsync(RepossessionApproval, ct))
+        {
+            var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
+            await Approvals.RequestAsync(new(RepossessionApproval, rp.RepossessionId, loan.LoanNumber, $"Repossess the goods of {loan.LoanNumber}", null, client,
+                dto.PickedApprover), ct);
+        }
+        else await DecideRepossessionAsync(rp.RepossessionId, true, null, false, ct);
+        await tx.CommitAsync(ct);
         return await RepossessionAsync(loanId, ct);
     }
 
-    /// <summary>Another user approves (End of Day stops interest and late fees from today) or rejects the repossession.</summary>
-    public async Task<ColRepossessionViewDto> DecideRepossessionAsync(long loanId, ColDecisionDto dto, CancellationToken ct)
+    /// <summary>
+    /// The approver approves (End of Day stops interest and late fees from today) or rejects the repossession (the Inbox); with no approval asked
+    /// for it is approved at once (checkMaker false). The caller's transaction holds it.
+    /// </summary>
+    public async Task DecideRepossessionAsync(long repossessionId, bool approve, string? comment, bool checkMaker, CancellationToken ct)
     {
-        if (!await collections.CanAssignAsync(ct)) throw new BusinessRuleException("Only a Collections supervisor approves a repossession.");
+        var loanId = await db.Set<ColRepossession>().Where(x => x.RepossessionId == repossessionId).Select(x => x.LoanId).FirstOrDefaultAsync(ct);
         var (loan, r) = await LiveAsync(loanId, ct);
-        if (r.StatusCode != "PENDING") throw new BusinessRuleException("The repossession is already decided.");
-        if (string.Equals(r.CreatedBy, User, StringComparison.OrdinalIgnoreCase)) throw new BusinessRuleException("You opened this repossession; another user must approve or reject it.");
+        if (r.RepossessionId != repossessionId || r.StatusCode != "PENDING") throw new BusinessRuleException("The repossession is already decided.");
+        if (checkMaker && string.Equals(r.CreatedBy, User, StringComparison.OrdinalIgnoreCase)) throw new BusinessRuleException("You opened this repossession; another user must approve or reject it.");
         var today = await businessDay.TodayAsync(ct);
-        r.StatusCode = dto.Approve ? "APPROVED" : "REJECTED";
+        r.StatusCode = approve ? "APPROVED" : "REJECTED";
         r.DecidedBy = User;
         r.DecidedAt = clock.UtcNow;
-        r.DecisionComment = Cut(Blank(dto.Comment), 500);
-        if (dto.Approve)
+        r.DecisionComment = Cut(Blank(comment), 500);
+        if (approve)
         {
             var schedule = await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == loanId).OrderBy(x => x.InstallmentNo).ToListAsync(ct);
             r.RepossessedOn = today;
             r.OwedAtRepossession = OwedOn(loan, [.. schedule.Select(Copy)], today).TotalAmount;
         }
         await db.SaveChangesAsync(ct);
-        return await RepossessionAsync(loanId, ct);
     }
 
     private static string Day(DateOnly d) => d.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
@@ -487,7 +551,18 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         r.SurplusRule = string.Equals((dto.SurplusRule ?? "").Trim(), "INCOME", StringComparison.OrdinalIgnoreCase) ? "INCOME" : "CUSTOMER";
         r.SaleStatusCode = "PENDING";
         r.SaleBy = User;
+        await using var tx = await db.BeginTransactionAsync(ct);
         await db.SaveChangesAsync(ct);
+        // through the Inbox when Collection Settings ask for approval; otherwise posted at once (20 Dec 2026)
+        if (await Approvals.IsNeededAsync(SaleApproval, ct))
+        {
+            var loan = await db.Set<LndLoan>().AsNoTracking().FirstAsync(x => x.LoanId == loanId, ct);
+            var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
+            await Approvals.RequestAsync(new(SaleApproval, r.RepossessionId, loan.LoanNumber, $"Sale of the repossessed goods of {loan.LoanNumber}", r.SalePrice, client,
+                dto.PickedApprover), ct);
+        }
+        else await DecideSaleAsync(r.RepossessionId, true, false, ct);
+        await tx.CommitAsync(ct);
         return await RepossessionAsync(loanId, ct);
     }
 
@@ -497,19 +572,17 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
     /// and Dr 510106 Finance Resale Losses (a shortfall); a surplus is Dr our bank / Cr 230104 for the customer or Cr 410806 our income. The bank
     /// account's balance goes up, the finance closes. Rejecting clears the sale to enter it again.
     /// </summary>
-    public async Task<ColRepossessionViewDto> DecideSaleAsync(long loanId, ColDecisionDto dto, CancellationToken ct)
+    public async Task DecideSaleAsync(long repossessionId, bool approve, bool checkMaker, CancellationToken ct)
     {
-        if (!await collections.CanAssignAsync(ct)) throw new BusinessRuleException("Only a Collections supervisor approves a sale.");
-        await using var tx = await db.BeginTransactionAsync(ct);
+        var loanId = await db.Set<ColRepossession>().Where(x => x.RepossessionId == repossessionId).Select(x => x.LoanId).FirstOrDefaultAsync(ct);
         var (loan, r) = await LiveAsync(loanId, ct);
-        if (r.SaleStatusCode != "PENDING") throw new BusinessRuleException("No sale waits for approval.");
-        if (string.Equals(r.SaleBy, User, StringComparison.OrdinalIgnoreCase)) throw new BusinessRuleException("You entered this sale; another user must approve or reject it.");
-        if (!dto.Approve)
+        if (r.RepossessionId != repossessionId || r.SaleStatusCode != "PENDING") throw new BusinessRuleException("No sale waits for approval.");
+        if (checkMaker && string.Equals(r.SaleBy, User, StringComparison.OrdinalIgnoreCase)) throw new BusinessRuleException("You entered this sale; another user must approve or reject it.");
+        if (!approve)
         {
             r.SaleStatusCode = null; r.SaleDate = null; r.Buyer = null; r.SalePrice = null; r.AccountId = null; r.SurplusRule = null; r.SaleBy = null;
             await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-            return await RepossessionAsync(loanId, ct);
+            return;
         }
         if (loan.StatusCode != St.Active) throw new BusinessRuleException("The finance is no longer active.");
         var day = r.RepossessedOn ?? r.OpenedDate;
@@ -570,8 +643,6 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         r.GlTranSetId = ts;
         await db.SaveChangesAsync(ct);
         await loans.ChangeStatusAsync(loan.LoanId, St.Closed, $"Settled by the sale of the repossessed goods ({ts}).", null, ct);
-        await tx.CommitAsync(ct);
-        return await RepossessionAsync(loanId, ct);
     }
 
     // ================================================================ D. collector performance

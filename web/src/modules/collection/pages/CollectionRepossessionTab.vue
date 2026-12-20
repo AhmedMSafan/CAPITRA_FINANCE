@@ -37,9 +37,7 @@
           <div v-if="r.glTranSetId"><small>{{ tr('GL') }}</small><span class="rp-gl">{{ r.glTranSetId }}</span></div>
         </div>
         <div v-if="r.statusCode === 'PENDING'" class="lg2-foot">
-          <small>{{ tr('Waiting for a second user\'s approval. Interest and late fees stop from the approval.') }}</small>
-          <template v-if="v.canDecide"><button type="button" class="lg2-btn" @click="decide(false)">{{ tr('Reject') }}</button>
-            <button type="button" class="lg2-btn p" @click="decide(true)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button></template>
+          <small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Interest and late fees stop from the approval.') }}</small>
         </div>
       </div>
 
@@ -70,9 +68,7 @@
           <div v-if="pendingLoss > 0"><small>{{ tr('Resale loss') }}</small><span class="rp-o">{{ formatAmount(pendingLoss) }}</span></div>
           <div v-if="pendingSurplus > 0"><small>{{ tr(r.saleSurplusRule === 'INCOME' ? 'Surplus, kept as our income' : 'Surplus, returned to the customer') }}</small><span class="rp-o">{{ formatAmount(pendingSurplus) }}</span></div>
         </div>
-        <div class="lg2-foot"><small>{{ tr('Approving posts the GL, moves the bank account and closes the finance as settled.') }}</small>
-          <template v-if="r.canDecideSale"><button type="button" class="lg2-btn" @click="decideSale(false)">{{ tr('Reject') }}</button>
-            <button type="button" class="lg2-btn p" @click="decideSale(true)"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve the sale') }}</button></template></div>
+        <div class="lg2-foot"><small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Approving posts the GL, moves the bank account and closes the finance as settled.') }}</small></div>
       </div>
 
       <div v-if="r.statusCode === 'TAKEN' && v.canWork && r.saleStatusCode !== 'PENDING'" class="lg2-card">
@@ -104,9 +100,10 @@
             </div>
           </div>
         </div>
-        <div class="lg2-foot"><small>{{ tr('Another user approves; the finance then closes as settled.') }}</small>
+        <div class="lg2-w"><ApproverPick v-model="saleApprover" type-code="COL_REPOSSESSION_SALE" /></div>
+        <div class="lg2-foot"><small>{{ tr('Goes to the Inbox for approval when Collection Settings ask for it; the finance then closes as settled.') }}</small>
           <button type="button" class="lg2-btn p" :disabled="!s.saleDate || !s.buyer || price <= 0 || s.accountId == null" @click="sell">
-            <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save the sale · another user approves') }}</button></div>
+            <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save the sale') }}</button></div>
       </div>
     </template>
 
@@ -115,9 +112,10 @@
         <div class="lg2-card lg2-pop" role="dialog" :aria-label="tr('Open a repossession')">
           <div class="lg2-head"><div class="ic"><span class="fa fa-truck" aria-hidden="true"></span></div><div><h3>{{ tr('Open a repossession') }}</h3><small>{{ v?.goods }}</small></div></div>
           <div class="lg2-body"><label class="lg2-f lg2-w"><small>{{ tr('Reason') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="reason" maxlength="500"></span></label>
-            <div class="lg2-note lg2-w">{{ tr('A second user approves. From the approval, End of Day stops interest and late fees on the finance.') }}</div></div>
+            <div class="lg2-w"><ApproverPick v-model="openApprover" type-code="COL_REPOSSESSION" /></div>
+            <div class="lg2-note lg2-w">{{ tr('Goes to the Inbox for approval when Collection Settings ask for it. From the approval, End of Day stops interest and late fees on the finance.') }}</div></div>
           <div class="lg2-foot"><button type="button" class="lg2-btn" @click="pop = null">{{ tr('Cancel') }}</button>
-            <button type="button" class="lg2-btn p" :disabled="!reason.trim()" @click="openIt"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Open · another user approves') }}</button></div>
+            <button type="button" class="lg2-btn p" :disabled="!reason.trim()" @click="openIt"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Open the repossession') }}</button></div>
         </div>
       </div>
     </Teleport>
@@ -132,6 +130,7 @@ import { formatDate } from '@/shared/format/datetime'
 import { showError } from '@/shared/feedback/feedback'
 import { phase3Api, type ColRepossessionView } from '../api/phase3.api'
 import { messageOf } from './collection'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 
 const props = defineProps<{ loanId: number }>()
 const STATUS: Record<string, string> = { PENDING: 'Waiting for approval', APPROVED: 'Approved', TAKEN: 'Goods taken back', SOLD: 'Sold · finance settled', REJECTED: 'Rejected' }
@@ -142,6 +141,8 @@ const r = computed(() => v.value?.repossession ?? null)
 const stepNo = computed(() => ({ PENDING: 0, APPROVED: 1, TAKEN: 2, SOLD: 4, REJECTED: 0 })[r.value?.statusCode ?? 'PENDING'])
 const pop = ref<'open' | null>(null)
 const reason = ref('')
+const openApprover = ref<string | null>(null)
+const saleApprover = ref<string | null>(null)
 const t = reactive({ takenDate: '', storage: '', conditionCode: '', estimatedValue: null as number | null })
 const s = reactive({ saleDate: '', buyer: '', salePrice: null as number | null, accountId: null as number | null, surplusRule: 'CUSTOMER' as 'CUSTOMER' | 'INCOME' })
 const SURPLUS = [{ code: 'CUSTOMER', name: 'Return it to the customer' }, { code: 'INCOME', name: 'Keep it as our income' }] as const
@@ -151,13 +152,11 @@ const loss = computed(() => Math.max(0, Math.round((owed.value - price.value) * 
 const surplus = computed(() => Math.max(0, Math.round((price.value - owed.value) * 100) / 100))
 const pendingLoss = computed(() => Math.max(0, Math.round((owed.value - (r.value?.salePrice ?? 0)) * 100) / 100))
 const pendingSurplus = computed(() => Math.max(0, Math.round(((r.value?.salePrice ?? 0) - owed.value) * 100) / 100))
-const decideSale = (ok: boolean) => run(() => phase3Api.decideSale(props.loanId, ok))
 const account = computed(() => v.value?.accounts.find((a) => a.accountId === s.accountId) ?? null)
 async function run(f: () => Promise<ColRepossessionView>) { try { v.value = await f(); pop.value = null } catch (e) { showError(messageOf(e)) } }
-const openIt = () => run(() => phase3Api.openRepossession(props.loanId, reason.value.trim()))
-const decide = (ok: boolean) => run(() => phase3Api.decideRepossession(props.loanId, ok, null))
+const openIt = () => run(() => phase3Api.openRepossession(props.loanId, reason.value.trim(), openApprover.value))
 const taken = () => run(() => phase3Api.goodsTaken(props.loanId, { takenDate: t.takenDate, storage: t.storage, conditionCode: t.conditionCode, estimatedValue: Number(t.estimatedValue) }))
-const sell = () => run(() => phase3Api.sale(props.loanId, { saleDate: s.saleDate, buyer: s.buyer, salePrice: price.value, accountId: s.accountId!, surplusRule: s.surplusRule }))
+const sell = () => run(() => phase3Api.sale(props.loanId, { saleDate: s.saleDate, buyer: s.buyer, salePrice: price.value, accountId: s.accountId!, surplusRule: s.surplusRule, pickedApprover: saleApprover.value }))
 onMounted(async () => { await run(() => phase3Api.repossession(props.loanId)); s.surplusRule = r.value?.surplusRule ?? 'CUSTOMER' })
 defineExpose({ fill: (x: Partial<typeof s>) => Object.assign(s, x) })
 </script>

@@ -1,4 +1,4 @@
-using Capitra.Api.Security;
+﻿using Capitra.Api.Security;
 using Capitra.Application.Modules.Fct;
 using Capitra.Application.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -21,10 +21,6 @@ public sealed class CollectionPhase3Controller(ColPhase3Service phase3) : Contro
     [HttpPost("assignment-rules")]
     [HasPermission(Permissions.Adm.SettingsEdit)]
     public Task<ColAssignRulesDto> SaveRule(ColAssignRuleSaveDto dto, CancellationToken cancellationToken) => phase3.SaveRuleAsync(dto, cancellationToken);
-
-    [HttpPost("assignment-rules/{id:long}/decide")]
-    [HasPermission(Permissions.Adm.SettingsEdit)]
-    public Task<ColAssignRulesDto> DecideRule(long id, ColDecisionDto dto, CancellationToken cancellationToken) => phase3.DecideRuleAsync(id, dto, cancellationToken);
 
     [HttpPost("auto-assign")]
     [HasPermission(Permissions.Collection.Assign)]
@@ -56,11 +52,6 @@ public sealed class CollectionPhase3Controller(ColPhase3Service phase3) : Contro
     public Task<ColRepossessionViewDto> OpenRepossession(long loanId, ColRepossessionOpenDto dto, CancellationToken cancellationToken) =>
         phase3.OpenRepossessionAsync(loanId, dto, cancellationToken);
 
-    [HttpPost("{loanId:long}/repossession/decide")]
-    [HasPermission(Permissions.Collection.Assign)]
-    public Task<ColRepossessionViewDto> DecideRepossession(long loanId, ColDecisionDto dto, CancellationToken cancellationToken) =>
-        phase3.DecideRepossessionAsync(loanId, dto, cancellationToken);
-
     [HttpPost("{loanId:long}/repossession/taken")]
     [HasPermission(Permissions.Collection.Work)]
     public Task<ColRepossessionViewDto> GoodsTaken(long loanId, ColRepossessionTakenDto dto, CancellationToken cancellationToken) =>
@@ -70,11 +61,6 @@ public sealed class CollectionPhase3Controller(ColPhase3Service phase3) : Contro
     [HasPermission(Permissions.Collection.Work)]
     public Task<ColRepossessionViewDto> Sale(long loanId, ColRepossessionSaleDto dto, CancellationToken cancellationToken) =>
         phase3.SaleAsync(loanId, dto, cancellationToken);
-
-    [HttpPost("{loanId:long}/repossession/sale/decide")]
-    [HasPermission(Permissions.Collection.Assign)]
-    public Task<ColRepossessionViewDto> DecideSale(long loanId, ColDecisionDto dto, CancellationToken cancellationToken) =>
-        phase3.DecideSaleAsync(loanId, dto, cancellationToken);
 
     [HttpGet("performance")]
     [HasPermission(Permissions.Collection.View)]

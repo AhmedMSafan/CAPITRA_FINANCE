@@ -226,15 +226,14 @@
        <div class="cl-card sx">
         <div class="sx-tabs" role="tablist">
           <button v-if="!c.isClosed" type="button" role="tab" :class="{ on: stabNow === 'propose' }" @click="stab = 'propose'"><span class="fa fa-balance-scale" aria-hidden="true"></span>{{ tr('Propose') }}</button>
-          <button v-if="approving" type="button" role="tab" :class="{ on: stabNow === 'approval' }" @click="stab = 'approval'"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Approval') }}</button>
           <button type="button" role="tab" :class="{ on: stabNow === 'list' }" @click="stab = 'list'"><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Settlements') }} · {{ st?.settlements.length ?? 0 }}</button>
         </div>
         <div v-if="stabNow === 'propose' && st && !st.canPropose" class="sx-sec">
-          <div class="sx-head"><div class="sx-ic"><span class="fa fa-balance-scale" aria-hidden="true"></span></div><div><h3>{{ tr('Propose a settlement') }}</h3><small>{{ tr('Waive part of the pay-off amount; a second user approves') }}</small></div></div>
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-balance-scale" aria-hidden="true"></span></div><div><h3>{{ tr('Propose a settlement') }}</h3><small>{{ tr('Waive part of the pay-off amount') }}</small></div></div>
           <div class="cl-empty">{{ st.proposeBlocked ? tr(st.proposeBlocked) : tr('A settlement cannot be proposed now.') }}</div>
         </div>
         <div v-if="stabNow === 'propose' && st?.canPropose" class="sx-sec">
-          <div class="sx-head"><div class="sx-ic"><span class="fa fa-balance-scale" aria-hidden="true"></span></div><div><h3>{{ tr('Propose a settlement') }}</h3><small>{{ tr('Waive part of the pay-off amount; a second user approves') }}</small></div></div>
+          <div class="sx-head"><div class="sx-ic"><span class="fa fa-balance-scale" aria-hidden="true"></span></div><div><h3>{{ tr('Propose a settlement') }}</h3><small>{{ tr('Waive part of the pay-off amount') }}</small></div></div>
           <table class="cl-t">
             <thead><tr><th>{{ tr('Pay off today') }}</th><th class="cl-rr">{{ tr('Due') }}</th><th class="cl-rr">{{ tr('Waive') }}</th><th class="cl-rr">{{ tr('To pay') }}</th></tr></thead>
             <tbody>
@@ -256,37 +255,14 @@
             <label class="cl-f cl-wide"><small>{{ tr('Reason') }} <b>*</b></small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="sf.reason" maxlength="500"></div></label>
             <div class="cl-info">
               <span class="fa fa-info-circle" aria-hidden="true"></span>
-              {{ tr('A second user approves it. Paid in full by the date: the finance is closed and the waived') }} {{ formatAmount(waiveTotal) }}
+              {{ tr('Goes to the Inbox for approval when Collection Settings ask for it. Paid in full by the date: the finance is closed and the waived') }} {{ formatAmount(waiveTotal) }}
               {{ tr('is posted. Not paid: it expires and nothing is waived.') }}
             </div>
+            <div class="cl-wide"><ApproverPick v-model="sf.approver" type-code="COL_SETTLEMENT" /></div>
             <div class="cl-act">
               <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !sf.payBy || !sf.reason.trim()" @click="propose">
-                <span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send for approval') }}
+                <span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Propose') }}
               </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- the approver opens the customer collection page from the Inbox task (COL_SETTLEMENT_APPROVAL) -->
-        <div v-if="stabNow === 'approval' && approving && pending" class="sx-sec">
-          <div class="sx-head"><div class="sx-ic"><span class="fa fa-inbox" aria-hidden="true"></span></div><div><h3>{{ tr("Approver's Inbox task") }}</h3><small>{{ tr('The settlement waiting for your decision') }}</small></div></div>
-          <div class="cl-form">
-            <div class="cl-f cl-wide"><small>{{ tr('Settlement') }}</small>
-              <b>{{ c.loanNumber }} · {{ c.clientName }} · {{ st?.daysLate ?? c.daysLate }} {{ tr('days late') }}</b>
-              <div class="cl-sub">
-                {{ tr('Pay') }} {{ formatAmount(pending.settlementAmount) }} {{ tr('by') }} {{ formatDate(pending.payByDate) }} · {{ tr('waive') }} {{ formatAmount(pending.waiveAmount) }}<template v-if="waivedParts(pending)"> ({{ waivedParts(pending) }})</template>
-                · {{ tr(paidInNames[pending.paidInCode] ?? pending.paidInCode) }} · {{ tr('proposed by') }} {{ pending.proposedByName }}
-              </div>
-              <div class="cl-sub">{{ pending.reason }}</div>
-            </div>
-            <div class="ix-sec ix-sec--n"><span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Your decision') }}</div>
-            <label class="cl-f cl-wide"><small>{{ tr('Comment') }}</small><div class="ix"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="decision" maxlength="1000" :placeholder="tr('Required to reject')"></div></label>
-            <div v-if="!taskOpen" class="cl-info"><span class="fa fa-info-circle" aria-hidden="true"></span> {{ tr('Claim and start the task from the inbox first.') }}</div>
-            <div class="cl-act">
-              <button type="button" class="cl-btn" style="color:#b4231a" :disabled="saving || !taskOpen || !decision.trim()" @click="decide(false)">
-                <span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-              <button type="button" class="cl-btn cl-btn--pri" :disabled="saving || !taskOpen" @click="decide(true)">
-                <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
             </div>
           </div>
         </div>
@@ -334,17 +310,15 @@ import CollectionRepossessionTab from './CollectionRepossessionTab.vue'
 import { tr } from '@/shared/layout/language'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { workflowService } from '@/modules/wfe/services/workflowService'
-import type { WorkflowInboxTask } from '@/modules/wfe/models/workflow'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import {
   bucketClass, DUE_SOON, dueIn, channelIcons, collectionsApi, dm, paidInNames, promiseClass, promiseNames, settlementNames, settlementRowClass, waNumber,
-  type ColCase, type ColLegal, type ColSettlement, type ColSettlements
+  type ColCase, type ColLegal, type ColSettlements
 } from '../api/collections.api'
 
 const props = defineProps<{ loanId: number }>()
 const route = useRoute()
-const router = useRouter()
 
 const c = ref<ColCase | null>(null)
 const loading = ref(false)
@@ -425,13 +399,12 @@ function dot(kind: string): { icon: string; style: string } {
 
 const st = ref<ColSettlements | null>(null)
 const legal = ref<ColLegal | null>(null)
-const task = ref<WorkflowInboxTask | null>(null)
 const r2 = (v: number) => Math.round(v * 100) / 100
 const firstName = (n: string) => n.split(' ')[0]
 
 type PartKey = 'principal' | 'interest' | 'lateFee' | 'charges'
 const waive = reactive<Record<PartKey, number>>({ principal: 0, interest: 0, lateFee: 0, charges: 0 })
-const sf = reactive({ payBy: '', paidIn: 'ONE', reason: '' })
+const sf = reactive({ payBy: '', paidIn: 'ONE', reason: '', approver: null as string | null })
 const parts = computed(() => {
   const p = st.value?.payoff
   if (!p) return []
@@ -441,40 +414,18 @@ const parts = computed(() => {
   ]
 })
 const waiveTotal = computed(() => r2(parts.value.reduce((t, p) => t + (Number(waive[p.key]) || 0), 0)))
-const pending = computed(() => st.value?.settlements.find((x) => x.statusCode === 'PENDING') ?? null)
-const taskOpen = computed(() => task.value?.status === 'IN_PROGRESS' || task.value?.status === 'CLAIMED')
-const decision = ref('')
-
-/** interest 2,000.00, late fees 2,142.02: the parts the settlement waives */
-function waivedParts(x: ColSettlement): string {
-  const names: [number, string][] = [[x.waive.principal, 'principal'], [x.waive.interest, 'interest'], [x.waive.lateFee, 'late fees'], [x.waive.charges, 'charges and insurance']]
-  return names.filter(([v]) => v > 0).map(([v, n]) => `${tr(n)} ${formatAmount(v)}`).join(', ')
-}
 
 async function propose() {
   saving.value = true
   try {
     st.value = await collectionsApi.propose(props.loanId, {
       payByDate: sf.payBy || null, paidInCode: sf.paidIn, reason: sf.reason.trim(), principalWaive: Number(waive.principal) || 0,
-      interestWaive: Number(waive.interest) || 0, lateFeeWaive: Number(waive.lateFee) || 0, chargesWaive: Number(waive.charges) || 0
+      interestWaive: Number(waive.interest) || 0, lateFeeWaive: Number(waive.lateFee) || 0, chargesWaive: Number(waive.charges) || 0,
+      pickedApprover: sf.approver
     })
     Object.assign(waive, { principal: 0, interest: 0, lateFee: 0, charges: 0 })
-    Object.assign(sf, { payBy: '', paidIn: 'ONE', reason: '' })
-    notice.value = tr('Settlement sent for approval.')
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    saving.value = false
-  }
-}
-
-async function decide(approve: boolean) {
-  if (!pending.value || !task.value) return
-  saving.value = true
-  try {
-    notice.value = tr((await collectionsApi.decide(props.loanId, pending.value.settlementId, task.value.inboxId, approve, decision.value.trim() || null)).message)
-    // after an approval, back to the user's inbox
-    await router.push({ name: 'workflow-inbox' })
+    Object.assign(sf, { payBy: '', paidIn: 'ONE', reason: '', approver: null })
+    notice.value = tr(st.value.settlements.some((x) => x.statusCode === 'PENDING') ? 'Settlement sent to the Inbox for approval.' : 'Settlement approved.')
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -489,10 +440,9 @@ const leaveOk = async () => !legalTab.value?.dirty
 
 // the sub-tabs (Preview 24): Collection opens on its bills; Settlement on the approval (from the Inbox), else Propose when possible, else the list
 const ctab = ref<'bills' | 'promises' | 'contact' | 'history' | 'visits'>('bills')
-const approving = computed(() => !!pending.value && !!task.value && task.value.workflowCode === 'COL_SETTLEMENT_APPROVAL')
-const stab = ref<'propose' | 'approval' | 'list' | null>(null)
+const stab = ref<'propose' | 'list' | null>(null)
 const stabNow = computed(() => (c.value?.isClosed ? (stab.value === 'propose' ? 'list' : stab.value ?? 'list')
-  : stab.value ?? (approving.value ? 'approval' : st.value?.canPropose ? 'propose' : 'list')))
+  : stab.value ?? (st.value?.canPropose ? 'propose' : 'list')))
 
 type Tab = 'collection' | 'settlement' | 'legal' | 'repossession'
 // from the Inbox approval task or the worklist's Settlements tab the page opens on Settlement
@@ -505,12 +455,10 @@ onBeforeRouteLeave(() => leaveOk())
 async function load() {
   loading.value = true
   try {
-    const inboxId = Number(route.query.inboxId)
     const [one, settlements, legalCase] = await Promise.all([collectionsApi.get(props.loanId), collectionsApi.settlements(props.loanId), collectionsApi.legal(props.loanId)])
     c.value = one
     st.value = settlements
     legal.value = legalCase
-    if (Number.isFinite(inboxId) && inboxId > 0) task.value = await workflowService.getTask(inboxId)
     if (form.promiseAmount == null) form.promiseAmount = c.value.overdueAmount || c.value.dueSoonAmount
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)

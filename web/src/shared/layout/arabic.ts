@@ -1919,6 +1919,15 @@ export const AR: Record<string, string> = {
   'Reverse now': 'اعكس الآن',
   'Reversal sent to the Inbox for approval. Nothing is posted until it is approved.': 'أُرسل العكس إلى صندوق المهام للموافقة. لا يُرحّل شيء حتى تتم الموافقة.',
   'Reversal sent to the Inbox for approval.': 'أُرسل العكس إلى صندوق المهام للموافقة.',
+  'Waiting for approval in the Inbox. Interest and late fees stop from the approval.': 'بانتظار الموافقة في صندوق المهام. تتوقف الفوائد وغرامات التأخير من تاريخ الموافقة.',
+  'Waiting for approval in the Inbox. Approving posts the GL, moves the bank account and closes the finance as settled.': 'بانتظار الموافقة في صندوق المهام. الموافقة ترحّل القيد وتحرّك الحساب البنكي وتغلق التمويل كمسدد.',
+  'Goes to the Inbox for approval when Collection Settings ask for it; the finance then closes as settled.': 'يذهب إلى صندوق المهام للموافقة عندما تطلب إعدادات التحصيل ذلك؛ ثم يُغلق التمويل كمسدد.',
+  'Save the sale': 'حفظ البيع',
+  'Goes to the Inbox for approval when Collection Settings ask for it. From the approval, End of Day stops interest and late fees on the finance.': 'يذهب إلى صندوق المهام للموافقة عندما تطلب إعدادات التحصيل ذلك. من تاريخ الموافقة توقف نهاية اليوم الفوائد وغرامات التأخير على التمويل.',
+  'Open the repossession': 'فتح الاسترداد',
+  'Waive part of the pay-off amount': 'التنازل عن جزء من مبلغ السداد المبكر',
+  'Goes to the Inbox for approval when Collection Settings ask for it. Paid in full by the date: the finance is closed and the waived': 'يذهب إلى صندوق المهام للموافقة عندما تطلب إعدادات التحصيل ذلك. عند السداد الكامل بحلول التاريخ: يُغلق التمويل ويُرحّل المبلغ المتنازل عنه',
+  'Settlement sent to the Inbox for approval.': 'أُرسلت التسوية إلى صندوق المهام للموافقة.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
