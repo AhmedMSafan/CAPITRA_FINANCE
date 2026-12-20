@@ -44,13 +44,8 @@
                 <span v-else class="ph-st ok">{{ tr('Posted') }}</span>
               </td>
               <td class="ph-act">
-                <template v-if="canEdit && r.reversalStatus === 'PENDING' && r.reversalId">
-                  <template v-if="!mine(r)">
-                    <button type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy" @click="decide(r, 'approve')"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-                    <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="decide(r, 'reject')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-                  </template>
-                  <button v-else type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="withdraw(r)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Withdraw') }}</button>
-                </template>
+                <!-- a waiting reversal is approved or rejected in the Inbox (20 Dec 2026) -->
+                <span v-if="r.reversalStatus === 'PENDING'" class="ph-sub"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('In the Inbox') }}</span>
                 <button v-else-if="canEdit && !r.reversalStatus && r.glTranSetId && (r.kind === 'FIN' || r.kind === 'CF' || r.kind === 'CHQ')" type="button" class="fx-btn fx-btn--sm ph-rev"
                         :disabled="busy" @click="openReverse(r)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button>
               </td>
@@ -77,28 +72,18 @@
           <h3><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Reason and approval') }}</h3>
           <label class="fc-field ph-pad"><span>{{ tr('Reason') }}<b> *</b></span><input v-model="reason" class="fx-search" maxlength="1000" :disabled="!!pv.blocked"></label>
           <div class="ph-line"><span>{{ tr('Asked by') }}</span><b>{{ me || '—' }}</b></div>
-          <div class="ph-line"><span>{{ tr('Approved by') }}</span><b>{{ tr('another user') }}</b></div>
+          <div v-if="pv.isApprovalRequired" class="ph-line"><span>{{ tr('Approved by') }}</span><b>{{ tr('another user, in the Inbox') }}</b></div>
+          <div v-if="pv.isApprovalRequired" class="ph-pad"><ApproverPick v-if="reversing" v-model="approver" type-code="COL_PAYMENT_REVERSAL" /></div>
         </section>
       </div>
       <div v-else class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="reversing = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
         <button type="button" class="fx-btn ph-ask" :disabled="busy || !pv || !!pv.blocked || !reason.trim()" @click="ask">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></span>{{ tr('Ask for approval') }}</button>
+          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></span>{{ tr(pv?.isApprovalRequired ? 'Ask for approval' : 'Reverse now') }}</button>
       </template>
     </Crm360Dialog>
 
-    <!-- approve / reject: the second user -->
-    <Crm360Dialog v-model:visible="deciding" :title="tr(decision === 'approve' ? 'Approve reversal' : 'Reject reversal')" :subtitle="current ? `${formatAmount(current.amount)} · ${current.dueReference}` : ''"
-                  :icon="decision === 'approve' ? 'fa-check-circle' : 'fa-times-circle'" :busy="busy" :width="560">
-      <p v-if="decision === 'approve'" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span><span>{{ tr('Approving reverses the payment now: the money goes back to the payment sources and the GL entry is reversed.') }}</span></p>
-      <label class="fc-field"><span>{{ tr(decision === 'approve' ? 'Notes' : 'Reason') }}<b v-if="decision === 'reject'"> *</b></span><input v-model="notes" class="fx-search" maxlength="1000"></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="deciding = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn" :class="decision === 'approve' ? 'fx-btn--teal' : 'fx-btn--primary'" :disabled="busy || (decision === 'reject' && !notes.trim())" @click="confirmDecision">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : decision === 'approve' ? 'fa-check' : 'fa-times'" aria-hidden="true"></span>{{ tr(decision === 'approve' ? 'Approve' : 'Reject') }}</button>
-      </template>
-    </Crm360Dialog>
   </div>
 </template>
 
@@ -117,6 +102,7 @@ import { getUser, hasPermission } from '@/shared/auth/session'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { claimPaymentApi, type PaymentHistory, type ReversalPreview } from '../api/collection.api'
 import { messageOf } from './collection'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 
 const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', FIN: 'Finance payment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
 /** What a payment paid: its label and icon */
@@ -124,21 +110,19 @@ const WHAT: Record<string, [string, string]> = { BILLS: ['Pay bills', 'fa-list']
 const STEP_ICON: Record<string, string> = { MONEY: 'fa-university', GL: 'fa-book', SCHEDULE: 'fa-calendar', BILLS: 'fa-list', FINANCE: 'fa-unlock', CLAIM: 'fa-flag-o', CHARGE: 'fa-undo' }
 const me = getUser()?.userName ?? ''
 const canEdit = hasPermission('COLLECTION.EDIT')
-const mine = (r: PaymentHistory) => !!me && (r.reversalBy ?? '').toLowerCase() === me.toLowerCase()
 
-// ---- reverse (ask), approve / reject (the second user), withdraw (the one who asked)
+// ---- reverse: asked here; approved or rejected in the Inbox when Collection Settings ask (20 Dec 2026)
 const busy = ref(false)
 const reversing = ref(false)
-const deciding = ref(false)
-const decision = ref<'approve' | 'reject'>('approve')
 const current = ref<PaymentHistory | null>(null)
 const pv = ref<ReversalPreview | null>(null)
 const reason = ref('')
-const notes = ref('')
+const approver = ref<string | null>(null)
 async function openReverse(r: PaymentHistory) {
   current.value = r
   pv.value = null
   reason.value = ''
+  approver.value = null
   reversing.value = true
   try {
     pv.value = await claimPaymentApi.reversalPreview(r.kind, r.glTranSetId!)
@@ -160,17 +144,7 @@ async function act(run: () => Promise<{ message: string }>, close: () => void) {
     busy.value = false
   }
 }
-const ask = () => act(() => claimPaymentApi.requestReversal(current.value!.kind, current.value!.glTranSetId!, reason.value.trim()), () => (reversing.value = false))
-function decide(r: PaymentHistory, d: 'approve' | 'reject') {
-  current.value = r
-  decision.value = d
-  notes.value = ''
-  deciding.value = true
-}
-const confirmDecision = () => act(() => decision.value === 'approve'
-  ? claimPaymentApi.approveReversal(current.value!.reversalId!, notes.value.trim() || null)
-  : claimPaymentApi.rejectReversal(current.value!.reversalId!, notes.value.trim()), () => (deciding.value = false))
-const withdraw = (r: PaymentHistory) => act(() => claimPaymentApi.withdrawReversal(r.reversalId!), () => {})
+const ask = () => act(() => claimPaymentApi.requestReversal(current.value!.kind, current.value!.glTranSetId!, reason.value.trim(), approver.value), () => (reversing.value = false))
 
 const rows = ref<PaymentHistory[]>([])
 const clientId = ref<number | null>(null)

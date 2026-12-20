@@ -67,7 +67,6 @@ public static class ModuleSettingCatalog
         public const string EodHolidayInterest = "EOD.HOLIDAY_INTEREST";
         public const string EodHolidayPosting = "EOD.HOLIDAY_POSTING";
 
-        public const string ColBankTransferApproval = "COL.BANK_TRANSFER_APPROVAL";
         public const string ColProofOfPayment = "COL.PROOF_OF_PAYMENT";
         public const string ColAutoRemindDueSoon = "COL.AUTO_REMIND_DUE_SOON";
         public const string ColAutoRemindOverdue = "COL.AUTO_REMIND_OVERDUE";
@@ -90,9 +89,7 @@ public static class ModuleSettingCatalog
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
     [
-        new("COL", Codes.ColBankTransferApproval, "Bank transfers", "Bank transfer needs a second user's approval",
-            "Yes: Save sends the transfer to the approver's Inbox; Approve posts the GL and updates the account. No: Save posts at once.",
-            ModuleSettingType.YesNo, "true"),
+        // "Bank transfer needs a second user's approval" moved to Collection Settings > Approvals (the Inbox, 20 Dec 2026)
         new("COL", Codes.ColProofOfPayment, "Bank transfers", "Proof of payment is required",
             "Yes: a transfer cannot be saved without the deposit slip or bank advice.",
             ModuleSettingType.YesNo, "true"),

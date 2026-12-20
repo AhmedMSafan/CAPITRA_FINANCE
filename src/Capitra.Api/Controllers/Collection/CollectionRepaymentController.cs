@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Capitra.Api.Security;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Fct;
@@ -70,12 +70,6 @@ public sealed class CollectionRepaymentController(FctCollectionRepaymentService 
         var file = await transfers.ProofAsync(repaymentTxnId, cancellationToken);
         return File(file.Content, file.MimeType, file.FileName);
     }
-
-    /// <summary>The approval step: Approve (ACCEPT) posts, Reject cancels with its reason; the step's task then closes.</summary>
-    [HttpPost("bank-transfers/{repaymentTxnId:long}/decision")]
-    [HasPermission(Permissions.Collection.View)]
-    public Task<ColBankTransferViewDto> Decide(long repaymentTxnId, ColBankTransferDecisionDto dto, CancellationToken cancellationToken) =>
-        transfers.DecideAsync(repaymentTxnId, dto, cancellationToken);
 
     /// <summary>Reverse a posted bank transfer nothing was paid from, with its reason (a second user approves when Collection Settings ask).</summary>
     [HttpPost("bank-transfers/{repaymentTxnId:long}/reverse")]

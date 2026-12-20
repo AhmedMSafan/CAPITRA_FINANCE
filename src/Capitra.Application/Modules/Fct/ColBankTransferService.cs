@@ -7,6 +7,7 @@ using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Gl.Journals;
 using Capitra.Application.Modules.Trs;
+using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Fct;
@@ -14,6 +15,7 @@ using Capitra.Domain.Modules.Gl;
 using Capitra.Domain.Modules.Lnd;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Capitra.Application.Modules.Fct;
 
@@ -38,13 +40,11 @@ public sealed record ColBankTransferViewDto(
     DateTime? ApprovedAt, string? RejectedBy, string? RejectReason, IReadOnlyList<ColGlLineDto> GlLines, string? GlProblem,
     string? BankName, string? AccountNo, string? AccountName, decimal UsedAmount, IReadOnlyList<ColCustomerPaymentDto> Payments,
     bool IsApprovalRequired, string? ReversalRequestedBy, DateTime? ReversalRequestedAt, string? ReversalReason, string? ReversedBy, DateTime? ReversedAt,
-    string? ReversalGlTranSetId, IReadOnlyList<ColGlLineDto> ReversalGlLines, decimal? AccountBalance, decimal? CustomerBalance);
+    string? ReversalGlTranSetId, IReadOnlyList<ColGlLineDto> ReversalGlLines, decimal? AccountBalance, decimal? CustomerBalance,
+    string? WaitingWith = null);
 
-/// <summary>Reverse a posted bank transfer: its reason.</summary>
-public sealed record ColBankTransferReverseDto(string? Reason);
-
-/// <summary>The second user's decision: ACCEPT (approve and post) or REJECT (with the reason).</summary>
-public sealed record ColBankTransferDecisionDto(string Action, string? Comment);
+/// <summary>Reverse a posted bank transfer: its reason, and the approver the maker picked when the approval type lets them.</summary>
+public sealed record ColBankTransferReverseDto(string? Reason, string? PickedApprover = null);
 
 /// <summary>
 /// Collection > New Bank Transfer (agreed with Ahmed, 11 Dec 2026, bank-transfer-preview): the customer's money paid into one of our
@@ -55,8 +55,15 @@ public sealed record ColBankTransferDecisionDto(string Action, string? Comment);
 /// </summary>
 public sealed class ColBankTransferService(
     ICapitraDbContext db, ICurrentUser currentUser, IModuleSettings settings, ProductActionPosting posting,
-    FctCollectionRepaymentService repayments, ColBankTransferPosting poster, IClock clock, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
+    FctCollectionRepaymentService repayments, ColBankTransferPosting poster, IClock clock, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay,
+    IServiceProvider services)
 {
+    /// <summary>The approval types (Collection Settings, Approvals; through the Inbox, Ahmed 20 Dec 2026).</summary>
+    public const string TransferApproval = "COL_BANK_TRANSFER";
+    public const string ReverseApproval = "COL_BANK_TRANSFER_REVERSE";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
+
     public const string PendingApproval = "PENDING_APPROVAL";
     public const string ReversalPending = "REVERSAL_PENDING";
     public const string Reversed = "REVERSED";
@@ -76,7 +83,7 @@ public sealed class ColBankTransferService(
         var names = await db.Set<GlAccount>().AsNoTracking().Where(x => codes.Contains(x.AccountCode))
             .GroupBy(x => x.AccountCode).Select(g => new { g.Key, Name = g.Min(x => x.AccountNameEn) }).ToDictionaryAsync(x => x.Key, x => x.Name, ct);
         return new ColBankTransferOptionsDto(
-            await settings.BoolAsync(ModuleSettingCatalog.Codes.ColBankTransferApproval, ct),
+            await Approvals.IsNeededAsync(TransferApproval, ct),
             await settings.BoolAsync(ModuleSettingCatalog.Codes.ColProofOfPayment, ct),
             [.. accounts.Select(a => new ColDepositAccountDto(a.AccountId, a.BankId, a.BankNameEn,
                 (a.ErpAccountCode is { } c && names.TryGetValue(c, out var n) ? n + " · " : "") + "No. " + a.AccountNo, a.CurrencyCode, a.CurrentBalance,
@@ -87,7 +94,7 @@ public sealed class ColBankTransferService(
     /// <summary>Save: the transfer, its source and its proof; posted at once when no second user is asked for.</summary>
     public async Task<FctRepaymentSavedDto> SaveAsync(FctBankTransferDto dto, ColUploadFile? proof, CancellationToken ct)
     {
-        var approval = await settings.BoolAsync(ModuleSettingCatalog.Codes.ColBankTransferApproval, ct);
+        var approval = await Approvals.IsNeededAsync(TransferApproval, ct);
         var proofRequired = await settings.BoolAsync(ModuleSettingCatalog.Codes.ColProofOfPayment, ct);
         var errors = new Dictionary<string, string[]>();
         if (dto.ClientId is null) errors["clientId"] = ["Customer ID must have some value."];
@@ -123,7 +130,12 @@ public sealed class ColBankTransferService(
 
         string message;
         if (approval)
-            message = $"Bank transfer {txn.RepaymentNumber} saved. Another user must approve it before it is posted.";
+        {
+            var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == txn.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
+            await Approvals.RequestAsync(new(TransferApproval, txn.RepaymentTxnId, txn.RepaymentNumber, $"Bank transfer {txn.RepaymentNumber}",
+                txn.ReceiptAmount, client, dto.PickedApprover), ct);
+            message = $"Bank transfer {txn.RepaymentNumber} saved and sent to the Inbox for approval. It posts when it is approved.";
+        }
         else
         {
             var ts = await poster.PostAsync(txn, ct);
@@ -172,7 +184,9 @@ public sealed class ColBankTransferService(
             : null;
         var customerBalance = await db.Set<ColCustomerAccount>().AsNoTracking().Where(x => x.ClientId == t.ClientId)
             .Select(x => (decimal?)x.BalanceAmount).FirstOrDefaultAsync(ct);
-        var approval = await settings.BoolAsync(ModuleSettingCatalog.Codes.ColBankTransferApproval, ct);
+        var approval = await Approvals.IsNeededAsync(ReverseApproval, ct);
+        var with = t.StatusCode == PendingApproval ? await Approvals.OpenOfAsync(TransferApproval, t.RepaymentTxnId, ct)
+            : t.StatusCode == ReversalPending ? await Approvals.OpenOfAsync(ReverseApproval, t.RepaymentTxnId, ct) : null;
         var accountName = account?.ErpAccountCode is { } glCode
             ? await db.Set<GlAccount>().AsNoTracking().Where(x => x.AccountCode == glCode.Trim()).Select(x => x.AccountNameEn).FirstOrDefaultAsync(ct)
             : null;
@@ -184,7 +198,7 @@ public sealed class ColBankTransferService(
             lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used, [.. fct.Concat(cf).Concat(inst).OrderBy(x => x.PaymentDate)],
             approval, t.ReversalRequestedBy, t.ReversalRequestedAt, t.ReversalRequestedBy is null ? null : t.ReversalReason,
             t.StatusCode == Reversed ? t.ReversedBy : null, t.StatusCode == Reversed ? t.ReversedAt : null, t.ReversalGlTranSetId, reversalLines,
-            accountBalance, customerBalance);
+            accountBalance, customerBalance, with?.With);
     }
 
     private async Task<(List<ColGlLineDto> Lines, string? Problem)> PlanAsync(string action, string? accountGl, decimal amount, DateOnly date, CancellationToken ct)
@@ -212,7 +226,7 @@ public sealed class ColBankTransferService(
     public async Task<ColBankTransferViewDto> ReverseAsync(long repaymentTxnId, ColBankTransferReverseDto dto, CancellationToken ct)
     {
         var reason = Trim(dto.Reason) ?? throw BusinessValidationException.For("reason", "Enter why the transfer is reversed.");
-        var approval = await settings.BoolAsync(ModuleSettingCatalog.Codes.ColBankTransferApproval, ct);
+        var approval = await Approvals.IsNeededAsync(ReverseApproval, ct);
         await using var tx = await db.BeginTransactionAsync(ct);
         var t = await db.Set<ColRepaymentTransaction>().SingleOrDefaultAsync(x => x.RepaymentTxnId == repaymentTxnId, ct)
             ?? throw new NotFoundException($"Bank transfer {repaymentTxnId} was not found.");
@@ -224,7 +238,14 @@ public sealed class ColBankTransferService(
         t.ReversalRequestedBy = Me;
         t.ReversalRequestedAt = clock.UtcNow;
         t.ReversalReason = Cut(reason, 1000);
-        if (approval) t.StatusCode = ReversalPending;
+        if (approval)
+        {
+            t.StatusCode = ReversalPending;
+            await db.SaveChangesAsync(ct);
+            var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == t.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
+            await Approvals.RequestAsync(new(ReverseApproval, t.RepaymentTxnId, t.RepaymentNumber, $"Reverse bank transfer {t.RepaymentNumber}",
+                t.ReceiptAmount, client, dto.PickedApprover), ct);
+        }
         else await poster.ReverseAsync(t, Me, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -236,23 +257,6 @@ public sealed class ColBankTransferService(
         var d = await db.Set<ColRepaymentDocument>().AsNoTracking().FirstOrDefaultAsync(x => x.RepaymentTxnId == repaymentTxnId, ct)
             ?? throw new NotFoundException("This bank transfer has no proof of payment.");
         return new ColUploadFile(d.FileName, d.MimeType, d.FileBlob);
-    }
-
-    /// <summary>Approve or Reject by any user other than the one who saved it; a reject needs its reason.</summary>
-    public async Task<ColBankTransferViewDto> DecideAsync(long repaymentTxnId, ColBankTransferDecisionDto dto, CancellationToken ct)
-    {
-        var action = (dto.Action ?? "").Trim().ToUpperInvariant();
-        if (action is not ("ACCEPT" or "REJECT")) throw BusinessValidationException.For("action", "Choose approve or reject.");
-        var comment = Trim(dto.Comment);
-        if (action == "REJECT" && comment is null) throw BusinessValidationException.For("comment", "Enter why the transfer is rejected.");
-        await using var tx = await db.BeginTransactionAsync(ct);
-        var t = await db.Set<ColRepaymentTransaction>().SingleOrDefaultAsync(x => x.RepaymentTxnId == repaymentTxnId, ct)
-            ?? throw new NotFoundException($"Bank transfer {repaymentTxnId} was not found.");
-        if (t.RepaymentMethod != "BANK_TRANSFER") throw new BusinessRuleException($"{t.RepaymentNumber} is not a bank transfer.");
-        if (t.StatusCode == ReversalPending) await poster.DecideReversalAsync(t, action, Me, ct);
-        else await poster.DecideAsync(t, action, Me, comment is null ? null : Cut(comment, 1000), ct);
-        await tx.CommitAsync(ct);
-        return await GetAsync(repaymentTxnId, ct);
     }
 
     private static string? Trim(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

@@ -70,6 +70,8 @@ export type BankTransfer = {
   externalReference: string | null
   /** our current account the customer paid into (11 Dec 2026) */
   depositAccountId: number | null
+  /** the approver, when the approval type lets the maker pick (20 Dec 2026) */
+  pickedApprover: string | null
 }
 
 export type DepositAccount = {
@@ -91,6 +93,8 @@ export type BankTransferView = {
   isApprovalRequired: boolean; reversalRequestedBy: string | null; reversalRequestedAt: string | null; reversalReason: string | null
   reversedBy: string | null; reversedAt: string | null; reversalGlTranSetId: string | null; reversalGlLines: BankTransferGlLine[]
   accountBalance: number | null; customerBalance: number | null
+  /** who has its approval in the Inbox (the user, or the role) */
+  waitingWith?: string | null
 }
 
 export type RepaymentSaved = { repaymentTxnId: number; repaymentNumber: string; message: string }
@@ -193,9 +197,8 @@ export const collectionApi = {
   },
   bankTransfer: (id: number) => http.get<BankTransferView>(`${base}/bank-transfers/${id}`),
   bankTransferProof: (id: number) => http.blob(`${base}/bank-transfers/${id}/proof`),
-  decideBankTransfer: (id: number, action: 'ACCEPT' | 'REJECT', comment: string | null) =>
-    http.post<BankTransferView>(`${base}/bank-transfers/${id}/decision`, { action, comment }),
-  reverseBankTransfer: (id: number, reason: string) => http.post<BankTransferView>(`${base}/bank-transfers/${id}/reverse`, { reason }),
+  reverseBankTransfer: (id: number, reason: string, pickedApprover: string | null) =>
+    http.post<BankTransferView>(`${base}/bank-transfers/${id}/reverse`, { reason, pickedApprover }),
   depositAccounts: () => http.get<Option[]>(`${base}/deposit-accounts`),
   rejectionReasons: () => http.get<Option[]>(`${base}/rejection-reasons`),
   dueCheques: (filter: { depositBankAccountId: string; dueFrom: string; dueTo: string }) => {
@@ -255,6 +258,7 @@ export type PaymentHistory = {
 /** What reversing a payment would undo, and why it cannot when it cannot (15 Dec 2026) */
 export type ReversalPreview = {
   kind: string; glTranSetId: string; dueReference: string; amount: number; what: string; steps: { code: string; title: string; detail: string }[]; blocked: string | null
+  isApprovalRequired: boolean
 }
 /** a Collections settlement of one of the customer's finances, waiting for approval or approved (17 Dec 2026) */
 export type DueSettlement = {
@@ -278,10 +282,8 @@ export const claimPaymentApi = {
   payFinance: (clientId: number, loanId: number, mode: string, sources: { repaymentSourceId: number; amount: number }[], shape: NewShape) =>
     http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay-finance`, { clientId, loanId, mode, sources, ...shape }),
   reversalPreview: (kind: string, gl: string) => http.get<ReversalPreview>(`${base}/claims/payments/reversal-preview?${new URLSearchParams({ kind, gl }).toString()}`),
-  requestReversal: (kind: string, glTranSetId: string, reason: string) => http.post<{ message: string }>(`${base}/claims/payments/reversals`, { kind, glTranSetId, reason }),
-  approveReversal: (id: number, notes: string | null) => http.post<{ message: string }>(`${base}/claims/payments/reversals/${id}/approve`, { notes }),
-  rejectReversal: (id: number, notes: string) => http.post<{ message: string }>(`${base}/claims/payments/reversals/${id}/reject`, { notes }),
-  withdrawReversal: (id: number) => http.post<{ message: string }>(`${base}/claims/payments/reversals/${id}/withdraw`, {}),
+  requestReversal: (kind: string, glTranSetId: string, reason: string, pickedApprover: string | null) =>
+    http.post<{ message: string }>(`${base}/claims/payments/reversals`, { kind, glTranSetId, reason, pickedApprover }),
   payments: (from: string | null, to: string | null) =>
     http.get<PaymentHistory[]>(`${base}/claims/payments?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
   /** one due from one or more sources, an amount from each; one GL entry */

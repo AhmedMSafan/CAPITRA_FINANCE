@@ -1913,6 +1913,12 @@ export const AR: Record<string, string> = {
   'Repossessed goods sold for more than due': 'بيع البضاعة المستردة بأكثر من المستحق',
   'Changed values show what was requested': 'القيم المعدلة تعرض ما تم طلبه',
   'In progress': 'قيد التنفيذ',
+  'Waiting for approval in the Inbox': 'بانتظار الموافقة في صندوق المهام',
+  'Reversal waiting for approval in the Inbox': 'العكس بانتظار الموافقة في صندوق المهام',
+  'another user, in the Inbox': 'مستخدم آخر، في صندوق المهام',
+  'Reverse now': 'اعكس الآن',
+  'Reversal sent to the Inbox for approval. Nothing is posted until it is approved.': 'أُرسل العكس إلى صندوق المهام للموافقة. لا يُرحّل شيء حتى تتم الموافقة.',
+  'Reversal sent to the Inbox for approval.': 'أُرسل العكس إلى صندوق المهام للموافقة.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
