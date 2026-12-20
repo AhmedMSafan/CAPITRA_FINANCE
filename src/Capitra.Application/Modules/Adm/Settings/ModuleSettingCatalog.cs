@@ -42,6 +42,20 @@ public static class ModuleSettingCatalog
 
         public const string TrsSuggestOrder = "TRS.SUGGEST_ORDER";
 
+        // the company profile's checks (Ahmed, 21 Dec 2026): each a switch with its figure
+        public const string FinCheckPaidCapital = "FIN.CHECK_PAID_CAPITAL";
+        public const string FinMinPaidCapital = "FIN.MIN_PAID_CAPITAL";
+        public const string FinCheckLegalPersons = "FIN.CHECK_LEGAL_PERSONS";
+        public const string FinMinLegalPersonsPct = "FIN.MIN_LEGAL_PERSONS_PCT";
+        public const string FinCheckFinInstitutions = "FIN.CHECK_FIN_INSTITUTIONS";
+        public const string FinMinFinInstitutionsPct = "FIN.MIN_FIN_INSTITUTIONS_PCT";
+        public const string FinCheckBoardWomen = "FIN.CHECK_BOARD_WOMEN";
+        public const string FinMinBoardWomenPct = "FIN.MIN_BOARD_WOMEN_PCT";
+        public const string FinCheckOwnerFra = "FIN.CHECK_OWNER_FRA";
+        public const string FinOwnerNoticePct = "FIN.OWNER_NOTICE_PCT";
+        public const string FinOwnerApprovalPct = "FIN.OWNER_APPROVAL_PCT";
+        public const string FinCheckScreening = "FIN.CHECK_SCREENING";
+
         public const string FctMinAdvancePct = "FCT.MIN_ADVANCE_PCT";
         public const string FctMultipleOpenOffers = "FCT.MULTIPLE_OPEN_OFFERS";
 
@@ -78,6 +92,7 @@ public static class ModuleSettingCatalog
     public static readonly IReadOnlyList<ModuleDefinition> Modules =
     [
         new("CRM", "CRM", "Customer compliance, bank accounts and reviews.", "fa-users"),
+        new("FIN", "Company", "The checks of the company profile: capital, owners, board and screening.", "fa-building"),
         new("TRS", "Treasury", "The source of funds; who approves limits, tranches, bank rules and postings (Approvals).", "fa-university"),
         new("FCT", "Factoring", "The pricing calculator and the client's offers.", "fa-file-text-o"),
         new("LND", "Consumer finance", "Who may take a finance, who may approve and pay it, and the down payment proof.", "fa-shopping-cart"),
@@ -165,6 +180,33 @@ public static class ModuleSettingCatalog
         new("CRM", Codes.CrmBankAccountWaitingDays, "Bank accounts", "Waiting days",
             "How many days after the last change the account can be paid.",
             ModuleSettingType.WholeNumber, "2", 1, 90, "days", ShownWhen: Codes.CrmBankAccountWaiting),
+
+        // the company profile's checks (Ahmed, 21 Dec 2026): Law 18/2020 Art 9 and Decree 53/2018; each shows on the Checks tab
+        new("FIN", Codes.FinCheckPaidCapital, "Capital", "Check the paid capital",
+            "Yes: the Checks tab warns when the paid capital is below the minimum.", ModuleSettingType.YesNo, "true"),
+        new("FIN", Codes.FinMinPaidCapital, "Capital", "Minimum paid capital", "Law 18/2020 Art 9.",
+            ModuleSettingType.Number, "10000000", 0, 100_000_000_000, "EGP", ShownWhen: Codes.FinCheckPaidCapital),
+        new("FIN", Codes.FinCheckLegalPersons, "Owners", "Check the legal persons' share",
+            "Yes: the Checks tab warns when companies and financial institutions own less than the minimum.", ModuleSettingType.YesNo, "true"),
+        new("FIN", Codes.FinMinLegalPersonsPct, "Owners", "Legal persons own at least", "Law 18/2020 Art 9.",
+            ModuleSettingType.Number, "50", 0, 100, "%", ShownWhen: Codes.FinCheckLegalPersons),
+        new("FIN", Codes.FinCheckFinInstitutions, "Owners", "Check the financial institutions' share",
+            "Yes: the Checks tab warns when financial institutions own less than the minimum.", ModuleSettingType.YesNo, "true"),
+        new("FIN", Codes.FinMinFinInstitutionsPct, "Owners", "Financial institutions own at least", "Law 18/2020 Art 9.",
+            ModuleSettingType.Number, "25", 0, 100, "%", ShownWhen: Codes.FinCheckFinInstitutions),
+        new("FIN", Codes.FinCheckOwnerFra, "Owners", "Check the FRA notice and approval of stakes",
+            "Yes: the Checks tab warns when an owner at the notice share has no FRA notice, or at the approval share has no FRA approval.",
+            ModuleSettingType.YesNo, "true"),
+        new("FIN", Codes.FinOwnerNoticePct, "Owners", "FRA notice from", "A stake from this share needs the FRA told.",
+            ModuleSettingType.Number, "5", 0, 100, "%", ShownWhen: Codes.FinCheckOwnerFra),
+        new("FIN", Codes.FinOwnerApprovalPct, "Owners", "FRA approval from", "A stake from this share needs the FRA's approval.",
+            ModuleSettingType.Number, "10", 0, 100, "%", ShownWhen: Codes.FinCheckOwnerFra),
+        new("FIN", Codes.FinCheckBoardWomen, "Board", "Check the women on the board",
+            "Yes: the Checks tab warns when women are fewer than the minimum share of the board.", ModuleSettingType.YesNo, "true"),
+        new("FIN", Codes.FinMinBoardWomenPct, "Board", "Women on the board at least", "Decree 53/2018.",
+            ModuleSettingType.Number, "25", 0, 100, "%", ShownWhen: Codes.FinCheckBoardWomen),
+        new("FIN", Codes.FinCheckScreening, "Screening", "Check the screening of owners and board",
+            "Yes: the Checks tab warns when an owner or board member is not screened or is a match.", ModuleSettingType.YesNo, "true"),
 
         // Treasury's approvals are approval types now (Treasury Settings, Approvals tab; Ahmed, 19 Dec 2026)
         new("TRS", Codes.TrsSuggestOrder, "Source of funds", "Suggest fills first",

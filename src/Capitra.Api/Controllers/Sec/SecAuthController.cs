@@ -55,8 +55,6 @@ public sealed record AccountLinkInfo(string UserName, string? FullName, bool Act
 
 public sealed record ForgotPasswordRequest(string? UserNameOrEmail);
 
-/// <summary>The company shown on the sign-in page: the primary active legal entity.</summary>
-public sealed record LoginCompanyDto(string NameEn, string? NameAr, string? ShortName);
 
 [ApiController]
 [Route("api/sec/auth")]
@@ -397,19 +395,28 @@ public sealed class SecAuthController(
     }
 
     /// <summary>
-    /// The company shown on the sign-in page (name only, nothing private): the primary active legal entity, or 204 when there
-    /// is none.
+    /// The company shown on the sign-in page and in the top bar (names and whether there is a logo, nothing private): the primary active
+    /// legal entity, or 204 when there is none.
     /// </summary>
     [AllowAnonymous]
     [HttpGet("company")]
-    public async Task<ActionResult<LoginCompanyDto>> Company()
+    public async Task<ActionResult<Capitra.Application.Modules.Fin.FinCompanyBrandDto>> Company(
+        [FromServices] Capitra.Application.Modules.Fin.FinCompanyService company)
     {
-        var company = await db.Set<Capitra.Domain.Modules.Fin.FinLegalEntity>().AsNoTracking()
-            .Where(e => e.IsPrimary && e.StatusCode == "ACTIVE")
-            .OrderBy(e => e.LegalEntityId)
-            .Select(e => new LoginCompanyDto(e.LegalEntityNameEn, e.LegalEntityNameAr, e.ShortName))
-            .FirstOrDefaultAsync(HttpContext.RequestAborted);
-        return company is null ? NoContent() : company;
+        var brand = await company.BrandAsync(HttpContext.RequestAborted);
+        return brand is null ? NoContent() : brand;
+    }
+
+    /// <summary>The company's logo (PNG, JPEG or WebP), for the sign-in page and the top bar; 404 when there is none.</summary>
+    [AllowAnonymous]
+    [HttpGet("company/logo")]
+    public async Task<IActionResult> CompanyLogo([FromServices] Capitra.Application.Modules.Fin.FinCompanyService company)
+    {
+        var logo = await company.LogoAsync(HttpContext.RequestAborted);
+        if (logo is null) return NotFound();
+        Response.Headers.CacheControl = "public, max-age=86400";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(logo.Content, logo.MimeType);
     }
 
     private const string LinkInvalid = "This link is not valid any more: it was used, replaced by a newer one, or it expired. Ask for a new one.";

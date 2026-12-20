@@ -134,6 +134,7 @@ export const appMenu: MenuGroup[] = [
       { label: 'Process monitor', to: '/workflowengine/monitor', icon: 'pi pi-chart-bar' },
       { label: 'Data Sources', to: '/workflowengine/data-sources', icon: 'pi pi-database' },
       { label: 'Administration', to: '/admin', icon: 'pi pi-cog' },
+      { label: 'Company profile', to: '/admin/company', icon: 'pi pi-building' },
       { label: 'Users', to: '/admin/users', icon: 'pi pi-users' },
       { label: 'Roles', to: '/admin/roles', icon: 'pi pi-shield' },
       { label: 'Reference Data', to: '/admin/reference-data', icon: 'pi pi-list' },

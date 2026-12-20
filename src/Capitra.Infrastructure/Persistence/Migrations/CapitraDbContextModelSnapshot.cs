@@ -13181,6 +13181,109 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("FCT_REPAYMENT_ALLOCATIONS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinBoardMember", b =>
+                {
+                    b.Property<long>("BoardMemberId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("BOARD_MEMBER_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("BoardMemberId"));
+
+                    b.Property<string>("BoardRoleCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("BOARD_ROLE_CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("END_DATE");
+
+                    b.Property<string>("GenderCode")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)")
+                        .HasColumnName("GENDER_CODE");
+
+                    b.Property<bool>("IsExecutive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_EXECUTIVE");
+
+                    b.Property<bool>("IsIndependent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_INDEPENDENT");
+
+                    b.Property<long>("LegalEntityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<string>("MemberName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("MEMBER_NAME");
+
+                    b.Property<string>("Represents")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("REPRESENTS");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("ScreenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("SCREENED_AT");
+
+                    b.Property<string>("ScreenedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("SCREENED_BY");
+
+                    b.Property<string>("ScreeningResultCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("SCREENING_RESULT_CODE");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("SORT_ORDER");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("START_DATE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("BoardMemberId")
+                        .HasName("PK_FIN_BOARD_MEMBERS");
+
+                    b.HasIndex("LegalEntityId")
+                        .HasDatabaseName("IX_FIN_BOARD_MEMBERS_LEGAL_ENTITY_ID");
+
+                    b.ToTable("FIN_BOARD_MEMBERS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinBranch", b =>
                 {
                     b.Property<long>("BranchId")
@@ -13388,6 +13491,138 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("FIN_BUSINESS_LINES", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinCompanyHistory", b =>
+                {
+                    b.Property<long>("HistoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("HISTORY_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("HistoryId"));
+
+                    b.Property<string>("ActionCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ACTION_CODE");
+
+                    b.Property<string>("AreaCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("AREA_CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("DETAILS");
+
+                    b.Property<long>("LegalEntityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("HistoryId")
+                        .HasName("PK_FIN_COMPANY_HISTORY");
+
+                    b.HasIndex("LegalEntityId")
+                        .HasDatabaseName("IX_FIN_COMPANY_HISTORY_LEGAL_ENTITY_ID");
+
+                    b.ToTable("FIN_COMPANY_HISTORY", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinCompanyLogo", b =>
+                {
+                    b.Property<long>("LogoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOGO_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("LogoId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<byte[]>("FileBlob")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("FILE_BLOB");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("FILE_NAME");
+
+                    b.Property<long>("FileSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FILE_SIZE_BYTES");
+
+                    b.Property<long>("LegalEntityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<string>("MimeType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("MIME_TYPE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("LogoId")
+                        .HasName("PK_FIN_COMPANY_LOGOS");
+
+                    b.HasIndex("LegalEntityId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_FIN_COMPANY_LOGOS_LEGAL_ENTITY_ID");
+
+                    b.ToTable("FIN_COMPANY_LOGOS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinCostCenter", b =>
                 {
                     b.Property<long>("CostCenterId")
@@ -13566,6 +13801,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("LegalEntityId"));
 
+                    b.Property<DateOnly?>("ActivityStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ACTIVITY_START_DATE");
+
                     b.Property<string>("BaseCurrencyCode")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -13608,6 +13847,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("END_DATE");
 
+                    b.Property<DateOnly?>("FraLicenceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("FRA_LICENCE_DATE");
+
                     b.Property<bool>("IsConsolidation")
                         .HasColumnType("boolean")
                         .HasColumnName("IS_CONSOLIDATION");
@@ -13615,6 +13858,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsPrimary")
                         .HasColumnType("boolean")
                         .HasColumnName("IS_PRIMARY");
+
+                    b.Property<decimal?>("IssuedCapitalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("ISSUED_CAPITAL_AMOUNT");
 
                     b.Property<string>("LegalAddressAr")
                         .HasMaxLength(500)
@@ -13649,6 +13897,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("LEGAL_ENTITY_TYPE");
 
+                    b.Property<string>("LegalFormCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("LEGAL_FORM_CODE");
+
+                    b.Property<string>("LicensedActivities")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("LICENSED_ACTIVITIES");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -13658,6 +13916,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(7, 4)
                         .HasColumnType("numeric(7,4)")
                         .HasColumnName("OWNERSHIP_PERCENT");
+
+                    b.Property<decimal?>("PaidCapitalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PAID_CAPITAL_AMOUNT");
 
                     b.Property<long?>("ParentLegalEntityId")
                         .HasColumnType("bigint")
@@ -13723,6 +13986,107 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UQ_FIN_LEGAL_ENTITIES_LEGAL_ENTITY_CODE");
 
                     b.ToTable("FIN_LEGAL_ENTITIES", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinShareholder", b =>
+                {
+                    b.Property<long>("ShareholderId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("SHAREHOLDER_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ShareholderId"));
+
+                    b.Property<string>("BeneficialOwner")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("BENEFICIAL_OWNER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateOnly?>("FraDate")
+                        .HasColumnType("date")
+                        .HasColumnName("FRA_DATE");
+
+                    b.Property<string>("FraReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("FRA_REFERENCE");
+
+                    b.Property<string>("FraStatusCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("FRA_STATUS_CODE");
+
+                    b.Property<string>("HolderTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("HOLDER_TYPE_CODE");
+
+                    b.Property<long>("LegalEntityId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LEGAL_ENTITY_ID");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("ScreenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("SCREENED_AT");
+
+                    b.Property<string>("ScreenedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("SCREENED_BY");
+
+                    b.Property<string>("ScreeningResultCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("SCREENING_RESULT_CODE");
+
+                    b.Property<decimal>("SharePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("SHARE_PCT");
+
+                    b.Property<string>("ShareholderName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("SHAREHOLDER_NAME");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("SORT_ORDER");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("ShareholderId")
+                        .HasName("PK_FIN_SHAREHOLDERS");
+
+                    b.HasIndex("LegalEntityId")
+                        .HasDatabaseName("IX_FIN_SHAREHOLDERS_LEGAL_ENTITY_ID");
+
+                    b.ToTable("FIN_SHAREHOLDERS", (string)null);
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Gl.GlAccount", b =>
@@ -49427,6 +49791,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_FCT_REPAYMENT_ALLOCATIONS_COL_REPAYMENT_TRANSACTIONS");
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinBoardMember", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Fin.FinLegalEntity", null)
+                        .WithMany()
+                        .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_FIN_BOARD_MEMBERS_FIN_LEGAL_ENTITIES");
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinBranch", b =>
                 {
                     b.HasOne("Capitra.Domain.Modules.Fin.FinLegalEntity", null)
@@ -49441,6 +49815,26 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ParentBranchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_FIN_BRANCHES_FIN_BRANCHES");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinCompanyHistory", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Fin.FinLegalEntity", null)
+                        .WithMany()
+                        .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_FIN_COMPANY_HISTORY_FIN_LEGAL_ENTITIES");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinCompanyLogo", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Fin.FinLegalEntity", null)
+                        .WithMany()
+                        .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_FIN_COMPANY_LOGOS_FIN_LEGAL_ENTITIES");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinCostCenter", b =>
@@ -49473,6 +49867,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_FIN_LEGAL_ENTITIES_FIN_CURRENCIES");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Fin.FinShareholder", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Fin.FinLegalEntity", null)
+                        .WithMany()
+                        .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_FIN_SHAREHOLDERS_FIN_LEGAL_ENTITIES");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Gl.GlAccount", b =>

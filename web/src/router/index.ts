@@ -308,6 +308,13 @@ const router = createRouter({
           component: () => import('@/modules/eod/pages/EodJobsPage.vue'),
           meta: { moduleName: 'ADMINISTRATION', functionName: 'End of Day tasks' }
         },
+        // the company CAPITRA works for (21 Dec 2026): profile, licence, owners, board, logo and checks
+        {
+          path: 'admin/company',
+          name: 'adm-company',
+          component: () => import('@/modules/adm/pages/CompanyProfilePage.vue'),
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Company profile' }
+        },
         // the business calendar of all of CAPITRA: weekend days and holidays
         {
           path: 'admin/business-calendar',
