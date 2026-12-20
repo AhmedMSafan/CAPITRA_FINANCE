@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using Capitra.Api.Controllers.Sec;
@@ -29,7 +29,9 @@ public sealed class AuthorizationTests : IClassFixture<CapitraApiFactory>
         [
             nameof(SecAuthController.Login), nameof(SecAuthController.CheckLink),
             nameof(SecAuthController.SetPasswordFromLink), nameof(SecAuthController.ForgotPassword),
-            nameof(SecAuthController.SecondStepSetup), nameof(SecAuthController.SecondStepEnable), nameof(SecAuthController.SecondStepVerify)
+            nameof(SecAuthController.SecondStepSetup), nameof(SecAuthController.SecondStepEnable), nameof(SecAuthController.SecondStepVerify),
+            // the company name shown on the sign-in page (names only)
+            nameof(SecAuthController.Company)
         ];
         // and the Screening API's token request (client credentials)
         Assert.Equal(expected.Select(m => $"{nameof(SecAuthController)}.{m}").Append("ScrApiV1Controller.Token").Order(), anonymous.Order());
