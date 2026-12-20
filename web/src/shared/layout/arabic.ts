@@ -1911,6 +1911,8 @@ export const AR: Record<string, string> = {
   'Pay and reschedule': 'السداد مع إعادة الجدولة',
   'before maturity, no fee inside it': 'قبل الاستحقاق، بلا رسوم خلالها',
   'Repossessed goods sold for more than due': 'بيع البضاعة المستردة بأكثر من المستحق',
+  'Changed values show what was requested': 'القيم المعدلة تعرض ما تم طلبه',
+  'In progress': 'قيد التنفيذ',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

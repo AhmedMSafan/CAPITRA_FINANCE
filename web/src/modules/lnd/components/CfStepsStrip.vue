@@ -8,9 +8,11 @@
       <li v-for="s in steps" :key="s.stepCode" class="cst-li">
         <!-- a completed step is a tab (29 Nov 2026): click the card to see it view only; New Finance shows the finance itself -->
         <component :is="s.status === 'DONE' ? RouterLink : 'div'" class="cst-step"
-                   :class="[s.status === 'DONE' ? 'cst-step--done cst-step--tab' : 'cst-step--later', { 'cst-step--here': s.stepCode === current }]"
+                   :class="[s.status === 'DONE' ? 'cst-step--done cst-step--tab' : s.status === 'OPEN' ? 'cst-step--now' : 'cst-step--later', { 'cst-step--here': s.stepCode === current }]"
                    v-bind="s.status === 'DONE' ? { to: target(s.stepCode), 'aria-current': s.stepCode === current ? 'page' : undefined } : {}">
-        <span class="cst-dot" aria-hidden="true"><span class="fa" :class="s.status === 'DONE' ? (s.outcome === 'REJECT' ? 'fa-times' : 'fa-check') : s.status === 'OPEN' ? 'fa-circle' : 'fa-circle-o'"></span></span>
+        <span class="cst-dot" aria-hidden="true"><span class="fa" :class="s.status === 'DONE' ? (s.outcome === 'REJECT' ? 'fa-times' : 'fa-check') : s.status === 'OPEN' ? 'fa-circle-o-notch fa-spin' : 'fa-circle-o'"></span></span>
+        <!-- the step being worked on now (Ahmed, 20 Dec 2026): amber frame and a tag -->
+        <span v-if="s.status === 'OPEN'" class="cst-tag">{{ tr('In progress') }}</span>
         <div class="cst-body">
           <b>{{ tr(s.stepName) }}</b>
           <small v-if="s.role">{{ s.role }}</small>
@@ -52,17 +54,21 @@ watch(() => [props.loanId, props.version], async () => {
 <style scoped>
 .cst { padding: 14px 18px; margin-bottom: 16px; background: #e6edf7; border: 1px solid #8ea4c2; }
 .cst-h { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #2b4c7e; }
-.cst-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cst-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0; padding: 8px 0 0; list-style: none; }
 .cst-li { display: flex; }
 .cst-step { flex: 1; display: flex; color: inherit; text-decoration: none; gap: 10px; padding: 10px 12px; border: 1px solid #a9b6c3; border-radius: 8px; background: #fff; }
 .cst-step--done { background: #fff; border-color: #a9b6c3; border-left: 4px solid #2b4c7e; }
 .cst-step--later { background: #f4f6f8; color: #4a5b6b; }
 .cst-step--tab { cursor: pointer; }
 .cst-step--tab:hover { border-color: #2b4c7e; box-shadow: 0 2px 8px rgba(43, 76, 126, .18); }
-.cst-step--here { border: 2px solid #c27a12; border-left: 6px solid #c27a12; background: #fff8ec; }
-.cst-step--here .cst-body > b, .cst-step--here .cst-body > strong { color: #9a5b13; }
+.cst-step { position: relative; }
+.cst-step--now { border: 2px solid #c27a12; border-left: 6px solid #c27a12; background: #fff8ec; color: #10223a; }
+.cst-step--now .cst-body > b { color: #9a5b13; }
+.cst-step--now .cst-dot { color: #c27a12; }
+.cst-tag { position: absolute; top: -10px; inset-inline-end: 10px; padding: 1px 9px; border-radius: 10px; background: #c27a12; color: #fff; font-size: 11.5px; font-weight: 600; }
+/* the step whose screen is open (a done step viewed): navy frame, so it does not look like the step in progress */
+.cst-step--here:not(.cst-step--now) { border: 2px solid #2b4c7e; border-left: 6px solid #2b4c7e; background: #f1f5fa; }
 .cst-dot { margin-top: 2px; color: #2b4c7e; }
-.cst-step--here .cst-dot { color: #c27a12; }
 .cst-step--later .cst-dot { color: #9aa7b1; }
 .cst-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
 .cst-body small { color: #34495e; font-size: 12.5px; }

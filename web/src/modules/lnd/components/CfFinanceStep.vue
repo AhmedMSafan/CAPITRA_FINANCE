@@ -42,18 +42,12 @@
     <div v-if="deciding && t && o" class="cfl-cols">
       <fieldset class="cfl-stack cfs-fs" :disabled="view">
         <div class="cfl-box">
-          <h3>{{ tr('Amount and repayment') }}<small>{{ tr('entered value on the right') }}</small></h3>
+          <h3>{{ tr('Amount') }}<small>{{ tr('Changed values show what was requested') }}</small></h3>
           <table class="cfl-rows"><tbody>
             <tr :class="{ chg: ch('downPaymentAmount') }"><td class="cfl-l">{{ tr('Down payment') }} ({{ tr(loan.goods?.downPaymentCollectorCode === 'COMPANY' ? 'us' : 'supplier') }})</td>
               <td class="cfl-v"><input v-model.number="t.downPaymentAmount" type="number" min="0" step="any" class="fx-search" :class="{ chg: ch('downPaymentAmount') }" @input="downChanged"></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ money(o.downPaymentAmount) }}<template v-if="o.minDownPaymentAmount"> · {{ tr('at least') }} {{ money(o.minDownPaymentAmount) }}</template></td></tr>
+              <td class="cfl-h"><template v-if="ch('downPaymentAmount')">{{ tr('Requested') }} {{ money(o.downPaymentAmount) }}<template v-if="o.minDownPaymentAmount"> · </template></template><template v-if="o.minDownPaymentAmount">{{ tr('at least') }} {{ money(o.minDownPaymentAmount) }}</template></td></tr>
             <tr><td class="cfl-l">{{ tr('Financed') }}</td><td class="cfl-v">{{ money(o.priceAmount - (Number(t.downPaymentAmount) || 0)) }}</td><td class="cfl-h">{{ tr('price − down payment') }}</td></tr>
-            <tr :class="{ chg: ch('repaymentFrequencyCode') }"><td class="cfl-l">{{ tr('Repayment') }}</td>
-              <td class="cfl-v"><span class="cfl-pair">
-                <input v-model.number="every.n" type="number" min="1" max="99" class="fx-search" :class="{ chg: ch('repaymentFrequencyCode') }" :aria-label="tr('Repay every')">
-                <select v-model="every.unit" class="fx-select" :class="{ chg: ch('repaymentFrequencyCode') }" :aria-label="tr('Unit')"><option v-for="x in o.options.frequencies" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select>
-              </span></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ frequencyText(o.repaymentFrequencyCode, tr) }}</td></tr>
           </tbody></table>
         </div>
         <div class="cfl-box">
@@ -64,13 +58,21 @@
               <td class="cfl-h">{{ tr('product') }} {{ step.productRatePct }}%<template v-if="marginNow"> · {{ tr('margin') }} {{ marginNow > 0 ? '+' : '' }}{{ marginNow }}</template></td></tr>
             <tr :class="{ chg: ch('dayCountCode') }"><td class="cfl-l">{{ tr('Day count') }}</td>
               <td class="cfl-v"><select v-model="t.dayCountCode" class="fx-select" :class="{ chg: ch('dayCountCode') }"><option v-for="x in o.options.dayCounts" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.dayCounts, o.dayCountCode)) }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('dayCountCode')">{{ tr('Requested') }} {{ tr(lbl(o.options.dayCounts, o.dayCountCode)) }}</template></td></tr>
             <tr :class="{ chg: ch('interestMethodCode') }"><td class="cfl-l">{{ tr('Schedule type') }}</td>
               <td class="cfl-v"><select v-model="t.interestMethodCode" class="fx-select" :class="{ chg: ch('interestMethodCode') }"><option v-for="x in o.options.interestMethods" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.interestMethods, o.interestMethodCode)) }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('interestMethodCode')">{{ tr('Requested') }} {{ tr(lbl(o.options.interestMethods, o.interestMethodCode)) }}</template></td></tr>
             <tr :class="{ chg: ch('termMonths') }"><td class="cfl-l">{{ tr('Term (months)') }}</td>
               <td class="cfl-v"><input v-model.number="t.termMonths" type="number" min="1" max="120" class="fx-search" :class="{ chg: ch('termMonths') }"></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ o.termMonths }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('termMonths')">{{ tr('Requested') }} {{ o.termMonths }}</template></td></tr>
+            <tr :class="{ chg: ch('repaymentFrequencyCode') }"><td class="cfl-l">{{ tr('Repay every') }}</td>
+              <td class="cfl-v"><span class="cfl-pair">
+                <input v-model.number="every.n" type="number" min="1" max="99" class="fx-search" :class="{ chg: ch('repaymentFrequencyCode') }" :aria-label="tr('Repay every')">
+                <select v-model="every.unit" class="fx-select" :class="{ chg: ch('repaymentFrequencyCode') }" :aria-label="tr('Unit')"><option v-for="x in o.options.frequencies" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select>
+              </span></td>
+              <td class="cfl-h"><template v-if="ch('repaymentFrequencyCode')">{{ tr('Requested') }} {{ frequencyText(o.repaymentFrequencyCode, tr) }}</template></td></tr>
+            <!-- the term and the frequency give the number of payments (Ahmed, 20 Dec 2026) -->
+            <tr><td class="cfl-l">{{ tr('Number of payments') }}</td><td class="cfl-v"><b>{{ paymentCount }}</b></td><td class="cfl-h"></td></tr>
           </tbody></table>
         </div>
         <div class="cfl-box">
@@ -86,34 +88,34 @@
           <table v-else class="cfl-rows"><tbody>
             <tr :class="{ chg: ch('lateFeeTypeCode') }"><td class="cfl-l">{{ tr('Late fee type') }}</td>
               <td class="cfl-v"><select v-model="t.lateFeeTypeCode" class="fx-select" :class="{ chg: ch('lateFeeTypeCode') }"><option v-for="x in o.options.lateFeeTypes" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.lateFeeTypes, o.lateFeeTypeCode)) }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('lateFeeTypeCode')">{{ tr('Requested') }} {{ tr(lbl(o.options.lateFeeTypes, o.lateFeeTypeCode)) }}</template></td></tr>
             <tr v-if="t.lateFeeTypeCode === 'FLAT'" :class="{ chg: ch('lateFeeFlatAmount') }"><td class="cfl-l">{{ tr('Fee per late instalment') }}</td>
               <td class="cfl-v"><input v-model.number="t.lateFeeFlatAmount" type="number" min="0" step="any" class="fx-search" :class="{ chg: ch('lateFeeFlatAmount') }"></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ o.lateFeeFlatAmount ?? '—' }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('lateFeeFlatAmount')">{{ tr('Requested') }} {{ o.lateFeeFlatAmount ?? '—' }}</template></td></tr>
             <template v-if="t.lateFeeTypeCode === 'PCT_ONCE' || t.lateFeeTypeCode === 'PCT_DAILY'">
               <tr :class="{ chg: ch('lateFeeRatePct') }"><td class="cfl-l">{{ tr('Late fee rate') }} (%)</td>
                 <td class="cfl-v"><input v-model.number="t.lateFeeRatePct" type="number" min="0" max="100" step="any" class="fx-search" :class="{ chg: ch('lateFeeRatePct') }"></td>
-                <td class="cfl-h">{{ tr('entered') }} {{ o.lateFeeRatePct ?? '—' }}</td></tr>
+                <td class="cfl-h"><template v-if="ch('lateFeeRatePct')">{{ tr('Requested') }} {{ o.lateFeeRatePct ?? '—' }}</template></td></tr>
               <tr :class="{ chg: ch('lateFeeBaseCode') }"><td class="cfl-l">{{ tr('Calculated on') }}</td>
                 <td class="cfl-v"><select v-model="t.lateFeeBaseCode" class="fx-select" :class="{ chg: ch('lateFeeBaseCode') }"><option v-for="x in o.options.lateFeeBases" :key="x.value" :value="x.value">{{ tr(x.label) }}</option></select></td>
-                <td class="cfl-h">{{ tr('entered') }} {{ tr(lbl(o.options.lateFeeBases, o.lateFeeBaseCode)) }}</td></tr>
+                <td class="cfl-h"><template v-if="ch('lateFeeBaseCode')">{{ tr('Requested') }} {{ tr(lbl(o.options.lateFeeBases, o.lateFeeBaseCode)) }}</template></td></tr>
             </template>
             <tr v-if="t.lateFeeTypeCode !== 'NONE'" :class="{ chg: ch('lateFeeGraceDays') }"><td class="cfl-l">{{ tr('Grace days') }}</td>
               <td class="cfl-v"><input v-model.number="t.lateFeeGraceDays" type="number" min="0" max="90" class="fx-search" :class="{ chg: ch('lateFeeGraceDays') }"></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ o.lateFeeTypeCode === 'NONE' ? '—' : o.lateFeeGraceDays }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('lateFeeGraceDays')">{{ tr('Requested') }} {{ o.lateFeeTypeCode === 'NONE' ? '—' : o.lateFeeGraceDays }}</template></td></tr>
             <tr :class="{ chg: ch('isInsuranceRequired') }"><td class="cfl-l">{{ tr('Insurance required') }}</td>
               <td class="cfl-v"><select v-model="t.isInsuranceRequired" class="fx-select" :class="{ chg: ch('isInsuranceRequired') }"><option :value="false">{{ tr('No') }}</option><option :value="true">{{ tr('Yes') }}</option></select></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ tr(o.isInsuranceRequired ? 'Yes' : 'No') }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('isInsuranceRequired')">{{ tr('Requested') }} {{ tr(o.isInsuranceRequired ? 'Yes' : 'No') }}</template></td></tr>
             <tr :class="{ chg: ch('isPrepaymentAllowed') }"><td class="cfl-l">{{ tr('Pay & reschedule') }}</td>
               <td class="cfl-v"><select v-model="t.isPrepaymentAllowed" class="fx-select" :class="{ chg: ch('isPrepaymentAllowed') }"><option :value="true">{{ tr('Allowed') }}</option><option :value="false">{{ tr('Not allowed') }}</option></select></td>
-              <td class="cfl-h">{{ tr('entered') }} {{ tr(o.isPrepaymentAllowed ? 'Allowed' : 'Not allowed') }}</td></tr>
+              <td class="cfl-h"><template v-if="ch('isPrepaymentAllowed')">{{ tr('Requested') }} {{ tr(o.isPrepaymentAllowed ? 'Allowed' : 'Not allowed') }}</template></td></tr>
             <template v-if="t.isPrepaymentAllowed">
               <tr :class="{ chg: ch('prepaymentFeePct') }"><td class="cfl-l">{{ tr('Pay & reschedule fee') }} (%)</td>
                 <td class="cfl-v"><input v-model.number="t.prepaymentFeePct" type="number" min="0" max="100" step="any" class="fx-search" :class="{ chg: ch('prepaymentFeePct') }"></td>
-                <td class="cfl-h">{{ tr('entered') }} {{ o.prepaymentFeePct }}%</td></tr>
+                <td class="cfl-h"><template v-if="ch('prepaymentFeePct')">{{ tr('Requested') }} {{ o.prepaymentFeePct }}%</template></td></tr>
               <tr :class="{ chg: ch('earlySettlementFeePct') }"><td class="cfl-l">{{ tr('Early settlement fee') }} (%)</td>
                 <td class="cfl-v"><input v-model.number="t.earlySettlementFeePct" type="number" min="0" max="100" step="any" class="fx-search" :class="{ chg: ch('earlySettlementFeePct') }"></td>
-                <td class="cfl-h">{{ tr('entered') }} {{ o.earlySettlementFeePct }}%</td></tr>
+                <td class="cfl-h"><template v-if="ch('earlySettlementFeePct')">{{ tr('Requested') }} {{ o.earlySettlementFeePct }}%</template></td></tr>
             </template>
             <tr :class="{ chg: ch('earlyPaymentWindow') }"><td class="cfl-l">{{ tr('Early payment window') }}</td>
               <td class="cfl-v"><span class="cfl-pair">
@@ -489,6 +491,13 @@ const TERM_KEYS = ['downPaymentAmount', 'termMonths', 'repaymentFrequencyCode', 
   'prepaymentFeePct', 'earlySettlementFeePct', 'earlyPaymentWindow', 'insurancePremiumAmount', 'insuranceTimingCode'] as const
 type TermKey = typeof TERM_KEYS[number]
 /** A value Credit changed from what was entered. */
+/** payments the term and the repayment frequency give: 12 months every month = 12 */
+const paymentCount = computed(() => {
+  const months = Number(t.value?.termMonths) || 0
+  const n = Number(every.n) || 1
+  if (!months) return '—'
+  return every.unit === 'WEEK' ? Math.round((months * 52) / 12 / n) : every.unit === 'YEAR' ? Math.ceil(months / 12 / n) : every.unit === 'DAY' ? Math.round((months * 365) / 12 / n) : Math.ceil(months / n)
+})
 const ch = (k: TermKey) => !!t.value && !!o.value && JSON.stringify(t.value[k] ?? null) !== JSON.stringify(o.value[k] ?? null)
 const changedCount = computed(() => TERM_KEYS.filter((k) => ch(k)).length
   + (charges.value?.charges ?? []).filter((c) => timing(c) !== c.defaultTimingCode || amountOf(c) !== c.ruleAmount).length)
