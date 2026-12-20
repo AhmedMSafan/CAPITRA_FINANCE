@@ -227,6 +227,8 @@ export type ColLegal = {
   stages: ColOption[]
   results: ColOption[]
   closingReasons: ColOption[]
+  /** set when the fee waits for approval in the Inbox (20 Dec 2026) */
+  notice?: string | null
 }
 
 export type ColLegalUpdate = {
@@ -286,8 +288,8 @@ export const collectionsApi = {
   updateLegal: (loanId: number, caseId: number, dto: ColLegalUpdate) => http.put<ColLegal>(`${base}/${loanId}/legal/${caseId}`, dto),
   addHearing: (loanId: number, caseId: number, hearingDate: string, outcome: string, nextHearingDate: string | null) =>
     http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/hearings`, { hearingDate, outcome, nextHearingDate }),
-  addFee: (loanId: number, caseId: number, feeDate: string | null, feeName: string, amount: number, chargedToCode: string) =>
-    http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/fees`, { feeDate, feeName, amount, chargedToCode })
+  addFee: (loanId: number, caseId: number, feeDate: string | null, feeName: string, amount: number, chargedToCode: string, pickedApprover: string | null = null) =>
+    http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/fees`, { feeDate, feeName, amount, chargedToCode, pickedApprover })
 }
 
 /** An Egyptian mobile (0100 123 4567) in the international form wa.me needs (201001234567). */

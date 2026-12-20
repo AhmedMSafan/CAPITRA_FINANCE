@@ -10,7 +10,7 @@ namespace Capitra.Api.Controllers.Collection;
 [ApiController]
 [Route("api/collection/claims")]
 public sealed class CollectionClaimController(FctCustomerClaimService claims, LndCfClaimService cfClaims, ColCustomerDuesService dues,
-    LndDuesPaymentService finances, ColPaymentReversalService reversals) : ControllerBase
+    LndDuesPaymentService finances, ColPaymentReversalService reversals, ColPendingActions pending) : ControllerBase
 {
     /// <summary>What reversing a payment would undo (Customer Payments History, 15 Dec 2026), and why it cannot when it cannot.</summary>
     [HttpGet("payments/reversal-preview")]
@@ -45,14 +45,20 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     [HasPermission(Permissions.Collection.Edit)]
     public async Task<ColDuesPaidDto> PayFinance(LndPayFinanceDto dto, CancellationToken cancellationToken)
     {
-        var message = await finances.PayAsync(dto, cancellationToken);
+        // through the Inbox when Collection Settings ask for approval (20 Dec 2026): the money is held until then
+        var message = await pending.IsNeededAsync(ColPendingActions.PayDue, cancellationToken)
+            ? await pending.WaitFinanceAsync(dto, cancellationToken)
+            : await finances.PayAsync(dto, cancellationToken);
         return new ColDuesPaidDto(message, await dues.GetAsync(dto.ClientId, cancellationToken));
     }
 
     /// <summary>Pay one due from one or more payment sources, one GL entry.</summary>
     [HttpPost("dues/pay")]
     [HasPermission(Permissions.Collection.Edit)]
-    public Task<ColDuesPaidDto> PayDues(ColPayDueDto dto, CancellationToken cancellationToken) => dues.PayAsync(dto, cancellationToken);
+    public async Task<ColDuesPaidDto> PayDues(ColPayDueDto dto, CancellationToken cancellationToken) =>
+        await pending.IsNeededAsync(ColPendingActions.PayDue, cancellationToken)
+            ? new(await pending.WaitDueAsync(dto, cancellationToken), await dues.GetAsync(dto.ClientId, cancellationToken))
+            : await dues.PayAsync(dto, cancellationToken);
 
     /// <summary>Customer Payments History: every payment of a due between the dates, newest first.</summary>
     [HttpGet("payments")]
@@ -85,8 +91,18 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
 
     [HttpPost("cf/{loanId:long}/pay")]
     [HasPermission(Permissions.Collection.Edit)]
-    public Task<FctClaimPaidDto> CfPay(long loanId, FctClaimPayDto dto, CancellationToken cancellationToken) =>
-        cfClaims.PayFromSourceAsync(loanId, dto, cancellationToken);
+    public async Task<FctClaimPaidDto> CfPay(long loanId, FctClaimPayDto dto, CancellationToken cancellationToken)
+    {
+        await NoApprovalAsync(cancellationToken);
+        return await cfClaims.PayFromSourceAsync(loanId, dto, cancellationToken);
+    }
+
+    /// <summary>A claim paid on its own goes through Pay Customer Dues when paying dues needs approval (20 Dec 2026).</summary>
+    private async Task NoApprovalAsync(CancellationToken cancellationToken)
+    {
+        if (await pending.IsNeededAsync(ColPendingActions.PayDue, cancellationToken))
+            throw new Capitra.Application.Common.Exceptions.BusinessRuleException("Paying dues needs approval: pay it from Pay Customer Dues.");
+    }
 
     [HttpGet("{claimId:long}")]
     [HasPermission(Permissions.Collection.View)]
@@ -100,6 +116,9 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
 
     [HttpPost("{claimId:long}/pay")]
     [HasPermission(Permissions.Collection.Edit)]
-    public Task<FctClaimPaidDto> Pay(long claimId, FctClaimPayDto dto, CancellationToken cancellationToken) =>
-        claims.PayAsync(claimId, dto, cancellationToken);
+    public async Task<FctClaimPaidDto> Pay(long claimId, FctClaimPayDto dto, CancellationToken cancellationToken)
+    {
+        await NoApprovalAsync(cancellationToken);
+        return await claims.PayAsync(claimId, dto, cancellationToken);
+    }
 }

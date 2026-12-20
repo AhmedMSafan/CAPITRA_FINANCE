@@ -154,6 +154,7 @@
           </template>
           <template v-if="mode !== 'RESCHEDULE'">
             <div v-if="mode === 'BILLS'" class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr("one entry · Dr 230104 Customer receipts / Cr the finance's receivables") }}</span></div>
+            <ApproverPick v-model="approver" type-code="COL_PAY_DUE" />
             <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPayFinance" @click="payFinance">
               <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}{{ mode === 'PAYOFF' ? ' ' + tr('and close the finance') : '' }}</button>
           </template>
@@ -163,6 +164,7 @@
           <div class="cp-row"><span>{{ tr('Allocated from') }} {{ parts.length }} {{ tr(parts.length === 1 ? 'source' : 'sources') }}</span><b :class="{ 'cp-late': tooMuch }">{{ formatAmount(allocated) }}</b></div>
           <div class="cp-row cp-sub"><span>{{ tr('Left on the due after') }}</span><b>{{ formatAmount(round(due.outstandingAmount - allocated)) }}</b></div>
           <div class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr('one entry · Dr 230104 Customer receipts / Cr the claim') }}</span></div>
+          <ApproverPick v-model="approver" type-code="COL_PAY_DUE" />
           <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPay" @click="pay">
             <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}</button>
         </div>
@@ -206,6 +208,7 @@
         <div class="cp-pay">
           <p class="cp-note">{{ tr('The old unpaid instalments stay in history as') }} <b>{{ tr('Rescheduled') }}</b>. {{ tr('Age limit checked. Print the new schedule for the customer to sign.') }}</p>
           <p v-if="plan && !plan.problem" class="cp-note">{{ glText }}</p>
+          <ApproverPick v-model="approver" type-code="COL_PAY_DUE" />
           <button type="button" class="fx-btn fx-btn--teal cp-go" :disabled="!canPayFinance" @click="payFinance">
             <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }} {{ tr('and reschedule') }}</button>
         </div>
@@ -273,6 +276,10 @@ import { SCHEDULE_TYPES, joinCode, splitCode } from '@/modules/lnd/frequency'
 import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinanceBill, type FinancePlan, type NewShape, type Option } from '../api/collection.api'
 import FinanceBillsTable from './FinanceBillsTable.vue'
 import { messageOf } from './collection'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+
+// the approver, when paying dues needs approval and the maker picks (Collection Settings > Approvals, 20 Dec 2026)
+const approver = ref<string | null>(null)
 
 const route = useRoute()
 const canEdit = hasPermission('COLLECTION.EDIT')
@@ -406,7 +413,7 @@ async function payFinance() {
   if (clientId.value == null || !due.value?.loanId || !canPayFinance.value) return
   busy.value = true
   try {
-    const r = await claimPaymentApi.payFinance(clientId.value, due.value.loanId, mode.value, parts.value, mode.value === 'RESCHEDULE' ? shape.value : EMPTY)
+    const r = await claimPaymentApi.payFinance(clientId.value, due.value.loanId, mode.value, parts.value, mode.value === 'RESCHEDULE' ? shape.value : EMPTY, approver.value)
     showSuccess(r.message)
     dueKey.value = null
     use.value = {}
@@ -501,7 +508,7 @@ async function pay() {
   if (clientId.value == null || !due.value || !canPay.value) return
   busy.value = true
   try {
-    const r = await claimPaymentApi.payDue(clientId.value, due.value.kind, due.value.id, parts.value)
+    const r = await claimPaymentApi.payDue(clientId.value, due.value.kind, due.value.id, parts.value, approver.value)
     showSuccess(r.message)
     data.value = r.dues
     dueKey.value = null

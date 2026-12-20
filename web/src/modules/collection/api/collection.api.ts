@@ -208,7 +208,8 @@ export const collectionApi = {
     if (filter.dueTo) q.set('dueTo', filter.dueTo)
     return http.get<DueCheque[]>(`${base}/due-cheques?${q}`)
   },
-  applyResults: (rows: ChequeResult[]) => http.post<CollectionApplied>(`${base}/due-cheques/results`, rows),
+  applyResults: (rows: ChequeResult[], approver: string | null = null) =>
+    http.post<CollectionApplied>(`${base}/due-cheques/results${approver ? `?approver=${encodeURIComponent(approver)}` : ''}`, rows),
   batches: () => http.get<CollectionBatch[]>(`${base}/batches`),
   batch: (id: number) => http.get<CollectionBatchView>(`${base}/batches/${id}`)
 }
@@ -279,16 +280,16 @@ export const claimPaymentApi = {
   financeBills: (loanId: number) => http.get<FinanceBill[]>(`${base}/claims/dues/finance-bills/${loanId}`),
   financePlan: (loanId: number, mode: string, amount: number, shape: NewShape) =>
     http.post<FinancePlan>(`${base}/claims/dues/finance-plan`, { loanId, mode, amount, ...shape }),
-  payFinance: (clientId: number, loanId: number, mode: string, sources: { repaymentSourceId: number; amount: number }[], shape: NewShape) =>
-    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay-finance`, { clientId, loanId, mode, sources, ...shape }),
+  payFinance: (clientId: number, loanId: number, mode: string, sources: { repaymentSourceId: number; amount: number }[], shape: NewShape, pickedApprover: string | null = null) =>
+    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay-finance`, { clientId, loanId, mode, sources, ...shape, pickedApprover }),
   reversalPreview: (kind: string, gl: string) => http.get<ReversalPreview>(`${base}/claims/payments/reversal-preview?${new URLSearchParams({ kind, gl }).toString()}`),
   requestReversal: (kind: string, glTranSetId: string, reason: string, pickedApprover: string | null) =>
     http.post<{ message: string }>(`${base}/claims/payments/reversals`, { kind, glTranSetId, reason, pickedApprover }),
   payments: (from: string | null, to: string | null) =>
     http.get<PaymentHistory[]>(`${base}/claims/payments?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
   /** one due from one or more sources, an amount from each; one GL entry */
-  payDue: (clientId: number, kind: string, id: number, sources: { repaymentSourceId: number; amount: number }[]) =>
-    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, kind, id, sources }),
+  payDue: (clientId: number, kind: string, id: number, sources: { repaymentSourceId: number; amount: number }[], pickedApprover: string | null = null) =>
+    http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, kind, id, sources, pickedApprover }),
   customers: () => http.get<Option[]>(`${base}/claims/customers`),
   claims: (clientId: number, openOnly = true) => http.get<ClaimRow[]>(`${base}/claims?clientId=${clientId}&openOnly=${openOnly}`),
   claim: (claimId: number) => http.get<Claim>(`${base}/claims/${claimId}`),

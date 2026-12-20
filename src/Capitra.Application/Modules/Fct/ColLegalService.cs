@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Calendar;
@@ -28,7 +28,7 @@ public sealed record ColLegalCaseDto(
 /// <summary>The legal part of the customer collection page: the open case (else the last one), and what the user may do.</summary>
 public sealed record ColLegalDto(
     ColLegalCaseDto? Case, bool InLegal, bool CanSend, bool CanEdit, IReadOnlyList<ColOptionDto> CaseTypes, IReadOnlyList<ColOptionDto> Lawyers,
-    IReadOnlyList<ColOptionDto> Stages, IReadOnlyList<ColOptionDto> Results, IReadOnlyList<ColOptionDto> ClosingReasons);
+    IReadOnlyList<ColOptionDto> Stages, IReadOnlyList<ColOptionDto> Results, IReadOnlyList<ColOptionDto> ClosingReasons, string? Notice = null);
 
 public sealed record ColLegalSendDto(string? CaseTypeCode, string? LawyerCode, string? Reason);
 
@@ -39,7 +39,7 @@ public sealed record ColLegalUpdateDto(
 
 public sealed record ColLegalHearingAddDto(DateOnly? HearingDate, string? Outcome, DateOnly? NextHearingDate);
 
-public sealed record ColLegalFeeAddDto(DateOnly? FeeDate, string? FeeName, decimal? Amount, string? ChargedToCode);
+public sealed record ColLegalFeeAddDto(DateOnly? FeeDate, string? FeeName, decimal? Amount, string? ChargedToCode, string? PickedApprover = null);
 
 /// <summary>
 /// Legal cases (Ahmed, 17 Dec 2026, Preview 11). A Collections supervisor sends a finance to legal (case type, lawyer, reason); it stays on
@@ -195,7 +195,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         var feeDate = dto.FeeDate ?? today;
         if (feeDate > today) throw BusinessValidationException.For("feeDate", "The fee date cannot be after today.");
 
-        await using var tx = await db.BeginTransactionAsync(ct);
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
         var c = await OpenCaseAsync(loanId, caseId, ct);
         var loanNumber = await db.Set<LndLoan>().Where(x => x.LoanId == loanId).Select(x => x.LoanNumber).FirstAsync(ct);
         var fee = new ColLegalFee
@@ -216,7 +216,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
             throw new BusinessRuleException($"GL posting of the legal fee failed, nothing was saved: {GlPostingApi.CleanMessage(ex.Message)}");
         }
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return await GetAsync(loanId, ct);
     }
 
@@ -309,7 +309,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
             if (txn.ClientId != clientId) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} belongs to another customer.");
             if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
                 throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} is not active.");
-            var available = source.SourceAmount - source.AllocatedAmount;
+            var available = source.SourceAmount - source.AllocatedAmount - source.HeldAmount; // money held by a payment waiting in the Inbox is not free
             if (part.Amount > available) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has only {available:#,0.00} available.");
             used.Add((source, txn, part.Amount!.Value));
         }

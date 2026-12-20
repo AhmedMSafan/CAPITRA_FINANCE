@@ -32,7 +32,7 @@ public sealed record ColDueSettlementDto(long LoanId, string StatusCode, decimal
     decimal LateFeeWaive = 0, decimal ChargesDue = 0, decimal ChargesWaive = 0);
 
 /// <summary>Pay one due (Kind FCT or CF, Id) from one or more of the customer's payment sources, an amount from each.</summary>
-public sealed record ColPayDueDto(long ClientId, string Kind, long Id, IReadOnlyList<ColSourcePartDto>? Sources);
+public sealed record ColPayDueDto(long ClientId, string Kind, long Id, IReadOnlyList<ColSourcePartDto>? Sources, string? PickedApprover = null);
 
 public sealed record ColDuesPaidDto(string Message, ColDuesDto Dues);
 

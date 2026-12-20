@@ -12,7 +12,8 @@ namespace Capitra.Api.Controllers.Collection;
 /// </summary>
 [ApiController]
 [Route("api/collection/collections")]
-public sealed class CollectionCasesController(ColCollectionsService collections, ColSettlementService settlements, ColLegalService legal) : ControllerBase
+public sealed class CollectionCasesController(ColCollectionsService collections, ColSettlementService settlements, ColLegalService legal, ColPendingActions pending)
+    : ControllerBase
 {
     [HttpGet("worklist")]
     [HasPermission(Permissions.Collection.View)]
@@ -81,6 +82,11 @@ public sealed class CollectionCasesController(ColCollectionsService collections,
 
     [HttpPost("{loanId:long}/legal/{caseId:long}/fees")]
     [HasPermission(Permissions.Collection.Assign)]
-    public Task<ColLegalDto> AddFee(long loanId, long caseId, ColLegalFeeAddDto dto, CancellationToken cancellationToken) =>
-        legal.AddFeeAsync(loanId, caseId, dto, cancellationToken);
+    public async Task<ColLegalDto> AddFee(long loanId, long caseId, ColLegalFeeAddDto dto, CancellationToken cancellationToken)
+    {
+        // through the Inbox when Collection Settings ask for approval (20 Dec 2026)
+        if (!await pending.IsNeededAsync(ColPendingActions.LegalFee, cancellationToken)) return await legal.AddFeeAsync(loanId, caseId, dto, cancellationToken);
+        var notice = await pending.WaitLegalFeeAsync(loanId, caseId, dto, cancellationToken);
+        return await legal.GetAsync(loanId, cancellationToken) with { Notice = notice };
+    }
 }

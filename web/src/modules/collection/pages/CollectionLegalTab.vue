@@ -127,6 +127,7 @@
               <label class="lg2-f"><small>{{ tr('Charged to') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-user" aria-hidden="true"></span>
                 <select v-model="pf.chargedTo"><option value="CUSTOMER">{{ tr('Customer') }}</option><option value="COMPANY">{{ tr('Our expense') }}</option></select></span></label>
               <div class="lg2-note lg2-w">{{ tr(pf.chargedTo === 'CUSTOMER' ? 'Customer: it becomes a due the customer pays in Pay Customer Dues.' : 'Our expense: posted as our legal expense, payable to the lawyer.') }}</div>
+              <div class="lg2-w"><ApproverPick v-model="pf.approver" type-code="COL_LEGAL_FEE" /></div>
             </template>
             <template v-else-if="pop === 'hearing'">
               <label class="lg2-f"><small>{{ tr('Date') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="ph.date" type="date"></span></label>
@@ -169,6 +170,7 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { collectionsApi, type ColLegal, type ColLegalCase, type ColLegalFee, type ColLegalUpdate, type ColOption } from '../api/collections.api'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 
 const props = defineProps<{ loanId: number; loanNumber: string; legal: ColLegal; today: string; closedFinance?: boolean }>()
 const emit = defineEmits<{ changed: [legal: ColLegal] }>()
@@ -262,8 +264,10 @@ function update(stageCode: string, changes: Partial<Values>): ColLegalUpdate {
 async function call(run: () => Promise<ColLegal>, done: string): Promise<boolean> {
   busy.value = true
   try {
-    emit('changed', await run())
-    showSuccess(tr(done))
+    const r = await run()
+    emit('changed', r)
+    // a fee waiting for approval in the Inbox says so (20 Dec 2026)
+    showSuccess(r.notice ? r.notice : tr(done))
     return true
   } catch (e) {
     showError(e instanceof Error ? e.message : String(e))
@@ -295,14 +299,14 @@ defineExpose({ dirty: ownDirty })
 // ---------------------------------------------------------------- pop-ups
 type Pop = 'fee' | 'hearing' | 'send' | 'details' | 'move' | 'close'
 const pop = ref<Pop | null>(null)
-const pf = reactive({ feeDate: '', feeName: '', amount: null as number | null, chargedTo: 'CUSTOMER' })
+const pf = reactive({ feeDate: '', feeName: '', amount: null as number | null, chargedTo: 'CUSTOMER', approver: null as string | null })
 const ph = reactive({ date: '', next: '', outcome: '' })
 const sf = reactive({ caseType: '', lawyer: '', reason: '' })
 const pc = reactive<Values>({} as Values)
 const popFields = ref<Field[]>([])
 const sendReady = computed(() => !!sf.caseType && !!sf.lawyer && !!sf.reason.trim())
 
-function openFee() { Object.assign(pf, { feeDate: props.today, feeName: '', amount: null, chargedTo: 'CUSTOMER' }); pop.value = 'fee' }
+function openFee() { Object.assign(pf, { feeDate: props.today, feeName: '', amount: null, chargedTo: 'CUSTOMER', approver: null }); pop.value = 'fee' }
 function openHearing() { Object.assign(ph, { date: '', next: '', outcome: '' }); pop.value = 'hearing' }
 function openSend() { Object.assign(sf, { caseType: '', lawyer: '', reason: '' }); pop.value = 'send' }
 function openCase(p: Pop, keys: Key[]) {
@@ -341,7 +345,7 @@ const popReady = computed(() => {
 async function popSave() {
   const id = k.value?.legalCaseId
   let ok = false
-  if (pop.value === 'fee' && id) ok = await call(() => collectionsApi.addFee(props.loanId, id, pf.feeDate || null, pf.feeName.trim(), Number(pf.amount), pf.chargedTo), 'Fee added.')
+  if (pop.value === 'fee' && id) ok = await call(() => collectionsApi.addFee(props.loanId, id, pf.feeDate || null, pf.feeName.trim(), Number(pf.amount), pf.chargedTo, pf.approver), 'Fee added.')
   else if (pop.value === 'hearing' && id) ok = await call(() => collectionsApi.addHearing(props.loanId, id, ph.date, ph.outcome.trim(), ph.next || null), 'Hearing added.')
   else if (pop.value === 'send') ok = await send()
   else if (pop.value === 'details' && id) ok = await call(() => collectionsApi.updateLegal(props.loanId, id, update(k.value.stageCode, { ...pc })), 'Case details saved.')

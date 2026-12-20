@@ -136,7 +136,7 @@ public sealed class ColReturnedChequeCharges(ICapitraDbContext db, IModuleSettin
             if (txn.ClientId != clientId) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} belongs to another customer.");
             if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
                 throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} is not active.");
-            var available = source.SourceAmount - source.AllocatedAmount;
+            var available = source.SourceAmount - source.AllocatedAmount - source.HeldAmount; // money held by a payment waiting in the Inbox is not free
             if (part.Amount > available) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has only {available:#,0.00} available.");
             used.Add((source, txn, part.Amount!.Value));
         }
