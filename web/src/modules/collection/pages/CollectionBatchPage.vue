@@ -1,6 +1,6 @@
 <template>
   <!-- A collection batch (12 Dec 2026, compact): its account, results and GL transaction set, then its cheques. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-file-text-o"></span></span>
@@ -69,6 +69,7 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/grid-style.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
@@ -113,9 +114,9 @@ watch(() => props.collectionBatchId, load, { immediate: true })
 .cbp-kv b { font-size: 15px; color: #10223a; }
 @media (max-width: 900px) { .cbp-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cb-sub { color: #2b3d4f; font-size: 12.5px; }
-.cbp-kv b.cb-ok { color: #146b43; } .cbp-kv b.cb-bo { color: #b4570e; } .cbp-kv b.cb-rj { color: #b4231a; }
+.cbp-kv b.cb-ok { color: #0f6e6e; } .cbp-kv b.cb-bo { color: #b4570e; } .cbp-kv b.cb-rj { color: #b4231a; }
 .cbp-nw { white-space: nowrap; }
-.cbp-ts { font-weight: 700; font-size: 14.5px; color: #0f5f4f; text-decoration: underline; }
-.cbp-chg { color: #9a5b13; font-weight: 700; white-space: nowrap; }
+.cbp-ts { font-weight: 600; font-size: 14.5px; color: #0f5f4f; text-decoration: underline; }
+.cbp-chg { color: #9a5b13; font-weight: 600; white-space: nowrap; }
 td .cbp-ts { font-size: inherit; text-decoration: none; }
 </style>

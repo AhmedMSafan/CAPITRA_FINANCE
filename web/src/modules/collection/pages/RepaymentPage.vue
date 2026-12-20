@@ -1,6 +1,6 @@
 <template>
   <!-- A payment source of collected cheques (Ahmed, 12 Dec 2026): display only, the GL is posted. Bank transfers open their own page. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-file-text-o"></span></span>
@@ -87,6 +87,7 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/grid-style.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'

@@ -33,3 +33,24 @@
 .fx .gs-main { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; font-weight: 500; }
 .fx .gs-main:hover { background: #d0661a !important; border-color: #d0661a !important; }
 .fx .gs-pg-on { background: #2b4c7e !important; border-color: #2b4c7e !important; color: #fff !important; }
+
+/* The CAPITRA page standard (Ahmed, 20 Dec 2026): the class std on a page's root gives every card a clear border, every list the navy header
+   row, every input a grey box with a clear border (navy when in use), quiet grey labels, and the main button orange. */
+.fx.std .fx-card { border: 1px solid #a9b6c3; border-radius: 10px; box-shadow: none; }
+.fx.std table thead th {
+  background: #2b4c7e !important; color: #fff !important; font-size: 13.5px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 11px 14px;
+  border-block-end: none; border-inline-end: 1px solid #3d5f93; white-space: nowrap; }
+.fx.std table thead th:last-child { border-inline-end: none; }
+.fx.std table tbody td { border-block-end: 1px solid #dbe3ec; color: #10223a; }
+.fx.std table tbody tr:nth-child(even) > td { background: #f8fafc; }
+.fx.std table tbody tr:hover > td { background: #fff8ec; }
+.fx.std .fx-search, .fx.std .fx-select {
+  min-height: 40px; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 8px; font-size: 15px; font-weight: 400; color: #10223a; }
+.fx.std .fx-search:focus, .fx.std .fx-select:focus { outline: none; background: #fff; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, 0.12); }
+.fx.std .fc-field > span, .fx.std .fc-field > small, .fx.std label > small:first-child { font-size: 13px !important; font-weight: 400 !important; color: #5b6b7b !important; }
+.fx.std label > small:first-child b { color: #c0392b; font-weight: 400; }
+.fx.std .fc-field > span b { color: #c0392b; font-weight: 400; }
+.fx.std .fx-btn--teal, .fx.std .fx-btn--primary { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; font-weight: 500; }
+.fx.std .fx-btn--teal:hover:not(:disabled), .fx.std .fx-btn--primary:hover:not(:disabled) { background: #d0661a !important; border-color: #d0661a !important; }
+.fx.std .fc-pager .fx-btn--teal { background: #2b4c7e !important; border-color: #2b4c7e !important; }
+.fx.std .fc-card-head h2, .fx.std .fc-card-head h3 { color: #2b4c7e; font-weight: 500; text-transform: none; letter-spacing: 0; }

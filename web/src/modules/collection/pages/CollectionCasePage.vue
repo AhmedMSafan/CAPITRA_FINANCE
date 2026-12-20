@@ -540,7 +540,7 @@ onMounted(load)
 .cs-closed small { color: #5b6b7a; font-size: 13px; }
 .cs-tab > .cl-card { margin: 0; }
 .cs-navy { color: #2b4c7e; }
-.cs-tot td { font-weight: 800; border-bottom: 0; }
+.cs-tot td { font-weight: 600; border-bottom: 0; }
 .cs-form { padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
 .cs-f small { display: block; font-size: 12.5px; color: #2b3d4f; font-weight: 600; margin-bottom: 3px; }
 .cs-f small b { color: #b4231a; }

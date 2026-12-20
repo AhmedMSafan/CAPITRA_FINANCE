@@ -1,7 +1,7 @@
 <template>
   <!-- Customer Payments History (agreed with Ahmed, 13 Dec 2026, hist-preview): every payment of a due by every customer, newest first,
        read only. One row per payment (one GL entry), with each payment source it used. Filter by customer, dates and a reference. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-history"></span></span>
@@ -89,6 +89,7 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/grid-style.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
@@ -199,16 +200,16 @@ onMounted(async () => {
 .ph-q { flex: 1; min-width: 180px; }
 .ph-sub { color: #2b3d4f; font-size: 12.5px; }
 .ph-nw { white-space: nowrap; }
-.ph-type { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ph-type { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ph-type.t-fct { background: #e6f3f3; color: #0f6e6e; }
-.ph-type.t-cf { background: #efe9fb; color: #5b3cc4; }
+.ph-type.t-cf { background: #fff1e6; color: #b4560c; }
 .ph-gl { color: #0f6e6e; font-weight: 600; white-space: nowrap; }
 .ph-type.t-fin { background: #eef2f8; color: #2b4c7e; }
 .ph-type.t-chq { background: #fdf6ea; color: #9a5b13; }
 .ph-type.t-lgl { background: #f6eee6; color: #9a5b13; }
-.ph-st { display: inline-flex; flex-direction: column; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.ph-st { display: inline-flex; flex-direction: column; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ph-st small { font-weight: 600; }
-.ph-st.ok { background: #e8f6ee; color: #146b43; }
+.ph-st.ok { background: #e1f0f0; color: #0f6e6e; }
 .ph-st.wait { background: #fdf6ea; color: #8a520f; border-radius: 10px; }
 .ph-st.rev { background: #fdecec; color: #a32020; }
 .ph-act { white-space: nowrap; }
@@ -229,5 +230,5 @@ onMounted(async () => {
 .ph-line { display: flex; justify-content: space-between; padding: 8px 14px; border-top: 1px dashed #e3e8ec; font-size: 13.5px; color: #10223a; }
 .ph-ask.fx-btn { background: #a32020; border-color: #a32020; color: #fff; }
 @media (max-width: 800px) { .ph-dlg { grid-template-columns: 1fr; } }
-.ph-foot { display: flex; justify-content: space-between; padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; font-weight: 700; }
+.ph-foot { display: flex; justify-content: space-between; padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; font-weight: 600; }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <!-- Collection Batches (agreed with Ahmed, 12 Dec 2026, col2-proposed): one row per Apply Bank Results run, with the account its
        cheques were deposited into, what was collected, bounced and rejected, and its GL transaction set. The row opens the batch. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-list"></span></span>
@@ -53,6 +53,7 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/grid-style.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, ref } from 'vue'
@@ -104,7 +105,7 @@ onMounted(async () => {
 .cb-t tbody tr { cursor: pointer; }
 .cb-t tbody tr:hover td { background: #f3f8f8; }
 .cb-sub { color: #2b3d4f; font-size: 12.5px; }
-.cb-ok { color: #146b43; } .cb-bo { color: #b4570e; } .cb-rj { color: #b4231a; }
+.cb-ok { color: #0f6e6e; } .cb-bo { color: #b4570e; } .cb-rj { color: #b4231a; }
 .cb-none { color: #8796a5; }
 .cb-go { color: #0f6e6e; font-size: 18px; width: 30px; }
 .fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

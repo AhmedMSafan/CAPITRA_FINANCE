@@ -3,7 +3,7 @@
        sources (money already received). One due at a time is paid from one or more sources, an amount from each: at most what is left on
        the source, together at most the due's outstanding; part payment allowed. Allocate full amount fills the boxes, oldest source first.
        One GL entry per payment. Pay on the Factoring Workspace's Claims tab or on a consumer finance claim opens it with that due chosen. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>
@@ -261,6 +261,7 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/grid-style.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
@@ -581,7 +582,7 @@ onMounted(async () => {
 .cp-dues { grid-row: span 2; }
 .cp-does { margin: 4px 0 2px; font-size: 15px; color: #0f6e6e; }
 .cp-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #dfe5ea; font-size: 14px; color: #10223a; }
-.cp-line.cp-tot { border-top: 2px solid #10223a; border-bottom: 0; margin-top: 4px; font-size: 16px; font-weight: 700; }
+.cp-line.cp-tot { border-top: 2px solid #10223a; border-bottom: 0; margin-top: 4px; font-size: 16px; font-weight: 600; }
 .cp-neg { color: #b42318; }
 .cp-nsf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px 16px; }
 .cp-pair { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; }
@@ -593,12 +594,12 @@ onMounted(async () => {
 .cp-h { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--fin-line, #e3e8ec); }
 .cp-h h2 { margin: 0; font-size: 17px; }
 .cp-sub { color: #2b3d4f; font-size: 12.5px; }
-.cp-late { color: #b4231a; font-weight: 700; font-size: 12px; }
+.cp-late { color: #b4231a; font-weight: 600; font-size: 12px; }
 .cp-tick { width: 40px; }
 .cp-tick input { width: 17px; height: 17px; accent-color: #0f6e6e; }
-.cp-type { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.cp-type { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .cp-type.t-fct { background: #e6f3f3; color: #0f6e6e; }
-.cp-type.t-cf { background: #efe9fb; color: #5b3cc4; }
+.cp-type.t-cf { background: #fff1e6; color: #b4560c; }
 .cp-type.t-inst { background: #e6f3f3; color: #0f6e6e; }
 .cp-type.t-chq { background: #fdf6ea; color: #9a5b13; }
 .cp-type.t-lgl { background: #f6eee6; color: #9a5b13; }
@@ -614,29 +615,29 @@ tr.cp-inst td { font-size: 13.5px; color: #10223a; cursor: default; }
 .cp-bills { overflow-x: auto; }
 .cp-pop { background: #fff; border-radius: 16px; width: 1080px; max-width: 100%; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); overflow: hidden; color: #10223a; }
 .cp-pop-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #e6ecf2; }
-.cp-pop-h b { font-size: 17px; font-weight: 800; }
+.cp-pop-h b { font-size: 17px; font-weight: 600; }
 .cp-pop-i { width: 38px; height: 38px; border-radius: 10px; background: #eef2f8; color: #2b4c7e; display: flex; align-items: center; justify-content: center; }
 .cp-pop-x { margin-inline-start: auto; border: 0; background: none; color: #5b6b7a; font-size: 18px; cursor: pointer; }
 .cp-pop-b { padding: 14px 20px 18px; }
-.cp-pop-t { font-weight: 700; color: #2b4c7e; margin-bottom: 6px; }
+.cp-pop-t { font-weight: 600; color: #2b4c7e; margin-bottom: 6px; }
 .cp-pop-t .fa { margin-inline-end: 6px; }
 .cp-pt { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .cp-pt th { padding: 7px 10px; font-size: 11.5px; letter-spacing: .5px; color: #5b6b7a; text-transform: uppercase; text-align: left; border-bottom: 1px solid #d9e1ea; }
 .cp-pt th.fx-r, .cp-pt td.fx-r { text-align: right; }
 .cp-pt td { padding: 7px 10px; border-bottom: 1px solid #e6ecf2; }
-.cp-pt-tot td { font-weight: 800; border-bottom: 0; }
+.cp-pt-tot td { font-weight: 600; border-bottom: 0; }
 .cp-red { color: #b4231a; }
 .cp-ps { margin-top: 14px; border: 1px solid #f6c79f; background: #fff8f2; border-radius: 14px; overflow: hidden; }
-.cp-ps-h { padding: 10px 14px; background: #fff1e6; color: #b4560c; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.cp-ps-h { padding: 10px 14px; background: #fff1e6; color: #b4560c; font-weight: 600; display: flex; gap: 8px; align-items: center; }
 .cp-ps-by { margin-inline-start: auto; font-weight: 600; font-size: 13px; }
 .cp-ps-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 10px 14px; font-size: 13px; }
 .cp-ps-g span { color: #5b6b7a; }
 .cp-ps .cp-pt { width: calc(100% - 28px); margin: 0 14px 12px; }
-.cp-wv { color: #b4560c; font-weight: 700; }
+.cp-wv { color: #b4560c; font-weight: 600; }
 .cp-ps.is-wait { border-color: #c9d5e8; background: #f7f9fc; }
 .cp-ps.is-wait .cp-ps-h { background: #eef2f8; color: #2b4c7e; }
 .cp-ps.is-wait .cp-wv { color: #2b4c7e; }
-.cp-first { margin-inline-start: 8px; background: #0f6e6e; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
+.cp-first { margin-inline-start: 8px; background: #0f6e6e; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }
 .cp-h .cp-auto { margin-inline-start: auto; }
 tr.cp-nohand { cursor: default; }
 .cp-amt { flex: none; width: 130px; height: 34px; text-align: right; }
