@@ -103,6 +103,6 @@ onMounted(async () => {
 <style scoped>
 .db-bar { height: 10px; border-radius: 99px; background: #f6eee6; overflow: hidden; }
 .db-bar span { display: block; height: 100%; background: #9a5b13; border-radius: 99px; }
-.db-tot td { font-weight: 800; border-bottom: 0; }
+.db-tot td { font-weight: 600; border-bottom: 0; }
 .db-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

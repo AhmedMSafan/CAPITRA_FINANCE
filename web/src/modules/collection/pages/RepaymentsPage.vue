@@ -1,7 +1,7 @@
 <template>
   <!-- Customer Payment Sources (redesigned 14 Dec 2026, payment-sources-preview): the totals, then every source with its method, what
        is used and left, and its status; a row opens the source. New Bank Transfer opens page 7. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>

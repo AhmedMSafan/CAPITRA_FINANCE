@@ -1,7 +1,7 @@
 <template>
   <!-- A bank transfer (agreed with Ahmed, 11 Dec 2026). Its approval and its reversal's are decided in the Inbox (20 Dec 2026, Collection
        Settings > Approvals); this page shows who has it. A posted transfer nothing was paid from can be reversed with a reason. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-exchange"></span></span>

@@ -171,7 +171,7 @@ defineExpose({ fill: (x: Partial<typeof s>) => Object.assign(s, x) })
 .rp-opts small { display: block; color: #5b6b7a; font-size: 12px; }
 .rp-res { border: 1px solid #e3e8ec; border-radius: 10px; padding: 10px 14px; display: grid; gap: 4px; }
 .rp-line { display: flex; justify-content: space-between; font-size: 14px; }
-.rp-tot { border-top: 1px solid #e3e8ec; padding-top: 6px; font-weight: 700; color: #b4560c; }
+.rp-tot { border-top: 1px solid #e3e8ec; padding-top: 6px; font-weight: 600; color: #b4560c; }
 .rp-gl-box { background: #f6faf9; border: 1px solid #d6ebe6; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-top: 6px; display: grid; gap: 2px; }
 .rp-gl-box div { display: flex; justify-content: space-between; gap: 10px; }
 </style>

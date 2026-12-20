@@ -88,7 +88,7 @@ watch(() => props.today, (d) => { if (d && period.value !== 'custom') pick(perio
 </script>
 
 <style scoped>
-.pf-rank { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #eef1f4; color: #2b3d4f; font-weight: 700; font-size: 12.5px; }
+.pf-rank { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #eef1f4; color: #2b3d4f; font-weight: 600; font-size: 12.5px; }
 .pf-rank.top { background: var(--cl-navy); color: #fff; }
 .pf-bar { height: 4px; background: #eef1f4; border-radius: 2px; margin-top: 4px; min-width: 80px; }
 .pf-bar span { display: block; height: 100%; background: var(--cl-teal, #0f6e6e); border-radius: 2px; }

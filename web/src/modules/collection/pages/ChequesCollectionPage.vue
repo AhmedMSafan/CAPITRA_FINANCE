@@ -2,7 +2,7 @@
   <!-- Cheques Collection (agreed with Ahmed, 12 Dec 2026, chq-proposed): the factoring cheques deposited into one of our accounts and
        not collected yet. The statement date and reference are entered once for all; each cheque gets Collected, Bounced or Rejected
        (a reason for the last two). Apply Bank Results posts the collected ones and raises the account's and the customers' balances. -->
-  <div class="fx fc">
+  <div class="fx fc std">
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true">
@@ -90,7 +90,7 @@
                 <td>{{ row.clientName }}</td>
                 <td><span class="cc-line">{{ tr(row.businessLine ?? '—') }}</span></td>
                 <td>{{ row.drawerNameEn }}</td>
-                <!-- deposited (green, the bank and account) or not deposited yet (amber), 15 Dec 2026 -->
+                <!-- deposited (teal, the bank and account) or not deposited yet (amber), 15 Dec 2026 -->
                 <td>
                   <span v-if="row.depositAccountNo || row.bankNameEn" class="cc-dep in"><span class="fa fa-university" aria-hidden="true"></span>{{ row.bankNameEn }}</span>
                   <div v-if="row.depositAccountNo" class="cc-sub">{{ tr('No.') }} {{ row.depositAccountNo }}</div>
@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/grid-style.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
@@ -393,7 +394,7 @@ onMounted(async () => {
 .cc-seg.cc-missing { border-color: #b4231a; }
 .cc-seg button { border: 0; border-inline-end: 1px solid var(--fin-line, #e3e8ec); background: #fff; color: #2b3d4f; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 10px; cursor: pointer; }
 .cc-seg button:last-child { border-inline-end: 0; }
-.cc-seg button.on-collected { background: #146b43; color: #fff; }
+.cc-seg button.on-collected { background: #0f6e6e; color: #fff; }
 .cc-seg button.on-bounced { background: #b4570e; color: #fff; }
 .cc-seg button.on-rejected { background: #b4231a; color: #fff; }
 .cc-reason { height: 32px; width: 100%; border-color: #e6b3ae; }
@@ -406,26 +407,26 @@ onMounted(async () => {
 .cc-c { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 13px; border: 1px solid; }
 .cc-c b { font-size: 14px; }
 .cc-c.all { background: #eef2f8; border-color: #cdd8ea; color: #2b4c7e; }
-.cc-c.in { background: #e8f6ee; border-color: #bfe5cd; color: #146b43; }
+.cc-c.in { background: #e1f0f0; border-color: #9ccaca; color: #0f6e6e; }
 .cc-c.out { background: #fdf6ea; border-color: #efdcb7; color: #8a520f; }
-.cc-dep { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.cc-dep.in { background: #e8f6ee; color: #146b43; }
+.cc-dep { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.cc-dep.in { background: #e1f0f0; color: #0f6e6e; }
 .cc-dep.out { background: #fdf6ea; color: #8a520f; }
-.cc-line { display: inline-block; padding: 2px 9px; border-radius: 6px; background: #eef2f8; color: #2b4c7e; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.cc-line { display: inline-block; padding: 2px 9px; border-radius: 6px; background: #eef2f8; color: #2b4c7e; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .cc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; }
 .cc-foot b { font-size: 15px; color: #10223a; }
 .cc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; }
-.cc-ok { background: #146b43; } .cc-bo { background: #b4570e; } .cc-rj { background: #b4231a; }
-.cc-left { color: #b4231a; font-weight: 700; }
+.cc-ok { background: #0f6e6e; } .cc-bo { background: #b4570e; } .cc-rj { background: #b4231a; }
+.cc-left { color: #b4231a; font-weight: 600; }
 .cc-go { margin-inline-start: auto; }
 .cc-stmt { position: relative; overflow: hidden; cursor: pointer; border: 2px solid #0f6e6e; color: #0f6e6e; background: #E6F3F4; }
 .cc-stmt.is-off { opacity: .55; cursor: not-allowed; }
 .cc-stmt input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .cc-stmt-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 16px; padding: 10px 14px; border-radius: 10px; background: #eef7f6; border: 1px solid #cfe7e2; }
 .cc-stmt-note.bad { background: #fdeceb; border-color: #f1c4bf; color: #8c1d13; }
-.cc-n-ok { color: #146b43; font-weight: 600; } .cc-n-bo { color: #b4570e; font-weight: 600; } .cc-n-nf { color: #b42318; font-weight: 600; }
+.cc-n-ok { color: #0f6e6e; font-weight: 600; } .cc-n-bo { color: #b4570e; font-weight: 600; } .cc-n-nf { color: #b42318; font-weight: 600; }
 .cc-clear { margin-inline-start: auto; }
-.cc-tag { display: inline-block; margin-top: 3px; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: #e6f3f3; color: #0f6e6e; }
+.cc-tag { display: inline-block; margin-top: 3px; font-size: 11.5px; font-weight: 600; border-radius: 6px; padding: 1px 7px; background: #e6f3f3; color: #0f6e6e; }
 .cc-scan-back { position: fixed; inset: 0; z-index: 3000; background: rgba(10, 18, 30, .62); display: grid; place-items: center; padding: 20px; }
 .cc-scan { width: min(980px, 100%); background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .cc-scan-hd { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #06404a; color: #fff; font-size: 15px; }

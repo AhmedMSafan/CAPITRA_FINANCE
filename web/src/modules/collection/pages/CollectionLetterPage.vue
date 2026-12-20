@@ -78,8 +78,8 @@ onMounted(async () => {
 <style scoped>
 .fc-crumbs { display: flex; gap: 6px; align-items: center; }
 .ld-doc { max-width: 900px; margin: 16px auto; padding: 28px 34px; color: #1f2d3a; }
-.ld-head { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #146b43; }
-.ld-brand { font-size: 22px; font-weight: 800; letter-spacing: .5px; color: #146b43; }
+.ld-head { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #2b4c7e; }
+.ld-brand { font-size: 22px; font-weight: 800; letter-spacing: .5px; color: #2b4c7e; }
 .ld-title { text-align: end; }
 .ld-title h1 { margin: 0 0 4px; font-size: 22px; }
 .ld-title small, .ld-head small { display: block; color: #34495a; font-size: 13px; }

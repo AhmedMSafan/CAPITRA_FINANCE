@@ -79,7 +79,7 @@ const parts = (x: FinancePlan['bills'][number]) => [x.other ? `${tr('fees')} ${f
 .fb .r { text-align: right; }
 .fb-done td { color: #8a97a5; }
 .fb-on td { background: #f7fafd; }
-.fb-tot td { font-weight: 700; border-bottom: 0; }
+.fb-tot td { font-weight: 600; border-bottom: 0; }
 .fb-sub { font-size: 12px; color: #5b6b7a; white-space: normal; }
 .fb-rest td { color: #5b6b7a; font-size: 13px; }
 .fb-st { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
