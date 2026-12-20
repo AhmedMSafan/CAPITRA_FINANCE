@@ -89,7 +89,7 @@
 
         <div class="bt-sec">
           <h3 class="bt-bar t-brown"><span class="fa fa-paperclip" aria-hidden="true"></span>4 · {{ tr('Proof of payment and notes') }}</h3>
-          <div class="bt-g2">
+          <div class="bt-g1">
             <div class="fc-field" :class="{ 'col-bad': bad('proof') }">
               <span>{{ tr('Proof of payment') }} <b v-if="options?.isProofRequired">*</b></span>
               <div v-if="proof" class="bt-file">
@@ -292,11 +292,13 @@ onMounted(async () => {
 /* form-redesign-preview: four numbered sections, two fields a row, a summary beside the form */
 .bt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
 @media (max-width: 1000px) { .bt-layout { grid-template-columns: 1fr; } }
-.bt-form { display: flex; flex-direction: column; gap: 14px; }
+/* the four cards two by two, so the page fits one screen with no scrolling (Ahmed, 20 Dec 2026) */
+.bt-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+@media (max-width: 1100px) { .bt-form { grid-template-columns: 1fr; } }
 /* a card each, with a coloured title bar (Preview 56) */
 .bt-sec, .bt-sumcard { background: #fff; border: 1px solid #a9b6c3; border-radius: 10px; overflow: hidden; }
-.bt-sec > :not(.bt-bar) { margin: 16px; }
-.bt-bar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px; border-bottom: 1px solid #a9b6c3; font-size: 15px; font-weight: 500; }
+.bt-sec > :not(.bt-bar) { margin: 12px 14px; }
+.bt-bar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-bottom: 1px solid #a9b6c3; font-size: 15px; font-weight: 500; }
 .bt-bar.t-navy { background: #e6edf7; color: #2b4c7e; }
 .bt-bar.t-teal { background: #e1f0f0; color: #0f6e6e; }
 .bt-bar.t-amber { background: #fbefdc; color: #8a5a0c; }
@@ -308,9 +310,9 @@ onMounted(async () => {
 .bt-badge.b-red { background: #fdecea; border-color: #f1b0a8; color: #c0392b; }
 .bt-badge.b-amber { background: #fff1e6; border-color: #f6c79f; color: #b4560c; }
 .bt-badge.b-grey { background: #eef1f4; border-color: #cfd8e3; color: #5b6b7b; }
-.bt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
-.bt-g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 20px; }
-@media (max-width: 1100px) { .bt-g4 { grid-template-columns: 1fr 1fr; } }
+.bt-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.bt-g4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.bt-g1 { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (max-width: 700px) { .bt-g2, .bt-g4 { grid-template-columns: 1fr; } }
 .bt-full { grid-column: 1 / -1; }
 .bt-amt { position: relative; display: block; }
@@ -339,10 +341,10 @@ onMounted(async () => {
 .bt-sumcard { padding: 0; overflow: hidden; }
 .bt-sum { padding: 12px 16px; }
 .bt-total { font-size: 26px; font-weight: 600; color: #2b4c7e; margin-bottom: 6px; }
-.bt-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eef1f4; font-size: 14px; }
+.bt-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid #eef1f4; font-size: 14px; }
 .bt-row small { color: #5b6b7b; font-size: 14px; }
 .bt-row b { text-align: end; color: #10223a; font-weight: 500; }
-.bt-pic { position: relative; margin-top: 8px; height: 230px; border: 1px solid #c9dbe3; border-radius: 10px; background: #fff; overflow: hidden; }
+.bt-pic { position: relative; margin-top: 8px; height: 150px; border: 1px solid #c9dbe3; border-radius: 10px; background: #fff; overflow: hidden; }
 .bt-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .bt-pic.is-reading img { filter: saturate(.85); }
 .bt-beam { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #0f9d6e; box-shadow: 0 0 14px 3px rgba(15, 157, 110, .65);
