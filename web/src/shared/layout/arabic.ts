@@ -1933,6 +1933,8 @@ export const AR: Record<string, string> = {
   'Proof of payment and notes': 'إثبات الدفع والملاحظات',
   'Not needed': 'غير مطلوبة',
   'Given on Save': 'يُعطى عند الحفظ',
+  'Welcome to': 'مرحباً بك في',
+  'powered by': 'بدعم من',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

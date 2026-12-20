@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Capitra.Api.Security;
 using Capitra.Application.Abstractions;
@@ -54,6 +54,9 @@ public sealed record AccountLinkPasswordRequest([Required] string UserId, [Requi
 public sealed record AccountLinkInfo(string UserName, string? FullName, bool Activating);
 
 public sealed record ForgotPasswordRequest(string? UserNameOrEmail);
+
+/// <summary>The company shown on the sign-in page: the primary active legal entity.</summary>
+public sealed record LoginCompanyDto(string NameEn, string? NameAr, string? ShortName);
 
 [ApiController]
 [Route("api/sec/auth")]
@@ -391,6 +394,22 @@ public sealed class SecAuthController(
         }
 
         return Ok(new { message = "If the account exists and has an e-mail address, a link has been sent to it." });
+    }
+
+    /// <summary>
+    /// The company shown on the sign-in page (name only, nothing private): the primary active legal entity, or 204 when there
+    /// is none.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("company")]
+    public async Task<ActionResult<LoginCompanyDto>> Company()
+    {
+        var company = await db.Set<Capitra.Domain.Modules.Fin.FinLegalEntity>().AsNoTracking()
+            .Where(e => e.IsPrimary && e.StatusCode == "ACTIVE")
+            .OrderBy(e => e.LegalEntityId)
+            .Select(e => new LoginCompanyDto(e.LegalEntityNameEn, e.LegalEntityNameAr, e.ShortName))
+            .FirstOrDefaultAsync(HttpContext.RequestAborted);
+        return company is null ? NoContent() : company;
     }
 
     private const string LinkInvalid = "This link is not valid any more: it was used, replaced by a newer one, or it expired. Ask for a new one.";
