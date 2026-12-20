@@ -1928,6 +1928,11 @@ export const AR: Record<string, string> = {
   'Waive part of the pay-off amount': 'التنازل عن جزء من مبلغ السداد المبكر',
   'Goes to the Inbox for approval when Collection Settings ask for it. Paid in full by the date: the finance is closed and the waived': 'يذهب إلى صندوق المهام للموافقة عندما تطلب إعدادات التحصيل ذلك. عند السداد الكامل بحلول التاريخ: يُغلق التمويل ويُرحّل المبلغ المتنازل عنه',
   'Settlement sent to the Inbox for approval.': 'أُرسلت التسوية إلى صندوق المهام للموافقة.',
+  'Customer and amount': 'العميل والمبلغ',
+  'Into our account': 'إلى حسابنا',
+  'Proof of payment and notes': 'إثبات الدفع والملاحظات',
+  'Not needed': 'غير مطلوبة',
+  'Given on Save': 'يُعطى عند الحفظ',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

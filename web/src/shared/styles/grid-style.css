@@ -1,0 +1,35 @@
+/* The CAPITRA list style (Ahmed, 20 Dec 2026, Preview 56): a navy header row with white titles (no capitals), thin column lines, light row
+   lines, every other row lightly shaded, the row under the mouse light amber. Switched on by the class gs on an fx-table. */
+.fx table.fx-table.gs { border-collapse: collapse; }
+.fx table.fx-table.gs thead th {
+  background: #2b4c7e; color: #fff; font-size: 13.5px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 11px 14px;
+  border-block-end: none; border-inline-end: 1px solid #3d5f93; white-space: nowrap; }
+.fx table.fx-table.gs thead th:last-child { border-inline-end: none; }
+.fx table.fx-table.gs tbody td { padding: 11px 14px; border-block-end: 1px solid #dbe3ec; border-inline-end: 1px solid #eef1f4; color: #10223a; font-size: 14px; }
+.fx table.fx-table.gs tbody td:last-child { border-inline-end: none; }
+.fx table.fx-table.gs tbody tr:nth-child(even) td { background: #f8fafc; }
+.fx table.fx-table.gs tbody tr:hover td { background: #fff8ec; }
+/* a status: a small badge, no green (navy, amber, teal, grey; red only for broken or overdue) */
+.gs-st { display: inline-block; padding: 3px 10px; border-radius: 12px; border: 1px solid; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.gs-st.navy { background: #e6edf7; border-color: #9fb0c3; color: #2b4c7e; }
+.gs-st.amber { background: #fff1e6; border-color: #f6c79f; color: #b4560c; }
+.gs-st.teal { background: #e1f0f0; border-color: #9ccaca; color: #0f6e6e; }
+.gs-st.grey { background: #eef1f4; border-color: #cfd8e3; color: #5b6b7b; }
+.gs-st.red { background: #fdecea; border-color: #f1b0a8; color: #c0392b; }
+/* the filters above a list */
+.fx .gs-tools { display: flex; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #a9b6c3; background: #f7f9fb; flex-wrap: wrap; }
+.fx .gs-tools .fx-select, .fx .gs-tools .fx-search { min-height: 40px; background: #fff; border: 1px solid #9fb0c3; border-radius: 8px; font-size: 15px; color: #10223a; }
+.fx .gs-tools .fx-select:focus, .fx .gs-tools .fx-search:focus { outline: none; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, 0.12); }
+/* the card around a list, and its tiles: a coloured edge */
+.fx .gs-card { background: #fff; border: 1px solid #a9b6c3; border-radius: 10px; overflow: hidden; }
+.fx .gs-tile { background: #fff; border: 1px solid #a9b6c3; border-inline-start: 6px solid #2b4c7e; border-radius: 10px; padding: 12px 16px; }
+.fx .gs-tile small { display: block; font-size: 13px; color: #5b6b7b; }
+.fx .gs-tile b { display: block; margin-top: 2px; font-size: 24px; font-weight: 600; color: #2b4c7e; }
+.fx .gs-tile.amber { border-inline-start-color: #c27a12; }
+.fx .gs-tile.amber b { color: #9a5b13; }
+.fx .gs-tile.teal { border-inline-start-color: #0f6e6e; }
+.fx .gs-tile.teal b { color: #0f6e6e; }
+/* the main button of a list page, and the page buttons */
+.fx .gs-main { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; font-weight: 500; }
+.fx .gs-main:hover { background: #d0661a !important; border-color: #d0661a !important; }
+.fx .gs-pg-on { background: #2b4c7e !important; border-color: #2b4c7e !important; color: #fff !important; }
