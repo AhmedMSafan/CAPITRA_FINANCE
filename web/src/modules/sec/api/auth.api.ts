@@ -85,3 +85,7 @@ export const setPasswordFromLink = (userId: string, token: string, newPassword: 
 
 /** E-mails a reset link if the account exists; the answer is the same either way. */
 export const forgotPassword = (userNameOrEmail: string) => http.post<{ message: string }>('/api/sec/auth/forgot-password', { userNameOrEmail })
+
+/** The company shown on the sign-in page (the primary legal entity), or null when none is set up. */
+export interface LoginCompany { nameEn: string; nameAr: string | null; shortName: string | null }
+export const loginCompany = () => http.get<LoginCompany | null>('/api/sec/auth/company')

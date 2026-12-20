@@ -4,7 +4,7 @@
 // and "Remember username".
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { login } from '@/modules/sec/api/auth.api'
+import { login, loginCompany, type LoginCompany } from '@/modules/sec/api/auth.api'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { language, switchLanguage, tr } from '@/shared/layout/language'
 
@@ -30,6 +30,22 @@ const capsLock = ref(false)
 const errorMessage = ref('')
 const loading = ref(false)
 useFeedback({ errors: [errorMessage] })
+
+// ---------- the company (primary legal entity): badge at the top and the welcome title ----------
+const company = ref<LoginCompany | null>(null)
+const companyName = computed(() => (company.value ? (rtl.value && company.value.nameAr) || company.value.shortName || company.value.nameEn : ''))
+const companyInitials = computed(() =>
+  (company.value?.shortName || company.value?.nameEn || '')
+    .split(/\s+/)
+    .filter((w) => /^[A-Za-z]/.test(w))
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('')
+)
+const welcome = computed(() => (companyName.value ? `${tr('Welcome to')} ${companyName.value}` : tr('Welcome to Capitra')))
+loginCompany()
+  .then((c) => (company.value = c))
+  .catch(() => (company.value = null))
 
 // ---------- rotating application scenes ----------
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -189,6 +205,11 @@ async function submitLogin(): Promise<void> {
       ></iframe>
     </div>
 
+    <div v-if="company" class="cl-co">
+      <span class="cl-co-logo" aria-hidden="true">{{ companyInitials }}</span>
+      <span class="cl-co-name" :dir="rtl ? 'rtl' : 'ltr'">{{ companyName }}</span>
+    </div>
+
     <nav class="fm-rail" aria-label="Capitra applications">
       <button
         v-for="(scene, k) in SCENES"
@@ -207,10 +228,8 @@ async function submitLogin(): Promise<void> {
       <form class="cl-card" :dir="rtl ? 'rtl' : 'ltr'" :lang="rtl ? 'ar' : 'en'" novalidate @submit.prevent="submitLogin" @focusin="halt" @pointerdown="halt">
         <header class="cl-head">
           <span class="cl-mob" aria-hidden="true"></span>
-          <span class="cl-mark" aria-hidden="true"></span>
           <button type="button" class="cl-lang" :title="rtl ? 'English' : 'العربية'" @click="switchLanguage(rtl ? 'EN' : 'AR')">{{ rtl ? 'EN' : 'ع' }}</button>
-          <h1 class="cl-hello">{{ tr('Welcome to Capitra') }}</h1>
-          <p class="cl-sub">{{ tr('Sign in once to reach every Capitra application.') }}</p>
+          <h1 class="cl-hello">{{ welcome }}</h1>
         </header>
 
         <div class="cl-field">
@@ -268,14 +287,10 @@ async function submitLogin(): Promise<void> {
           <i :class="loading ? 'pi pi-spin pi-spinner' : (rtl ? 'pi pi-arrow-left' : 'pi pi-arrow-right')"></i>
         </button>
 
-        <div class="cl-note">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
-          <span>{{ tr('Authorised users only. One sign-in opens every Capitra application you are allowed to use.') }}</span>
-        </div>
       </form>
     </div>
 
-    <div class="cl-foot"><span :dir="rtl ? 'rtl' : 'ltr'">{{ tr('Need access? Contact your system administrator.') }}</span><span :dir="rtl ? 'rtl' : 'ltr'">{{ tr('Release 1.0') }}</span></div>
+    <div class="cl-foot" :dir="rtl ? 'rtl' : 'ltr'"><b>CAPITRA</b> {{ tr('powered by') }} <b class="cl-foot-by">CARI-TECH</b> · {{ tr('Release 1.0') }}</div>
   </main>
 </template>
 
@@ -288,8 +303,8 @@ async function submitLogin(): Promise<void> {
   --cl-label: #2a3b57;
   --cl-line: #d3dbe6;
   --cl-field: #f5f7fb;
-  --cl-primary: #0f766e;
-  --cl-primary-dark: #134e4a;
+  --cl-primary: #2b4c7e;
+  --cl-primary-dark: #1e3a63;
   --cl-accent: #e0b04a;
   position: relative;
   min-height: 100vh;
@@ -320,7 +335,7 @@ async function submitLogin(): Promise<void> {
   pointer-events: none;
   background: transparent;
 }
-.fm-stage iframe.on { opacity: 1; }
+.fm-stage iframe.on { opacity: 0.55; }
 
 .fm-rail {
   position: fixed;
@@ -415,27 +430,7 @@ async function submitLogin(): Promise<void> {
 .cl-head > :nth-child(3) { animation-delay: 0.3s; }
 .cl-head > :nth-child(4) { animation-delay: 0.38s; }
 .cl-mob { display: none; }
-.cl-mark {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  margin-bottom: 18px;
-  position: relative;
-  background: linear-gradient(135deg, #14918a, #134e4a);
-  box-shadow: 0 12px 24px -6px rgba(15, 118, 110, 0.55);
-  animation: fmMark 3.2s ease-in-out 1.2s infinite !important;
-}
-.cl-mark::before {
-  content: '';
-  width: 21px;
-  height: 21px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1.5'/%3E%3C/svg%3E") center/contain no-repeat;
-}
-.cl-mark::after { content: ''; position: absolute; inset: -5px; border-radius: 18px; border: 1px solid rgba(15, 118, 110, 0.18); }
-.cl-hello { display: block; margin: 0; font-size: 27px; font-weight: 800; letter-spacing: -0.02em; color: var(--cl-ink); line-height: 1.2; }
-.cl-sub { display: block; margin: 6px 0 0; font-size: 14.5px; color: var(--cl-muted); line-height: 1.45; }
+.cl-hello { display: block; margin: 0; padding-inline-end: 44px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--cl-ink); line-height: 1.2; }
 
 .cl-error {
   display: flex;
@@ -464,7 +459,7 @@ async function submitLogin(): Promise<void> {
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
 .cl-input:hover { border-color: #b5c3d8; }
-.cl-input:focus-within { border-color: var(--cl-primary); background: #fff; box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.13); }
+.cl-input:focus-within { border-color: var(--cl-primary); background: #fff; box-shadow: 0 0 0 4px rgba(43, 76, 126, 0.13); }
 .cl-input::before {
   content: '';
   flex: 0 0 18px;
@@ -508,7 +503,7 @@ async function submitLogin(): Promise<void> {
   cursor: pointer;
 }
 .cl-eye:hover { color: var(--cl-primary); }
-.cl-eye:focus-visible { outline: 2px solid rgba(15, 118, 110, 0.4); outline-offset: -4px; border-radius: 10px; }
+.cl-eye:focus-visible { outline: 2px solid rgba(43, 76, 126, 0.4); outline-offset: -4px; border-radius: 10px; }
 .cl-caps { margin: -6px 0 12px; font-size: 12.5px; font-weight: 600; color: #a5650a; }
 
 .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -537,7 +532,7 @@ async function submitLogin(): Promise<void> {
   transition: background 0.15s;
 }
 .cl-remember input:checked { background: radial-gradient(circle at 27px 50%, #fff 0 7.5px, transparent 8.5px), var(--cl-primary); }
-.cl-remember input:focus-visible { outline: 3px solid rgba(15, 118, 110, 0.25); outline-offset: 2px; }
+.cl-remember input:focus-visible { outline: 3px solid rgba(43, 76, 126, 0.25); outline-offset: 2px; }
 
 .cl-button {
   position: relative;
@@ -553,12 +548,12 @@ async function submitLogin(): Promise<void> {
   border-radius: 13px;
   font: inherit;
   font-size: 15.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: #fff;
   letter-spacing: 0.01em;
   cursor: pointer;
-  background: linear-gradient(135deg, #14918a 0%, #0f766e 55%, #115e59 100%);
-  box-shadow: 0 14px 28px -8px rgba(15, 118, 110, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: #e87722;
+  box-shadow: 0 12px 24px -10px rgba(232, 119, 34, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
   animation: fmRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s both;
 }
@@ -574,53 +569,66 @@ async function submitLogin(): Promise<void> {
   animation: clShine 5.5s 1.2s ease-in-out infinite;
 }
 @keyframes clShine { 0%, 70% { left: -80%; } 100% { left: 130%; } }
-.cl-button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); box-shadow: 0 18px 34px -8px rgba(15, 118, 110, 0.7); }
-.cl-button:focus-visible { outline: 3px solid rgba(15, 118, 110, 0.35); outline-offset: 2px; }
+.cl-button:hover:not(:disabled) { transform: translateY(-1px); background: #d0661a; box-shadow: 0 16px 28px -10px rgba(232, 119, 34, 0.7); }
+.cl-button:focus-visible { outline: 3px solid rgba(232, 119, 34, 0.35); outline-offset: 2px; }
 .cl-button:disabled { cursor: progress; filter: saturate(0.8); }
 .cl-button i { transition: transform 0.2s; }
 .cl-button:hover i.pi-arrow-right { transform: translateX(3px); }
 .cl-button:hover i.pi-arrow-left { transform: translateX(-3px); }
 
-.cl-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 20px -34px -26px;
-  padding: 13px 34px;
-  border-top: 1px solid #e9eef5;
-  background: #f6f8fc;
-  color: var(--cl-muted);
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-.cl-note svg { color: var(--cl-primary); flex: 0 0 auto; }
 
 .cl-foot {
   position: fixed;
-  bottom: 20px;
-  inset-inline-start: 58vw;
-  inset-inline-end: 32px;
+  bottom: 16px;
+  inset-inline: 0;
   z-index: 2;
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.6);
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
 }
-.cl-foot span + span::before { content: '\00B7'; margin-inline-end: 16px; }
+.cl-foot b { font-weight: 600; color: #fff; }
+.cl-foot .cl-foot-by { color: #f0b44c; }
+
+/* the company (primary legal entity) next to the applications rail */
+.cl-co {
+  position: fixed;
+  top: 22px;
+  right: 490px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+  animation: fmRise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+.cl-co-logo {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #cfd8e3;
+  background: #fff;
+  color: #b4560c;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cl-co-name { font-size: 14px; font-weight: 600; color: #10223a; white-space: nowrap; }
 
 @keyframes fmRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes fmMark { 0%, 100% { transform: none; } 8% { transform: rotate(-8deg) scale(1.06); } 16% { transform: rotate(6deg) scale(1.06); } 24% { transform: none; } }
 
-@media (max-height: 700px) { .cl-foot, .cl-mark { display: none; } }
-@media (max-height: 620px) { .cl-note { display: none; } .cl-side { padding-top: 60px; } }
-@media (max-width: 1100px) { .fm-rail button { min-width: 64px; padding: 6px 8px 7px; } .fm-rail span { font-size: 11px; } }
+@media (max-height: 620px) { .cl-side { padding-top: 60px; } }
+@media (max-width: 1100px) { .cl-co { right: 400px; } .fm-rail button { min-width: 64px; padding: 6px 8px 7px; } .fm-rail span { font-size: 11px; } }
 @media (max-width: 900px) {
-  .fm-stage iframe, .fm-rail, .cl-foot, .cl-mark { display: none; }
+  .fm-stage iframe, .fm-rail { display: none; }
+  .cl-co { right: auto; left: 16px; top: 12px; }
+  .cl-foot { position: static; padding: 0 16px 16px; }
   .fm-stage { background: linear-gradient(180deg, #0d2a2e, #081c1f); }
   .cl-side { margin-inline-start: 0; justify-content: flex-start; padding: 56px 16px 40px; }
   .cl-card { padding: 24px 22px 22px; }
-  .cl-note { margin: 18px -22px -22px; padding: 12px 22px; }
   .cl-mob {
     display: block;
     height: 52px;
@@ -632,6 +640,6 @@ async function submitLogin(): Promise<void> {
 @media (prefers-reduced-motion: reduce) {
   .fm-stage iframe { transition: none; }
   .fm-rail button.on b { animation: none; width: 100%; }
-  .cl-card, .cl-head > *, .cl-field, .cl-remember, .cl-button, .cl-button::after, .cl-mark, .fm-rail { animation: none !important; }
+  .cl-card, .cl-head > *, .cl-field, .cl-remember, .cl-button, .cl-button::after, .fm-rail, .cl-co { animation: none !important; }
 }
 </style>
