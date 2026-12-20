@@ -7,7 +7,7 @@
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-exchange"></span></span>
         <div>
           <h1>{{ tr('Bank Transfer') }} {{ view?.repaymentNumber ?? '' }}</h1>
-          <p v-if="view"><span class="fa fa-user" aria-hidden="true"></span> {{ view.clientName }} <span class="bta-st" :class="'s-' + view.statusCode.toLowerCase()">{{ tr(STATUS[view.statusCode] ?? view.statusCode) }}</span></p>
+          <p v-if="view"><span class="fa fa-user" aria-hidden="true"></span> {{ view.clientName }} <span class="gs-st" :class="TONE[view.statusCode] ?? 'grey'">{{ tr(STATUS[view.statusCode] ?? view.statusCode) }}</span></p>
         </div>
       </div>
       <div class="col-actions">
@@ -25,15 +25,16 @@
       </p>
       <!-- the money: received, used and remaining (14 Dec 2026, bank-transfer-preview) -->
       <div class="bta-tiles">
-        <div class="bta-tile"><i class="fa fa-money t1" aria-hidden="true"></i><div><small>{{ tr('Amount received') }}</small><b>{{ formatAmount(view.amount) }} {{ view.currencyCode }}</b></div></div>
+        <div class="gs-tile"><small>{{ tr('Amount received') }}</small><b>{{ formatAmount(view.amount) }} {{ view.currencyCode }}</b></div>
         <template v-if="!['REVERSED', 'CANCELLED'].includes(view.statusCode)">
-          <div class="bta-tile"><i class="fa fa-check-circle t2" aria-hidden="true"></i><div><small>{{ tr('Used') }}</small><b>{{ formatAmount(view.usedAmount) }}</b>
-            <div class="bta-bar"><i :style="{ width: usedPct + '%' }"></i></div></div></div>
-          <div class="bta-tile"><i class="fa fa-hourglass-half t3" aria-hidden="true"></i><div><small>{{ tr('Remaining') }}</small><b class="bta-left">{{ formatAmount(view.amount - view.usedAmount) }}</b></div></div>
+          <div class="gs-tile amber"><small>{{ tr('Used') }}</small><b>{{ formatAmount(view.usedAmount) }}</b>
+            <div class="bta-bar"><i :style="{ width: usedPct + '%' }"></i></div></div>
+          <div class="gs-tile teal"><small>{{ tr('Left to use') }}</small><b>{{ formatAmount(view.amount - view.usedAmount) }}</b></div>
         </template>
       </div>
-      <section class="col-sec">
-        <h2 class="bta-h"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Details') }}</h2>
+      <!-- the page in the CAPITRA style, on one screen (Ahmed, 20 Dec 2026) -->
+      <section class="bta-card">
+        <h2 class="bta-bar2 t-navy"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Details') }}</h2>
         <div class="bta-kv">
           <div><i class="fa fa-university" aria-hidden="true"></i><span><small>{{ tr('Bank') }}</small><b>{{ view.bankName ?? '—' }}</b></span></div>
           <div><i class="fa fa-credit-card" aria-hidden="true"></i><span><small>{{ tr('Account') }}</small><b :title="view.accountName ?? ''">{{ view.accountNo ?? '—' }}</b></span></div>
@@ -54,11 +55,11 @@
     </template>
 
     <div v-if="view" class="bta-two">
-      <section class="col-sec">
-        <h2 class="bta-h"><span class="fa fa-book" aria-hidden="true"></span>{{ tr(view.glTranSetId ? 'GL entry' : 'GL entry on approval') }} · {{ view.glTranSetId ?? 'CAP-COL-…' }}</h2>
+      <section class="bta-card">
+        <h2 class="bta-bar2 t-teal"><span class="fa fa-book" aria-hidden="true"></span>{{ tr(view.glTranSetId ? 'GL entry' : 'GL entry on approval') }} · {{ view.glTranSetId ?? 'CAP-COL-…' }}</h2>
         <p v-if="view.glProblem" class="bta-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span> {{ view.glProblem }}</p>
         <div v-else class="fx-table-wrap">
-          <table class="fx-table">
+          <table class="fx-table gs">
             <thead><tr><th>{{ tr('Account') }}</th><th class="fx-r">{{ tr('Debit') }}</th><th class="fx-r">{{ tr('Credit') }}</th></tr></thead>
             <tbody>
               <tr v-for="(l, i) in view.glLines" :key="i">
@@ -70,10 +71,10 @@
           </table>
         </div>
       </section>
-      <section v-if="view.reversalGlLines.length" class="col-sec">
-        <h2 class="bta-h"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr(view.reversalGlTranSetId ? 'Reversal GL entry' : 'Reversal GL entry on approval') }} · {{ view.reversalGlTranSetId ?? 'CAP-COL-…' }}</h2>
+      <section v-if="view.reversalGlLines.length" class="bta-card">
+        <h2 class="bta-bar2 t-amber"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr(view.reversalGlTranSetId ? 'Reversal GL entry' : 'Reversal GL entry on approval') }} · {{ view.reversalGlTranSetId ?? 'CAP-COL-…' }}</h2>
         <div class="fx-table-wrap">
-          <table class="fx-table">
+          <table class="fx-table gs">
             <thead><tr><th>{{ tr('Account') }}</th><th class="fx-r">{{ tr('Debit') }}</th><th class="fx-r">{{ tr('Credit') }}</th></tr></thead>
             <tbody>
               <tr v-for="(l, i) in view.reversalGlLines" :key="i">
@@ -85,14 +86,14 @@
           </table>
         </div>
       </section>
-      <section v-else class="col-sec">
-        <h2 class="bta-h"><span class="fa fa-list-ul" aria-hidden="true"></span>{{ tr('Payments from this transfer') }}</h2>
+      <section v-else class="bta-card">
+        <h2 class="bta-bar2 t-brown"><span class="fa fa-list-ul" aria-hidden="true"></span>{{ tr('Payments from this transfer') }}</h2>
         <div class="fx-table-wrap">
-          <table class="fx-table">
+          <table class="fx-table gs">
             <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Paid for') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>GL</th></tr></thead>
             <tbody>
               <tr v-for="(x, i) in view.payments" :key="i">
-                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="bta-k" :class="x.kind === 'INSTALMENT' ? 'k-i' : 'k-c'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : 'Claim') }}</span> {{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
+                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="gs-st" :class="x.kind === 'INSTALMENT' ? 'navy' : 'amber'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : 'Claim') }}</span> {{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
               </tr>
               <tr v-if="!view.payments.length"><td colspan="4" class="bta-none">{{ tr('No payments yet') }}</td></tr>
             </tbody>
@@ -125,6 +126,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
+import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { tr } from '@/shared/layout/language'
@@ -146,6 +148,9 @@ const reversing = ref(false)
 const reverseReason = ref('')
 const reverseApprover = ref<string | null>(null)
 
+// the status badge's colour (no green)
+const TONE: Record<string, string> = { PENDING_APPROVAL: 'navy', REVERSAL_PENDING: 'navy', UNALLOCATED: 'teal', PARTIALLY_ALLOCATED: 'amber', ALLOCATED: 'grey',
+  CANCELLED: 'grey', REVERSED: 'grey' }
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not used', ALLOCATED: 'Fully used', PARTIALLY_ALLOCATED: 'Partly used',
   CANCELLED: 'Rejected', REVERSAL_PENDING: 'Reversal pending', REVERSED: 'Reversed' }
 // a reversal: asked for on a posted transfer nothing was paid from; approved by anyone but the one who asked
@@ -195,47 +200,38 @@ onMounted(load)
 </script>
 
 <style scoped>
-.bta-st { display: inline-block; border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 12.5px; background: #eef1f4; color: #2b3d4f; }
-.bta-st.s-pending_approval { background: #fff1e6; color: #b4570e; }
-.bta-wait { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f6c79f; border-left: 6px solid #c27a12;
+.bta-wait { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 14px; border: 1px solid #f6c79f; border-left: 6px solid #c27a12;
   border-radius: 8px; background: #fff8ec; color: #8a5a0c; font-size: 14.5px; }
 .bta-wait b { color: #10223a; font-weight: 500; }
-.bta-st.s-unallocated, .bta-st.s-allocated, .bta-st.s-partially_allocated { background: #e7f6ef; color: #146b43; }
-.bta-st.s-cancelled { background: #fdecea; color: #b4231a; }
-.bta-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
-.bta-tile { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 14px 16px; }
-.bta-tile > i { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; flex: none; }
-.bta-tile .t1 { background: #e6f3f3; color: #0f6e6e; }
-.bta-tile .t2 { background: #fff1e6; color: #b4570e; }
-.bta-tile .t3 { background: #e7f5ee; color: #146b43; }
-.bta-tile small { display: block; color: #2b3d4f; font-size: 13px; }
-.bta-tile b { font-size: 22px; color: #10223a; }
-.bta-tile b.bta-left { color: #146b43; }
-.bta-bar { height: 8px; width: min(260px, 100%); background: #e9eef1; border-radius: 6px; overflow: hidden; margin-top: 6px; }
-.bta-bar i { display: block; height: 100%; background: #0f6e6e; }
+.bta-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.bta-bar { height: 6px; width: min(220px, 100%); background: #eef1f4; border-radius: 3px; overflow: hidden; margin-top: 5px; }
+.bta-bar i { display: block; height: 100%; background: #c27a12; }
+/* a card with a coloured title bar */
+.bta-card { background: #fff; border: 1px solid #a9b6c3; border-radius: 10px; overflow: hidden; }
+.bta-card > :not(.bta-bar2) { margin: 12px 14px; }
+.bta-card > .fx-table-wrap { margin: 0; }
+.bta-bar2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-bottom: 1px solid #a9b6c3; font-size: 15px; font-weight: 500; }
+.bta-bar2.t-navy { background: #e6edf7; color: #2b4c7e; }
+.bta-bar2.t-teal { background: #e1f0f0; color: #0f6e6e; }
+.bta-bar2.t-amber { background: #fbefdc; color: #8a5a0c; }
+.bta-bar2.t-brown { background: #f5e9dc; color: #7a4510; }
 .bta-kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; }
 .bta-kv > div { display: flex; gap: 10px; min-width: 0; }
-.bta-kv > div > i { color: #0f6e6e; width: 18px; margin-top: 3px; text-align: center; flex: none; }
-.bta-kv small { display: block; color: #2b3d4f; font-size: 12.5px; }
-.bta-kv b { font-size: 14.5px; color: #10223a; overflow-wrap: anywhere; }
+.bta-kv > div > i { color: #2b4c7e; width: 18px; margin-top: 3px; text-align: center; flex: none; }
+.bta-kv small { display: block; color: #5b6b7b; font-size: 13px; }
+.bta-kv b { font-size: 15px; font-weight: 500; color: #10223a; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .bta-kv, .bta-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.bta-h { margin: 0 0 10px; font-size: 15px; color: #0b5c5c; display: flex; gap: 8px; align-items: center; }
-.bta-k { border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; margin-inline-end: 4px; }
-.bta-k.k-c { background: #efe9fb; color: #5b3cc4; }
-.bta-k.k-i { background: #e6f3f3; color: #0f6e6e; }
-.bta-two { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; margin-top: 14px; }
+.bta-two { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; margin-top: 12px; }
 @media (max-width: 900px) { .bta-two { grid-template-columns: 1fr; } }
-.bta-none { color: #2b3d4f; }
-.bta-bad { color: #b4231a; font-weight: 700; }
-.bta-link { background: none; border: 0; padding: 0; color: #0f6e6e; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-align: start; }
-.bta-st.s-reversal_pending { background: #fff1e6; color: #b4570e; }
-.bta-st.s-reversed { background: #fdecea; color: #b4231a; }
+.bta-none { color: #5b6b7b; }
+.bta-bad { color: #c0392b; font-weight: 500; }
+.bta-link { background: none; border: 0; padding: 0; color: #2b4c7e; font: inherit; font-weight: 500; cursor: pointer; text-decoration: underline; text-align: start; }
 .bta-wide { grid-column: span 2; }
-.bta-rev { border-color: #e6b3ae !important; color: #b4231a !important; }
-.bta-revbtn { background: #b4231a !important; border-color: #b4231a !important; color: #fff !important; }
-.bta-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #e3e8ec; }
-.bta-rows b { color: #10223a; }
-.bta-approve { background: #146b43 !important; border-color: #146b43 !important; color: #fff !important; }
-.bta-reject { color: #b4231a !important; border-color: #f1c2bd !important; }
+.bta-rev { border-color: #c27a12 !important; color: #9a5b13 !important; }
+.bta-revbtn { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; }
+.bta-revbtn:hover:not(:disabled) { background: #d0661a !important; border-color: #d0661a !important; }
+.bta-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #eef1f4; }
+.bta-rows span { color: #5b6b7b; }
+.bta-rows b { color: #10223a; font-weight: 500; }
 .bta-reason { display: block; padding: 14px 18px; }
 </style>
