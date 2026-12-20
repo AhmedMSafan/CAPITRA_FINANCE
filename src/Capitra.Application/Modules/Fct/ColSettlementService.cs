@@ -1,5 +1,4 @@
-using System.Globalization;
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Calendar;
 using Capitra.Application.Modules.Lnd;
@@ -8,8 +7,8 @@ using Capitra.Application.Security;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
-using Capitra.Domain.Modules.Wfe;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using S = Capitra.Application.Modules.Lnd.LndSettlementService;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
@@ -28,15 +27,14 @@ public sealed record ColSettlementsDto(
     ColPayoffPartsDto Payoff, bool CanPropose, string? ProposeBlocked, IReadOnlyList<ColSettlementDto> Settlements, int DaysLate, string Me);
 
 public sealed record ColSettlementProposeDto(
-    DateOnly? PayByDate, string? PaidInCode, string? Reason, decimal? PrincipalWaive, decimal? InterestWaive, decimal? LateFeeWaive, decimal? ChargesWaive);
+    DateOnly? PayByDate, string? PaidInCode, string? Reason, decimal? PrincipalWaive, decimal? InterestWaive, decimal? LateFeeWaive, decimal? ChargesWaive,
+    string? PickedApprover = null);
 
 /// <summary>A line of the Settlements tab of the Collections Worklist.</summary>
 public sealed record ColSettlementRowDto(
     long SettlementId, long LoanId, string LoanNumber, string ClientName, DateOnly ProposedDate, string ProposedByName, decimal SettlementAmount,
     decimal WaiveAmount, DateOnly PayByDate, string StatusCode);
 
-/// <summary>The approver's answer from the Inbox task (opened on the customer collection page).</summary>
-public sealed record ColSettlementDecisionDto(long InboxId, bool Approve, string? Comment);
 
 /// <summary>
 /// Collections settlements (Ahmed, 17 Dec 2026, Preview 10). A collector who works the finance proposes paying the pay-off less the parts
@@ -46,8 +44,14 @@ public sealed record ColSettlementDecisionDto(long InboxId, bool Approve, string
 /// waived and the finance closes (<see cref="LndSettlementService"/>). Not paid by the date: End of Day makes it EXPIRED, nothing waived.
 /// </summary>
 public sealed class ColSettlementService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay, IUserDirectory users,
-    WfeRuntime runtime, WfeInbox inbox, LndSettlementService settlements, LndLoanService loans)
+    LndSettlementService settlements, LndLoanService loans, IServiceProvider services)
 {
+    /// <summary>The approval type (Collection Settings, Approvals; through the Inbox, Ahmed 20 Dec 2026).</summary>
+    public const string SettlementApproval = "COL_SETTLEMENT";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
+
+    /// <summary>The workflow of the settlements proposed before 20 Dec 2026 (no longer started).</summary>
     public const string WorkflowCode = "COL_SETTLEMENT_APPROVAL";
     public const string StepCode = "COL_SETTLEMENT_APPROVE";
     public static readonly string[] PaidIn = ["ONE", "UP_TO_3"];
@@ -144,19 +148,12 @@ public sealed class ColSettlementService(ICapitraDbContext db, ICurrentUser curr
         };
         db.Set<ColSettlement>().Add(s);
         await db.SaveChangesAsync(ct);
-        var variables = new Dictionary<string, string?>
-        {
-            ["entity_id"] = loanId.ToString(CultureInfo.InvariantCulture),
-            ["entity_ref"] = loan.LoanNumber,
-            ["entity_type"] = "LND_LOAN",
-            ["settlement_id"] = s.SettlementId.ToString(CultureInfo.InvariantCulture),
-            ["amount"] = amount.ToString(CultureInfo.InvariantCulture),
-            ["currency_code"] = loan.CurrencyCode,
-            ["module_code"] = "COLLECTION",
-            ["instructions"] = $"Settlement of {loan.LoanNumber}: pay {amount:#,0.00} by {payBy:dd MMM yyyy}, waive {s.WaiveAmount:#,0.00}. {reason}",
-        };
-        var instance = await runtime.StartAsync(WorkflowCode, loan.LoanNumber, variables, User, ct);
-        s.WorkflowInstanceId = instance.WorkflowInstanceId;
+        var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
+        // through the Inbox when Collection Settings ask for approval; otherwise approved at once (20 Dec 2026)
+        if (await Approvals.IsNeededAsync(SettlementApproval, ct))
+            s.WorkflowInstanceId = await Approvals.RequestAsync(new(SettlementApproval, s.SettlementId, loan.LoanNumber,
+                $"Settlement of {loan.LoanNumber}: pay {amount:#,0.00} by {payBy:dd MMM yyyy}, waive {s.WaiveAmount:#,0.00}", amount, client, dto.PickedApprover), ct);
+        else await DecideAsync(s.SettlementId, true, null, false, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return await GetAsync(loanId, ct);
@@ -172,39 +169,31 @@ public sealed class ColSettlementService(ICapitraDbContext db, ICurrentUser curr
     }
 
     /// <summary>
-    /// The approver's answer on the Inbox task: the settlement is APPROVED or REJECTED (comment required) and the task completes, in one
-    /// transaction. The user who proposed it cannot answer.
+    /// The approver's answer (the Inbox): APPROVED or REJECTED; with no approval asked for it is approved at once (checkMaker false). The
+    /// caller's transaction holds it.
     /// </summary>
-    public async Task<string> DecideAsync(long loanId, long settlementId, ColSettlementDecisionDto dto, CancellationToken ct)
+    public async Task DecideAsync(long settlementId, bool approve, string? comment, bool checkMaker, CancellationToken ct)
     {
-        var comment = (dto.Comment ?? "").Trim();
-        if (!dto.Approve && comment.Length == 0) throw BusinessValidationException.For("comment", "Write why the settlement is rejected.");
-        if (comment.Length > 1000) throw BusinessValidationException.For("comment", "The comment is longer than 1,000 characters.");
-        await using var tx = await db.BeginTransactionAsync(ct);
-        var s = await db.Set<ColSettlement>().FirstOrDefaultAsync(x => x.SettlementId == settlementId && x.LoanId == loanId, ct)
+        var note = (comment ?? "").Trim();
+        if (note.Length > 1000) throw BusinessValidationException.For("comment", "The comment is longer than 1,000 characters.");
+        var s = await db.Set<ColSettlement>().FirstOrDefaultAsync(x => x.SettlementId == settlementId, ct)
             ?? throw new NotFoundException($"Settlement {settlementId} was not found.");
         if (s.StatusCode != S.Pending) throw new BusinessRuleException($"The settlement is already {s.StatusCode.ToLowerInvariant()}.");
-        if (string.Equals(s.CreatedBy, User, StringComparison.OrdinalIgnoreCase))
+        if (checkMaker && string.Equals(s.CreatedBy, User, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("You proposed this settlement. Another user must approve or reject it.");
-        var item = await db.Set<WfeInboxItem>().AsNoTracking().FirstOrDefaultAsync(x => x.InboxItemId == dto.InboxId, ct);
-        if (item is null || item.WorkflowInstanceId != s.WorkflowInstanceId)
-            throw new BusinessRuleException("The Inbox task is not this settlement's. Open it from your Inbox.");
         var today = await businessDay.TodayAsync(ct);
-        if (dto.Approve)
+        if (approve)
         {
             if (today > s.PayByDate) throw new BusinessRuleException($"The pay-by date ({s.PayByDate:dd MMM yyyy}) has passed. Reject it.");
-            var status = await db.Set<LndLoan>().Where(x => x.LoanId == loanId).Select(x => x.StatusCode).FirstAsync(ct);
+            var status = await db.Set<LndLoan>().Where(x => x.LoanId == s.LoanId).Select(x => x.StatusCode).FirstAsync(ct);
             if (status != St.Active) throw new BusinessRuleException("The finance is no longer active. Reject it.");
         }
-        s.StatusCode = dto.Approve ? S.Approved : S.Rejected;
+        s.StatusCode = approve ? S.Approved : S.Rejected;
         s.DecidedBy = User;
         s.DecidedAt = clock.UtcNow;
-        s.DecisionComment = comment.Length == 0 ? null : comment;
-        if (!dto.Approve) s.ClosedDate = today;
+        s.DecisionComment = note.Length == 0 ? null : note;
+        if (!approve) s.ClosedDate = today;
         await db.SaveChangesAsync(ct);
-        await inbox.CompleteAsync(dto.InboxId, new CompleteInboxItemRequest(dto.Approve ? "ACCEPT" : "REJECT", comment.Length == 0 ? null : comment), ct);
-        await tx.CommitAsync(ct);
-        return dto.Approve ? "Settlement approved." : "Settlement rejected.";
     }
 
     /// <summary>

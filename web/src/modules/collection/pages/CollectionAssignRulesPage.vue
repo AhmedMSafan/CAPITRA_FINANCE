@@ -51,8 +51,7 @@
               <td class="cl-rr">{{ r.maxPerCollector ?? '—' }}</td>
               <td><template v-if="r.pendingBy"><span class="cl-b cl-po">{{ tr(r.isNew ? 'New rule waiting for approval' : 'Change waiting for approval') }}</span>
                 <div class="cl-sub">{{ tr('by') }} {{ r.pendingBy }}</div>
-                <div v-if="r.canDecide" class="ar-dec"><button type="button" class="lg2-btn p" @click="decide(r, true)">{{ tr('Approve') }}</button>
-                  <button type="button" class="lg2-btn" @click="decide(r, false)">{{ tr('Reject') }}</button></div></template>
+                <div class="cl-sub"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('In the Inbox') }}</div></template>
                 <span v-else class="cl-b" :class="r.isActive ? 'ar-on' : 'cl-sx'">{{ tr(r.isActive ? 'Active' : 'Off') }}</span></td>
               <td class="cl-rr"><button v-if="data?.canEdit" type="button" class="lg2-edit" @click="edit(r)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button></td>
             </tr>
@@ -93,10 +92,11 @@
               <div class="ar-ticks"><label v-for="c in data?.collectors ?? []" :key="c.userName"><input v-model="form.collectors" type="checkbox" :value="c.userName">{{ c.name }} <span class="cl-sub">· {{ c.finances }}</span></label></div></div>
             <label class="lg2-f"><small>{{ tr('Max finances per collector') }}</small><span class="lg2-in"><span class="fa fa-hand-paper-o" aria-hidden="true"></span><input v-model.number="form.maxPerCollector" type="number" min="1" :placeholder="tr('no limit')"></span></label>
             <label class="lg2-f ar-act"><input v-model="form.isActive" type="checkbox"> {{ tr('Active') }}</label>
+            <div class="lg2-w"><ApproverPick v-model="form.pickedApprover" type-code="COL_ASSIGN_RULE" /></div>
           </div>
           <div class="lg2-foot">
             <button type="button" class="lg2-btn" @click="form = null">{{ tr('Cancel') }}</button>
-            <button type="button" class="lg2-btn p" :disabled="!ready" @click="save"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save · another user approves') }}</button>
+            <button type="button" class="lg2-btn p" :disabled="!ready" @click="save"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
           </div>
         </div>
       </div>
@@ -113,6 +113,7 @@ import { tr } from '@/shared/layout/language'
 import { formatAmount } from '@/shared/format/money'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { phase3Api, type ColAssignRule, type ColAssignRuleSave, type ColAssignRules } from '../api/phase3.api'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { messageOf } from './collection'
 
 const data = ref<ColAssignRules | null>(null)
@@ -128,17 +129,14 @@ const range = (a: number | null, b: number | null, money: boolean) => {
 function edit(r: ColAssignRule | null) {
   govOpen.value = false
   form.value = r ? { ruleId: r.ruleId, orderNo: r.orderNo, name: r.name, daysFrom: r.daysFrom, daysTo: r.daysTo, amountFrom: r.amountFrom, amountTo: r.amountTo,
-    productCode: r.productCode, governorates: [...r.governorates], collectors: [...r.collectors], pickCode: r.pickCode, maxPerCollector: r.maxPerCollector, isActive: r.isActive }
+    productCode: r.productCode, governorates: [...r.governorates], collectors: [...r.collectors], pickCode: r.pickCode, maxPerCollector: r.maxPerCollector, isActive: r.isActive, pickedApprover: null }
     : { ruleId: null, orderNo: (data.value?.rules.length ?? 0) + 1, name: '', daysFrom: 1, daysTo: null, amountFrom: null, amountTo: null, productCode: null,
-      governorates: [], collectors: [], pickCode: 'FEWEST', maxPerCollector: null, isActive: true }
+      governorates: [], collectors: [], pickCode: 'FEWEST', maxPerCollector: null, isActive: true, pickedApprover: null }
 }
 const ready = computed(() => !!form.value && !!form.value.name.trim() && form.value.collectors.length > 0 && (form.value.orderNo ?? 0) > 0)
 async function save() {
   if (!form.value) return
-  try { data.value = await phase3Api.saveAssignRule(form.value); form.value = null; showSuccess(tr('Saved; another user must approve the change.')) } catch (e) { showError(messageOf(e)) }
-}
-async function decide(r: ColAssignRule, approve: boolean) {
-  try { data.value = await phase3Api.decideRule(r.ruleId, approve); showSuccess(tr(approve ? 'Approved.' : 'Rejected.')) } catch (e) { showError(messageOf(e)) }
+  try { data.value = await phase3Api.saveAssignRule(form.value); form.value = null; showSuccess(tr('Saved.')) } catch (e) { showError(messageOf(e)) }
 }
 onMounted(async () => { try { data.value = await phase3Api.assignRules() } catch (e) { showError(messageOf(e)) } })
 </script>

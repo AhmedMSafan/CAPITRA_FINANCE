@@ -1,4 +1,4 @@
-using Capitra.Api.Security;
+﻿using Capitra.Api.Security;
 using Capitra.Application.Modules.Fct;
 using Capitra.Application.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -58,11 +58,6 @@ public sealed class CollectionCasesController(ColCollectionsService collections,
     [HasPermission(Permissions.Collection.Work)]
     public Task<ColSettlementsDto> Propose(long loanId, ColSettlementProposeDto dto, CancellationToken cancellationToken) =>
         settlements.ProposeAsync(loanId, dto, cancellationToken);
-
-    [HttpPost("{loanId:long}/settlements/{settlementId:long}/decide")]
-    [HasPermission(Permissions.Collection.View)]
-    public async Task<ColMessageDto> Decide(long loanId, long settlementId, ColSettlementDecisionDto dto, CancellationToken cancellationToken) =>
-        new(await settlements.DecideAsync(loanId, settlementId, dto, cancellationToken));
 
     // ---------------------------------------------------------------- legal cases (Phase 2)
 

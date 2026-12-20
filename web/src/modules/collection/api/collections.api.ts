@@ -175,6 +175,8 @@ export type ColSettlements = {
 }
 
 export type ColSettlementPropose = {
+  /** the approver, when the approval type lets the maker pick (20 Dec 2026) */
+  pickedApprover?: string | null
   payByDate: string | null
   paidInCode: string
   reason: string
@@ -278,8 +280,6 @@ export const collectionsApi = {
   settlementList: () => http.get<ColSettlementRow[]>(`${base}/settlements`),
   settlements: (loanId: number) => http.get<ColSettlements>(`${base}/${loanId}/settlements`),
   propose: (loanId: number, dto: ColSettlementPropose) => http.post<ColSettlements>(`${base}/${loanId}/settlements`, dto),
-  decide: (loanId: number, settlementId: number, inboxId: number, approve: boolean, comment: string | null) =>
-    http.post<{ message: string }>(`${base}/${loanId}/settlements/${settlementId}/decide`, { inboxId, approve, comment }),
   legal: (loanId: number) => http.get<ColLegal>(`${base}/${loanId}/legal`),
   sendToLegal: (loanId: number, caseTypeCode: string, lawyerCode: string, reason: string) =>
     http.post<ColLegal>(`${base}/${loanId}/legal`, { caseTypeCode, lawyerCode, reason }),

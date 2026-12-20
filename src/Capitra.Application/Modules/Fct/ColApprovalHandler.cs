@@ -10,13 +10,14 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Capitra.Application.Modules.Fct;
 
 /// <summary>
-/// Collection's approvals through the Inbox (agreed with Ahmed, 20 Dec 2026, Preview 56): a bank transfer, its reversal and a payment
-/// reversal. Describes each request for the approval screen and carries it out when it is approved. The services are taken when needed.
+/// Collection's approvals through the Inbox (agreed with Ahmed, 20 Dec 2026, Preview 56): a bank transfer, its reversal, a payment reversal,
+/// a settlement, a repossession, the sale of the repossessed goods and an assignment rule. Describes each request for the approval screen and carries it out when it is approved. The services are taken when needed.
 /// </summary>
 public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider services) : IWfeApprovalHandler
 {
     private static readonly string[] Codes =
-        [ColBankTransferService.TransferApproval, ColBankTransferService.ReverseApproval, ColPaymentReversalService.ReversalApproval];
+        [ColBankTransferService.TransferApproval, ColBankTransferService.ReverseApproval, ColPaymentReversalService.ReversalApproval,
+         ColSettlementService.SettlementApproval, ColPhase3Service.RepossessionApproval, ColPhase3Service.SaleApproval, ColPhase3Service.RuleApproval];
 
     public bool Handles(string typeCode) => Codes.Contains(typeCode);
 
@@ -24,8 +25,58 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
 
     private static string D(DateOnly d) => d.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
+    private static Dictionary<string, string> Loan(long loanId) =>
+        new() { ["loanId"] = loanId.ToString(CultureInfo.InvariantCulture) };
+
     public async Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken)
     {
+        if (typeCode == ColPhase3Service.RuleApproval)
+            return await services.GetRequiredService<ColPhase3Service>().DescribeRuleAsync(entityId, cancellationToken);
+        if (typeCode == ColSettlementService.SettlementApproval)
+        {
+            var s = await db.Set<ColSettlement>().AsNoTracking().FirstOrDefaultAsync(x => x.SettlementId == entityId, cancellationToken)
+                ?? throw new NotFoundException("The settlement was not found.");
+            var loan = await db.Set<Domain.Modules.Lnd.LndLoan>().AsNoTracking().Where(x => x.LoanId == s.LoanId).Select(x => x.LoanNumber).FirstAsync(cancellationToken);
+            var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == s.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(cancellationToken);
+            var waived = new List<string>();
+            if (s.PrincipalWaiveAmount > 0) waived.Add($"Principal: {N(s.PrincipalDueAmount)} due, {N(s.PrincipalWaiveAmount)} waived");
+            if (s.InterestWaiveAmount > 0) waived.Add($"Interest due: {N(s.InterestDueAmount)} due, {N(s.InterestWaiveAmount)} waived");
+            if (s.LateFeeWaiveAmount > 0) waived.Add($"Late fees: {N(s.LateFeeDueAmount)} due, {N(s.LateFeeWaiveAmount)} waived");
+            if (s.ChargesWaiveAmount > 0) waived.Add($"Charges and insurance: {N(s.ChargesDueAmount)} due, {N(s.ChargesWaiveAmount)} waived");
+            return new([new("Finance", loan), new("Customer", client ?? "—"), new("To pay", N(s.SettlementAmount)), new("Waived", N(s.WaiveAmount)),
+                    new("Pay by", D(s.PayByDate)), new("Paid in", s.PaidInCode == "ONE" ? "One payment" : "Up to 3 payments"), new("Reason", s.Reason)],
+                waived, "Open the finance's collection page", "collection-case", Loan(s.LoanId), "tab=settlement");
+        }
+        if (typeCode is ColPhase3Service.RepossessionApproval or ColPhase3Service.SaleApproval)
+        {
+            var rp = await db.Set<ColRepossession>().AsNoTracking().FirstOrDefaultAsync(x => x.RepossessionId == entityId, cancellationToken)
+                ?? throw new NotFoundException("The repossession was not found.");
+            var view = await services.GetRequiredService<ColPhase3Service>().RepossessionAsync(rp.LoanId, cancellationToken);
+            var loan = await db.Set<Domain.Modules.Lnd.LndLoan>().AsNoTracking().Where(x => x.LoanId == rp.LoanId).Select(x => x.LoanNumber).FirstAsync(cancellationToken);
+            var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == rp.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(cancellationToken);
+            var facts = new List<WfeApprovalFactDto> { new("Finance", loan), new("Customer", client ?? "—"), new("Goods", view.Goods) };
+            var changes = new List<string>();
+            if (typeCode == ColPhase3Service.RepossessionApproval)
+            {
+                facts.Add(new("Due today (pay-off)", N(view.PayoffToday)));
+                facts.Add(new("Reason", rp.Reason));
+                changes.Add("On approval, interest and late fees stop from today and the collector takes the goods back.");
+            }
+            else
+            {
+                var price = rp.SalePrice ?? 0;
+                var owed = rp.OwedAtRepossession ?? 0;
+                facts.Add(new("Sale date", rp.SaleDate is { } sd ? D(sd) : "—"));
+                facts.Add(new("Buyer", rp.Buyer ?? "—"));
+                facts.Add(new("Sale price", N(price)));
+                facts.Add(new("Due at repossession", N(owed)));
+                facts.Add(new("Paid into", view.Accounts.FirstOrDefault(a => a.AccountId == rp.AccountId)?.Label ?? "—"));
+                if (owed > price) changes.Add($"Resale loss: {N(owed - price)}");
+                if (price > owed) changes.Add(rp.SurplusRule == "INCOME" ? $"Surplus kept as our income: {N(price - owed)}" : $"Surplus returned to the customer: {N(price - owed)}");
+                changes.Add("On approval, the finance is settled in full and closed; the GL posts.");
+            }
+            return new(facts, changes, "Open the finance's collection page", "collection-case", Loan(rp.LoanId), "tab=repossession");
+        }
         if (typeCode == ColPaymentReversalService.ReversalApproval)
         {
             var r = await db.Set<ColPaymentReversal>().AsNoTracking().FirstOrDefaultAsync(x => x.ReversalId == entityId, cancellationToken)
@@ -70,6 +121,17 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
 
     private async Task DecideAsync(string typeCode, long entityId, bool approve, string approver, string? comment, CancellationToken cancellationToken)
     {
+        switch (typeCode)
+        {
+            case ColSettlementService.SettlementApproval:
+                await services.GetRequiredService<ColSettlementService>().DecideAsync(entityId, approve, comment, true, cancellationToken); return;
+            case ColPhase3Service.RepossessionApproval:
+                await services.GetRequiredService<ColPhase3Service>().DecideRepossessionAsync(entityId, approve, comment, true, cancellationToken); return;
+            case ColPhase3Service.SaleApproval:
+                await services.GetRequiredService<ColPhase3Service>().DecideSaleAsync(entityId, approve, true, cancellationToken); return;
+            case ColPhase3Service.RuleApproval:
+                await services.GetRequiredService<ColPhase3Service>().DecideRuleAsync(entityId, approve, true, cancellationToken); return;
+        }
         if (typeCode == ColPaymentReversalService.ReversalApproval)
         {
             var reversals = services.GetRequiredService<ColPaymentReversalService>();

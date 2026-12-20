@@ -16,7 +16,7 @@ export type ColAssignRules = {
   rules: ColAssignRule[]; collectors: { userName: string; name: string; finances: number }[]; products: { code: string; name: string }[]
   governorates: { code: string; name: string }[]; moveOnChange: boolean; canEdit: boolean
 }
-export type ColAssignRuleSave = Omit<ColAssignRule, 'ruleId' | 'productName' | 'collectorNames' | 'pendingBy' | 'isNew' | 'canDecide'> & { ruleId: number | null }
+export type ColAssignRuleSave = Omit<ColAssignRule, 'ruleId' | 'productName' | 'collectorNames' | 'pendingBy' | 'isNew' | 'canDecide'> & { ruleId: number | null; pickedApprover: string | null }
 
 /** B: a planned visit and its result */
 export type ColVisit = {
@@ -57,7 +57,6 @@ export type ColPerformance = { from: string; to: string; rows: ColPerformanceRow
 export const phase3Api = {
   assignRules: () => http.get<ColAssignRules>(`${base}/assignment-rules`),
   saveAssignRule: (r: ColAssignRuleSave) => http.post<ColAssignRules>(`${base}/assignment-rules`, r),
-  decideRule: (ruleId: number, approve: boolean) => http.post<ColAssignRules>(`${base}/assignment-rules/${ruleId}/decide`, { approve }),
   autoAssign: () => http.post<{ message: string }>(`${base}/auto-assign`, {}),
   myVisits: () => http.get<ColVisit[]>(`${base}/visits`),
   visitsOf: (loanId: number) => http.get<ColVisit[]>(`${base}/${loanId}/visits`),
@@ -66,12 +65,11 @@ export const phase3Api = {
   recordVisit: (visitId: number, body: { outcomeCode: string; note: string | null; promiseAmount: number | null; promiseDate: string | null }) =>
     http.post<ColVisit>(`${base}/visits/${visitId}/result`, body),
   repossession: (loanId: number) => http.get<ColRepossessionView>(`${base}/${loanId}/repossession`),
-  openRepossession: (loanId: number, reason: string) => http.post<ColRepossessionView>(`${base}/${loanId}/repossession`, { reason }),
-  decideRepossession: (loanId: number, approve: boolean, comment: string | null) => http.post<ColRepossessionView>(`${base}/${loanId}/repossession/decide`, { approve, comment }),
+  openRepossession: (loanId: number, reason: string, pickedApprover: string | null) =>
+    http.post<ColRepossessionView>(`${base}/${loanId}/repossession`, { reason, pickedApprover }),
   goodsTaken: (loanId: number, body: { takenDate: string; storage: string; conditionCode: string; estimatedValue: number }) =>
     http.post<ColRepossessionView>(`${base}/${loanId}/repossession/taken`, body),
-  sale: (loanId: number, body: { saleDate: string; buyer: string; salePrice: number; accountId: number; surplusRule: 'CUSTOMER' | 'INCOME' }) =>
+  sale: (loanId: number, body: { saleDate: string; buyer: string; salePrice: number; accountId: number; surplusRule: 'CUSTOMER' | 'INCOME'; pickedApprover: string | null }) =>
     http.post<ColRepossessionView>(`${base}/${loanId}/repossession/sale`, body),
-  decideSale: (loanId: number, approve: boolean) => http.post<ColRepossessionView>(`${base}/${loanId}/repossession/sale/decide`, { approve }),
   performance: (from: string, to: string) => http.get<ColPerformance>(`${base}/performance${from && to ? `?from=${from}&to=${to}` : ''}`),
 }
