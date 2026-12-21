@@ -79,7 +79,12 @@
                 <span v-if="r.t.onBehalfOf" class="ib-for">{{ tr('For') }} {{ r.t.onBehalfOf }}</span>
               </td>
               <td>{{ r.t.clientName || '—' }}<span v-if="r.t.clientNumber" class="fx-cell-sub">{{ r.t.clientNumber }}</span></td>
-              <td><span class="ib-step">{{ r.t.stepName || r.t.stepCode || '-' }}</span><span class="fx-cell-sub">{{ r.t.assignedRole || r.t.assignedUserName || r.t.assignedGroup }}</span></td>
+              <td v-if="view === 'approval'">
+                <!-- what the approver approves (22 Dec 2026): the change, then who asked -->
+                <span class="ib-step">{{ r.t.stepName || r.t.stepCode || '-' }}</span>
+                <span v-if="summary[r.t.inboxId]?.what" class="ib-what">{{ summary[r.t.inboxId]!.what }}</span>
+                <span v-if="summary[r.t.inboxId]" class="fx-cell-sub">{{ tr('Asked by') }} {{ summary[r.t.inboxId]!.by }}</span></td>
+              <td v-else><span class="ib-step">{{ r.t.stepName || r.t.stepCode || '-' }}</span><span class="fx-cell-sub">{{ tr(roleName(r.t.assignedRole)) || r.t.assignedUserName || r.t.assignedGroup }}</span></td>
               <td class="fx-r">{{ full(r.t.amount, r.t.currencyCode) }}</td>
               <td>{{ received(r.t.createdOn) }}<span class="fx-cell-sub">{{ age(r.t.createdOn) }}</span></td>
               <td>
@@ -91,6 +96,7 @@
                 <RouterLink v-if="view === 'done'" class="fx-btn fx-btn--sm" :to="taskLink(r.t)">{{ tr('View') }}</RouterLink>
                 <!-- an approval task: Approve or Reject on the line (Ahmed, 21 Dec 2026) -->
                 <template v-else-if="view === 'approval'">
+                  <RouterLink class="fx-btn fx-btn--sm ib-gap" :to="taskLink(r.t)">{{ tr('Details') }}</RouterLink>
                   <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openReject(r.t)">{{ tr('Reject') }}</button>
                   <button type="button" class="fx-btn fx-btn--sm ib-approve" :disabled="busy" @click="approve(r.t)">{{ tr('Approve') }}</button>
                 </template>
@@ -130,7 +136,7 @@ import { outOfOfficeApi, type CoverInfo } from '../services/outOfOfficeService'
 import { tr } from '@/shared/layout/language'
 import { useRouter } from 'vue-router'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
-import { approvalApi } from '../services/approvalService'
+import { approvalApi, roleName } from '../services/approvalService'
 import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 
 
@@ -289,6 +295,24 @@ async function approve(t: WorkflowInboxTask) {
     await load()
   } catch (e) { showError(err(e)) } finally { busy.value = false }
 }
+// the change and who asked, for each approval task on the tab (22 Dec 2026): taken from its approval screen
+const summary = ref<Record<number, { what: string; by: string }>>({})
+function whatOf(a: Awaited<ReturnType<typeof approvalApi.screen>>): string {
+  const c = a.detail.changes
+  if (c.length) return c.slice(0, 2).join(' · ') + (c.length > 2 ? ` · +${c.length - 2} ${tr('more')}` : '')
+  return a.detail.facts.slice(0, 3).map((f) => `${tr(f.label)}: ${f.value}`).join(' · ')
+}
+async function loadSummaries() {
+  const ids = approvalRows.value.map((r) => r.t.inboxId).filter((id) => !summary.value[id]).slice(0, 50)
+  const got = await Promise.allSettled(ids.map((id) => approvalApi.screen(id)))
+  const next = { ...summary.value }
+  got.forEach((g, i) => {
+    if (g.status !== 'fulfilled') return
+    const a = g.value
+    next[ids[i]!] = { what: whatOf(a), by: `${a.maker} · ${received(a.askedAt)}` }
+  })
+  summary.value = next
+}
 const rejecting = ref(false)
 const rejectTask = ref<WorkflowInboxTask | null>(null)
 const rejectWhy = ref('')
@@ -324,6 +348,7 @@ async function load() {
     if (view.value === 'unclaimed' && !rows.value.some((r) => !r.t.isClaimedByMe) && rows.value.some((r) => r.t.isClaimedByMe)) view.value = 'mine'
     // nothing normal to work but approvals waiting: show Approval tasks
     if (view.value === 'unclaimed' && !rows.value.length && approvalRows.value.length) view.value = 'approval'
+    void loadSummaries()
     workflowService.getMyDone().then((x) => (doneTasks.value = x)).catch(() => (doneTasks.value = []))
     outOfOfficeApi.covering().then((x) => (covering.value = x)).catch(() => (covering.value = []))
   } catch (e) {
@@ -383,6 +408,8 @@ tr.ib-od td:first-child { box-shadow: inset 3px 0 #c0392b; }
 .ib-tab em { font-style: normal; padding: 0 7px; border-radius: 999px; background: #fff; font-size: 11px; color: #34495e; }
 .ib-tab em.bad { background: #fdecea; color: #c0392b; }
 .ib-tab--ap { margin-inline-start: auto; }
+.ib-what { display: block; margin-top: 3px; color: #10223a; font-size: 13px; }
+.ib-gap { margin-inline-end: 6px; }
 .ib-why { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; }
 .ib-approve { margin-inline-start: 6px; background: #e87722; border-color: #e87722; color: #fff; }
 </style>

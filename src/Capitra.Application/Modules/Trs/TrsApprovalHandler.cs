@@ -1,7 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Wfe;
+using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,9 @@ public sealed class TrsApprovalHandler(ICapitraDbContext db, IServiceProvider se
             var bank = await db.Set<TrsBank>().AsNoTracking().Where(x => x.BankId == f.BankId).Select(x => x.BankNameEn).FirstAsync(cancellationToken);
             var accounts = await db.Set<TrsBankAccount>().AsNoTracking().Where(x => x.BankId == f.BankId).ToListAsync(cancellationToken);
             var account = accounts.FirstOrDefault(a => a.AccountId == f.PaymentAccountId);
-            var changes = f.ApprovalStatusCode == "NEW" ? ["A new limit: it can pay and receive tranches once approved."] : TrsBanksService.PendingChanges(f, accounts, []);
+            var changes = f.ApprovalStatusCode == "NEW"
+                ? [$"New limit {N(f.ApprovedLimit)} {f.CurrencyCode} · {D(f.StartDate)} to {D(f.MaturityDate)}", "It can pay and receive tranches once approved."] : TrsBanksService.PendingChanges(f, accounts, [],
+                    await db.Set<AdmRateIndex>().AsNoTracking().ToDictionaryAsync(x => x.RateIndexId, x => x.RateIndexName, cancellationToken));
             return new([new("Bank", bank), new("Limit", f.FacilityRef), new("Approved limit", $"{N(f.ApprovedLimit)} {f.CurrencyCode}"),
                     new("Dates", $"{D(f.StartDate)} to {D(f.MaturityDate)}"), new("Paid from account", account is null ? "—" : "No. " + account.AccountNo)],
                 changes, "Open the bank", "trs-banks", null, $"bank={f.BankId}");

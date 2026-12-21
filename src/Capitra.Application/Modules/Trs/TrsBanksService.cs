@@ -213,19 +213,28 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                     tranches.Where(t => t.FacilityId == f.FacilityId && t.StatusCode == "DRAFT").Sum(t => t.TrancheAmount), f.LimitFeePct, f.LimitFeeBaseCode,
                     f.LimitFeeDueAmount, f.PaymentAccountId,
                     payAccount is null ? null : (payAccount.ErpAccountCode is { } pc && names.TryGetValue(pc, out var pn) ? pn + " · No. " : "No. ") + payAccount.AccountNo,
-                    fUsed > 0, fUsed, fAvailable, lines, f.ApprovalStatusCode, PendingChanges(f, accounts, names),
+                    fUsed > 0, fUsed, fAvailable, lines, f.ApprovalStatusCode, PendingChanges(f, accounts, names, indexes.ToDictionary(x => x.Key, x => x.Value.Name)),
                     f.PendingBy, false, limitWith.GetValueOrDefault(f.FacilityId));
             })], Gl(b.FeesPayableGlCode, Credit(all, b.FeesPayableGlCode)));
     }
 
     /// <summary>A change to a limit waiting for approval, in words: "Approved limit: 100,000,000.00 → 120,000,000.00".</summary>
-    internal static List<string> PendingChanges(TrsCreditFacility f, List<TrsBankAccount> accounts, Dictionary<string, string> names)
+    internal static List<string> PendingChanges(TrsCreditFacility f, List<TrsBankAccount> accounts, Dictionary<string, string> names,
+        IReadOnlyDictionary<long, string>? indexNames = null)
     {
         if (f.PendingJson is null) return [];
         TrsFacilityFormDto? d;
         try { d = System.Text.Json.JsonSerializer.Deserialize<TrsFacilityFormDto>(f.PendingJson); }
         catch (System.Text.Json.JsonException) { return ["The change cannot be read; reject it and save it again."]; }
         if (d is null) return [];
+        var list = Changes(f, d, accounts, indexNames ?? new Dictionary<long, string>());
+        if (list.Count == 0) list.Add("No visible change (saved again).");
+        return list;
+    }
+
+    /// <summary>What a save would change on an approved limit, in words, every field (22 Dec 2026); empty when nothing changes.</summary>
+    internal static List<string> Changes(TrsCreditFacility f, TrsFacilityFormDto d, List<TrsBankAccount> accounts, IReadOnlyDictionary<long, string> indexNames)
+    {
         var list = new List<string>();
         static string Day(DateOnly x) => x.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
         string Acc(long? id) => accounts.FirstOrDefault(a => a.AccountId == id) is { } a ? "No. " + a.AccountNo : "—";
@@ -240,9 +249,23 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         Add("Paid from account", Acc(f.PaymentAccountId), Acc(d.PaymentAccountId));
         Add("Limit fee %", f.LimitFeePct?.ToString("0.####", CultureInfo.InvariantCulture) ?? "—", d.LimitFeePct is > 0m ? d.LimitFeePct.Value.ToString("0.####", CultureInfo.InvariantCulture) : "—");
         Add("Revolving", f.IsRevolving ? "Yes" : "No", d.IsRevolving ? "Yes" : "No");
-        Add("Rate", f.IsBankRateUsed ? "Bank default" : "Own rate", d.IsBankRateUsed ? "Bank default" : "Own rate");
-        if (list.Count == 0) list.Add("No visible change (saved again).");
+        Add("Rate", Rate(f.IsBankRateUsed, f.InterestRateType, f.RateIndexId, f.MarginPct, f.AllInRatePct, indexNames),
+            Rate(d.IsBankRateUsed, d.InterestRateType, d.RateIndexId, d.MarginPct, d.AllInRatePct, indexNames));
+        // what the limit fee is worked on: only when there is a fee
+        Add("Limit fee on", FeeBase(f.LimitFeePct is null ? null : f.LimitFeeBaseCode), FeeBase(d.LimitFeePct is > 0m ? d.LimitFeeBaseCode : null));
         return list;
+    }
+
+    private static string FeeBase(string? code) => code switch { "TOTAL_LIMIT" => "The whole limit", "UNUSED" => "The unused part", _ => "—" };
+
+    /// <summary>The rate in words without today's value: "Bank default", "Fixed 18.00%", "CBE corridor + 2.50%".</summary>
+    private static string Rate(bool bank, string? type, long? indexId, decimal? margin, decimal? allIn, IReadOnlyDictionary<long, string> indexNames)
+    {
+        if (bank) return "Bank default";
+        if (type == "FIXED") return allIn is decimal x ? "Fixed " + x.ToString("0.00##", CultureInfo.InvariantCulture) + "%" : "Fixed, rate not set";
+        var m = margin ?? 0;
+        var index = indexId is long id ? indexNames.GetValueOrDefault(id, "Index " + id.ToString(CultureInfo.InvariantCulture)) : "No index";
+        return $"{index} {(m < 0 ? "-" : "+")} {Math.Abs(m).ToString("0.00##", CultureInfo.InvariantCulture)}%";
     }
 
     /// <summary>"CBE corridor + 2.50% = 23.75% today" or "Fixed 18.00%"; a facility from before rate indexes shows its old base rate text.</summary>
