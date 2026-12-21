@@ -12,7 +12,7 @@ namespace Capitra.Api.Controllers.Collection;
 /// </summary>
 [ApiController]
 [Route("api/collection/collections")]
-public sealed class CollectionPhase3Controller(ColPhase3Service phase3) : ControllerBase
+public sealed class CollectionPhase3Controller(ColPhase3Service phase3, ColReversalService reversals) : ControllerBase
 {
     [HttpGet("assignment-rules")]
     [HasPermission(Permissions.Adm.SettingsView)]
@@ -61,6 +61,15 @@ public sealed class CollectionPhase3Controller(ColPhase3Service phase3) : Contro
     [HasPermission(Permissions.Collection.Work)]
     public Task<ColRepossessionViewDto> Sale(long loanId, ColRepossessionSaleDto dto, CancellationToken cancellationToken) =>
         phase3.SaleAsync(loanId, dto, cancellationToken);
+
+    /// <summary>Reverse the repossession (not sold) or the sale (22 Dec 2026): waits for approval in the Inbox when Collection settings ask for it.</summary>
+    [HttpPost("{loanId:long}/repossession/reverse")]
+    [HasPermission(Permissions.Collection.Assign)]
+    public async Task<ColRepossessionViewDto> ReverseRepossession(long loanId, ColReverseDto dto, CancellationToken cancellationToken)
+    {
+        await reversals.RequestRepossessionAsync(loanId, dto, cancellationToken);
+        return await phase3.RepossessionAsync(loanId, cancellationToken);
+    }
 
     [HttpGet("performance")]
     [HasPermission(Permissions.Collection.View)]

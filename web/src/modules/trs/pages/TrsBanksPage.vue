@@ -201,7 +201,6 @@
                   <span class="tb-wait">{{ t.pendingActionCode === 'REVERSE' ? tr('Reversal waiting for approval') : tr('Activation waiting for approval') }}
                     <template v-if="t.pendingDate"> · {{ tr('received') }} {{ formatDate(t.pendingDate) }}</template> · {{ t.pendingBy }}</span>
                   <span v-if="t.approvalWith" class="tb-muted">{{ tr('with') }} {{ t.approvalWith }}</span>
-                  <CancelChange :type="['TRS_TRANCHE_ACTIVATE', 'TRS_TRANCHE_REVERSE']" :entity="t.trancheId" @done="afterCancel" />
                 </div>
                 <div v-else class="tb-btns">
                   <button v-if="t.statusCode !== 'DRAFT'" type="button" class="fx-btn fx-btn--sm" @click="openInterest(f, t)"><span class="fa fa-line-chart" aria-hidden="true"></span>{{ tr('Interest') }}</button>

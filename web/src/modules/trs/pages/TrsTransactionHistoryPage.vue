@@ -41,7 +41,7 @@
         <table class="fx-table">
           <thead>
             <tr><th>{{ tr('No. / Date') }}</th><th>{{ tr('Type') }}</th><th>{{ tr('Account') }}</th><th>{{ tr('Reference') }}</th><th class="fx-r">{{ tr('Amount') }}</th>
-              <th>{{ tr('Status') }}</th><th>{{ tr('GL') }}</th></tr>
+              <th>{{ tr('Status') }}</th><th>{{ tr('GL') }}</th><th></th></tr>
           </thead>
           <tbody>
             <tr v-for="r in rows" :key="r.transactionId">
@@ -52,8 +52,13 @@
               <td class="fx-r"><b class="th-nw">{{ formatAmount(r.amount) }}</b></td>
               <td><span class="fx-chip" :class="r.statusCode === 'POSTED' ? 'fx-chip--ok' : statusChip(r.statusCode)">{{ tr(STATUS[r.statusCode] ?? r.statusCode) }}</span>
                 <div v-if="r.decidedBy" class="th-sub">{{ tr(r.statusCode === 'REJECTED' ? 'rejected by' : 'approved by') }} {{ r.decidedBy }}</div>
-                <div v-if="r.statusCode === 'REJECTED'" class="th-sub">{{ r.rejectReason }}</div></td>
+                <div v-if="r.statusCode === 'REJECTED'" class="th-sub">{{ r.rejectReason }}</div>
+                <!-- a reversal after approval (22 Dec 2026) -->
+                <div v-if="r.reversalStatusCode === 'PENDING'" class="th-sub"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Reversal waiting for approval') }} · {{ r.reversalRequestedBy }}</div>
+                <div v-else-if="r.statusCode === 'REVERSED'" class="th-sub">{{ tr('reversed by') }} {{ r.reversedBy }} · {{ r.reversalReason }}</div></td>
               <td class="th-gl">{{ r.glTranSetId ?? '—' }}</td>
+              <td class="fx-r"><button v-if="canEdit && r.statusCode === 'POSTED' && !r.reversalStatusCode" type="button" class="fx-btn fx-btn--sm" @click="openReverse(r)">
+                <span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button></td>
             </tr>
           </tbody>
         </table>
@@ -61,6 +66,20 @@
       <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
       <div v-else-if="!rows.length" class="fx-empty"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('No transaction matches these filters.') }}</div>
     </section>
+
+    <Crm360Dialog v-model:visible="reversing" :title="tr('Reverse the transaction')" :subtitle="rev ? `${rev.transactionNo} · ${tr(rev.typeName)} · ${formatAmount(rev.amount)}` : ''"
+                  icon="fa-undo" :busy="busy" :width="560">
+      <div class="th-dlg">
+        <p class="th-sub">{{ tr(rev?.lawyerName ? 'On approval the GL entry is reversed, the account\'s balance moves back and the lawyer\'s fees are due to them again.'
+          : 'On approval the GL entry is reversed and the account\'s balance moves back.') }}</p>
+        <label class="fc-field"><span>{{ tr('Reason') }}<b> *</b></span><textarea v-model="revWhy" class="fx-search" rows="2" maxlength="500"></textarea></label>
+        <ApproverPick v-model="revApprover" type-code="TRS_TRANSACTION_REVERSE" />
+      </div>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="reversing = false">{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn fx-btn--primary" :disabled="busy || !revWhy.trim()" @click="reverse"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button>
+      </template>
+    </Crm360Dialog>
   </div>
 </template>
 
@@ -70,7 +89,10 @@ import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref, provide } from 'vue'
 import { tr } from '@/shared/layout/language'
-import { showError } from '@/shared/feedback/feedback'
+import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { hasPermission } from '@/shared/auth/session'
+import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { messageOf, statusChip } from '@/modules/collection/pages/collection'
@@ -79,7 +101,7 @@ import '@/shared/styles/form-style.css'
 
 provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
-const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Pending approval', POSTED: 'Posted', REJECTED: 'Rejected' }
+const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Pending approval', POSTED: 'Posted', REJECTED: 'Rejected', REVERSED: 'Reversed' }
 type F = { typeCode: string; statusCode: string; amountFrom: number | null; amountTo: number | null; dateFrom: string; dateTo: string; q: string }
 const empty = (): F => ({ typeCode: '', statusCode: '', amountFrom: null, amountTo: null, dateFrom: '', dateTo: '', q: '' })
 const f = reactive<F>(empty())
@@ -98,6 +120,24 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+// reverse a posted transaction (22 Dec 2026)
+const canEdit = hasPermission('TRS.EDIT')
+const reversing = ref(false)
+const busy = ref(false)
+const rev = ref<TrsPostingRow | null>(null)
+const revWhy = ref('')
+const revApprover = ref<string | null>(null)
+function openReverse(r: TrsPostingRow) { rev.value = r; revWhy.value = ''; revApprover.value = null; reversing.value = true }
+async function reverse() {
+  if (!rev.value) return
+  busy.value = true
+  try {
+    const r = await transactionPostingApi.reverse(rev.value.transactionId, revWhy.value.trim(), revApprover.value)
+    showSuccess(tr(r.reversalStatusCode === 'PENDING' ? 'Reversal sent to the Inbox for approval.' : 'Transaction reversed.'))
+    reversing.value = false
+    await load()
+  } catch (e) { showError(messageOf(e)) } finally { busy.value = false }
 }
 function clear() { Object.assign(f, empty()); void load() }
 
@@ -118,6 +158,7 @@ onMounted(async () => {
 .th-sub { color: #2b3d4f; font-size: 12.5px; }
 .th-nw { white-space: nowrap; }
 .th-gl { color: #0f6e6e; font-weight: 600; white-space: nowrap; }
+.th-dlg { display: grid; gap: 10px; padding: 14px 18px; }
 .th-tot { margin-inline-start: auto; font-size: 13.5px; color: #2b3d4f; }
 @media (max-width: 1000px) { .th-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .th-q, .th-btns { grid-column: span 2; } }
 </style>

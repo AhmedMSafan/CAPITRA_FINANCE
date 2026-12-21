@@ -15,7 +15,7 @@ namespace Capitra.Application.Modules.Trs;
 /// approval. The approver sees the share, what it used and what this payment takes it to, and attaches the document that allows it. Approve lets
 /// the payment go on; Reject gives back what the payment held, so a new source is chosen.
 /// </summary>
-public sealed class TrsLimitOverrideHandler(ICapitraDbContext db, IClock clock, WfeRecall recall) : IWfeApprovalHandler
+public sealed class TrsLimitOverrideHandler(ICapitraDbContext db, IClock clock) : IWfeApprovalHandler
 {
     public bool Handles(string typeCode) => typeCode == TrsLimitFunding.OverrideApproval;
 
@@ -65,8 +65,7 @@ public sealed class TrsLimitOverrideHandler(ICapitraDbContext db, IClock clock, 
             ?? throw new NotFoundException("The request was not found.");
         if (o.StatusCode == "PENDING")
         {
-            // Cancel change by the user who asked (21 Dec 2026): withdrawn, as if never asked
-            o.StatusCode = recall.Active ? "WITHDRAWN" : "REJECTED";
+            o.StatusCode = "REJECTED";
             o.DecidedBy = approver;
             o.DecidedAt = clock.UtcNow;
             // what the payment held is given back: a new source is chosen

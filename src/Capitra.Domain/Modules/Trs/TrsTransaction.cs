@@ -43,4 +43,17 @@ public class TrsTransaction : AuditableEntity
 
     /// <summary>LAWYER_PAYMENT: the lawyer paid (COL_LKP_LAWYERS); the fees of their cases are paid oldest first on approval.</summary>
     public string? LawyerCode { get; set; }
+
+    /// <summary>A reversal after approval (Ahmed, 22 Dec 2026): PENDING while it waits for approval, REVERSED once done; null otherwise.</summary>
+    public string? ReversalStatusCode { get; set; }
+
+    public string? ReversalReason { get; set; }
+
+    public string? ReversalRequestedBy { get; set; }
+
+    public DateTime? ReversalRequestedAt { get; set; }
+
+    public string? ReversedBy { get; set; }
+
+    public DateTime? ReversedAt { get; set; }
 }

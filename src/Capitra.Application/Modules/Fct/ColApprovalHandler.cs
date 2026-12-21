@@ -18,7 +18,8 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
     private static readonly string[] Codes =
         [ColBankTransferService.TransferApproval, ColBankTransferService.ReverseApproval, ColPaymentReversalService.ReversalApproval,
          ColSettlementService.SettlementApproval, ColPhase3Service.RepossessionApproval, ColPhase3Service.SaleApproval, ColPhase3Service.RuleApproval,
-         ColPendingActions.PayDue, ColPendingActions.ChequeResults, ColPendingActions.LegalFee];
+         ColPendingActions.PayDue, ColPendingActions.ChequeResults, ColPendingActions.LegalFee,
+         ColReversalService.FeeReverse, ColReversalService.RepossessionReverse, ColReversalService.SaleReverse];
 
     public bool Handles(string typeCode) => Codes.Contains(typeCode);
 
@@ -31,6 +32,8 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
 
     public async Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken)
     {
+        if (ColReversalService.Codes.Contains(typeCode))
+            return await services.GetRequiredService<ColReversalService>().DescribeAsync(typeCode, entityId, cancellationToken);
         if (typeCode is ColPendingActions.PayDue or ColPendingActions.ChequeResults or ColPendingActions.LegalFee)
             return await services.GetRequiredService<ColPendingActions>().DescribeAsync(entityId, cancellationToken);
         if (typeCode == ColPhase3Service.RuleApproval)
@@ -128,6 +131,11 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
         var checkMaker = !services.GetRequiredService<WfeRecall>().Active;
         switch (typeCode)
         {
+            // reversals after approval (22 Dec 2026)
+            case ColReversalService.FeeReverse:
+                await services.GetRequiredService<ColReversalService>().DecideFeeAsync(entityId, approve, cancellationToken); return;
+            case ColReversalService.RepossessionReverse or ColReversalService.SaleReverse:
+                await services.GetRequiredService<ColReversalService>().DecideRepossessionAsync(entityId, approve, cancellationToken); return;
             case ColPendingActions.PayDue or ColPendingActions.ChequeResults or ColPendingActions.LegalFee:
                 await services.GetRequiredService<ColPendingActions>().DecideAsync(entityId, approve, approver, cancellationToken); return;
             case ColSettlementService.SettlementApproval:

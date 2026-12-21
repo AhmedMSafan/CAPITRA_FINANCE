@@ -33,4 +33,9 @@ public sealed class TrsTransactionPostingController(TrsTransactionPostingService
     [HttpPost]
     [HasPermission(Permissions.Trs.Edit)]
     public Task<TrsPostingRowDto> Create(TrsPostingSaveDto dto, CancellationToken cancellationToken) => service.CreateAsync(dto, cancellationToken);
+
+    /// <summary>Reverse a posted transaction (22 Dec 2026): waits for approval in the Inbox when Treasury settings ask for it.</summary>
+    [HttpPost("{id:long}/reverse")]
+    [HasPermission(Permissions.Trs.Edit)]
+    public Task<TrsPostingRowDto> Reverse(long id, TrsReverseDto dto, CancellationToken cancellationToken) => service.RequestReverseAsync(id, dto, cancellationToken);
 }

@@ -17,7 +17,8 @@ namespace Capitra.Application.Modules.Trs;
 public sealed class TrsApprovalHandler(ICapitraDbContext db, IServiceProvider services) : IWfeApprovalHandler
 {
     private static readonly string[] Codes =
-        [TrsLimitsService.LimitApproval, TrsLimitsService.RuleApproval, TrsBanksService.ActivateApproval, TrsBanksService.ReverseApproval, TrsTransactionPostingService.PostingApproval];
+        [TrsLimitsService.LimitApproval, TrsLimitsService.RuleApproval, TrsBanksService.ActivateApproval, TrsBanksService.ReverseApproval, TrsTransactionPostingService.PostingApproval,
+         TrsTransactionPostingService.ReverseApproval];
 
     public bool Handles(string typeCode) => Codes.Contains(typeCode);
 
@@ -84,6 +85,14 @@ public sealed class TrsApprovalHandler(ICapitraDbContext db, IServiceProvider se
             };
             if (lawyer is not null) facts.Add(new("Lawyer", lawyer));
             if (t.Note is not null) facts.Add(new("Note", t.Note));
+            if (typeCode == TrsTransactionPostingService.ReverseApproval)
+            {
+                facts.Add(new("GL of the transaction", t.GlTranSetId ?? "—"));
+                facts.Add(new("Reason", t.ReversalReason ?? "—"));
+                return new(facts, [lawyer is null ? "On approval, the GL entry is reversed and the account's balance moves back."
+                        : "On approval, the GL entry is reversed, the account's balance moves back and the lawyer's fees are due to them again (the latest paid first)."],
+                    "Open Transaction Posting history", "trs-transaction-history", null);
+            }
             return new(facts, [], "Open Transaction Posting", "trs-transaction-posting", null);
         }
     }
@@ -96,6 +105,8 @@ public sealed class TrsApprovalHandler(ICapitraDbContext db, IServiceProvider se
             case TrsLimitsService.RuleApproval: await services.GetRequiredService<TrsLimitsService>().DecideRuleAsync(entityId, true, approver, comment, cancellationToken); break;
             case TrsBanksService.ActivateApproval or TrsBanksService.ReverseApproval:
                 await services.GetRequiredService<TrsBanksService>().ApproveTrancheAsync(entityId, cancellationToken); break;
+            case TrsTransactionPostingService.ReverseApproval:
+                await services.GetRequiredService<TrsTransactionPostingService>().DecideReverseAsync(entityId, true, cancellationToken); break;
             default: await services.GetRequiredService<TrsTransactionPostingService>().ApproveAsync(entityId, cancellationToken); break;
         }
     }
@@ -108,6 +119,8 @@ public sealed class TrsApprovalHandler(ICapitraDbContext db, IServiceProvider se
             case TrsLimitsService.RuleApproval: await services.GetRequiredService<TrsLimitsService>().DecideRuleAsync(entityId, false, approver, comment, cancellationToken); break;
             case TrsBanksService.ActivateApproval or TrsBanksService.ReverseApproval:
                 await services.GetRequiredService<TrsBanksService>().RejectTrancheAsync(entityId, cancellationToken); break;
+            case TrsTransactionPostingService.ReverseApproval:
+                await services.GetRequiredService<TrsTransactionPostingService>().DecideReverseAsync(entityId, false, cancellationToken); break;
             default: await services.GetRequiredService<TrsTransactionPostingService>().RejectAsync(entityId, new TrsPostingRejectDto(comment), cancellationToken); break;
         }
     }

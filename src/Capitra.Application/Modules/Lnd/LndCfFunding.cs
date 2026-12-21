@@ -36,7 +36,7 @@ public sealed record LndCfFundingSplitDto(long TrancheId, string TrancheName, de
 /// </summary>
 public sealed record LndCfFundingPaidDto(string SourceTypeCode, decimal Amount, string StatusCode, long? AccountId, string? BankName, string? AccountNo,
     string? Purpose, string? GlTranSetId, long? FacilityId = null, string? FacilityRef = null, IReadOnlyList<LndCfFundingSplitDto>? Splits = null,
-    string? ApprovalStatus = null, string? ApprovalWith = null, string? ApprovalReason = null, long? OverrideId = null);
+    string? ApprovalStatus = null, string? ApprovalWith = null, string? ApprovalReason = null);
 
 /// <summary>
 /// The supplier payment's source of funds: our accounts and the bank limits to choose from, what was chosen, and the default choice (Consumer
@@ -100,7 +100,7 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
             lines.Add(new LndCfFundingPaidDto(bank ? FromBanks : OwnFunds, f.FundedAmount, f.StatusCode, a?.AccountId, a?.BankName, a?.AccountNo, a?.Purpose,
                 f.GlTranSetId, f.FacilityId, f.FacilityId is long fid ? facilityRefs.GetValueOrDefault(fid) : null,
                 bank ? usages.Select(u => new LndCfFundingSplitDto(u.TrancheId, trancheNames.GetValueOrDefault(u.TrancheId) ?? $"Tranche {u.TrancheId}", u.Amount)).ToList() : null,
-                ov?.StatusCode, with, ov is null ? null : $"Limit {ov.ShareAmount:N2}, used {ov.UsedBefore:N2}, this payment {ov.Amount:N2}.", ov?.OverrideId));
+                ov?.StatusCode, with, ov is null ? null : $"Limit {ov.ShareAmount:N2}, used {ov.UsedBefore:N2}, this payment {ov.Amount:N2}."));
         }
         var status = fundings.Any(x => x.StatusCode == "EXECUTED") ? "EXECUTED" : fundings.Count > 0 ? "RESERVED" : "NONE";
         var line = await LineOfAsync(loan, ct);

@@ -145,6 +145,10 @@ public sealed class ColLegalFeeConfiguration : IEntityTypeConfiguration<ColLegal
         builder.Property(x => x.PaidAmount).HasPrecision(18, 2);
         builder.Property(x => x.GlTranSetId).HasMaxLength(50);
         builder.Property(x => x.LawyerPaidAmount).HasPrecision(18, 2);
+        builder.Property(x => x.ReversalStatusCode).HasMaxLength(20);
+        builder.Property(x => x.ReversalReason).HasMaxLength(500);
+        builder.Property(x => x.ReversalRequestedBy).HasMaxLength(100);
+        builder.Property(x => x.ReversedBy).HasMaxLength(100);
         builder.ConfigureAudit();
     }
 }
@@ -246,6 +250,11 @@ public sealed class ColRepossessionConfiguration : IEntityTypeConfiguration<ColR
         builder.Property(x => x.ResaleLoss).HasPrecision(18, 2);
         builder.Property(x => x.Surplus).HasPrecision(18, 2);
         builder.Property(x => x.GlTranSetId).HasMaxLength(50);
+        builder.Property(x => x.ReversalStatusCode).HasMaxLength(20);
+        builder.Property(x => x.ReversalKindCode).HasMaxLength(20);
+        builder.Property(x => x.ReversalReason).HasMaxLength(500);
+        builder.Property(x => x.ReversalRequestedBy).HasMaxLength(100);
+        builder.Property(x => x.ReversedBy).HasMaxLength(100);
         builder.ConfigureAudit();
     }
 }

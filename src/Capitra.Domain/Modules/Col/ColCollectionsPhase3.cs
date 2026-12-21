@@ -154,4 +154,20 @@ public class ColRepossession : AuditableEntity
     public decimal? Surplus { get; set; }
 
     public string? GlTranSetId { get; set; }
+
+    /// <summary>A reversal after approval (Ahmed, 22 Dec 2026): PENDING while it waits for approval, REVERSED once done; null otherwise.</summary>
+    public string? ReversalStatusCode { get; set; }
+
+    /// <summary>What is reversed: REPOSSESSION (approved or goods taken back, not sold) or SALE (the sale and the finance's closing).</summary>
+    public string? ReversalKindCode { get; set; }
+
+    public string? ReversalReason { get; set; }
+
+    public string? ReversalRequestedBy { get; set; }
+
+    public DateTime? ReversalRequestedAt { get; set; }
+
+    public string? ReversedBy { get; set; }
+
+    public DateTime? ReversedAt { get; set; }
 }

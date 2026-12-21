@@ -48,7 +48,8 @@ public sealed record ColVisitResultDto(string? OutcomeCode, string? Note, decima
 public sealed record ColRepossessionDto(long RepossessionId, string StatusCode, string Reason, DateOnly OpenedDate, string OpenedByName, string? DecidedByName,
     DateOnly? TakenDate, string? Storage, string? ConditionCode, decimal? EstimatedValue, decimal? OwedAtRepossession, DateOnly? SaleDate, string? Buyer,
     decimal? SalePrice, string? BankAccount, string? SaleStatusCode, decimal? ResaleLoss, decimal? Surplus, string SurplusRule, string? GlTranSetId,
-    string? SaleSurplusRule, string? SaleByName, bool CanDecideSale);
+    string? SaleSurplusRule, string? SaleByName, bool CanDecideSale, string? ReversalStatusCode = null, string? ReversalKindCode = null,
+    string? ReversalReason = null, string? ReversalRequestedBy = null, bool CanReverse = false);
 
 public sealed record ColBankAccountOptionDto(long AccountId, string Label, string GlCode);
 
@@ -394,7 +395,7 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
 
     public const string LossGl = "510106";
     public const string SurplusIncomeGl = "410806";
-    private static readonly string[] Live = ["PENDING", "APPROVED", "TAKEN"];
+    internal static readonly string[] Live = ["PENDING", "APPROVED", "TAKEN"];
 
     /// <summary>What the finance owes on the day the goods were repossessed (the pay off of that day on the schedule as it is now).</summary>
     private static LndPrepayment.Quote OwedOn(LndLoan loan, List<LndInstallment> schedule, DateOnly day) =>
@@ -417,7 +418,7 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
                               select new ColBankAccountOptionDto(a.AccountId, b.BankNameEn + " · " + a.AccountNo + (a.PurposeEn == null ? "" : " " + a.PurposeEn), a.ErpAccountCode!))
             .ToListAsync(ct);
         ColRepossessionDto? dto = null;
-        if (r is not null && r.StatusCode != "REJECTED")
+        if (r is not null && r.StatusCode is not ("REJECTED" or "REVERSED"))
         {
             var rule = r.SurplusRule ?? await DefaultSurplusAsync(loan, today, ct);
             var owed = r.RepossessedOn is { } on && loan.StatusCode == St.Active ? OwedOn(loan, [.. schedule.Select(Copy)], on).TotalAmount : r.OwedAtRepossession;
@@ -425,7 +426,11 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
                 r.DecidedBy is null ? null : names.GetValueOrDefault(r.DecidedBy, r.DecidedBy), r.TakenDate, r.Storage, r.ConditionCode, r.EstimatedValue, owed,
                 r.SaleDate, r.Buyer, r.SalePrice, accounts.FirstOrDefault(a => a.AccountId == r.AccountId)?.Label, r.SaleStatusCode, r.ResaleLoss, r.Surplus,
                 await DefaultSurplusAsync(loan, today, ct), r.GlTranSetId, rule, r.SaleBy is null ? null : names.GetValueOrDefault(r.SaleBy, r.SaleBy),
-                r.SaleStatusCode == "PENDING" && canAssign && !string.Equals(r.SaleBy, User, StringComparison.OrdinalIgnoreCase));
+                r.SaleStatusCode == "PENDING" && canAssign && !string.Equals(r.SaleBy, User, StringComparison.OrdinalIgnoreCase),
+                r.ReversalStatusCode, r.ReversalKindCode, r.ReversalReason, r.ReversalRequestedBy is null ? null : names.GetValueOrDefault(r.ReversalRequestedBy, r.ReversalRequestedBy),
+                // a reversal after approval (22 Dec 2026): a repossession not sold, or a sale posted
+                canAssign && r.ReversalStatusCode != "PENDING" && ((r.StatusCode is "APPROVED" or "TAKEN" && r.SaleStatusCode != "PENDING")
+                    || (r.StatusCode == "SOLD" && r.SaleStatusCode == "POSTED")));
         }
         var live = r is not null && Live.Contains(r.StatusCode);
         return new ColRepossessionViewDto(dto, loan.GoodsDescription ?? "—", loan.MerchantName ?? "—", payoff?.Problem is null ? payoff?.TotalAmount ?? 0 : 0,
@@ -597,6 +602,10 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         var bankGl = account.ErpAccountCode!.Trim();
         var postDate = await businessDay.PostingDateAsync(ct);
 
+        // the bills as they were, so the sale can be reversed (22 Dec 2026)
+        var before = schedule.Select(LndPaymentUndo.Of).ToList();
+        var loanBefore = new LndPaymentUndo.LoanFields(loan.RescheduledOn, loan.InstallmentCount, loan.MaturityDate, loan.InstallmentAmount,
+            loan.TotalInterestAmount, loan.RepaymentFrequencyCode, loan.InterestMethodCode, loan.HolidayRuleCode, loan.StatusCode);
         var lines = LndReceiptService.Settle(loan, schedule, q, day);
         var paid = LndReceiptService.Parts.ToDictionary(p => p, p => lines.Where(l => l.PartCode == p).Sum(l => l.Amount));
         var product = await db.Set<AdmProduct>().AsNoTracking().SingleAsync(x => x.ProductId == loan.ProductId, ct);
@@ -630,7 +639,7 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         db.Set<LndLoanEvent>().Add(new LndLoanEvent
         {
             LoanId = loan.LoanId, EventCode = "SETTLEMENT", EventDate = postDate, EventAmount = owed, GlTranSetId = ts, SourceDocumentType = "COL_REPOSSESSION",
-            SourceDocumentId = r.RepossessionId,
+            SourceDocumentId = r.RepossessionId, ReversalData = JsonSerializer.Serialize(new LndPaymentUndo("SALE", [], [], [], before, loanBefore)),
             Notes = $"Repossessed goods sold for {price:#,0.00} to {r.Buyer}; owed {owed:#,0.00}" + (loss > 0 ? $", resale loss {loss:#,0.00}." : surplus > 0 ? $", surplus {surplus:#,0.00}." : "."),
         });
         r.StatusCode = "SOLD";

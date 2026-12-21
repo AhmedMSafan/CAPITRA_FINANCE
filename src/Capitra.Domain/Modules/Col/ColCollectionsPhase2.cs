@@ -172,6 +172,19 @@ public class ColLegalFee : AuditableEntity
 
     /// <summary>What Treasury has paid the case's lawyer of this fee (Legal fees to lawyer, 18 Dec 2026).</summary>
     public decimal LawyerPaidAmount { get; set; }
+
+    /// <summary>A reversal after approval (Ahmed, 22 Dec 2026): PENDING while it waits for approval, REVERSED once done; null otherwise.</summary>
+    public string? ReversalStatusCode { get; set; }
+
+    public string? ReversalReason { get; set; }
+
+    public string? ReversalRequestedBy { get; set; }
+
+    public DateTime? ReversalRequestedAt { get; set; }
+
+    public string? ReversedBy { get; set; }
+
+    public DateTime? ReversedAt { get; set; }
 }
 
 /// <summary>COL_LEGAL_FEE_PAYMENTS: a part of a legal fee paid back by the customer from one payment source.</summary>

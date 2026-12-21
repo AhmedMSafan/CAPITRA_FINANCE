@@ -2103,6 +2103,21 @@ export const AR: Record<string, string> = {
   'Approval tasks': 'مهام الموافقة',
   'Why': 'السبب',
   'Cancel this change? What was there before stays, and the approval request is withdrawn.': 'إلغاء هذا التغيير؟ يبقى ما كان قبله، ويُسحب طلب الموافقة.',
+  // Reversals after approval (22 Dec 2026)
+  'Reversed': 'معكوس',
+  'Reverse the sale': 'عكس البيع',
+  'Reverse the repossession': 'عكس الاسترداد',
+  'Reverse the legal fee': 'عكس الرسوم القانونية',
+  'Reverse the transaction': 'عكس المعاملة',
+  'Reversal of the sale waiting for approval in the Inbox': 'عكس البيع بانتظار الموافقة في صندوق المهام',
+  'Legal fee reversed.': 'تم عكس الرسوم القانونية.',
+  'Transaction reversed.': 'تم عكس المعاملة.',
+  'reversed by': 'عكسها',
+  'On approval the fee\'s GL entry is reversed and the fee is no longer due.': 'عند الموافقة يُعكس قيد الرسوم ولا تعود مستحقة.',
+  'On approval the sale\'s GL is reversed, the money leaves the bank account and the finance is active again. The goods stay taken back.': 'عند الموافقة يُعكس قيد البيع ويخرج المبلغ من الحساب البنكي ويعود التمويل نشطاً. تبقى البضاعة مستردة.',
+  'On approval the repossession stops and End of Day runs the finance again.': 'عند الموافقة يتوقف الاسترداد ويعالج إغلاق اليوم التمويل مجدداً.',
+  'On approval the GL entry is reversed, the account\'s balance moves back and the lawyer\'s fees are due to them again.': 'عند الموافقة يُعكس القيد ويعود رصيد الحساب وتعود أتعاب المحامي مستحقة له.',
+  'On approval the GL entry is reversed and the account\'s balance moves back.': 'عند الموافقة يُعكس القيد ويعود رصيد الحساب.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

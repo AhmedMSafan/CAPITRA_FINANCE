@@ -45,8 +45,7 @@
               </td>
               <td class="ph-act">
                 <!-- a waiting reversal is approved or rejected in the Inbox (20 Dec 2026) -->
-                <span v-if="r.reversalStatus === 'PENDING'" class="ph-sub"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('In the Inbox') }}
-                  <CancelChange type="COL_PAYMENT_REVERSAL" :entity="r.reversalId" @done="load" /></span>
+                <span v-if="r.reversalStatus === 'PENDING'" class="ph-sub"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('In the Inbox') }}</span>
                 <button v-else-if="canEdit && !r.reversalStatus && r.glTranSetId && (r.kind === 'FIN' || r.kind === 'CF' || r.kind === 'CHQ')" type="button" class="fx-btn fx-btn--sm ph-rev"
                         :disabled="busy" @click="openReverse(r)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button>
               </td>
@@ -105,7 +104,6 @@ import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { claimPaymentApi, type PaymentHistory, type ReversalPreview } from '../api/collection.api'
 import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
-import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 
 const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', FIN: 'Finance payment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
 /** What a payment paid: its label and icon */

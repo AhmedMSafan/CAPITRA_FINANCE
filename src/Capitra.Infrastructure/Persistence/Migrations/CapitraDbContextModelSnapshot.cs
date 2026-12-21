@@ -5360,6 +5360,39 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("RESALE_LOSS");
 
+                    b.Property<string>("ReversalKindCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("REVERSAL_KIND_CODE");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("REVERSAL_REASON");
+
+                    b.Property<DateTime?>("ReversalRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("REVERSAL_REQUESTED_AT");
+
+                    b.Property<string>("ReversalRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("REVERSAL_REQUESTED_BY");
+
+                    b.Property<string>("ReversalStatusCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("REVERSAL_STATUS_CODE");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("REVERSED_AT");
+
+                    b.Property<string>("ReversedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("REVERSED_BY");
+
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -5566,6 +5599,34 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("PAID_AT");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("REVERSAL_REASON");
+
+                    b.Property<DateTime?>("ReversalRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("REVERSAL_REQUESTED_AT");
+
+                    b.Property<string>("ReversalRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("REVERSAL_REQUESTED_BY");
+
+                    b.Property<string>("ReversalStatusCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("REVERSAL_STATUS_CODE");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("REVERSED_AT");
+
+                    b.Property<string>("ReversedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("REVERSED_BY");
 
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()
@@ -47145,6 +47206,34 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("REJECT_REASON");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("REVERSAL_REASON");
+
+                    b.Property<DateTime?>("ReversalRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("REVERSAL_REQUESTED_AT");
+
+                    b.Property<string>("ReversalRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("REVERSAL_REQUESTED_BY");
+
+                    b.Property<string>("ReversalStatusCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("REVERSAL_STATUS_CODE");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("REVERSED_AT");
+
+                    b.Property<string>("ReversedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("REVERSED_BY");
 
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()

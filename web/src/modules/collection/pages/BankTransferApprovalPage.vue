@@ -22,7 +22,6 @@
       <p v-if="view.statusCode === 'PENDING_APPROVAL' || view.statusCode === 'REVERSAL_PENDING'" class="bta-wait">
         <span class="fa fa-inbox" aria-hidden="true"></span>
         {{ tr(view.statusCode === 'PENDING_APPROVAL' ? 'Waiting for approval in the Inbox' : 'Reversal waiting for approval in the Inbox') }}<template v-if="view.waitingWith"> · {{ tr('with') }} <b>{{ view.waitingWith }}</b></template>
-        <CancelChange :type="['COL_BANK_TRANSFER', 'COL_BANK_TRANSFER_REVERSE']" :entity="props.repaymentTxnId" @done="load" />
       </p>
       <!-- the money: received, used and remaining (14 Dec 2026, bank-transfer-preview) -->
       <div class="bta-tiles">
@@ -137,7 +136,6 @@ import { formatAmount } from '@/shared/format/money'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { hasPermission } from '@/shared/auth/session'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
-import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { collectionApi, type BankTransferView } from '../api/collection.api'
 import { messageOf } from './collection'
 

@@ -17,7 +17,7 @@ namespace Capitra.Application.Modules.Fct;
 public sealed record ColLegalHearingDto(long HearingId, DateOnly HearingDate, string Outcome, DateOnly? NextHearingDate);
 
 public sealed record ColLegalFeeDto(long FeeId, DateOnly FeeDate, string FeeName, decimal Amount, string ChargedToCode, decimal PaidAmount, string? GlTranSetId,
-    decimal LawyerPaidAmount = 0);
+    decimal LawyerPaidAmount = 0, string? ReversalStatusCode = null, string? ReversalReason = null);
 
 public sealed record ColLegalCaseDto(
     long LegalCaseId, string StageCode, string CaseTypeCode, string CaseTypeName, string LawyerCode, string LawyerName, string Reason, DateOnly SentDate,
@@ -95,7 +95,8 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
                 c.LawyerCode, lawyers.FirstOrDefault(t => t.Code == c.LawyerCode)?.NameEn ?? c.LawyerCode, c.Reason, c.SentDate,
                 names.GetValueOrDefault(c.SentBy, c.SentBy), c.CaseNumber, c.CourtName, c.FiledDate, c.AmountClaimed, c.NextHearingDate, c.ClosedDate,
                 [.. hearings.Select(h => new ColLegalHearingDto(h.HearingId, h.HearingDate, h.Outcome, h.NextHearingDate))],
-                [.. fees.Select(f => new ColLegalFeeDto(f.FeeId, f.FeeDate, f.FeeName, f.Amount, f.ChargedToCode, f.PaidAmount, f.GlTranSetId, f.LawyerPaidAmount))],
+                [.. fees.Select(f => new ColLegalFeeDto(f.FeeId, f.FeeDate, f.FeeName, f.Amount, f.ChargedToCode, f.PaidAmount, f.GlTranSetId, f.LawyerPaidAmount,
+                    f.ReversalStatusCode, f.ReversalReason))],
                 c.JudgmentDate, c.JudgmentResultCode, c.AmountAwarded, c.EnforcementDate, c.AmountRecovered, c.ClosingReasonCode);
         }
         // a closed (paid off) finance is display only (18 Dec 2026): its legal case cannot change
@@ -271,7 +272,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
     {
         var rows = await (from f in db.Set<ColLegalFee>().AsNoTracking()
                           join l in db.Set<LndLoan>().AsNoTracking() on f.LoanId equals l.LoanId
-                          where f.ClientId == clientId && f.ChargedToCode == Customer && f.PaidAt == null
+                          where f.ClientId == clientId && f.ChargedToCode == Customer && f.PaidAt == null && f.ReversalStatusCode != "REVERSED"
                           select new { f.FeeId, f.FeeName, f.FeeDate, f.Amount, f.PaidAmount, l.LoanNumber }).ToListAsync(ct);
         return [.. rows.Select(r => new ColDueDto("LGL", r.FeeId, $"Legal fee · {r.LoanNumber}", r.FeeName, r.FeeDate, r.Amount, r.PaidAmount,
             r.Amount - r.PaidAmount, r.PaidAmount > 0 ? "PARTIALLY_PAID" : "OPEN"))];
@@ -280,7 +281,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
     /// <summary>The customers with a legal fee to pay, for the customer list of Pay Customer Dues.</summary>
     public async Task<IReadOnlyList<FctOptionDto>> CustomersAsync(CancellationToken ct)
     {
-        var ids = await db.Set<ColLegalFee>().AsNoTracking().Where(x => x.ChargedToCode == Customer && x.PaidAt == null).Select(x => x.ClientId).Distinct()
+        var ids = await db.Set<ColLegalFee>().AsNoTracking().Where(x => x.ChargedToCode == Customer && x.PaidAt == null && x.ReversalStatusCode != "REVERSED").Select(x => x.ClientId).Distinct()
             .ToListAsync(ct);
         return [.. (await db.Set<CrmClient>().AsNoTracking().Where(x => ids.Contains(x.ClientId)).Select(x => new { x.ClientId, x.ClientName }).ToListAsync(ct))
             .Select(x => new FctOptionDto(x.ClientId.ToString(CultureInfo.InvariantCulture), x.ClientName))];
@@ -293,7 +294,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         if (parts.Any(p => p.Amount is null or <= 0)) throw new BusinessRuleException("The amount to pay must be more than zero.");
         await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
         var fee = await db.Set<ColLegalFee>().FirstOrDefaultAsync(x => x.FeeId == feeId, ct) ?? throw new NotFoundException($"Legal fee {feeId} was not found.");
-        if (fee.ClientId != clientId || fee.ChargedToCode != Customer || fee.PaidAt is not null)
+        if (fee.ClientId != clientId || fee.ChargedToCode != Customer || fee.PaidAt is not null || fee.ReversalStatusCode == "REVERSED")
             throw new BusinessRuleException("The legal fee is not a due of this customer. Refresh the page.");
         var outstanding = fee.Amount - fee.PaidAmount;
         var total = parts.Sum(p => p.Amount!.Value);

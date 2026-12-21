@@ -96,6 +96,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Fct.ColPhase3Service>();
         services.AddScoped<Modules.Wfe.IWfeTaskClaimHandler, Modules.Fct.ColSettlementClaimHandler>();
         services.AddScoped<Modules.Fct.ColLegalService>();
+        services.AddScoped<Modules.Fct.ColReversalService>();
         services.AddScoped<Modules.Lnd.LndCfControls>();
         services.AddScoped<Modules.Lnd.LndDisclosureService>();
         services.AddScoped<Modules.Lnd.LndCfEligibilityCheck>();

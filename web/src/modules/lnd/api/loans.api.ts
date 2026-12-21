@@ -198,8 +198,6 @@ export type CfFundingLine = {
   /** a bank limit (19 Dec 2026): the limit, what each tranche gives, and the approval of going above a rule */
   facilityId: number | null; facilityRef: string | null; splits: { trancheId: number; trancheName: string; amount: number }[] | null
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null; approvalWith: string | null; approvalReason: string | null
-  /** the request to go above the rule, for Cancel change (21 Dec 2026) */
-  overrideId: number | null
 }
 
 /** A tranche of a bank limit a payment can take from. */
