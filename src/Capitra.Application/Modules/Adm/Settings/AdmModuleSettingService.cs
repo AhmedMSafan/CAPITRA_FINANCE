@@ -10,7 +10,8 @@ public sealed record ModuleSettingDto(
     string ModuleCode, string Code, string Group, string Label, string Help, string Type, string Value, string ValueLabel, string DefaultValue,
     bool IsDefault, decimal? Min, decimal? Max, string? Unit, IReadOnlyList<CrmOptionDto> Choices, string? ShownWhen,
     string? PendingValue, string? PendingLabel, string? PendingReason, string? RequestedBy, DateTime? RequestedAt,
-    string? ChangedBy, DateTime? ChangedAt, string? ApprovedBy, DateTime? ApprovedAt, bool CanApprove, string? ApproveBlockedReason);
+    string? ChangedBy, DateTime? ChangedAt, string? ApprovedBy, DateTime? ApprovedAt, bool CanApprove, string? ApproveBlockedReason,
+    string? Source = null);
 
 public sealed record ModuleSettingHistoryDto(long HistoryId, string Code, string Label, string ActionCode, string? OldValue, string? NewValue, string? Notes, string By, DateTime At);
 
@@ -47,7 +48,7 @@ public sealed class AdmModuleSettingService(ICapitraDbContext db, ICurrentUser c
             return new ModuleSettingDto(d.ModuleCode, d.Code, d.Group, d.Label, d.Help, ModuleSettingCatalog.TypeCode(d.Type), value,
                 ModuleSettingCatalog.Display(d, value), def, value == def, d.Min, d.Max, d.Unit, d.Choices ?? [], d.ShownWhen,
                 r?.PendingValue, r?.PendingValue is null ? null : ModuleSettingCatalog.Display(d, r.PendingValue), r?.PendingReason, r?.RequestedBy,
-                r?.RequestedAt, r?.ChangedBy, r?.ChangedAt, r?.ApprovedBy, r?.ApprovedAt, canApprove, blocked);
+                r?.RequestedAt, r?.ChangedBy, r?.ChangedAt, r?.ApprovedBy, r?.ApprovedAt, canApprove, blocked, d.Source);
         }).ToList();
 
         var history = await db.Set<AdmModuleSettingHistory>().AsNoTracking().OrderByDescending(x => x.HistoryId).Take(100).ToListAsync(cancellationToken);

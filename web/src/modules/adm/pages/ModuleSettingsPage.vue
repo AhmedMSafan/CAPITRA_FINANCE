@@ -48,7 +48,7 @@
             <div class="ms-list">
               <article v-for="s in g.settings" :key="s.code" class="ms-row" :class="{ 'ms-row--child': s.shownWhen, 'ms-row--pending': s.pendingValue !== null }">
                 <div class="ms-text">
-                  <b>{{ tr(s.label) }}</b>
+                  <b>{{ tr(s.label) }} <HelpTip v-if="s.source" :title="tr('Source')">{{ tr(s.source) }}</HelpTip></b>
                   <p v-if="s.help">{{ tr(s.help) }}</p>
                   <small class="c3-muted">
                     <template v-if="s.isDefault && !s.approvedBy && !s.changedBy">{{ tr('Default value') }}</template>
@@ -144,6 +144,7 @@ import '@/shared/styles/form-style.css'
 import { hubOf } from '../moduleSetup'
 import { ApiError } from '@/shared/api/http'
 import ApprovalTypesTab from '../components/ApprovalTypesTab.vue'
+import HelpTip from '@/shared/components/HelpTip.vue'
 import { approvalApi, type ApprovalType } from '@/modules/wfe/services/approvalService'
 import { getUser, hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'

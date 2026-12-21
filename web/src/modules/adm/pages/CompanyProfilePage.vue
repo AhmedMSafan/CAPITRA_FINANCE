@@ -15,6 +15,7 @@ import { formatDate } from '@/shared/format/datetime'
 import { ApiError } from '@/shared/api/http'
 import { loginCompanyLogoUrl, loginCompany } from '@/modules/sec/api/auth.api'
 import { refreshCompanyBrand } from '@/shared/layout/companyBrand'
+import HelpTip from '@/shared/components/HelpTip.vue'
 import { moduleSettingsApi, type ModuleSetting } from '../api/moduleSettings.api'
 import {
   companyApi, type BoardMember, type BoardMemberSave, type CompanyHistory, type CompanyPage, type ProfileSave, type Shareholder, type ShareholderSave
@@ -419,7 +420,7 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
       <section v-show="tab === 'checks'" class="cp-card">
         <h3 class="cp-bar t-brown"><span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Checks (each a switch with its figure)') }}</h3>
         <table class="fx-table gs">
-          <thead><tr><th>{{ tr('On') }}</th><th>{{ tr('Check') }}</th><th>{{ tr('Figure') }}</th><th>{{ tr('Source') }}</th><th>{{ tr('The company has') }}</th><th>{{ tr('Result') }}</th></tr></thead>
+          <thead><tr><th>{{ tr('On') }}</th><th>{{ tr('Check') }}</th><th>{{ tr('Figure') }}</th><th>{{ tr('The company has') }}</th><th>{{ tr('Result') }}</th></tr></thead>
           <tbody>
             <tr v-for="c in page.checks" :key="c.code">
               <td>
@@ -427,7 +428,7 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
                   <input type="checkbox" :checked="c.isOn" :disabled="!canEdit || saving" @change="changeSetting(c.switchCode, c.isOn ? 'false' : 'true')"><i></i>
                 </label>
               </td>
-              <td>{{ tr(c.label) }}</td>
+              <td>{{ tr(c.label) }} <HelpTip :title="tr('Source')">{{ tr(c.source) }}</HelpTip></td>
               <td>
                 <template v-if="c.code === 'OWNER_FRA'">
                   <span class="cp-fig"><input v-model="figures['FIN.OWNER_NOTICE_PCT']" class="fx-search" :disabled="!canEdit || !c.isOn" @change="changeSetting('FIN.OWNER_NOTICE_PCT', figures['FIN.OWNER_NOTICE_PCT']!)"><em>% {{ tr('notice') }}</em></span>
@@ -436,7 +437,6 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
                 <span v-else-if="c.figureCode" class="cp-fig"><input v-model="figures[c.figureCode]" class="fx-search" :disabled="!canEdit || !c.isOn" @change="changeSetting(c.figureCode, figures[c.figureCode]!)"><em>{{ setting(c.figureCode)?.unit }}</em></span>
                 <span v-else class="cp-muted">—</span>
               </td>
-              <td class="cp-muted">{{ c.source }}</td>
               <td>{{ c.actual }}</td>
               <td>
                 <span v-if="c.isMet === null" class="gs-st grey">{{ tr('Off') }}</span>

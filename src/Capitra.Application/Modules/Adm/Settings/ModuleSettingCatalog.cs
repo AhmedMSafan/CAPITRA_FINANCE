@@ -22,7 +22,8 @@ public enum ModuleSettingType
 /// </summary>
 public sealed record ModuleSettingDefinition(
     string ModuleCode, string Code, string Group, string Label, string Help, ModuleSettingType Type, string Default,
-    decimal? Min = null, decimal? Max = null, string? Unit = null, IReadOnlyList<CrmOptionDto>? Choices = null, string? ShownWhen = null);
+    decimal? Min = null, decimal? Max = null, string? Unit = null, IReadOnlyList<CrmOptionDto>? Choices = null, string? ShownWhen = null,
+    string? Source = null);
 
 public sealed record ModuleDefinition(string Code, string Title, string Description, string Icon);
 
@@ -187,27 +188,27 @@ public static class ModuleSettingCatalog
         // the company profile's checks (Ahmed, 21 Dec 2026): Law 18/2020 Art 9 and Decree 53/2018; each shows on the Checks tab
         new("FIN", Codes.FinCheckPaidCapital, "Capital", "Check the paid capital",
             "Yes: the Checks tab warns when the paid capital is below the minimum.", ModuleSettingType.YesNo, "true"),
-        new("FIN", Codes.FinMinPaidCapital, "Capital", "Minimum paid capital", "Law 18/2020 Art 9.",
-            ModuleSettingType.Number, "10000000", 0, 100_000_000_000, "EGP", ShownWhen: Codes.FinCheckPaidCapital),
+        new("FIN", Codes.FinMinPaidCapital, "Capital", "Minimum paid capital", "",
+            ModuleSettingType.Number, "10000000", 0, 100_000_000_000, "EGP", ShownWhen: Codes.FinCheckPaidCapital, Source: "Law 18/2020 Art 9"),
         new("FIN", Codes.FinCheckLegalPersons, "Owners", "Check the legal persons' share",
             "Yes: the Checks tab warns when companies and financial institutions own less than the minimum.", ModuleSettingType.YesNo, "true"),
-        new("FIN", Codes.FinMinLegalPersonsPct, "Owners", "Legal persons own at least", "Law 18/2020 Art 9.",
-            ModuleSettingType.Number, "50", 0, 100, "%", ShownWhen: Codes.FinCheckLegalPersons),
+        new("FIN", Codes.FinMinLegalPersonsPct, "Owners", "Legal persons own at least", "",
+            ModuleSettingType.Number, "50", 0, 100, "%", ShownWhen: Codes.FinCheckLegalPersons, Source: "Law 18/2020 Art 9"),
         new("FIN", Codes.FinCheckFinInstitutions, "Owners", "Check the financial institutions' share",
             "Yes: the Checks tab warns when financial institutions own less than the minimum.", ModuleSettingType.YesNo, "true"),
-        new("FIN", Codes.FinMinFinInstitutionsPct, "Owners", "Financial institutions own at least", "Law 18/2020 Art 9.",
-            ModuleSettingType.Number, "25", 0, 100, "%", ShownWhen: Codes.FinCheckFinInstitutions),
+        new("FIN", Codes.FinMinFinInstitutionsPct, "Owners", "Financial institutions own at least", "",
+            ModuleSettingType.Number, "25", 0, 100, "%", ShownWhen: Codes.FinCheckFinInstitutions, Source: "Law 18/2020 Art 9"),
         new("FIN", Codes.FinCheckOwnerFra, "Owners", "Check the FRA notice and approval of stakes",
             "Yes: the Checks tab warns when an owner at the notice share has no FRA notice, or at the approval share has no FRA approval.",
             ModuleSettingType.YesNo, "true"),
         new("FIN", Codes.FinOwnerNoticePct, "Owners", "FRA notice from", "A stake from this share needs the FRA told.",
-            ModuleSettingType.Number, "5", 0, 100, "%", ShownWhen: Codes.FinCheckOwnerFra),
+            ModuleSettingType.Number, "5", 0, 100, "%", ShownWhen: Codes.FinCheckOwnerFra, Source: "Law 18/2020 Art 9"),
         new("FIN", Codes.FinOwnerApprovalPct, "Owners", "FRA approval from", "A stake from this share needs the FRA's approval.",
-            ModuleSettingType.Number, "10", 0, 100, "%", ShownWhen: Codes.FinCheckOwnerFra),
+            ModuleSettingType.Number, "10", 0, 100, "%", ShownWhen: Codes.FinCheckOwnerFra, Source: "Law 18/2020 Art 9"),
         new("FIN", Codes.FinCheckBoardWomen, "Board", "Check the women on the board",
             "Yes: the Checks tab warns when women are fewer than the minimum share of the board.", ModuleSettingType.YesNo, "true"),
-        new("FIN", Codes.FinMinBoardWomenPct, "Board", "Women on the board at least", "Decree 53/2018.",
-            ModuleSettingType.Number, "25", 0, 100, "%", ShownWhen: Codes.FinCheckBoardWomen),
+        new("FIN", Codes.FinMinBoardWomenPct, "Board", "Women on the board at least", "",
+            ModuleSettingType.Number, "25", 0, 100, "%", ShownWhen: Codes.FinCheckBoardWomen, Source: "Decree 53/2018"),
         new("FIN", Codes.FinCheckScreening, "Screening", "Check the screening of owners and board",
             "Yes: the Checks tab warns when an owner or board member is not screened or is a match.", ModuleSettingType.YesNo, "true"),
 
