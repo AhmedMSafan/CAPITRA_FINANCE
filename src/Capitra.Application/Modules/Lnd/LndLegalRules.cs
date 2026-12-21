@@ -13,7 +13,8 @@ namespace Capitra.Application.Modules.Lnd;
 /// days after the customer's written notice; inside the product's early payment window before maturity, paying is not early and is not checked.
 /// A product's prepayment and early settlement fees cannot be above the maximum fee.</item>
 /// <item>The minimum term (Law 18/2020 Art 1.3): New Finance and Credit approval stop a shorter term.</item>
-/// <item>Banned goods (Decree 83/2021, FRA circular Sep 2026): New Finance stops goods whose category or description holds a banned word.</item>
+/// <item>Banned goods (Decree 83/2021, FRA circular Sep 2026): for information only; what can be financed is the Goods Categories list, and a
+/// category whose name holds a banned word is flagged there.</item>
 /// </list>
 /// A switch off, or a parameter with no approved value, means no check.
 /// </summary>
@@ -66,15 +67,9 @@ public sealed class LndLegalRules(ILndParameters parameters, IClock clock)
         return termMonths < min ? $"The term is {termMonths} months; a consumer finance is at least {min:0} months." : null;
     }
 
-    /// <summary>Why the goods cannot be financed, or null: the banned word found in the category or the description.</summary>
-    public async Task<string?> GoodsProblemAsync(string? categoryCode, string? categoryName, string? description, CancellationToken ct)
-    {
-        if (!await OnAsync(P.BannedGoodsCheck, ct)) return null;
-        var list = await parameters.ValueAsync(P.BannedGoods, Cf, Today, ct);
-        return BannedWord(list, categoryCode, categoryName, description) is { } word
-            ? $"Consumer finance cannot finance \"{word}\" (banned goods, CF line parameters)."
-            : null;
-    }
+    /// <summary>The banned goods (for information): the words of the CF line parameter in force, as a list.</summary>
+    public async Task<IReadOnlyList<string>> BannedGoodsAsync(CancellationToken ct) =>
+        (await parameters.ValueAsync(P.BannedGoods, Cf, Today, ct) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>
     /// The first banned word in the texts, any case; the code's underscores count as spaces. A word in Latin letters must stand alone ("gold",

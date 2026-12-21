@@ -64,7 +64,6 @@ public static class LndParameterCatalog
         public const string EarlyPayMaxFeePct = "LND.EARLY_PAY_MAX_FEE_PCT";
         public const string MinTermCheck = "LND.MIN_TERM_CHECK";
         public const string MinTermMonths = "LND.MIN_TERM_MONTHS";
-        public const string BannedGoodsCheck = "LND.BANNED_GOODS_CHECK";
         public const string BannedGoods = "LND.BANNED_GOODS";
     }
 
@@ -161,11 +160,8 @@ public static class LndParameterCatalog
             ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: "Law 18/2020 Art 1.3."),
         new(Codes.MinTermMonths, "What can be financed", "Minimum term",
             "", ModuleSettingType.WholeNumber, CfOnly, true, 1, 120, "months", Cf("6"), "Law 18/2020 Art 1.3."),
-        new(Codes.BannedGoodsCheck, "What can be financed", "Check the banned goods",
-            "Yes: New Finance stops goods whose category or description holds a banned word.",
-            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: "Decree 83/2021; FRA circular of September 2026 (gold and precious metals)."),
         new(Codes.BannedGoods, "What can be financed", "Banned goods",
-            "Words, separated by commas, in English or Arabic. Everything else may be financed.",
+            "For information (21 Dec 2026): what can be financed is the Consumer Finance Goods Categories list; a category whose name holds one of these words is flagged there.",
             ModuleSettingType.Text, CfOnly, true, Suggested: Cf(DefaultBannedGoods), Source: "Decree 83/2021; FRA circular of September 2026."),
     ];
 

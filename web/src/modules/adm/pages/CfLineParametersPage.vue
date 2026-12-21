@@ -20,20 +20,25 @@
       </div>
     </div>
 
-    <p class="lpx-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A setting changes at once; a lending parameter takes effect only after another user approves it.') }}</p>
+    <p class="lpx-note"><span class="fa fa-shield" aria-hidden="true"></span>{{ tr('A setting changes at once; a lending parameter goes to the Inbox when its approval is on (Consumer finance settings › Approvals).') }}</p>
 
     <div v-if="loading && !ready" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading parameters...') }}</div>
     <div v-else class="lpx-grid">
       <section v-for="sec in SECTIONS" :key="sec.title" class="lpx-card" :class="sec.tone">
         <header class="lpx-ch"><span class="lpx-ic fa" :class="sec.icon" aria-hidden="true"></span><h2>{{ tr(sec.title) }}</h2><small>{{ tr(sec.sub) }}</small></header>
-        <article v-for="r in sec.rows" :key="r.key" class="lpx-row">
+        <article v-for="r in sec.rows" :key="r.key" class="lpx-row" :class="{ 'lpx-row--list': r.list }">
           <div class="lpx-text">
+            <!-- the explanation, the source and the date in force are behind the ? (21 Dec 2026) -->
             <b><span class="fa lpx-ri" :class="r.icon" aria-hidden="true"></span>{{ tr(r.label) }}<span v-if="r.legal" class="lpx-fra">{{ tr('FRA rule') }}</span>
-              <HelpTip v-if="sourceOf(r)" :title="tr('Source')">{{ tr(sourceOf(r)!) }}</HelpTip></b>
-            <span class="lpx-h">{{ tr(r.help) }}<template v-if="since(r)">{{ ` ${tr('In force from')} ${formatDate(since(r))}.` }}</template></span>
+              <HelpTip :title="tr(r.label)">
+                <p v-if="r.help">{{ tr(r.help) }}</p>
+                <p v-if="sourceOf(r)"><b>{{ tr('Source') }}:</b> {{ tr(sourceOf(r)!) }}</p>
+                <p v-if="since(r)"><b>{{ tr('In force from') }}:</b> {{ formatDate(since(r)) }}</p>
+              </HelpTip></b>
           </div>
           <div class="lpx-val">
-            <template v-if="r.codes.length > 1">
+            <span v-if="r.list" class="lpx-chips"><span v-for="w in words(r.codes[0]!)" :key="w" class="lpx-chip">{{ w }}</span></span>
+            <template v-else-if="r.codes.length > 1">
               <span class="lpx-scale">
                 <span v-for="(c, i) in r.codes" :key="c" :class="`s${i}`">{{ short(c) }}</span>
               </span>
@@ -60,11 +65,15 @@
       <template v-if="current">
         <p v-if="current.kind === 'P'" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span><span>{{ tr('When Consumer finance settings › Approvals ask for it, the change goes to the Inbox for another user.') }}</span></p>
         <div class="c3-grid c3-grid--2">
-          <label v-for="(c, i) in current.codes" :key="c" class="fc-field" :class="bad('value')">
+          <label v-for="(c, i) in current.codes" :key="c" class="fc-field" :class="[bad('value'), { 'c3-wide': current.list }]">
             <span>{{ current.codes.length > 1 ? `${tr(current.part ?? 'Value')} ${i + 1}` : tr('Value') }}<template v-if="unit(c)"> ({{ tr(unit(c)!) }})</template><b> *</b></span>
             <select v-if="type(c) === 'BOOL'" v-model="form.values[i]" class="fx-select"><option value="true">{{ tr('Yes') }}</option><option value="false">{{ tr('No') }}</option></select>
             <select v-else-if="type(c) === 'CHOICE'" v-model="form.values[i]" class="fx-select"><option v-for="o in set(c)?.choices ?? []" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
-            <input v-else-if="type(c) === 'TEXT'" v-model="form.values[i]" class="fx-search" maxlength="200">
+            <!-- a list (the banned goods): add and remove items -->
+            <span v-else-if="type(c) === 'TEXT'" class="lpx-ed">
+              <span class="lpx-chips"><span v-for="(w, j) in listItems" :key="w" class="lpx-chip">{{ w }}<button type="button" :aria-label="tr('Remove')" @click="listItems.splice(j, 1)"><span class="fa fa-times" aria-hidden="true"></span></button></span></span>
+              <span class="lpx-add"><input v-model="newItem" class="fx-search" maxlength="60" :placeholder="tr('New item')" @keydown.enter.prevent="addItem"><button type="button" class="fx-btn fx-btn--sm" @click="addItem"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add item') }}</button></span>
+            </span>
             <input v-else v-model="form.values[i]" class="fx-search" inputmode="decimal">
           </label>
           <template v-if="current.kind === 'P'">
@@ -112,7 +121,7 @@ import { lndParametersApi, type LndParameter, type LndParametersPage } from '@/m
 import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '../api/moduleSettings.api'
 
 /** A row: one module setting (S), or one or more lending parameters of the CF licence (P) changed together. */
-type Row = { key: string; kind: 'S' | 'P'; codes: string[]; label: string; help: string; icon: string; legal?: boolean; part?: string }
+type Row = { key: string; kind: 'S' | 'P'; codes: string[]; label: string; help: string; icon: string; legal?: boolean; part?: string; list?: boolean }
 const S = (code: string, label: string, help: string, icon: string): Row => ({ key: code, kind: 'S', codes: [code], label, help, icon })
 const P = (codes: string[], label: string, help: string, icon: string, legal = false, part?: string): Row =>
   ({ key: codes.join('|'), kind: 'P', codes, label, help, icon, legal, part })
@@ -142,8 +151,7 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
   { title: 'What can be financed', sub: 'term and goods', icon: 'fa-ban', tone: 't-amber', rows: [
     P(['LND.MIN_TERM_CHECK'], 'Check the minimum term', 'Yes: New Finance and Credit approval stop a shorter term.', 'fa-toggle-on', true),
     P(['LND.MIN_TERM_MONTHS'], 'Minimum term', 'A consumer finance is at least this many months.', 'fa-calendar', true),
-    P(['LND.BANNED_GOODS_CHECK'], 'Check the banned goods', 'Yes: New Finance stops goods whose category or description holds a banned word.', 'fa-toggle-on', true),
-    P(['LND.BANNED_GOODS'], 'Banned goods', 'Words, separated by commas, in English or Arabic. Everything else may be financed.', 'fa-diamond', true)
+    { ...P(['LND.BANNED_GOODS'], 'Banned goods', 'For information: what can be financed is the Consumer Finance Goods Categories list. A category whose name holds one of these words is flagged there.', 'fa-diamond', true), list: true }
   ] },
   { title: 'Delinquency', sub: 'days late', icon: 'fa-clock-o', tone: 't-amber', rows: [
     P(['LND.NON_ACCRUAL_DAYS'], 'Stop accruing interest after', 'Days late before interest goes to suspense (non-accrual).', 'fa-pause-circle'),
@@ -228,9 +236,21 @@ const form = reactive({ values: [] as string[], from: '', ref: '', reason: '', a
 const errors = ref<Record<string, string[]>>({})
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
 
+// the banned goods list, edited as items (21 Dec 2026)
+const words = (c: string) => (raw(c) ?? '').split(',').map((w) => w.trim()).filter(Boolean)
+const listItems = ref<string[]>([])
+const newItem = ref('')
+function addItem() {
+  const w = newItem.value.trim()
+  if (w && !listItems.value.some((x) => x.toLowerCase() === w.toLowerCase())) listItems.value.push(w)
+  newItem.value = ''
+}
+
 function openChange(r: Row) {
   current.value = r
   form.values = r.codes.map((c) => raw(c) ?? (type(c) === 'BOOL' ? 'true' : ''))
+  listItems.value = r.list ? words(r.codes[0]!) : []
+  newItem.value = ''
   form.from = today.value
   form.ref = ''
   form.reason = ''
@@ -259,7 +279,7 @@ async function run(action: () => Promise<void>, done: string | (() => string), c
 const save = () => run(async () => {
   const r = current.value!
   for (const [i, c] of r.codes.entries()) {
-    const v = String(form.values[i] ?? '').trim()
+    const v = r.list ? listItems.value.join(', ') : String(form.values[i] ?? '').trim()
     if (v === (raw(c) ?? '') && r.codes.length > 1) continue // a bucket left as it is
     if (r.kind === 'S') settings.value = await moduleSettingsApi.request(c, v, null)
     else params.value = await lndParametersApi.request(c, 'CF', { value: v, effectiveFromDate: form.from || null, decisionReference: form.ref.trim() || null, reason: form.reason, pickedApprover: form.approver })
@@ -300,12 +320,21 @@ onMounted(load)
 .lpx-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; align-items: center; padding: 11px 16px; border-bottom: 1px solid #eef2f4; }
 .lpx-row:last-child { border-bottom: 0; }
 .lpx-text b { display: block; font-size: 14px; color: #10223a; }
-.lpx-h { display: block; margin-top: 2px; font-size: 12.5px; color: #2b3d4f; }
+.lpx-row--list { grid-template-columns: minmax(0, 1fr) auto; }
+.lpx-row--list .lpx-val { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+.lpx-row--list > .fx-btn, .lpx-row--list > .lpx-gap { grid-column: 2; grid-row: 1; }
+.lpx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lpx-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #f7f9fb; border: 1px solid #9fb0c3; color: #10223a; font-size: 13px; }
+.lpx-chip button { border: 0; background: none; color: #5b6b7b; cursor: pointer; padding: 0; }
+.lpx-chip button:hover { color: #c0392b; }
+.lpx-ed { display: flex; flex-direction: column; gap: 10px; }
+.lpx-add { display: flex; gap: 8px; }
+.lpx-add .fx-search { flex: 1; }
 .lpx-ri { color: var(--c); width: 18px; text-align: center; margin-inline-end: 6px; }
 .lpx-fra { margin-inline-start: 6px; padding: 1px 6px; border-radius: 4px; background: #eef2f8; border: 1px solid #cdd8ea; color: #2b4c7e; font-size: 10.5px; font-weight: 800; vertical-align: 2px; }
 .lpx-v { font-weight: 800; font-size: 13px; padding: 5px 11px; border-radius: 999px; background: var(--bg); border: 1px solid var(--bd); color: #10223a; white-space: nowrap; }
-.lpx-v.yes { background: #e8f6ee; border-color: #bfe5cd; color: #146b43; }
-.lpx-v.no { background: #fdecec; border-color: #f3c3c3; color: #a32020; }
+.lpx-v.yes { background: #e1f0f0; border-color: #9ccaca; color: #0f6e6e; }
+.lpx-v.no { background: #eef1f4; border-color: #cfd8e3; color: #5b6b7b; }
 .lpx-scale { display: flex; gap: 5px; }
 .lpx-scale span { font-weight: 800; font-size: 12px; padding: 4px 9px; border-radius: 7px; color: #fff; }
 .lpx-scale .s0 { background: #e8c98f; color: #4a2f06; }

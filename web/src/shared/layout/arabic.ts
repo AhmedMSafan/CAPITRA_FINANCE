@@ -2093,6 +2093,11 @@ export const AR: Record<string, string> = {
   'FRA notice and approval of stakes': 'إخطار الهيئة وموافقتها على الحصص',
   'Women\'s minimum share of the board': 'الحد الأدنى لنسبة النساء في المجلس',
   'Screening of owners and board': 'فحص الملاك وأعضاء المجلس',
+  'A setting changes at once; a lending parameter goes to the Inbox when its approval is on (Consumer finance settings › Approvals).': 'الإعداد يتغير فوراً؛ ومعامل التمويل يذهب إلى صندوق المهام عندما تكون موافقته مفعلة (إعدادات التمويل الاستهلاكي › الموافقات).',
+  'For information: what can be financed is the Consumer Finance Goods Categories list. A category whose name holds one of these words is flagged there.': 'للعلم: ما يمكن تمويله هو قائمة تصنيفات سلع التمويل الاستهلاكي. التصنيف الذي يحتوي اسمه على إحدى هذه الكلمات يظهر عليه تنبيه هناك.',
+  'New item': 'بند جديد',
+  'Add item': 'إضافة بند',
+  'These categories hold a banned word (CF line parameters › Banned goods):': 'هذه التصنيفات تحتوي على كلمة محظورة (معاملات خط التمويل › السلع المحظورة):',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
