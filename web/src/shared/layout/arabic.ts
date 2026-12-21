@@ -2076,6 +2076,14 @@ export const AR: Record<string, string> = {
   'One per instalment': 'واحدة لكل قسط',
   'One for the whole amount': 'واحدة للمبلغ كله',
   'Delivery (before supplier payment)': 'التسليم (قبل سداد المورد)',
+  // Consumer finance approvals through the Inbox
+  'When Consumer finance settings › Approvals ask for it, the change goes to the Inbox for another user.': 'عندما تطلب إعدادات التمويل الاستهلاكي › الموافقات ذلك، يذهب التغيير إلى صندوق المهام لمستخدم آخر.',
+  'Sent for approval: it waits in the Inbox.': 'أُرسل للموافقة: ينتظر في صندوق المهام.',
+  'Saved. The new value is in force from its date.': 'تم الحفظ. القيمة الجديدة سارية من تاريخها.',
+  'When Consumer finance settings › Approvals ask for it, the value goes to the Inbox for another user. It is used from its start date; earlier days keep the value they had.': 'عندما تطلب إعدادات التمويل الاستهلاكي › الموافقات ذلك، تذهب القيمة إلى صندوق المهام لمستخدم آخر. تُستخدم من تاريخ بدايتها؛ وتحتفظ الأيام السابقة بقيمتها.',
+  'Saved. If it needs approval, it waits in the Inbox.': 'تم الحفظ. إن احتاج موافقة فهو ينتظر في صندوق المهام.',
+  'Open the Inbox': 'فتح صندوق المهام',
+  'Sent on: if it needs approval it waits in the Inbox, otherwise new finances take it from today.': 'تم الإرسال: إن احتاج موافقة فهو ينتظر في صندوق المهام، وإلا تأخذه التمويلات الجديدة من اليوم.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

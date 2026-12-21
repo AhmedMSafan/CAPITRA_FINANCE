@@ -114,9 +114,8 @@ export const lendingProductsApi = {
   get: () => http.get<LendingProductsPage>(API),
   createDraft: (productId: number) => http.post<LendingProductsPage>(`${API}/${productId}/versions`, {}),
   save: (id: number, body: LendingVersionSave) => http.put<LendingProductsPage>(v(id), body),
-  submit: (id: number) => http.post<LendingProductsPage>(v(id, 'submit'), {}),
+  submit: (id: number, approver: string | null) => http.post<LendingProductsPage>(`${v(id, 'submit')}${approver ? `?approver=${encodeURIComponent(approver)}` : ''}`, {}),
   takeBack: (id: number) => http.post<LendingProductsPage>(v(id, 'take-back'), {}),
   discard: (id: number) => http.delete<LendingProductsPage>(v(id)),
-  approve: (id: number, notes: string | null) => http.post<LendingProductsPage>(v(id, 'approve'), { notes }),
-  reject: (id: number, notes: string) => http.post<LendingProductsPage>(v(id, 'reject'), { notes })
+  // a change that needs a second user is approved in the Inbox (21 Dec 2026)
 }

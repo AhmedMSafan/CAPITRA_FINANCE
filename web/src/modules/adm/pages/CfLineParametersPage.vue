@@ -48,14 +48,7 @@
               <b>{{ tr('Waiting for approval:') }} {{ pendingText(r) }}</b>
               <small>{{ pendingBy(r) }}</small>
             </div>
-            <template v-if="canApprove(r)">
-              <button type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy" @click="openDecision(r, 'approve')"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-              <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openDecision(r, 'reject')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-            </template>
-            <template v-else>
-              <span class="lpx-why">{{ tr(blockedWhy(r)) }}</span>
-              <button v-if="mine(r)" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="withdraw(r)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Withdraw') }}</button>
-            </template>
+            <span class="lpx-why">{{ tr(blockedWhy(r)) }}</span>
           </div>
         </article>
       </section>
@@ -64,7 +57,7 @@
     <!-- change / new value -->
     <Crm360Dialog v-model:visible="changing" :title="tr(current?.kind === 'S' ? 'Change' : 'New Value')" :subtitle="current ? tr(current.label) : ''" icon="fa-sliders" :busy="busy" :width="620">
       <template v-if="current">
-        <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span><span>{{ tr('Another user must approve the change before it is used.') }}</span></p>
+        <p v-if="current.kind === 'P'" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span><span>{{ tr('When Consumer finance settings › Approvals ask for it, the change goes to the Inbox for another user.') }}</span></p>
         <div class="c3-grid c3-grid--2">
           <label v-for="(c, i) in current.codes" :key="c" class="fc-field" :class="bad('value')">
             <span>{{ current.codes.length > 1 ? `${tr(current.part ?? 'Value')} ${i + 1}` : tr('Value') }}<template v-if="unit(c)"> ({{ tr(unit(c)!) }})</template><b> *</b></span>
@@ -78,23 +71,12 @@
             <label class="fc-field" :class="bad('decisionReference')"><span>{{ tr('FRA decision or policy') }}<b v-if="current.legal"> *</b></span><input v-model="form.ref" class="fx-search" maxlength="200"></label>
           </template>
           <label v-if="current.kind === 'P'" class="fc-field c3-wide" :class="bad('reason')"><span>{{ tr('Reason') }}<b> *</b></span><input v-model="form.reason" class="fx-search" maxlength="1000"></label>
+          <ApproverPick v-if="current.kind === 'P'" v-model="form.approver" type-code="LND_PARAMETER_CHANGE" class="c3-wide" />
         </div>
       </template>
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="changing = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="save"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : (current?.kind === 'S' ? 'fa-check' : 'fa-paper-plane')" aria-hidden="true"></span>{{ tr(current?.kind === 'S' ? 'Save' : 'Ask for approval') }}</button>
-      </template>
-    </Crm360Dialog>
-
-    <!-- approve / reject -->
-    <Crm360Dialog v-model:visible="deciding" :title="tr(decision === 'approve' ? 'Approve' : 'Reject')" :subtitle="current ? tr(current.label) : ''"
-                  :icon="decision === 'approve' ? 'fa-check-circle' : 'fa-times-circle'" :busy="busy" :width="560">
-      <p v-if="current" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span><span>{{ pendingText(current) }} · {{ pendingBy(current) }}</span></p>
-      <label class="fc-field" :class="bad('notes')"><span>{{ tr(decision === 'approve' ? 'Notes' : 'Reason') }}<b v-if="decision === 'reject'"> *</b></span><input v-model="notes" class="fx-search" maxlength="1000"></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="deciding = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn" :class="decision === 'approve' ? 'fx-btn--teal' : 'fx-btn--primary'" :disabled="busy" @click="decide">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : decision === 'approve' ? 'fa-check' : 'fa-times'" aria-hidden="true"></span>{{ tr(decision === 'approve' ? 'Approve' : 'Reject') }}</button>
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="save"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : (current?.kind === 'S' ? 'fa-check' : 'fa-paper-plane')" aria-hidden="true"></span>{{ tr('Save') }}</button>
       </template>
     </Crm360Dialog>
 
@@ -119,11 +101,11 @@ import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
-import { getUser } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { lndParametersApi, type LndParameter, type LndParametersPage } from '@/modules/lnd/api/lndParameters.api'
 import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '../api/moduleSettings.api'
 
@@ -173,7 +155,6 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
   ] },
 ]
 
-const me = (getUser()?.userName ?? '').toLowerCase()
 const params = ref<LndParametersPage | null>(null)
 const settings = ref<ModuleSettingsPage | null>(null)
 const loading = ref(false)
@@ -220,9 +201,7 @@ function pendingOf(r: Row): Pend[] {
 }
 const pendingText = (r: Row) => pendingOf(r).map((p) => fmt(p.code, p.value)).join(' · ')
 const pendingBy = (r: Row) => { const p = pendingOf(r)[0]; return p ? `${p.by} · ${formatDateTime(p.at)}` : '' }
-const canApprove = (r: Row) => pendingOf(r).length > 0 && pendingOf(r).every((p) => p.canApprove)
 const blockedWhy = (r: Row) => pendingOf(r).find((p) => !p.canApprove)?.why ?? ''
-const mine = (r: Row) => pendingOf(r).some((p) => !!me && p.by.toLowerCase() === me)
 
 // ---- history: both sources
 const history = computed(() => {
@@ -239,12 +218,9 @@ const history = computed(() => {
 
 // ---- dialogs
 const changing = ref(false)
-const deciding = ref(false)
 const historyOpen = ref(false)
-const decision = ref<'approve' | 'reject'>('approve')
 const current = ref<Row | null>(null)
-const form = reactive({ values: [] as string[], from: '', ref: '', reason: '' })
-const notes = ref('')
+const form = reactive({ values: [] as string[], from: '', ref: '', reason: '', approver: null as string | null })
 const errors = ref<Record<string, string[]>>({})
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
 
@@ -254,23 +230,17 @@ function openChange(r: Row) {
   form.from = today.value
   form.ref = ''
   form.reason = ''
+  form.approver = null
   errors.value = {}
   changing.value = true
 }
-function openDecision(r: Row, d: 'approve' | 'reject') {
-  current.value = r
-  decision.value = d
-  notes.value = ''
-  errors.value = {}
-  deciding.value = true
-}
 
-async function run(action: () => Promise<void>, done: string, close: () => void) {
+async function run(action: () => Promise<void>, done: string | (() => string), close: () => void) {
   busy.value = true
   try {
     await action()
     close()
-    showSuccess(tr(done))
+    showSuccess(tr(typeof done === 'string' ? done : done()))
   } catch (err) {
     if (err instanceof ApiError && err.problem?.errors) {
       errors.value = err.problem.errors
@@ -288,23 +258,11 @@ const save = () => run(async () => {
     const v = String(form.values[i] ?? '').trim()
     if (v === (raw(c) ?? '') && r.codes.length > 1) continue // a bucket left as it is
     if (r.kind === 'S') settings.value = await moduleSettingsApi.request(c, v, null)
-    else params.value = await lndParametersApi.request(c, 'CF', { value: v, effectiveFromDate: form.from || null, decisionReference: form.ref.trim() || null, reason: form.reason })
+    else params.value = await lndParametersApi.request(c, 'CF', { value: v, effectiveFromDate: form.from || null, decisionReference: form.ref.trim() || null, reason: form.reason, pickedApprover: form.approver })
   }
-}, current.value?.kind === 'S' ? 'Saved. The new value is in force.' : 'Sent for approval. Another user must approve it.', () => (changing.value = false))
+}, () => (current.value?.kind === 'S' ? 'Saved. The new value is in force.'
+  : current.value && pendingOf(current.value).length ? 'Sent for approval: it waits in the Inbox.' : 'Saved. The new value is in force from its date.'), () => (changing.value = false))
 
-const decide = () => run(async () => {
-  for (const p of pendingOf(current.value!)) {
-    if (p.id !== null) params.value = decision.value === 'approve' ? await lndParametersApi.approve(p.id, notes.value || null) : await lndParametersApi.reject(p.id, notes.value)
-    else settings.value = decision.value === 'approve' ? await moduleSettingsApi.approve(p.code, notes.value || null) : await moduleSettingsApi.reject(p.code, notes.value)
-  }
-}, decision.value === 'approve' ? 'Approved.' : 'Rejected.', () => (deciding.value = false))
-
-const withdraw = (r: Row) => run(async () => {
-  for (const p of pendingOf(r)) {
-    if (p.id !== null) params.value = await lndParametersApi.withdraw(p.id)
-    else settings.value = await moduleSettingsApi.cancel(p.code)
-  }
-}, 'Request withdrawn.', () => {})
 
 async function load() {
   loading.value = true

@@ -1,0 +1,29 @@
+using Capitra.Application.Modules.Wfe;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Capitra.Application.Modules.Lnd;
+
+/// <summary>
+/// Consumer finance approvals through the Inbox (Ahmed, 21 Dec 2026): a new CF line parameter value and a change of a product's terms. Each is
+/// an approval type with its switch in Consumer finance settings › Approvals. The services are taken when needed.
+/// </summary>
+public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApprovalHandler
+{
+    public bool Handles(string typeCode) => typeCode is LndParameterService.ParameterApproval or LndProductVersionService.TermsApproval;
+
+    public Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken) =>
+        typeCode == LndParameterService.ParameterApproval
+            ? services.GetRequiredService<LndParameterService>().DescribeAsync(entityId, cancellationToken)
+            : services.GetRequiredService<LndProductVersionService>().DescribeAsync(entityId, cancellationToken);
+
+    public Task ApproveAsync(string typeCode, long entityId, string approver, string? comment, CancellationToken cancellationToken) =>
+        DecideAsync(typeCode, entityId, true, approver, comment, cancellationToken);
+
+    public Task RejectAsync(string typeCode, long entityId, string approver, string? comment, CancellationToken cancellationToken) =>
+        DecideAsync(typeCode, entityId, false, approver, comment, cancellationToken);
+
+    private Task DecideAsync(string typeCode, long entityId, bool approve, string approver, string? comment, CancellationToken cancellationToken) =>
+        typeCode == LndParameterService.ParameterApproval
+            ? services.GetRequiredService<LndParameterService>().DecideAsync(entityId, approve, approver, comment, cancellationToken)
+            : services.GetRequiredService<LndProductVersionService>().DecideAsync(entityId, approve, approver, comment, cancellationToken);
+}
