@@ -343,26 +343,40 @@ const editSublimit = ref<TrsSublimitNode | null>(null)
 const editRule = ref<TrsBankRule | null>(null)
 const stopReason = ref('')
 
-function openFacility(f: TrsFacilityNode | null) {
-  editFacility.value = f
+// each window takes fresh data from the server when it opens (22 Dec 2026): another user may have approved, rejected or cancelled since
+const allFacilities = () => banks.value.flatMap((b) => b.facilities)
+const freshFacility = (id: number) => allFacilities().find((x) => x.facilityId === id) ?? null
+const freshTranche = (id: number) => allFacilities().flatMap((x) => x.tranches).find((x) => x.trancheId === id) ?? null
+async function openFacility(f: TrsFacilityNode | null) {
+  await load()
+  editFacility.value = f ? freshFacility(f.facilityId) : null
+  if (f && !editFacility.value) return // no longer listed: the page shows what is there now
   dlg.facility = true
 }
-function openTranche(f: TrsFacilityNode, t: TrsTrancheNode | null) {
-  ctxFacility.value = f
-  editTranche.value = t
+async function openTranche(f: TrsFacilityNode, t: TrsTrancheNode | null) {
+  await load()
+  ctxFacility.value = freshFacility(f.facilityId)
+  editTranche.value = t ? freshTranche(t.trancheId) : null
+  if (!ctxFacility.value || (t && !editTranche.value)) return
   dlg.tranche = true
 }
-function openSublimit(t: TrsTrancheNode, s: TrsSublimitNode | null) {
-  ctxTranche.value = t
-  editSublimit.value = s
+async function openSublimit(t: TrsTrancheNode, s: TrsSublimitNode | null) {
+  await load()
+  ctxTranche.value = freshTranche(t.trancheId)
+  editSublimit.value = s ? ctxTranche.value?.sublimits.find((x) => x.sublimitId === s.sublimitId) ?? null : null
+  if (!ctxTranche.value || (s && !editSublimit.value)) return
   dlg.sublimit = true
 }
-function openRule(r: TrsBankRule | null) {
-  editRule.value = r
+async function openRule(r: TrsBankRule | null) {
+  await load()
+  editRule.value = r ? banks.value.flatMap((b) => b.rules).find((x) => x.ruleId === r.ruleId) ?? null : null
+  if (r && !editRule.value) return
   dlg.rule = true
 }
-function openDeactivate(r: TrsBankRule) {
-  editRule.value = r
+async function openDeactivate(r: TrsBankRule) {
+  await load()
+  editRule.value = banks.value.flatMap((b) => b.rules).find((x) => x.ruleId === r.ruleId) ?? null
+  if (!editRule.value) return
   stopReason.value = ''
   dlg.stop = true
 }
