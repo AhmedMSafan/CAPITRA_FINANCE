@@ -11,6 +11,9 @@ public enum ModuleSettingType
     WholeNumber,
     Number,
     Choice,
+
+    /// <summary>A list of words, separated by commas (CF Line parameters: the banned goods, 21 Dec 2026).</summary>
+    Text,
 }
 
 /// <summary>
@@ -271,6 +274,12 @@ public static class ModuleSettingCatalog
                 if (!decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var m)) return (null, "Enter a number.");
                 m = Money.Round(m, 4);
                 return InRange(d, m) ?? (m.ToString("0.####", CultureInfo.InvariantCulture), null);
+            case ModuleSettingType.Text:
+                var words = s.Split([',', '،', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (words.Count == 0) return (null, "Enter at least one word.");
+                var joined = string.Join(", ", words);
+                return joined.Length > 200 ? (null, "The list is longer than 200 characters.") : (joined, null);
             default:
                 var c = s.ToUpperInvariant();
                 return d.Choices?.Any(x => x.Value == c) == true ? (c, null) : (null, "Choose from the list.");
@@ -282,12 +291,13 @@ public static class ModuleSettingCatalog
             ? (null, $"Enter a value from {d.Min:0.##} to {d.Max:0.##}.")
             : null;
 
-    /// <summary>The kind as the page knows it: BOOL, INT, DECIMAL or CHOICE.</summary>
+    /// <summary>The kind as the page knows it: BOOL, INT, DECIMAL, CHOICE or TEXT.</summary>
     public static string TypeCode(ModuleSettingType t) => t switch
     {
         ModuleSettingType.YesNo => "BOOL",
         ModuleSettingType.WholeNumber => "INT",
         ModuleSettingType.Number => "DECIMAL",
+        ModuleSettingType.Text => "TEXT",
         _ => "CHOICE",
     };
 
@@ -296,6 +306,7 @@ public static class ModuleSettingCatalog
     {
         ModuleSettingType.YesNo => value == "true" ? "Yes" : "No",
         ModuleSettingType.Choice => d.Choices?.FirstOrDefault(x => x.Value == value)?.Label ?? value,
+        ModuleSettingType.Text => value,
         _ => d.Unit is null ? value : d.Unit == "%" ? $"{value}%" : $"{value} {d.Unit}",
     };
 }

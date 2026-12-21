@@ -41,6 +41,15 @@ public sealed class LndReceiptController(LndReceiptService receipts) : Controlle
         return await Page(loanId, cancellationToken);
     }
 
+    /// <summary>The customer's written notice to pay early (21 Dec 2026).</summary>
+    [HttpPost("early-pay-notice")]
+    [HasPermission(Permissions.Lnd.LoanReceive)]
+    public async Task<LndReceiptsPageDto> EarlyPayNotice(long loanId, LndEarlyPayNoticeDto dto, CancellationToken cancellationToken)
+    {
+        await receipts.RecordEarlyPayNoticeAsync(loanId, dto, cancellationToken);
+        return await Page(loanId, cancellationToken);
+    }
+
     private Task<LndReceiptsPageDto> Page(long loanId, CancellationToken cancellationToken) =>
         receipts.GetAsync(loanId, User.Claims.Any(c => c.Type == Permissions.ClaimType
             && (c.Value == Permissions.All || string.Equals(c.Value, Permissions.Lnd.LoanReceive, StringComparison.OrdinalIgnoreCase))), cancellationToken);

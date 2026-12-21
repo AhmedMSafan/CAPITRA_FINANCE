@@ -78,7 +78,7 @@ public sealed record LndPayFinanceDto(long ClientId, long LoanId, string? Mode, 
 /// account goes down. Interest paid in advance is a credit: it moves to the principal (a debit on interest receivable).
 /// </summary>
 public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay businessDay, AdmProductEventRuleService rules, ProductActionPosting posting,
-    LndLoanService loans, IModuleSettings settings, LndSettlementService settlements)
+    LndLoanService loans, IModuleSettings settings, LndSettlementService settlements, LndLegalRules legal)
 {
     public const string Bills = "BILLS";
     public const string Reschedule = "RESCHEDULE";
@@ -114,11 +114,12 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
             .Select(Copy).ToList();
         var shape = new Shape(r.NewCount, r.NewFrequency, r.NewScheduleType, r.NewFirstDue, r.NewHolidayRule);
         var today = await businessDay.TodayAsync(ct);
+        var before = schedule.Select(Copy).ToList(); // the plan changes the schedule; the early payment rules read it as it is
         var plan = Plan(loan, schedule, Mode(r.Mode), shape, r.Amount, today, await BusinessCalendar.LoadAsync(db, ct));
         // a finance with an approved settlement (Collections, 17 Dec 2026) is paid off at the settlement's amount
         if (plan.Dto.Mode == Payoff && loan.StatusCode == St.Active && await settlements.ApprovedAsync(loan.LoanId, ct) is { } settlement)
             return (await SettlementPlanAsync(loan, schedule, settlement, r.Amount, today, ct)).Dto;
-        return await AgeCheckAsync(loan, plan.Dto, ct);
+        return await EarlyPayCheckAsync(loan, before, today, await AgeCheckAsync(loan, plan.Dto, ct), ct);
     }
 
     /// <summary>
@@ -147,6 +148,16 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         Payoff => Payoff,
         _ => Bills,
     };
+
+    /// <summary>
+    /// Pay off and Pay and reschedule are early payment (Decree 869/2021 Cl 10; 21 Dec 2026): from instalment N and after the written notice,
+    /// when the CF line parameters say so. A settlement agreed by Collection is not checked.
+    /// </summary>
+    private async Task<LndFinancePlanDto> EarlyPayCheckAsync(LndLoan loan, List<LndInstallment> schedule, DateOnly today, LndFinancePlanDto dto, CancellationToken ct)
+    {
+        if (dto.Mode is not (Payoff or Reschedule) || dto.Problem is not null) return dto;
+        return await legal.EarlyPayProblemAsync(loan, schedule, today, ct) is { } early ? dto with { Problem = early } : dto;
+    }
 
     /// <summary>A new schedule may not end after the customer's maximum age (the same check as a new finance).</summary>
     private async Task<LndFinancePlanDto> AgeCheckAsync(LndLoan loan, LndFinancePlanDto dto, CancellationToken ct)
@@ -365,6 +376,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         var amount = picked.Sum(x => x.Amount);
 
         var schedule = await db.Set<LndInstallment>().Where(x => x.LoanId == loan.LoanId).OrderBy(x => x.InstallmentNo).ToListAsync(ct);
+        var before0 = schedule.Select(Copy).ToList(); // the schedule before the plan changes it, for the early payment rules
         // as it is before the payment, for a reversal (15 Dec 2026)
         var before = schedule.Select(LndPaymentUndo.Of).ToList();
         var loanBefore = new LndPaymentUndo.LoanFields(loan.RescheduledOn, loan.InstallmentCount, loan.MaturityDate, loan.InstallmentAmount,
@@ -385,7 +397,7 @@ public sealed class LndDuesPaymentService(ICapitraDbContext db, BusinessDay busi
         else
         {
             (var plan0, lines, fresh) = Plan(loan, schedule, mode, shape, amount, today, await BusinessCalendar.LoadAsync(db, ct));
-            plan = await AgeCheckAsync(loan, plan0, ct);
+            plan = await EarlyPayCheckAsync(loan, before0, today, await AgeCheckAsync(loan, plan0, ct), ct);
         }
         if (plan.Problem is not null) throw new BusinessRuleException(plan.Problem);
         if (amount - plan.Used > 0.01m) throw new BusinessRuleException($"This pays {plan.Used:#,0.00}; use exactly that from the payment sources.");

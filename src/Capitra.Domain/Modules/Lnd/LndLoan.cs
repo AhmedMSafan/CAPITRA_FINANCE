@@ -195,6 +195,12 @@ public class LndLoan : AuditableEntity
     /// <summary>What the customer has paid of the claim so far (27 Nov 2026: partial payments, LND_CF_CLAIM_PAYMENTS); null before any.</summary>
     public decimal? ClaimPaidAmount { get; set; }
 
+    /// <summary>
+    /// The date of the customer's written notice to pay early (Decree 869/2021 Cl 10; Ahmed, 21 Dec 2026). Pay off and Pay and reschedule are
+    /// allowed the parameter's notice days after it.
+    /// </summary>
+    public DateOnly? EarlyPayNoticeDate { get; set; }
+
     /// <summary>CF_FINANCE step 5 (27 Nov 2026): the day the goods were delivered; the finance is booked and its schedule runs from it.</summary>
     public DateOnly? DeliveryDate { get; set; }
 

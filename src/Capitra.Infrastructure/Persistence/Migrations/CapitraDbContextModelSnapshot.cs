@@ -31466,6 +31466,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("DOWN_PAYMENT_CONFIRMED_BY");
 
+                    b.Property<DateOnly?>("EarlyPayNoticeDate")
+                        .HasColumnType("date")
+                        .HasColumnName("EARLY_PAY_NOTICE_DATE");
+
                     b.Property<string>("EarlyPaymentWindow")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")

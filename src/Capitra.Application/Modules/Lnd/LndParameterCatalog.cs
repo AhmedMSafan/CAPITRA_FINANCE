@@ -56,6 +56,16 @@ public static class LndParameterCatalog
         public const string Provision3Pct = "LND.PROVISION_BUCKET_3_PCT";
         public const string Provision4Pct = "LND.PROVISION_BUCKET_4_PCT";
         public const string Provision5Pct = "LND.PROVISION_BUCKET_5_PCT";
+
+        // early payment and what can be financed (Ahmed, 21 Dec 2026; Law 18/2020 Art 1.3 and 10.6, Decree 869/2021 Cl 10, Decree 83/2021)
+        public const string EarlyPayCheck = "LND.EARLY_PAY_CHECK";
+        public const string EarlyPayFromInstalment = "LND.EARLY_PAY_FROM_INSTALMENT";
+        public const string EarlyPayNoticeDays = "LND.EARLY_PAY_NOTICE_DAYS";
+        public const string EarlyPayMaxFeePct = "LND.EARLY_PAY_MAX_FEE_PCT";
+        public const string MinTermCheck = "LND.MIN_TERM_CHECK";
+        public const string MinTermMonths = "LND.MIN_TERM_MONTHS";
+        public const string BannedGoodsCheck = "LND.BANNED_GOODS_CHECK";
+        public const string BannedGoods = "LND.BANNED_GOODS";
     }
 
     public static readonly IReadOnlyList<LndScopeDefinition> Scopes =
@@ -71,6 +81,9 @@ public static class LndParameterCatalog
     private static Dictionary<string, string> All(string v) => new() { [ConsumerFinance] = v };
 
     private const string Summary = "Public summary, to be confirmed against the decision by compliance";
+
+    /// <summary>Gold and precious metals (FRA circular, September 2026), in English and Arabic.</summary>
+    public const string DefaultBannedGoods = "gold, silver, platinum, precious metals, bullion, ذهب, فضة, بلاتين, سبائك";
 
     public static readonly IReadOnlyList<LndParameterDefinition> Parameters =
     [
@@ -130,6 +143,30 @@ public static class LndParameterCatalog
             "", ModuleSettingType.Number, Both, true, 0, 100, "%", Cf("50"), $"FRA consumer finance guide. {Summary}."),
         new(Codes.Provision5Pct, "Provisions", "Provision rate, bucket 5",
             "", ModuleSettingType.Number, Both, true, 0, 100, "%", Cf("100"), $"FRA consumer finance guide. {Summary}."),
+
+        new(Codes.EarlyPayCheck, "Early payment", "Check the early payment rules",
+            "Yes: Pay off and Pay and reschedule are stopped before the instalment below, or until the written notice days have passed.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: "Law 18/2020 Art 10.6; Decree 869/2021 Cl 10."),
+        new(Codes.EarlyPayFromInstalment, "Early payment", "Early payment allowed from instalment",
+            "Paying early is allowed once the finance has reached this instalment.",
+            ModuleSettingType.WholeNumber, CfOnly, true, 1, 120, "instalment", Cf("2"), "Decree 869/2021 Cl 10."),
+        new(Codes.EarlyPayNoticeDays, "Early payment", "Written notice before paying",
+            "The customer's written notice is recorded on the finance; paying early is allowed this many days after it. 0: no notice needed.",
+            ModuleSettingType.WholeNumber, CfOnly, true, 0, 365, "days", Cf("30"), "Decree 869/2021 Cl 10."),
+        new(Codes.EarlyPayMaxFeePct, "Early payment", "Maximum early payment fee",
+            "A product's prepayment and early settlement fees, as a share of the principal paid early, cannot be above this.",
+            ModuleSettingType.Number, CfOnly, true, 0, 100, "%", Cf("2"), "Decree 869/2021 Cl 10. The figure is a sample, to be confirmed by compliance."),
+        new(Codes.MinTermCheck, "What can be financed", "Check the minimum term",
+            "Yes: New Finance and Credit approval stop a term shorter than the minimum.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: "Law 18/2020 Art 1.3."),
+        new(Codes.MinTermMonths, "What can be financed", "Minimum term",
+            "", ModuleSettingType.WholeNumber, CfOnly, true, 1, 120, "months", Cf("6"), "Law 18/2020 Art 1.3."),
+        new(Codes.BannedGoodsCheck, "What can be financed", "Check the banned goods",
+            "Yes: New Finance stops goods whose category or description holds a banned word.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: "Decree 83/2021; FRA circular of September 2026 (gold and precious metals)."),
+        new(Codes.BannedGoods, "What can be financed", "Banned goods",
+            "Words, separated by commas, in English or Arabic. Everything else may be financed.",
+            ModuleSettingType.Text, CfOnly, true, Suggested: Cf(DefaultBannedGoods), Source: "Decree 83/2021; FRA circular of September 2026."),
     ];
 
     public static LndParameterDefinition? Find(string? code) =>
@@ -146,6 +183,7 @@ public static class LndParameterCatalog
     public static string Display(LndParameterDefinition d, string? value) => value is null ? "" : d.Type switch
     {
         ModuleSettingType.YesNo => value == "true" ? "Yes" : "No",
+        ModuleSettingType.Text => value,
         _ when d.Unit is null => value,
         _ when d.Unit == "%" => $"{value}%",
         _ when d.Unit == "EGP" && decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var m) =>

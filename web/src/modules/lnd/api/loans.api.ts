@@ -274,6 +274,7 @@ export type ReceiptsPage = {
   receipts: { repaymentTxnId: number; repaymentNumber: string; valueDate: string; transactionDate: string; receiptAmount: number; allocatedAmount: number
     statusCode: string; glTranSetId: string | null; sources: string; createdBy: string }[]
   writtenOffAmount: number | null; recoveredAmount: number | null
+  earlyPayNoticeDate: string | null
 }
 export type ReceiptPreview = { receiptAmount: number; allocatedAmount: number; creditKeptAmount: number; overdueAmount: number; lines: { installmentNo: number; partCode: string; amount: number }[] }
 export type PayoutRequest = { paidFromAccountId: number | null; payoutMethodCode: string; payeeName: string; payeeAccount: string | null }
@@ -370,6 +371,7 @@ export const loansApi = {
   receive: (id: number, body: { valueDate: string | null; sources: ReceiptSource[]; notes: string | null }) => http.post<ReceiptsPage>(`${API}/${id}/receipts`, body),
   prepaymentQuote: (id: number, kind: 'PREPAY' | 'SETTLE', principal: number | null) =>
     http.get<PrepaymentQuote>(`${API}/${id}/receipts/prepayment-quote?kind=${kind}${principal ? `&principal=${principal}` : ''}`),
+  earlyPayNotice: (id: number, noticeDate: string | null) => http.post<ReceiptsPage>(`${API}/${id}/receipts/early-pay-notice`, { noticeDate }),
   prepay: (id: number, body: { kind: 'PREPAY' | 'SETTLE'; principalAmount: number | null; sources: ReceiptSource[]; notes: string | null }) =>
     http.post<ReceiptsPage>(`${API}/${id}/receipts/prepayment`, body),
   reversalPreview: (id: number, txnId: number) => http.get<ReversalPreview>(`${API}/${id}/receipts/${txnId}/reversal`),

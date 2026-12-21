@@ -45,7 +45,7 @@ public sealed record LndProductDecisionDto(string? Notes);
 /// applies to new finances from then on (each finance keeps its own copy). Every approved change is the audit trail: field, old and
 /// new value, who asked, who approved, when. Kept as rows of LND_PRODUCT_VERSIONS, not shown as versions.
 /// </summary>
-public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock)
+public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, LndLegalRules legal)
 {
     private static readonly TimeZoneInfo Cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
 
@@ -124,6 +124,8 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         v.ResaleSurplusCode = string.Equals(Code(dto.ResaleSurplusCode), "INCOME", StringComparison.Ordinal) ? "INCOME" : "CUSTOMER";
         v.ChangeReason = Blank(dto.ChangeReason);
         foreach (var (k, e) in LndProductTerms.Check(v)) missing.TryAdd(k, e);
+        // a product may be stricter than the CF line parameters, never looser (21 Dec 2026): the maximum early payment fee
+        if (await legal.FeeProblemAsync(v.PrepaymentFeePct, v.EarlySettlementFeePct, cancellationToken) is { } fee) missing.TryAdd("prepaymentFeePct", [fee]);
         if (missing.Count > 0) throw new BusinessValidationException(missing);
         await db.SaveChangesAsync(cancellationToken);
     }
