@@ -13,7 +13,7 @@
         <h1>{{ tr('Banks') }}</h1>
       </div>
       <div class="fx-actions">
-        <button type="button" class="fx-btn" :disabled="loading" @click="loadAll"><span class="fa" :class="loading ? 'fa-spinner fa-spin' : 'fa-refresh'" aria-hidden="true"></span>{{ tr('Refresh') }}</button>
+        <button type="button" class="fx-btn" :disabled="loading" @click="refreshAll"><span class="fa" :class="loading ? 'fa-spinner fa-spin' : 'fa-refresh'" aria-hidden="true"></span>{{ tr('Refresh') }}</button>
       </div>
     </div>
 
@@ -257,12 +257,12 @@
 
     <TrsBankDialog v-if="options" v-model:visible="dlg.bank" :bank="editBank" :options="options" @saved="afterBankSaved" />
     <TrsBankAccountDialog v-if="options && bank" v-model:visible="dlg.account" :bank-id="bank.bankId" :bank-name="bank.bankNameEn" :account="editAccount"
-                          :options="options" @saved="loadBank" />
+                          :options="options" @saved="refreshAll" />
 
     <TrsFacilityDialog v-model:visible="dlg.facility" :facility="editFacility" :bank-id="bankId" :banks="bankChoices" :types="limitOptions?.facilityTypes ?? []" :options="limitOptions"
                        :bank-rates="bank ? { [bank.bankId]: bank.rateText } : {}" @saved="afterFacilitySaved" />
     <TrsTrancheDialog v-model:visible="dlg.tranche" :facility="ctxFacility" :tranche="editTranche" @saved="afterFacilitySaved" />
-    <TrsRuleDialog v-if="limitOptions" v-model:visible="dlg.rule" :bank="ruleBank" :rule="editRule" :options="limitOptions" :facility-id="null" @saved="loadRules" />
+    <TrsRuleDialog v-if="limitOptions" v-model:visible="dlg.rule" :bank="ruleBank" :rule="editRule" :options="limitOptions" :facility-id="null" @saved="refreshAll" />
     <Crm360Dialog v-model:visible="dlg.stop" :title="tr('Deactivate rule')" :subtitle="editRule?.subjectLabel ?? ''" icon="fa-ban" :busy="busy" :width="520">
       <label class="fc-field tb-stop"><span>{{ tr('Why does the rule no longer apply?') }}<b> *</b></span><textarea v-model="stopReason" class="fx-search" rows="3" maxlength="500"></textarea></label>
       <template #footer>
@@ -477,20 +477,22 @@ async function loadLimits() {
 onMounted(loadLimits)
 const nodeOf = (facilityId: number) => limitNodes.value.find((x) => x.facilityId === facilityId) ?? null
 const bankChoices = computed(() => banks.value.map((b) => ({ bankId: b.bankId, bankName: b.bankName })))
-function openFacility(facilityId: number | null) {
+// the facility and tranche windows take the facility fresh from the server each time they open (22 Dec 2026)
+async function openFacility(facilityId: number | null) {
+  if (facilityId !== null) await loadLimits()
   editFacility.value = facilityId === null ? null : nodeOf(facilityId)
   dlg.facility = true
 }
-function openTranche(facilityId: number, trancheId: number | null) {
+async function openTranche(facilityId: number, trancheId: number | null) {
+  await loadLimits()
   ctxFacility.value = nodeOf(facilityId)
   editTranche.value = trancheId === null ? null : ctxFacility.value?.tranches.find((t) => t.trancheId === trancheId) ?? null
   dlg.tranche = true
 }
-// after Cancel change (21 Dec 2026)
-async function afterCancel() { await Promise.all([loadAll(), loadBank()]) }
-async function afterFacilitySaved() {
-  await Promise.all([loadAll(), loadLimits()])
-}
+// one full reload after any change on this page and for Refresh (22 Dec 2026): the banks, the bank shown with its rules, the facilities
+async function refreshAll() { await Promise.all([loadAll(), loadLimits()]) }
+const afterCancel = refreshAll
+const afterFacilitySaved = refreshAll
 const facilityTypeName = (code: string) => limitOptions.value?.facilityTypes.find((o) => o.value === code)?.label ?? label(code)
 const facilityLine = (f: TrsBankFacilityRow) =>
   `${tr(facilityTypeName(f.facilityTypeCode))} · ${f.rateText} · ${formatDate(f.startDate)} ${tr('to')} ${formatDate(f.maturityDate)}`
@@ -643,9 +645,6 @@ function ruleLimit(r: TrsBankRule): string {
   if (r.limitPct != null) return `${r.limitPct}% ${tr(BASIS_NAMES[r.basisCode] ?? '')}`
   return r.limitAmount != null ? formatAmount(r.limitAmount) : '—'
 }
-async function loadRules() {
-  if (bankId.value !== null) rules.value = await trsLimitsApi.bankRules(bankId.value)
-}
 function openRule(r: TrsBankRule | null) {
   editRule.value = r
   dlg.rule = true
@@ -660,7 +659,7 @@ async function stopRule() {
   busy.value = true
   await save(() => trsLimitsApi.deactivateRule(editRule.value!.ruleId, stopReason.value.trim()), 'Rule deactivated.', () => {
     dlg.stop = false
-    void loadRules()
+    void refreshAll()
   })
   busy.value = false
 }
