@@ -2084,6 +2084,15 @@ export const AR: Record<string, string> = {
   'Saved. If it needs approval, it waits in the Inbox.': 'تم الحفظ. إن احتاج موافقة فهو ينتظر في صندوق المهام.',
   'Open the Inbox': 'فتح صندوق المهام',
   'Sent on: if it needs approval it waits in the Inbox, otherwise new finances take it from today.': 'تم الإرسال: إن احتاج موافقة فهو ينتظر في صندوق المهام، وإلا تأخذه التمويلات الجديدة من اليوم.',
+  'FRA status': 'حالة الهيئة',
+  'FRA approval missing': 'لا توجد موافقة الهيئة',
+  'FRA notice missing': 'لا يوجد إخطار الهيئة',
+  'Minimum paid capital': 'الحد الأدنى لرأس المال المدفوع',
+  'Legal persons\' minimum share': 'الحد الأدنى لحصة الأشخاص الاعتبارية',
+  'Financial institutions\' minimum share': 'الحد الأدنى لحصة المؤسسات المالية',
+  'FRA notice and approval of stakes': 'إخطار الهيئة وموافقتها على الحصص',
+  'Women\'s minimum share of the board': 'الحد الأدنى لنسبة النساء في المجلس',
+  'Screening of owners and board': 'فحص الملاك وأعضاء المجلس',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

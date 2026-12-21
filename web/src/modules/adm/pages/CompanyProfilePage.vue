@@ -327,7 +327,7 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
           <button v-if="canEdit" type="button" class="fx-btn cp-save cp-add" @click="editHolder()"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add shareholder') }}</button>
         </h3>
         <table class="fx-table gs">
-          <thead><tr><th>{{ tr('Shareholder') }}</th><th>{{ tr('Type') }}</th><th class="cp-r">{{ tr('Share') }}</th><th>{{ tr('Beneficial owner') }}</th><th>{{ tr('FRA') }}</th><th>{{ tr('Screening') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ tr('Shareholder') }}</th><th>{{ tr('Type') }}</th><th class="cp-r">{{ tr('Share') }}</th><th>{{ tr('Beneficial owner') }}</th><th>{{ tr('FRA status') }}</th><th>{{ tr('Screening') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="h in owners" :key="h.shareholderId">
               <td>{{ h.shareholderName }}</td>
@@ -336,7 +336,7 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
               <td>{{ h.beneficialOwner ?? '—' }}</td>
               <td>
                 <span class="gs-st" :class="h.fraStatusCode === 'APPROVED' ? 'navy' : h.fraStatusCode === 'NOTIFIED' ? 'grey' : 'grey'">{{ tr(FRA_STATUS[h.fraStatusCode] ?? h.fraStatusCode) }}</span>
-                <span v-if="h.fraNeeded" class="gs-st amber cp-ml">{{ tr(h.fraNeeded === 'APPROVAL' ? 'Approval needed' : 'Notice needed') }}</span>
+                <span v-if="h.fraNeeded" class="gs-st amber cp-ml">{{ tr(h.fraNeeded === 'APPROVAL' ? 'FRA approval missing' : 'FRA notice missing') }}</span>
               </td>
               <td><span class="gs-st" :class="h.screeningResultCode === 'CLEAR' ? 'teal' : h.screeningResultCode === 'MATCH' ? 'red' : 'grey'">{{ tr(h.screeningResultCode ? SCREENING[h.screeningResultCode]! : 'Not screened') }}</span></td>
               <td class="cp-r cp-nowrap">
@@ -463,7 +463,7 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
             <input v-model.number="holderDlg.f.sharePct" class="fx-search" type="number" min="0" max="100" step="0.01"></label>
           <label class="fc-field cp-span2"><span>{{ tr('Beneficial owner') }}</span>
             <input v-model="holderDlg.f.beneficialOwner" class="fx-search" maxlength="300"></label>
-          <label class="fc-field"><span>{{ tr('FRA') }}</span>
+          <label class="fc-field"><span>{{ tr('FRA status') }}</span>
             <select v-model="holderDlg.f.fraStatusCode" class="fx-select"><option v-for="(l, v) in FRA_STATUS" :key="v" :value="v">{{ tr(l) }}</option></select></label>
           <label class="fc-field"><span>{{ tr('Screening') }}</span>
             <select v-model="holderDlg.f.screeningResultCode" class="fx-select"><option :value="null">{{ tr('Not screened') }}</option><option v-for="(l, v) in SCREENING" :key="v" :value="v">{{ tr(l) }}</option></select></label>
