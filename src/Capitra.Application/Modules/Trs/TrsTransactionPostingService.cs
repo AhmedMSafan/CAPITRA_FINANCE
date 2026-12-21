@@ -33,7 +33,11 @@ public sealed record TrsPostingFilterDto(string? TypeCode, string? StatusCode, d
 
 public sealed record TrsPostingRowDto(long TransactionId, string TransactionNo, string TypeCode, string TypeName, long AccountId, string BankName, string AccountNo,
     string? Purpose, string CurrencyCode, decimal Amount, DateOnly ValueDate, string Reference, string? Note, string StatusCode, string CreatedBy,
-    string? DecidedBy, string? RejectReason, string? GlTranSetId, bool CanDecide, string? LawyerName = null, string? ApprovalWith = null);
+    string? DecidedBy, string? RejectReason, string? GlTranSetId, bool CanDecide, string? LawyerName = null, string? ApprovalWith = null,
+    string? ReversalStatusCode = null, string? ReversalReason = null, string? ReversalRequestedBy = null, string? ReversedBy = null);
+
+/// <summary>Ask for the reversal of a posted transaction (22 Dec 2026): why, and the approver when the maker picks one.</summary>
+public sealed record TrsReverseDto(string? Reason, string? PickedApprover = null);
 
 public sealed record TrsPostingSaveDto(string TypeCode, long AccountId, decimal Amount, string? Reference, string? Note, string? LawyerCode = null,
     string? PickedApprover = null);
@@ -51,6 +55,9 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
 {
     /// <summary>A transaction is always approved by another user, from the Inbox (Ahmed, 19 Dec 2026).</summary>
     public const string PostingApproval = "TRS_TRANSACTION";
+
+    /// <summary>The reversal of a posted transaction (Ahmed, 22 Dec 2026): Treasury settings › Approvals, default Yes.</summary>
+    public const string ReverseApproval = "TRS_TRANSACTION_REVERSE";
 
     public const string CapitalIncrease = "CAPITAL_INCREASE";
     public const string InsurerPayment = "INSURER_PAYMENT";
@@ -198,6 +205,79 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
         return await GetAsync(id, ct);
     }
 
+    // ================================================================ reversal of a posted transaction (Ahmed, 22 Dec 2026)
+
+    /// <summary>
+    /// A posted transaction is reversed: the GL entry is reversed, the current account's balance moves back, and a lawyer payment gives back
+    /// what it paid of the lawyer's fees (the latest paid first). It waits for approval in the Inbox when Treasury settings › Approvals ask for it.
+    /// </summary>
+    public async Task<TrsPostingRowDto> RequestReverseAsync(long id, TrsReverseDto dto, CancellationToken ct)
+    {
+        var reason = (dto.Reason ?? "").Trim();
+        if (reason.Length == 0) throw BusinessValidationException.For("reason", "Enter why it is reversed.");
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
+        var t = await db.Set<TrsTransaction>().FirstOrDefaultAsync(x => x.TransactionId == id, ct) ?? throw new NotFoundException($"Transaction {id} was not found.");
+        if (t.StatusCode != "POSTED" || t.GlTranSetId is null) throw new BusinessRuleException("Only a posted transaction can be reversed.");
+        if (t.ReversalStatusCode == "PENDING") throw new BusinessRuleException("A reversal of this transaction already waits for approval.");
+        t.ReversalStatusCode = "PENDING";
+        t.ReversalReason = Cut(reason, 500);
+        t.ReversalRequestedBy = User;
+        t.ReversalRequestedAt = clock.UtcNow;
+        await db.SaveChangesAsync(ct);
+        if (await approvals.IsNeededAsync(ReverseApproval, ct))
+        {
+            var bank = await (from a in db.Set<TrsBankAccount>() join b in db.Set<TrsBank>() on a.BankId equals b.BankId where a.AccountId == t.AccountId select b.BankNameEn)
+                .FirstAsync(ct);
+            await approvals.RequestAsync(new(ReverseApproval, t.TransactionId, t.TransactionNo, $"Reverse {TypeName(t.TypeCode)} {t.TransactionNo}", t.Amount, bank,
+                dto.PickedApprover), ct);
+        }
+        else await ApplyReverseAsync(t, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    /// <summary>The approver's decision (the Inbox): approve reverses it, reject leaves it posted. The caller's transaction holds it.</summary>
+    internal async Task DecideReverseAsync(long id, bool approve, CancellationToken ct)
+    {
+        var t = await db.Set<TrsTransaction>().FirstOrDefaultAsync(x => x.TransactionId == id, ct) ?? throw new NotFoundException($"Transaction {id} was not found.");
+        if (t.ReversalStatusCode != "PENDING") throw new BusinessRuleException("No reversal of this transaction waits for approval.");
+        if (approve) { await ApplyReverseAsync(t, ct); return; }
+        t.ReversalStatusCode = null; t.ReversalReason = null; t.ReversalRequestedBy = null; t.ReversalRequestedAt = null;
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task ApplyReverseAsync(TrsTransaction t, CancellationToken ct)
+    {
+        if (t.StatusCode != "POSTED" || t.GlTranSetId is null) throw new BusinessRuleException("The transaction is no longer posted.");
+        var type = Types.First(x => x.Code == t.TypeCode);
+        var date = await businessDay.PostingDateAsync(ct);
+        await GlTranSetReversal.ReverseAsync(db, gl, t.GlTranSetId, date, $"{type.Name} {t.TransactionNo} reversed: {t.ReversalReason}", ct);
+        await TrsAccountBook.MoveAsync(db, t.AccountId, date, type.IsMoneyIn ? -t.Amount : t.Amount, "TRS_" + type.Code + "_REV", t.TransactionNo,
+            $"{type.Name} reversed - {t.Reference}", t.GlTranSetId, ct);
+        // a lawyer payment: what it paid comes off the lawyer's fees, the latest paid first (payments fill the oldest first)
+        if (t.LawyerCode is { } lc)
+        {
+            var left = t.Amount;
+            var paid = await (from f in db.Set<ColLegalFee>()
+                              join c in db.Set<ColLegalCase>() on f.LegalCaseId equals c.LegalCaseId
+                              where c.LawyerCode == lc && f.LawyerPaidAmount > 0
+                              orderby f.FeeDate descending, f.FeeId descending
+                              select f).ToListAsync(ct);
+            foreach (var f in paid)
+            {
+                if (left <= 0) break;
+                var back = Math.Min(left, f.LawyerPaidAmount);
+                f.LawyerPaidAmount -= back;
+                left -= back;
+            }
+        }
+        t.StatusCode = "REVERSED";
+        t.ReversalStatusCode = "REVERSED";
+        t.ReversedBy = User;
+        t.ReversedAt = clock.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
     private async Task<TrsTransaction> PendingAsync(long id, CancellationToken ct)
     {
         var t = await db.Set<TrsTransaction>().FirstOrDefaultAsync(x => x.TransactionId == id, ct)
@@ -223,7 +303,8 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
         new(t.TransactionId, t.TransactionNo, t.TypeCode, TypeName(t.TypeCode), t.AccountId, bank, accountNo,
             purpose, t.CurrencyCode, t.Amount, t.ValueDate, t.Reference, t.Note, t.StatusCode, t.CreatedBy, t.DecidedBy, t.RejectReason, t.GlTranSetId,
             false,
-            t.LawyerCode is null ? null : lawyers.GetValueOrDefault(t.LawyerCode, t.LawyerCode));
+            t.LawyerCode is null ? null : lawyers.GetValueOrDefault(t.LawyerCode, t.LawyerCode), null, t.ReversalStatusCode, t.ReversalReason, t.ReversalRequestedBy,
+            t.ReversedBy);
 
     /// <summary>
     /// History (18 Dec 2026): every transaction matching the filters, newest first (at most 2,000). Type, status, amount and dates are filtered in
@@ -262,7 +343,7 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
         var fees = track ? db.Set<ColLegalFee>() : db.Set<ColLegalFee>().AsNoTracking();
         return await (from f in fees
                       join c in db.Set<ColLegalCase>() on f.LegalCaseId equals c.LegalCaseId
-                      where c.LawyerCode == lawyerCode && f.Amount > f.LawyerPaidAmount
+                      where c.LawyerCode == lawyerCode && f.Amount > f.LawyerPaidAmount && f.ReversalStatusCode != "REVERSED"
                       orderby f.FeeDate, f.FeeId
                       select f).ToListAsync(ct);
     }
@@ -272,7 +353,7 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
     {
         var due = await (from f in db.Set<ColLegalFee>().AsNoTracking()
                          join c in db.Set<ColLegalCase>() on f.LegalCaseId equals c.LegalCaseId
-                         where f.Amount > f.LawyerPaidAmount
+                         where f.Amount > f.LawyerPaidAmount && f.ReversalStatusCode != "REVERSED"
                          group f by c.LawyerCode into g
                          select new { Code = g.Key, Due = g.Sum(x => x.Amount - x.LawyerPaidAmount) }).ToListAsync(ct);
         var waiting = await db.Set<TrsTransaction>().AsNoTracking().Where(x => x.TypeCode == LawyerPayment && x.StatusCode == Pending && x.LawyerCode != null)
@@ -290,7 +371,7 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
         return await (from f in db.Set<ColLegalFee>().AsNoTracking()
                       join c in db.Set<ColLegalCase>() on f.LegalCaseId equals c.LegalCaseId
                       join l in db.Set<LndLoan>() on f.LoanId equals l.LoanId
-                      where c.LawyerCode == code && f.Amount > f.LawyerPaidAmount
+                      where c.LawyerCode == code && f.Amount > f.LawyerPaidAmount && f.ReversalStatusCode != "REVERSED"
                       orderby f.FeeDate, f.FeeId
                       select new TrsLawyerFeeDto(f.FeeId, f.FeeDate, f.FeeName, l.LoanNumber, c.CaseNumber, f.ChargedToCode, f.Amount, f.LawyerPaidAmount,
                           f.Amount - f.LawyerPaidAmount)).ToListAsync(ct);

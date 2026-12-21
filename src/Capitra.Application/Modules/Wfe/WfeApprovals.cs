@@ -209,12 +209,17 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
             await db.Set<WfeApprovalDocument>().AsNoTracking().Where(x => x.InboxItemId == inboxId).Select(x => x.FileName).FirstOrDefaultAsync(cancellationToken));
     }
 
+    /// <summary>The setup changes the user who made them can cancel while they wait (Ahmed, 22 Dec 2026).</summary>
+    public static readonly string[] CancellableTypes = ["LND_PARAMETER_CHANGE", "LND_PRODUCT_TERMS", "TRS_LIMIT", "TRS_BANK_RULE", "COL_ASSIGN_RULE"];
+
     /// <summary>
     /// Cancel change (Ahmed, 21 Dec 2026): the user who made a change cancels it on its screen while it waits. Already decided: nothing happens
     /// (false), no message.
     /// </summary>
     public async Task<bool> CancelAsync(string typeCode, long entityId, CancellationToken cancellationToken)
     {
+        // setup changes only (Ahmed, 22 Dec 2026): a transaction is approved or rejected, then reversed
+        if (!CancellableTypes.Contains(typeCode)) throw new BusinessRuleException("This request cannot be cancelled; once approved it is reversed.");
         var open = await OpenOfAsync(typeCode, entityId, cancellationToken);
         if (open is not { } o || !Same(o.Maker, Me)) return false;
         return await RecallAsync(o.InboxId, cancellationToken);

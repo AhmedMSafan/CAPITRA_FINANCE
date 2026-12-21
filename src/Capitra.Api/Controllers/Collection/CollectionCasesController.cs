@@ -12,7 +12,8 @@ namespace Capitra.Api.Controllers.Collection;
 /// </summary>
 [ApiController]
 [Route("api/collection/collections")]
-public sealed class CollectionCasesController(ColCollectionsService collections, ColSettlementService settlements, ColLegalService legal, ColPendingActions pending)
+public sealed class CollectionCasesController(ColCollectionsService collections, ColSettlementService settlements, ColLegalService legal, ColPendingActions pending,
+    ColReversalService reversals)
     : ControllerBase
 {
     [HttpGet("worklist")]
@@ -87,6 +88,15 @@ public sealed class CollectionCasesController(ColCollectionsService collections,
         // through the Inbox when Collection Settings ask for approval (20 Dec 2026)
         if (!await pending.IsNeededAsync(ColPendingActions.LegalFee, cancellationToken)) return await legal.AddFeeAsync(loanId, caseId, dto, cancellationToken);
         var notice = await pending.WaitLegalFeeAsync(loanId, caseId, dto, cancellationToken);
+        return await legal.GetAsync(loanId, cancellationToken) with { Notice = notice };
+    }
+
+    /// <summary>Reverse a legal fee (22 Dec 2026): waits for approval in the Inbox when Collection settings ask for it.</summary>
+    [HttpPost("{loanId:long}/legal/fees/{feeId:long}/reverse")]
+    [HasPermission(Permissions.Collection.Assign)]
+    public async Task<ColLegalDto> ReverseFee(long loanId, long feeId, ColReverseDto dto, CancellationToken cancellationToken)
+    {
+        var notice = await reversals.RequestFeeAsync(feeId, dto, cancellationToken);
         return await legal.GetAsync(loanId, cancellationToken) with { Notice = notice };
     }
 }

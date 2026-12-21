@@ -84,16 +84,22 @@
         <template v-else-if="sub === 'fees'">
           <div v-if="editable" class="lg2-bar"><button type="button" class="lg2-btn p" @click="openFee"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add fee') }}</button></div>
           <table class="lg2-t">
-            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Fee description') }}</th><th class="r">{{ tr('Amount') }}</th><th>{{ tr('Charged to') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Lawyer') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Fee description') }}</th><th class="r">{{ tr('Amount') }}</th><th>{{ tr('Charged to') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Lawyer') }}</th><th></th></tr></thead>
             <tbody>
-              <tr v-for="f in k.fees" :key="f.feeId">
-                <td>{{ formatDate(f.feeDate) }}</td><td>{{ f.feeName }}</td><td class="r">{{ formatAmount(f.amount) }}</td>
+              <tr v-for="f in k.fees" :key="f.feeId" :class="{ rev: f.reversalStatusCode === 'REVERSED' }">
+                <td>{{ formatDate(f.feeDate) }}</td>
+                <td>{{ f.feeName }}
+                  <span v-if="f.reversalStatusCode === 'REVERSED'" class="lg2-chip c2" :title="f.reversalReason ?? ''">{{ tr('Reversed') }}</span>
+                  <span v-else-if="f.reversalStatusCode === 'PENDING'" class="lg2-chip c1" :title="f.reversalReason ?? ''">{{ tr('Reversal waiting for approval') }}</span></td>
+                <td class="r">{{ formatAmount(f.amount) }}</td>
                 <td><span class="lg2-chip" :class="f.chargedToCode === 'CUSTOMER' ? 'c1' : 'c2'">{{ tr(f.chargedToCode === 'CUSTOMER' ? 'Customer' : 'Our expense') }}</span></td>
                 <td>{{ feeStatus(f) }}</td>
                 <td>{{ lawyerStatus(f) }}</td>
+                <!-- a fee is reversed while nothing of it is paid, by the customer or to the lawyer (22 Dec 2026) -->
+                <td class="r"><button v-if="canReverseFee(f)" type="button" class="lg2-btn sm" @click="openReverseFee(f)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button></td>
               </tr>
-              <tr v-if="!k.fees.length"><td colspan="6" class="lg2-empty">{{ tr('No fees yet') }}</td></tr>
-              <tr v-else class="tot"><td>{{ tr('Total') }}</td><td></td><td class="r">{{ formatAmount(k.fees.reduce((t, f) => t + f.amount, 0)) }}</td><td></td><td></td><td></td></tr>
+              <tr v-if="!k.fees.length"><td colspan="7" class="lg2-empty">{{ tr('No fees yet') }}</td></tr>
+              <tr v-else class="tot"><td>{{ tr('Total') }}</td><td></td><td class="r">{{ formatAmount(k.fees.filter((f) => f.reversalStatusCode !== 'REVERSED').reduce((t, f) => t + f.amount, 0)) }}</td><td></td><td></td><td></td><td></td></tr>
             </tbody>
           </table>
         </template>
@@ -128,6 +134,11 @@
                 <select v-model="pf.chargedTo"><option value="CUSTOMER">{{ tr('Customer') }}</option><option value="COMPANY">{{ tr('Our expense') }}</option></select></span></label>
               <div class="lg2-note lg2-w">{{ tr(pf.chargedTo === 'CUSTOMER' ? 'Customer: it becomes a due the customer pays in Pay Customer Dues.' : 'Our expense: posted as our legal expense, payable to the lawyer.') }}</div>
               <div class="lg2-w"><ApproverPick v-model="pf.approver" type-code="COL_LEGAL_FEE" /></div>
+            </template>
+            <template v-else-if="pop === 'reverseFee'">
+              <div class="lg2-note lg2-w">{{ revFee?.feeName }} · {{ formatAmount(revFee?.amount ?? 0) }}. {{ tr('On approval the fee\'s GL entry is reversed and the fee is no longer due.') }}</div>
+              <label class="lg2-f lg2-w"><small>{{ tr('Reason') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="revWhy" maxlength="500"></span></label>
+              <div class="lg2-w"><ApproverPick v-model="revApprover" type-code="COL_LEGAL_FEE_REVERSE" /></div>
             </template>
             <template v-else-if="pop === 'hearing'">
               <label class="lg2-f"><small>{{ tr('Date') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-calendar" aria-hidden="true"></span><input v-model="ph.date" type="date"></span></label>
@@ -297,7 +308,7 @@ const saveOwn = () => call(() => collectionsApi.updateLegal(props.loanId, k.valu
 defineExpose({ dirty: ownDirty })
 
 // ---------------------------------------------------------------- pop-ups
-type Pop = 'fee' | 'hearing' | 'send' | 'details' | 'move' | 'close'
+type Pop = 'fee' | 'hearing' | 'send' | 'details' | 'move' | 'close' | 'reverseFee'
 const pop = ref<Pop | null>(null)
 const pf = reactive({ feeDate: '', feeName: '', amount: null as number | null, chargedTo: 'CUSTOMER', approver: null as string | null })
 const ph = reactive({ date: '', next: '', outcome: '' })
@@ -306,6 +317,12 @@ const pc = reactive<Values>({} as Values)
 const popFields = ref<Field[]>([])
 const sendReady = computed(() => !!sf.caseType && !!sf.lawyer && !!sf.reason.trim())
 
+// reverse a fee (22 Dec 2026)
+const revFee = ref<ColLegalFee | null>(null)
+const revWhy = ref('')
+const revApprover = ref<string | null>(null)
+const canReverseFee = (f: ColLegalFee) => props.legal.canEdit && !f.reversalStatusCode && !!f.glTranSetId && f.paidAmount === 0 && (f.lawyerPaidAmount ?? 0) === 0
+function openReverseFee(f: ColLegalFee) { revFee.value = f; revWhy.value = ''; revApprover.value = null; pop.value = 'reverseFee' }
 function openFee() { Object.assign(pf, { feeDate: props.today, feeName: '', amount: null, chargedTo: 'CUSTOMER', approver: null }); pop.value = 'fee' }
 function openHearing() { Object.assign(ph, { date: '', next: '', outcome: '' }); pop.value = 'hearing' }
 function openSend() { Object.assign(sf, { caseType: '', lawyer: '', reason: '' }); pop.value = 'send' }
@@ -324,15 +341,16 @@ const openClose = () => openCase('close', ['closingReasonCode'])
 
 const popTitle = computed(() => ({
   fee: tr('Add a legal fee'), hearing: tr('Add a hearing'), send: tr('Send to legal again'), details: tr('Edit case details'),
-  move: `${tr('Move to')} ${tr(nextStage.value?.name ?? '')}`, close: tr('Close the case')
+  move: `${tr('Move to')} ${tr(nextStage.value?.name ?? '')}`, close: tr('Close the case'), reverseFee: tr('Reverse the legal fee')
 })[pop.value ?? 'fee'])
-const popIcon = computed(() => ({ fee: 'fa-money', hearing: 'fa-calendar', send: 'fa-gavel', details: 'fa-pencil', move: 'fa-arrow-right', close: 'fa-flag' })[pop.value ?? 'fee'])
+const popIcon = computed(() => ({ fee: 'fa-money', hearing: 'fa-calendar', send: 'fa-gavel', details: 'fa-pencil', move: 'fa-arrow-right', close: 'fa-flag', reverseFee: 'fa-undo' })[pop.value ?? 'fee'])
 const popOk = computed(() => ({
   fee: tr('Add fee'), hearing: tr('Add hearing'), send: tr('Send to legal'), details: tr('Save'),
-  move: `${tr('Move to')} ${tr(nextStage.value?.name ?? '')}`, close: tr('Close the case')
+  move: `${tr('Move to')} ${tr(nextStage.value?.name ?? '')}`, close: tr('Close the case'), reverseFee: tr('Reverse')
 })[pop.value ?? 'fee'])
 const popReady = computed(() => {
   if (pop.value === 'fee') return !!pf.feeName.trim() && !!pf.amount && pf.amount > 0
+  if (pop.value === 'reverseFee') return !!revWhy.value.trim()
   if (pop.value === 'hearing') return !!ph.date && !!ph.outcome.trim()
   if (pop.value === 'send') return sendReady.value
   // what the stage the case goes to needs: the judgment's date and result at Judgment, the reason to close; case type and lawyer always
@@ -345,7 +363,10 @@ const popReady = computed(() => {
 async function popSave() {
   const id = k.value?.legalCaseId
   let ok = false
-  if (pop.value === 'fee' && id) ok = await call(() => collectionsApi.addFee(props.loanId, id, pf.feeDate || null, pf.feeName.trim(), Number(pf.amount), pf.chargedTo, pf.approver), 'Fee added.')
+  if (pop.value === 'reverseFee' && revFee.value) {
+    const f = revFee.value
+    ok = await call(() => collectionsApi.reverseFee(props.loanId, f.feeId, revWhy.value.trim(), revApprover.value), 'Legal fee reversed.')
+  } else if (pop.value === 'fee' && id) ok = await call(() => collectionsApi.addFee(props.loanId, id, pf.feeDate || null, pf.feeName.trim(), Number(pf.amount), pf.chargedTo, pf.approver), 'Fee added.')
   else if (pop.value === 'hearing' && id) ok = await call(() => collectionsApi.addHearing(props.loanId, id, ph.date, ph.outcome.trim(), ph.next || null), 'Hearing added.')
   else if (pop.value === 'send') ok = await send()
   else if (pop.value === 'details' && id) ok = await call(() => collectionsApi.updateLegal(props.loanId, id, update(k.value.stageCode, { ...pc })), 'Case details saved.')
@@ -358,3 +379,9 @@ async function popSave() {
 const send = () => call(() => collectionsApi.sendToLegal(props.loanId, sf.caseType, sf.lawyer, sf.reason.trim()), 'Sent to legal.')
   .then((ok) => { if (ok) { sub.value = 'stage'; Object.assign(sf, { caseType: '', lawyer: '', reason: '' }) } return ok })
 </script>
+
+<style scoped>
+/* a reversed fee (22 Dec 2026): greyed out, not in the total */
+.lg2-t tr.rev td { color: #8a97a5; }
+.lg2-btn.sm { padding: 4px 10px; font-size: 13px; }
+</style>

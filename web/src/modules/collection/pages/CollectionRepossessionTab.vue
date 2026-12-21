@@ -19,7 +19,12 @@
       <div class="lg2-card">
         <div class="lg2-head"><div class="ic"><span class="fa fa-truck" aria-hidden="true"></span></div>
           <div><h3>{{ tr('Repossession') }} · {{ v.goods }}</h3><small>{{ tr('Opened') }} {{ formatDate(r.openedDate) }} · {{ r.openedByName }} · {{ r.reason }}</small></div>
-          <span class="sp"></span><span class="lg2-st">{{ tr(STATUS[r.statusCode]) }}</span></div>
+          <span class="sp"></span><span class="lg2-st">{{ tr(STATUS[r.statusCode]) }}</span>
+          <!-- a reversal after approval (22 Dec 2026): the repossession not sold, or the sale -->
+          <button v-if="r.canReverse" type="button" class="lg2-btn" @click="openReverse"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr(r.statusCode === 'SOLD' ? 'Reverse the sale' : 'Reverse') }}</button></div>
+        <div v-if="r.reversalStatusCode === 'PENDING'" class="lg2-foot">
+          <small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr(r.reversalKindCode === 'SALE' ? 'Reversal of the sale waiting for approval in the Inbox' : 'Reversal waiting for approval in the Inbox') }} · {{ r.reversalRequestedBy }} · {{ r.reversalReason }}</small>
+        </div>
         <div class="lg2-steps">
           <div v-for="(s, i) in STEPS" :key="s" :class="i < stepNo ? 'd' : i === stepNo ? 'n' : ''"><i></i>{{ tr(s) }}</div>
         </div>
@@ -38,7 +43,6 @@
         </div>
         <div v-if="r.statusCode === 'PENDING'" class="lg2-foot">
           <small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Interest and late fees stop from the approval.') }}</small>
-          <CancelChange type="COL_REPOSSESSION" :entity="r.repossessionId" @done="reload" />
         </div>
       </div>
 
@@ -69,8 +73,7 @@
           <div v-if="pendingLoss > 0"><small>{{ tr('Resale loss') }}</small><span class="rp-o">{{ formatAmount(pendingLoss) }}</span></div>
           <div v-if="pendingSurplus > 0"><small>{{ tr(r.saleSurplusRule === 'INCOME' ? 'Surplus, kept as our income' : 'Surplus, returned to the customer') }}</small><span class="rp-o">{{ formatAmount(pendingSurplus) }}</span></div>
         </div>
-        <div class="lg2-foot"><small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Approving posts the GL, moves the bank account and closes the finance as settled.') }}</small>
-          <CancelChange type="COL_REPOSSESSION_SALE" :entity="r.repossessionId" @done="reload" /></div>
+        <div class="lg2-foot"><small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Approving posts the GL, moves the bank account and closes the finance as settled.') }}</small></div>
       </div>
 
       <div v-if="r.statusCode === 'TAKEN' && v.canWork && r.saleStatusCode !== 'PENDING'" class="lg2-card">
@@ -110,6 +113,19 @@
     </template>
 
     <Teleport to="body">
+      <div v-if="pop === 'reverse' && r" class="lg2-veil" @click.self="pop = null">
+        <div class="lg2-card lg2-pop" role="dialog" :aria-label="tr('Reverse')">
+          <div class="lg2-head"><div class="ic"><span class="fa fa-undo" aria-hidden="true"></span></div>
+            <div><h3>{{ tr(r.statusCode === 'SOLD' ? 'Reverse the sale' : 'Reverse the repossession') }}</h3><small>{{ v?.goods }}</small></div></div>
+          <div class="lg2-body"><label class="lg2-f lg2-w"><small>{{ tr('Reason') }} <b>*</b></small><span class="lg2-in"><span class="fa fa-commenting-o" aria-hidden="true"></span><input v-model="revReason" maxlength="500"></span></label>
+            <div class="lg2-w"><ApproverPick v-model="revApprover" :type-code="r.statusCode === 'SOLD' ? 'COL_REPOSSESSION_SALE_REVERSE' : 'COL_REPOSSESSION_REVERSE'" /></div>
+            <div class="lg2-note lg2-w">{{ tr(r.statusCode === 'SOLD'
+              ? 'On approval the sale\'s GL is reversed, the money leaves the bank account and the finance is active again. The goods stay taken back.'
+              : 'On approval the repossession stops and End of Day runs the finance again.') }}</div></div>
+          <div class="lg2-foot"><button type="button" class="lg2-btn" @click="pop = null">{{ tr('Cancel') }}</button>
+            <button type="button" class="lg2-btn p" :disabled="!revReason.trim()" @click="reverseIt"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button></div>
+        </div>
+      </div>
       <div v-if="pop === 'open'" class="lg2-veil" @click.self="pop = null">
         <div class="lg2-card lg2-pop" role="dialog" :aria-label="tr('Open a repossession')">
           <div class="lg2-head"><div class="ic"><span class="fa fa-truck" aria-hidden="true"></span></div><div><h3>{{ tr('Open a repossession') }}</h3><small>{{ v?.goods }}</small></div></div>
@@ -129,11 +145,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { tr } from '@/shared/layout/language'
 import { formatAmount } from '@/shared/format/money'
 import { formatDate } from '@/shared/format/datetime'
-import { showError } from '@/shared/feedback/feedback'
+import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { phase3Api, type ColRepossessionView } from '../api/phase3.api'
 import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
-import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 
 const props = defineProps<{ loanId: number }>()
 const STATUS: Record<string, string> = { PENDING: 'Waiting for approval', APPROVED: 'Approved', TAKEN: 'Goods taken back', SOLD: 'Sold · finance settled', REJECTED: 'Rejected' }
@@ -142,7 +157,9 @@ const CONDITIONS: Record<string, string> = { GOOD: 'Good', USED: 'Used', DAMAGED
 const v = ref<ColRepossessionView | null>(null)
 const r = computed(() => v.value?.repossession ?? null)
 const stepNo = computed(() => ({ PENDING: 0, APPROVED: 1, TAKEN: 2, SOLD: 4, REJECTED: 0 })[r.value?.statusCode ?? 'PENDING'])
-const pop = ref<'open' | null>(null)
+const pop = ref<'open' | 'reverse' | null>(null)
+const revReason = ref('')
+const revApprover = ref<string | null>(null)
 const reason = ref('')
 const openApprover = ref<string | null>(null)
 const saleApprover = ref<string | null>(null)
@@ -160,7 +177,11 @@ async function run(f: () => Promise<ColRepossessionView>) { try { v.value = awai
 const openIt = () => run(() => phase3Api.openRepossession(props.loanId, reason.value.trim(), openApprover.value))
 const taken = () => run(() => phase3Api.goodsTaken(props.loanId, { takenDate: t.takenDate, storage: t.storage, conditionCode: t.conditionCode, estimatedValue: Number(t.estimatedValue) }))
 const sell = () => run(() => phase3Api.sale(props.loanId, { saleDate: s.saleDate, buyer: s.buyer, salePrice: price.value, accountId: s.accountId!, surplusRule: s.surplusRule, pickedApprover: saleApprover.value }))
-const reload = () => run(() => phase3Api.repossession(props.loanId))
+function openReverse() { revReason.value = ''; revApprover.value = null; pop.value = 'reverse' }
+async function reverseIt() {
+  await run(() => phase3Api.reverseRepossession(props.loanId, revReason.value.trim(), revApprover.value))
+  if (pop.value === null) showSuccess(tr(r.value?.reversalStatusCode === 'PENDING' ? 'Reversal sent to the Inbox for approval.' : 'Reversed.'))
+}
 onMounted(async () => { await run(() => phase3Api.repossession(props.loanId)); s.surplusRule = r.value?.surplusRule ?? 'CUSTOMER' })
 defineExpose({ fill: (x: Partial<typeof s>) => Object.assign(s, x) })
 </script>

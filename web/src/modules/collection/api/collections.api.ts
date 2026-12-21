@@ -189,7 +189,9 @@ export type ColSettlementPropose = {
 export type ColLegalHearing = { hearingId: number; hearingDate: string; outcome: string; nextHearingDate: string | null }
 export type ColLegalFee = { feeId: number; feeDate: string; feeName: string; amount: number; chargedToCode: string; paidAmount: number; glTranSetId: string | null
   /** what Treasury has paid the lawyer of this fee (18 Dec 2026) */
-  lawyerPaidAmount?: number }
+  lawyerPaidAmount?: number
+  /** a reversal after approval (22 Dec 2026): PENDING while it waits, REVERSED once done */
+  reversalStatusCode?: 'PENDING' | 'REVERSED' | null; reversalReason?: string | null }
 
 export type ColLegalCase = {
   legalCaseId: number
@@ -289,7 +291,10 @@ export const collectionsApi = {
   addHearing: (loanId: number, caseId: number, hearingDate: string, outcome: string, nextHearingDate: string | null) =>
     http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/hearings`, { hearingDate, outcome, nextHearingDate }),
   addFee: (loanId: number, caseId: number, feeDate: string | null, feeName: string, amount: number, chargedToCode: string, pickedApprover: string | null = null) =>
-    http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/fees`, { feeDate, feeName, amount, chargedToCode, pickedApprover })
+    http.post<ColLegal>(`${base}/${loanId}/legal/${caseId}/fees`, { feeDate, feeName, amount, chargedToCode, pickedApprover }),
+  /** reverse a legal fee (22 Dec 2026) */
+  reverseFee: (loanId: number, feeId: number, reason: string, pickedApprover: string | null) =>
+    http.post<ColLegal>(`${base}/${loanId}/legal/fees/${feeId}/reverse`, { reason, pickedApprover })
 }
 
 /** An Egyptian mobile (0100 123 4567) in the international form wa.me needs (201001234567). */

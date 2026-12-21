@@ -19,6 +19,8 @@ export type TrsPostingRow = {
   createdBy: string; decidedBy: string | null; rejectReason: string | null; glTranSetId: string | null; canDecide: boolean; approvalWith: string | null
   /** Legal fees to lawyer: the lawyer paid */
   lawyerName?: string | null
+  /** a reversal after approval (22 Dec 2026): PENDING while it waits for approval, REVERSED once done */
+  reversalStatusCode?: 'PENDING' | 'REVERSED' | null; reversalReason?: string | null; reversalRequestedBy?: string | null; reversedBy?: string | null
 }
 /** A lawyer we owe legal fees to (230105), with what is due to them now (18 Dec 2026) */
 export type TrsLawyerDue = { code: string; name: string; due: number; waiting: number }
@@ -44,4 +46,6 @@ export const transactionPostingApi = {
   list: () => http.get<TrsPostingRow[]>(base),
   options: () => http.get<TrsPostingOptions>(`${base}/options`),
   create: (body: TrsPostingSave) => http.post<TrsPostingRow>(base, body),
+  /** reverse a posted transaction (22 Dec 2026) */
+  reverse: (id: number, reason: string, pickedApprover: string | null) => http.post<TrsPostingRow>(`${base}/${id}/reverse`, { reason, pickedApprover }),
 }

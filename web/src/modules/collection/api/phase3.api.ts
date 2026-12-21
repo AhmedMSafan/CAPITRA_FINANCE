@@ -40,6 +40,9 @@ export type ColRepossession = {
   surplusRule: 'CUSTOMER' | 'INCOME'; glTranSetId: string | null
   /** the sale entered: its choice, who entered it, whether I may approve it */
   saleSurplusRule: 'CUSTOMER' | 'INCOME' | null; saleByName: string | null; canDecideSale: boolean
+  /** a reversal after approval (22 Dec 2026): REPOSSESSION (not sold) or SALE; PENDING while it waits for approval */
+  reversalStatusCode: 'PENDING' | 'REVERSED' | null; reversalKindCode: 'REPOSSESSION' | 'SALE' | null; reversalReason: string | null
+  reversalRequestedBy: string | null; canReverse: boolean
 }
 export type ColRepossessionView = {
   repossession: ColRepossession | null; goods: string; supplier: string; payoffToday: number; canOpen: boolean; canDecide: boolean; canWork: boolean
@@ -71,5 +74,8 @@ export const phase3Api = {
     http.post<ColRepossessionView>(`${base}/${loanId}/repossession/taken`, body),
   sale: (loanId: number, body: { saleDate: string; buyer: string; salePrice: number; accountId: number; surplusRule: 'CUSTOMER' | 'INCOME'; pickedApprover: string | null }) =>
     http.post<ColRepossessionView>(`${base}/${loanId}/repossession/sale`, body),
+  /** reverse the repossession (not sold) or the sale (22 Dec 2026) */
+  reverseRepossession: (loanId: number, reason: string, pickedApprover: string | null) =>
+    http.post<ColRepossessionView>(`${base}/${loanId}/repossession/reverse`, { reason, pickedApprover }),
   performance: (from: string, to: string) => http.get<ColPerformance>(`${base}/performance${from && to ? `?from=${from}&to=${to}` : ''}`),
 }
