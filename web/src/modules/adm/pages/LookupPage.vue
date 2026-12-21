@@ -16,6 +16,7 @@ import {
   type LookupValue,
   type SaveLookupValue
 } from '../api/lookups.api'
+import { lndParametersApi } from '@/modules/lnd/api/lndParameters.api'
 
 /** A lookup value with its extra columns flattened next to the common ones, so the grid can show them. */
 type LookupRow = LookupValue & Record<string, unknown>
@@ -28,6 +29,26 @@ const loadError = ref('')
 const canEdit = hasPermission('ADM.LOOKUP.EDIT')
 
 const LABEL_SUFFIX = '__label'
+
+// the goods categories (21 Dec 2026): a category whose name holds a banned word (CF line parameters, for information) is flagged
+const GOODS = 'goods-category'
+const flagged = ref<{ code: string; name: string; word: string }[]>([])
+async function flagBanned(list: LookupRow[]) {
+  let words: string[] = []
+  try {
+    words = await lndParametersApi.bannedGoods()
+  } catch {
+    flagged.value = []
+    return
+  }
+  const hit = (text: string) => words.find((w) => /[\u0600-\u06FF]/.test(w)
+    ? text.includes(w)
+    : new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text))
+  flagged.value = list.flatMap((r) => {
+    const w = hit(`${r.code.replace(/_/g, ' ')} | ${r.nameEn ?? ''} | ${r.nameAr ?? ''}`)
+    return w ? [{ code: r.code, name: r.nameEn ?? r.code, word: w }] : []
+  })
+}
 
 watch(
   () => props.lookupName,
@@ -119,7 +140,11 @@ function toRequest(values: FormValues, rowVersion: number | null): SaveLookupVal
 const api = computed<CrudApi<LookupRow>>(() => {
   const name = props.lookupName
   return {
-    list: async () => (await getLookupValues(name, true)).map(toRow),
+    list: async () => {
+      const list = (await getLookupValues(name, true)).map(toRow)
+      if (name === GOODS) void flagBanned(list)
+      return list
+    },
     create: async values => toRow(await createLookupValue(name, toRequest(values, null))),
     update: async (row, values) => toRow(await updateLookupValue(name, row.code, toRequest(values, row.rowVersion))),
     remove: row => deleteLookupValue(name, row.code, row.rowVersion)
@@ -147,6 +172,11 @@ function toValues(row: LookupRow): FormValues {
 
 <template>
   <div v-if="loadError" class="lookup-error">{{ loadError }}</div>
+  <div v-if="lookupName === GOODS && flagged.length" class="lookup-warn">
+    <span class="fa fa-exclamation-triangle" aria-hidden="true"></span>
+    <span>{{ tr('These categories hold a banned word (CF line parameters › Banned goods):') }}
+      <b v-for="(f, i) in flagged" :key="f.code">{{ f.name }} ({{ f.word }}){{ i < flagged.length - 1 ? ', ' : '' }}</b></span>
+  </div>
   <CrudPage
     v-else-if="definition"
     :key="definition.name"
@@ -170,5 +200,7 @@ function toValues(row: LookupRow): FormValues {
 </template>
 
 <style scoped>
+.lookup-warn { display: flex; gap: 10px; align-items: flex-start; margin: 16px 30px 0; padding: 10px 14px; border: 1px solid #f6c79f; border-radius: 8px; background: #fff1e6; color: #8a4a0c; font-size: 13.5px; }
+.lookup-warn b { font-weight: 600; }
 .lookup-error { margin: 24px 30px; padding: 12px 16px; border: 1px solid var(--cap-danger-border); border-radius: 8px; background: var(--cap-danger-bg); color: var(--cap-danger); font-size: 13px; }
 </style>

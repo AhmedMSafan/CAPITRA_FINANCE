@@ -25,6 +25,11 @@ public sealed class LndParameterController(LndParameterService parameters) : Con
         return await Page(cancellationToken);
     }
 
+    /// <summary>The banned goods (for information, 21 Dec 2026): the Goods Categories page flags a category whose name holds one of them.</summary>
+    [HttpGet("banned-goods")]
+    [HasPermission(Permissions.Adm.LookupEdit)]
+    public Task<IReadOnlyList<string>> BannedGoods([FromServices] LndLegalRules legal, CancellationToken cancellationToken) => legal.BannedGoodsAsync(cancellationToken);
+
     private Task<LndParametersPageDto> Page(CancellationToken cancellationToken) =>
         parameters.GetAsync(Has(Permissions.Lnd.ParametersEdit), Has(Permissions.Lnd.ParametersApprove), cancellationToken);
 

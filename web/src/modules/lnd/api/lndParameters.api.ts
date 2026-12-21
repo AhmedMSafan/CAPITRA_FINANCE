@@ -67,4 +67,6 @@ export const lndParametersApi = {
   request: (code: string, scope: string, body: LndValueRequest) =>
     http.post<LndParametersPage>(`${API}/${encodeURIComponent(code)}/${encodeURIComponent(scope)}/request`, body),
   // a value that needs a second user is approved in the Inbox (21 Dec 2026)
+  /** the banned goods, for information: the Goods Categories page flags a category that holds one */
+  bannedGoods: () => http.get<string[]>(`${API}/banned-goods`),
 }
