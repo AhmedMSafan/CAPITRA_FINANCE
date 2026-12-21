@@ -62,7 +62,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .ht { display: inline-block; vertical-align: middle; margin-inline-start: 8px; text-transform: none; letter-spacing: normal; }
-.ht-q { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #2b4c7e; color: #fff; font-size: 11px; cursor: pointer; padding: 0; }
+/* small and quiet (21 Dec 2026): a grey outline "?", orange on hover */
+.ht-q { width: 15px; height: 15px; border: 1px solid #9fb0c3; border-radius: 50%; background: #fff; color: #5b6b7b; font-size: 9px; line-height: 13px;
+  cursor: pointer; padding: 0; transition: color .15s, border-color .15s; }
+.ht-q:hover, .ht-q[aria-expanded="true"] { color: #e87722; border-color: #e87722; }
 .ht-box {
   position: fixed; z-index: 3000; width: 340px; padding: 12px 14px; border-radius: 10px; background: #fff; border: 1px solid #c9d3e2;
   box-shadow: 0 8px 24px rgb(16 24 40 / 16%); color: #1f2937; font-size: 13.5px; font-weight: 400; line-height: 1.5; text-align: start;
