@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
@@ -584,6 +585,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
                 r = new TrsBankRule { RuleTypeCode = "CONCENTRATION", SubjectTypeCode = "BUSINESS_LINE", SubjectValue = x.BusinessLineCode, FacilityId = f.FacilityId };
                 db.Set<TrsBankRule>().Add(r);
             }
+            else KeepPrevious(r);
             r.BankId = f.BankId;
             r.LimitPct = x.Pct;
             r.LimitAmount = null;
@@ -803,6 +805,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         if (ruleId is long id)
         {
             r = await db.Set<TrsBankRule>().SingleOrDefaultAsync(x => x.RuleId == id, cancellationToken) ?? throw new NotFoundException($"Rule {id} was not found.");
+            KeepPrevious(r);
             // an inactive rule changed again is checked once more after a second user verifies it (Ahmed, 11 Dec 2026)
         }
         else
@@ -840,10 +843,34 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         var r = await db.Set<TrsBankRule>().SingleOrDefaultAsync(x => x.RuleId == ruleId, cancellationToken)
             ?? throw new NotFoundException($"Rule {ruleId} was not found.");
         if (r.StatusCode != "PENDING") throw new BusinessRuleException("The rule is not waiting for approval.");
-        r.StatusCode = approve ? "ACTIVE" : "INACTIVE";
-        if (approve) { r.VerifiedBy = approver; r.VerifiedAt = clock.UtcNow; }
-        else r.Notes = Cut("Rejected: " + (comment ?? ""), 500);
+        if (approve) { r.StatusCode = "ACTIVE"; r.VerifiedBy = approver; r.VerifiedAt = clock.UtcNow; r.PreviousJson = null; }
+        // a change rejected or cancelled brings the rule back as it was approved (22 Dec 2026); a new rule rejected stays off
+        else if (r.PreviousJson is not null) RestorePrevious(r);
+        else { r.StatusCode = "INACTIVE"; r.Notes = Cut("Rejected: " + (comment ?? ""), 500); }
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The rule as approved, kept once when a change of an active rule starts (a second change while it waits keeps the first).</summary>
+    private sealed record RuleBefore(long BankId, long? FacilityId, string RuleTypeCode, string SubjectTypeCode, long? SubjectClientId, string? SubjectValue,
+        decimal? LimitPct, decimal? LimitAmount, decimal? WarningPct, int? MaxTenorDays, string BasisCode, string BreachActionCode, string StatusCode,
+        string ChangedBy, DateTime ChangedAt, string? VerifiedBy, DateTime? VerifiedAt, string? Notes);
+
+    private static void KeepPrevious(TrsBankRule r)
+    {
+        if (r.PreviousJson is not null || r.StatusCode != "ACTIVE") return;
+        r.PreviousJson = JsonSerializer.Serialize(new RuleBefore(r.BankId, r.FacilityId, r.RuleTypeCode, r.SubjectTypeCode, r.SubjectClientId, r.SubjectValue,
+            r.LimitPct, r.LimitAmount, r.WarningPct, r.MaxTenorDays, r.BasisCode, r.BreachActionCode, r.StatusCode, r.ChangedBy, r.ChangedAt, r.VerifiedBy,
+            r.VerifiedAt, r.Notes));
+    }
+
+    private static void RestorePrevious(TrsBankRule r)
+    {
+        var b = JsonSerializer.Deserialize<RuleBefore>(r.PreviousJson!)!;
+        r.BankId = b.BankId; r.FacilityId = b.FacilityId; r.RuleTypeCode = b.RuleTypeCode; r.SubjectTypeCode = b.SubjectTypeCode;
+        r.SubjectClientId = b.SubjectClientId; r.SubjectValue = b.SubjectValue; r.LimitPct = b.LimitPct; r.LimitAmount = b.LimitAmount;
+        r.WarningPct = b.WarningPct; r.MaxTenorDays = b.MaxTenorDays; r.BasisCode = b.BasisCode; r.BreachActionCode = b.BreachActionCode;
+        r.StatusCode = b.StatusCode; r.ChangedBy = b.ChangedBy; r.ChangedAt = b.ChangedAt; r.VerifiedBy = b.VerifiedBy; r.VerifiedAt = b.VerifiedAt;
+        r.Notes = b.Notes; r.PreviousJson = null;
     }
 
     /// <summary>A new or changed rule waits for approval in the Inbox, or is checked at once when the approval type says No.</summary>

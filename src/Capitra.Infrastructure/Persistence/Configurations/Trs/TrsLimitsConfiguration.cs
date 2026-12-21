@@ -92,6 +92,7 @@ public sealed class TrsBankRuleConfiguration : IEntityTypeConfiguration<TrsBankR
         builder.Property(x => x.ChangedBy).HasMaxLength(100);
         builder.Property(x => x.VerifiedBy).HasMaxLength(100);
         builder.Property(x => x.Notes).HasMaxLength(1000);
+        builder.Property(x => x.PreviousJson).HasMaxLength(4000);
 
         builder.HasOne<TrsBank>().WithMany().HasForeignKey(x => x.BankId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TrsCreditFacility>().WithMany().HasForeignKey(x => x.FacilityId).OnDelete(DeleteBehavior.Restrict);

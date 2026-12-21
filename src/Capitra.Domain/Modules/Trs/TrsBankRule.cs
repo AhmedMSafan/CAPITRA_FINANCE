@@ -55,4 +55,10 @@ public class TrsBankRule : AuditableEntity
     public DateTime? VerifiedAt { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>
+    /// The rule as it was approved, kept while a change of it waits for approval (Ahmed, 22 Dec 2026): a rejected or cancelled change brings it
+    /// back. Null for a new rule or when nothing waits.
+    /// </summary>
+    public string? PreviousJson { get; set; }
 }
