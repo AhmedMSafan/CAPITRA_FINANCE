@@ -22,6 +22,15 @@ public sealed class WfeApprovalsController(WfeApprovals approvals) : ControllerB
         Ok(new { message = await approvals.DecideAsync(inboxId, dto, cancellationToken) });
 
     /// <summary>The approver attaches the approval document (when the type asks for one), before Approve.</summary>
+    /// <summary>The maker recalls a request still waiting (21 Dec 2026).</summary>
+    [HttpPost("{inboxId:long}/recall")]
+    public async Task<IActionResult> Recall(long inboxId, CancellationToken cancellationToken) =>
+        Ok(new { message = await approvals.RecallAsync(inboxId, cancellationToken) });
+
+    /// <summary>The signed-in user's requests still waiting in the Inbox.</summary>
+    [HttpGet("mine")]
+    public Task<IReadOnlyList<WfeMyApprovalRequestDto>> Mine(CancellationToken cancellationToken) => approvals.MineAsync(cancellationToken);
+
     [HttpPost("{inboxId:long}/document")]
     [RequestSizeLimit(12 * 1024 * 1024)]
     public async Task<IActionResult> Attach(long inboxId, IFormFile file, CancellationToken cancellationToken)

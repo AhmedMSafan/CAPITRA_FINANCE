@@ -124,18 +124,20 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
 
     private async Task DecideAsync(string typeCode, long entityId, bool approve, string approver, string? comment, CancellationToken cancellationToken)
     {
+        // a recall by the maker (21 Dec 2026) drops what waits as a rejection does, without the second-user check
+        var checkMaker = !services.GetRequiredService<WfeRecall>().Active;
         switch (typeCode)
         {
             case ColPendingActions.PayDue or ColPendingActions.ChequeResults or ColPendingActions.LegalFee:
                 await services.GetRequiredService<ColPendingActions>().DecideAsync(entityId, approve, approver, cancellationToken); return;
             case ColSettlementService.SettlementApproval:
-                await services.GetRequiredService<ColSettlementService>().DecideAsync(entityId, approve, comment, true, cancellationToken); return;
+                await services.GetRequiredService<ColSettlementService>().DecideAsync(entityId, approve, comment, checkMaker, cancellationToken); return;
             case ColPhase3Service.RepossessionApproval:
-                await services.GetRequiredService<ColPhase3Service>().DecideRepossessionAsync(entityId, approve, comment, true, cancellationToken); return;
+                await services.GetRequiredService<ColPhase3Service>().DecideRepossessionAsync(entityId, approve, comment, checkMaker, cancellationToken); return;
             case ColPhase3Service.SaleApproval:
-                await services.GetRequiredService<ColPhase3Service>().DecideSaleAsync(entityId, approve, true, cancellationToken); return;
+                await services.GetRequiredService<ColPhase3Service>().DecideSaleAsync(entityId, approve, checkMaker, cancellationToken); return;
             case ColPhase3Service.RuleApproval:
-                await services.GetRequiredService<ColPhase3Service>().DecideRuleAsync(entityId, approve, true, cancellationToken); return;
+                await services.GetRequiredService<ColPhase3Service>().DecideRuleAsync(entityId, approve, checkMaker, cancellationToken); return;
         }
         if (typeCode == ColPaymentReversalService.ReversalApproval)
         {

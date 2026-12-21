@@ -55,6 +55,7 @@
               <small>{{ pendingBy(r) }}</small>
             </div>
             <span class="lpx-why">{{ tr(blockedWhy(r)) }}</span>
+            <button v-if="recallOf(r)" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="recall(recallOf(r)!)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Recall') }}</button>
           </div>
         </article>
       </section>
@@ -117,6 +118,7 @@ import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import HelpTip from '@/shared/components/HelpTip.vue'
+import { recallRequest } from '@/modules/wfe/recall'
 import { lndParametersApi, type LndParameter, type LndParametersPage } from '@/modules/lnd/api/lndParameters.api'
 import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '../api/moduleSettings.api'
 
@@ -198,13 +200,13 @@ const yesNo = (r: Row) => (type(r.codes[0]!) === 'BOOL' ? (raw(r.codes[0]!) === 
 const since = (r: Row) => (r.kind === 'P' ? par(r.codes[0]!)?.effectiveFromDate ?? null : null)
 
 // ---- what waits for approval
-type Pend = { code: string; value: string; by: string; at: string; canApprove: boolean; why: string | null; id: number | null }
+type Pend = { code: string; value: string; by: string; at: string; canApprove: boolean; why: string | null; id: number | null; recall?: number | null }
 function pendingOf(r: Row): Pend[] {
   const out: Pend[] = []
   for (const c of r.codes) {
     const p = par(c)
     if (p?.pending) out.push({ code: c, value: p.pending.value, by: p.pending.requestedBy, at: p.pending.requestedAt, canApprove: p.pending.canApprove,
-      why: p.pending.approveBlockedReason, id: p.pending.parameterValueId })
+      why: p.pending.approveBlockedReason, id: p.pending.parameterValueId, recall: p.pending.recallInboxId })
     const s = set(c)
     if (s?.pendingValue != null) out.push({ code: c, value: s.pendingValue, by: s.requestedBy ?? '', at: s.requestedAt ?? '', canApprove: s.canApprove,
       why: s.approveBlockedReason, id: null })
@@ -213,6 +215,7 @@ function pendingOf(r: Row): Pend[] {
 }
 const pendingText = (r: Row) => pendingOf(r).map((p) => fmt(p.code, p.value)).join(' · ')
 const pendingBy = (r: Row) => { const p = pendingOf(r)[0]; return p ? `${p.by} · ${formatDateTime(p.at)}` : '' }
+const recallOf = (r: Row) => pendingOf(r).find((p) => p.recall)?.recall ?? null
 const blockedWhy = (r: Row) => pendingOf(r).find((p) => !p.canApprove)?.why ?? ''
 
 // ---- history: both sources
@@ -288,6 +291,11 @@ const save = () => run(async () => {
   : current.value && pendingOf(current.value).length ? 'Sent for approval: it waits in the Inbox.' : 'Saved. The new value is in force from its date.'), () => (changing.value = false))
 
 
+// the user who asked recalls it while it waits (21 Dec 2026)
+async function recall(inboxId: number) {
+  busy.value = true
+  try { if (await recallRequest(inboxId)) await load() } finally { busy.value = false }
+}
 async function load() {
   loading.value = true
   try {

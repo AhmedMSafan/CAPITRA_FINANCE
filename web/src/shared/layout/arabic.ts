@@ -2098,6 +2098,12 @@ export const AR: Record<string, string> = {
   'New item': 'بند جديد',
   'Add item': 'إضافة بند',
   'These categories hold a banned word (CF line parameters › Banned goods):': 'هذه التصنيفات تحتوي على كلمة محظورة (معاملات خط التمويل › السلع المحظورة):',
+  // Recall of a request (21 Dec 2026)
+  'Recall': 'استرجاع',
+  'Recalled': 'مسترجع',
+  'Recalled.': 'تم الاسترجاع.',
+  'Recall this request? It is taken out of the Inbox and nothing changes.': 'استرجاع هذا الطلب؟ يُسحب من صندوق المهام ولا يتغير شيء.',
+  'Sent by me, waiting for approval': 'طلباتي بانتظار الموافقة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

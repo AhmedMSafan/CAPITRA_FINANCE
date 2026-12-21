@@ -261,6 +261,8 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
 
     private void CheckSecondUser(ColPaymentReversal r)
     {
+        // a recall by the user who asked (21 Dec 2026) is no decision of a second user
+        if (services.GetRequiredService<Capitra.Application.Modules.Wfe.WfeRecall>().Active) return;
         if (string.Equals(r.CreatedBy, User, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("Another user must approve the reversal: you asked for it.");
     }

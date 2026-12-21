@@ -9,8 +9,10 @@ export type ApprovalScreen = {
   inboxId: number; typeCode: string; typeName: string; moduleCode: string; title: string; entityRef: string; amount: number | null; clientName: string | null
   maker: string; askedAt: string; assignedRole: string | null; assignedUser: string | null; status: string; claimedBy: string | null; claimedAt: string | null
   isMaker: boolean; isClaimedByMe: boolean; isClaimedByOther: boolean; canDecide: boolean; isDocumentNeeded: boolean; outcome: string | null
-  decidedBy: string | null; decidedAt: string | null; detail: ApprovalDetail; documentName: string | null
+  decidedBy: string | null; decidedAt: string | null; detail: ApprovalDetail; documentName: string | null; canRecall: boolean
 }
+/** A request the signed-in user asked for, still waiting (21 Dec 2026). */
+export type MyRequest = { inboxId: number; typeCode: string; typeName: string; moduleCode: string; title: string; entityRef: string; with: string; askedAt: string }
 export type ApprovalType = {
   typeCode: string; moduleCode: string; name: string; description: string | null; isRequired: boolean; isAlways: boolean; approverRole: string
   isMakerPicks: boolean; isDocumentNeeded: boolean; pendingIsRequired: boolean | null; pendingApproverRole: string | null; pendingIsMakerPicks: boolean | null
@@ -21,6 +23,9 @@ export type PickableUser = { userId: string; userName: string; fullName: string 
 const base = '/api/wfe/approvals'
 export const approvalApi = {
   screen: (inboxId: number) => http.get<ApprovalScreen>(`${base}/${inboxId}`),
+  /** the user who asked recalls the request (21 Dec 2026) */
+  recall: (inboxId: number) => http.post<{ message: string }>(`${base}/${inboxId}/recall`, {}),
+  mine: () => http.get<MyRequest[]>(`${base}/mine`),
   decide: (inboxId: number, approve: boolean, comment: string | null) => http.post<{ message: string }>(`${base}/${inboxId}/decide`, { approve, comment }),
   claim: (inboxId: number) => http.post<unknown>(`/api/wfe/inbox/${inboxId}/claim`, {}),
   attach: (inboxId: number, file: File) => { const f = new FormData(); f.append('file', file); return http.upload<void>(`${base}/${inboxId}/document`, f) },

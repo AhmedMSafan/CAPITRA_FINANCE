@@ -12,6 +12,8 @@ export type LndPendingValue = {
   requestedAt: string
   canApprove: boolean
   approveBlockedReason: string | null
+  /** my request's Inbox task, to recall it (21 Dec 2026) */
+  recallInboxId: number | null
 }
 
 /** One Retail Lending parameter for one licence: the value in force today, the next one if set, and a request if one waits. */

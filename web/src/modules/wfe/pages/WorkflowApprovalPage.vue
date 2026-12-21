@@ -17,9 +17,11 @@
 
       <div class="ap-body">
         <div v-if="decided" class="ap-bar plain">
-          <span>{{ a.outcome === 'REJECT' ? tr('Rejected') : tr('Approved') }} {{ tr('by') }} {{ a.decidedBy }} · {{ a.decidedAt ? when(a.decidedAt) : '' }}</span>
+          <span>{{ a.outcome === 'REJECT' ? tr('Rejected') : a.outcome === 'RECALLED' ? tr('Recalled') : tr('Approved') }} {{ tr('by') }} {{ a.decidedBy }} · {{ a.decidedAt ? when(a.decidedAt) : '' }}</span>
         </div>
-        <div v-else-if="a.isMaker" class="ap-bar warn"><span>{{ tr('You asked for this; another user approves it.') }}</span></div>
+        <div v-else-if="a.isMaker" class="ap-bar warn"><span>{{ tr('You asked for this; another user approves it.') }}</span><span class="ap-sp"></span>
+          <!-- the user who asked can take it back while it waits (21 Dec 2026) -->
+          <button v-if="a.canRecall" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="recall"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Recall') }}</button></div>
         <div v-else-if="a.isClaimedByOther" class="ap-bar warn">
           <span>{{ tr('With') }} {{ a.claimedBy }} {{ tr('since') }} {{ a.claimedAt ? hour(a.claimedAt) : '' }}. {{ tr('Only they can decide while it is on their desk.') }}</span>
         </div>
@@ -72,7 +74,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { approvalApi, type ApprovalScreen } from '../services/approvalService'
 import { tr } from '@/shared/layout/language'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 
 const props = defineProps<{ inboxId: string | number }>()
 const router = useRouter()
@@ -115,6 +117,15 @@ async function attach(e: Event) {
 }
 async function openDoc() {
   try { window.open(URL.createObjectURL(await approvalApi.document(Number(props.inboxId))), '_blank') } catch (err) { showError(msg(err)) }
+}
+async function recall() {
+  if (!await askConfirm(tr('Recall this request? It is taken out of the Inbox and nothing changes.'), { ok: tr('Recall') })) return
+  busy.value = true
+  try {
+    const r = await approvalApi.recall(Number(props.inboxId))
+    showSuccess(tr(r.message))
+    await load()
+  } catch (e) { showError(msg(e)) } finally { busy.value = false }
 }
 async function decide(approve: boolean) {
   if (!approve && !comment.value.trim()) { showError(tr('Write why you reject it.')); return }
