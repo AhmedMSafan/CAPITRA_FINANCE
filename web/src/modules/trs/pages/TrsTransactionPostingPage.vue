@@ -110,6 +110,7 @@
                     <div v-else-if="r.statusCode === 'REJECTED'" class="tx-sub">{{ r.rejectReason }}</div>
                     <!-- approved in the Inbox by another user (Ahmed, 19 Dec 2026) -->
                     <div v-if="r.statusCode === 'PENDING'" class="tx-sub">{{ tr('Waiting for approval') }}<template v-if="r.approvalWith"> · {{ tr('with') }} {{ r.approvalWith }}</template></div>
+                    <CancelChange type="TRS_TRANSACTION" :entity="r.transactionId" @done="load" />
                   </td>
                   <td class="tx-gl">{{ r.glTranSetId ?? '—' }}</td>
                 </tr>
@@ -136,6 +137,7 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { hasPermission } from '@/shared/auth/session'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { messageOf, statusChip } from '@/modules/collection/pages/collection'
 import { transactionPostingApi, type TrsLawyerFee, type TrsPostingOptions, type TrsPostingRow } from '../api/transactionPosting.api'
 import '@/shared/styles/form-style.css'

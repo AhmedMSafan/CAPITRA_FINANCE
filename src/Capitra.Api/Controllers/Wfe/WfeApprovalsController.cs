@@ -22,10 +22,10 @@ public sealed class WfeApprovalsController(WfeApprovals approvals) : ControllerB
         Ok(new { message = await approvals.DecideAsync(inboxId, dto, cancellationToken) });
 
     /// <summary>The approver attaches the approval document (when the type asks for one), before Approve.</summary>
-    /// <summary>The maker recalls a request still waiting (21 Dec 2026).</summary>
-    [HttpPost("{inboxId:long}/recall")]
-    public async Task<IActionResult> Recall(long inboxId, CancellationToken cancellationToken) =>
-        Ok(new { message = await approvals.RecallAsync(inboxId, cancellationToken) });
+    /// <summary>Cancel change (21 Dec 2026): the user who made a change cancels it while it waits; false when it is already decided.</summary>
+    [HttpPost("cancel")]
+    public async Task<IActionResult> Cancel(WfeCancelChangeDto dto, CancellationToken cancellationToken) =>
+        Ok(new { cancelled = await approvals.CancelAsync(dto.TypeCode, dto.EntityId, cancellationToken) });
 
     /// <summary>The signed-in user's requests still waiting in the Inbox.</summary>
     [HttpGet("mine")]

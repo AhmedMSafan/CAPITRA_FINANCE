@@ -12,7 +12,7 @@ namespace Capitra.Application.Modules.Lnd;
 
 public sealed record LndParameterPendingDto(
     long ParameterValueId, string Value, string ValueLabel, DateOnly EffectiveFromDate, string? DecisionReference, string Reason,
-    string RequestedBy, DateTime RequestedAt, bool CanApprove, string? ApproveBlockedReason, long? RecallInboxId = null);
+    string RequestedBy, DateTime RequestedAt, bool CanApprove, string? ApproveBlockedReason);
 
 public sealed record LndParameterDto(
     string Code, string Group, string Label, string Help, string Type, bool IsLegal, decimal? Min, decimal? Max, string? Unit,
@@ -73,10 +73,6 @@ public sealed class LndParameterService(ICapitraDbContext db, ICurrentUser curre
         var today = Today;
         // a value waiting for approval is in the Inbox (21 Dec 2026): who has it, for "In the Inbox · with …"
         var inbox = await Approvals.OpenOfTypeAsync(ParameterApproval, cancellationToken);
-        // the user who asked can recall a waiting value (21 Dec 2026): its Inbox task
-        var recallable = new Dictionary<long, long>();
-        foreach (var mine in rows.Where(x => x.StatusCode == S.Pending && SameUser(x.RequestedBy)))
-            if (await Approvals.OpenOfAsync(ParameterApproval, mine.ParameterValueId, cancellationToken) is { } open) recallable[mine.ParameterValueId] = open.InboxId;
 
         var scopes = LndParameterCatalog.Scopes.Select(s =>
         {
@@ -93,8 +89,7 @@ public sealed class LndParameterService(ICapitraDbContext db, ICurrentUser curre
                     next is null ? null : LndParameterCatalog.Display(d, next.ValueText), next?.EffectiveFromDate,
                     p is null ? null : new LndParameterPendingDto(p.ParameterValueId, p.ValueText, LndParameterCatalog.Display(d, p.ValueText),
                         p.EffectiveFromDate, p.DecisionReference, p.RequestReason, p.RequestedBy, p.RequestedAt,
-                        false, inbox.TryGetValue(p.ParameterValueId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval",
-                        recallable.TryGetValue(p.ParameterValueId, out var rid) ? rid : null));
+                        false, inbox.TryGetValue(p.ParameterValueId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval"));
             }).ToList();
             return new LndScopeDto(s.Code, s.Title, s.Description, s.Icon, parameters.Count(x => x.Pending is not null),
                 LndParameterCatalog.Problems(rows, s.Code, today), parameters);
@@ -166,7 +161,7 @@ public sealed class LndParameterService(ICapitraDbContext db, ICurrentUser curre
         if (recall)
         {
             // the maker recalls the request (21 Dec 2026): the value in force stays
-            Decide(r, S.Withdrawn, "Recalled by the user who asked.");
+            Decide(r, S.Withdrawn, "Cancelled by the user who asked.");
             await db.SaveChangesAsync(cancellationToken);
             return;
         }

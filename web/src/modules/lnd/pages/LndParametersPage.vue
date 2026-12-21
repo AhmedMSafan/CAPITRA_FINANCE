@@ -72,7 +72,7 @@
                   </div>
                   <div class="c3-row-actions">
                     <span class="c3-muted">{{ tr(p.pending.approveBlockedReason ?? '') }}</span>
-                    <button v-if="p.pending.recallInboxId" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="recall(p.pending.recallInboxId)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Recall') }}</button>
+                    <CancelChange type="LND_PARAMETER_CHANGE" :entity="p.pending.parameterValueId" @done="load" />
                   </div>
                 </div>
               </article>
@@ -160,7 +160,7 @@ import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import HelpTip from '@/shared/components/HelpTip.vue'
-import { recallRequest } from '@/modules/wfe/recall'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { lndParametersApi, type LndParameter, type LndParametersPage } from '../api/lndParameters.api'
 
 
@@ -255,11 +255,6 @@ const request = () => run(() => lndParametersApi.request(current.value!.code, ta
   pickedApprover: form.approver
 }), 'Saved. If it needs approval, it waits in the Inbox.', () => (requesting.value = false))
 
-// the user who asked recalls it while it waits (21 Dec 2026)
-async function recall(inboxId: number) {
-  busy.value = true
-  try { if (await recallRequest(inboxId)) await load() } finally { busy.value = false }
-}
 async function load() {
   loading.value = true
   try {

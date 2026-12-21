@@ -275,7 +275,8 @@
               <tr v-for="x in st?.settlements ?? []" :key="x.settlementId" :title="x.decisionComment || x.reason">
                 <td>{{ dm(x.proposedDate) }} · {{ firstName(x.proposedByName) }}</td><td class="cl-rr">{{ formatAmount(x.settlementAmount) }}</td>
                 <td class="cl-rr">{{ formatAmount(x.statusCode === 'PAID' ? x.waivedAmount : x.waiveAmount) }}</td><td>{{ formatDate(x.payByDate) }}</td>
-                <td><span class="cl-b" :class="settlementRowClass[x.statusCode]">{{ tr(settlementNames[x.statusCode] ?? x.statusCode) }}</span></td>
+                <td><span class="cl-b" :class="settlementRowClass[x.statusCode]">{{ tr(settlementNames[x.statusCode] ?? x.statusCode) }}</span>
+                  <CancelChange v-if="x.statusCode === 'PENDING'" type="COL_SETTLEMENT" :entity="x.settlementId" @done="load" /></td>
               </tr>
               <tr v-if="!st?.settlements.length"><td colspan="5" class="cl-empty">{{ tr('No settlements') }}</td></tr>
             </tbody>
@@ -312,6 +313,7 @@ import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import {
   bucketClass, DUE_SOON, dueIn, channelIcons, collectionsApi, dm, paidInNames, promiseClass, promiseNames, settlementNames, settlementRowClass, waNumber,
   type ColCase, type ColLegal, type ColSettlements
