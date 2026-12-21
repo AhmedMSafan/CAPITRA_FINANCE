@@ -10,7 +10,7 @@
           <small>{{ tr('Approval') }} · {{ tr(moduleName) }} · {{ tr(a.typeName) }}</small>
           <h1>{{ a.title }}</h1>
           <small>{{ tr('Asked by') }} {{ a.maker }} {{ tr('on') }} {{ when(a.askedAt) }} · {{ tr('sent to') }}
-            <template v-if="a.assignedUser">{{ a.assignedUser }}</template><template v-else>{{ tr('the role') }} {{ a.assignedRole }}</template></small>
+            <template v-if="a.assignedUser">{{ a.assignedUser }}</template><template v-else>{{ tr('the role') }} {{ tr(roleName(a.assignedRole)) }}</template></small>
         </div>
         <RouterLink v-if="link" class="fx-btn fx-btn--sm" :to="link">{{ tr(a.detail.linkLabel || 'Open') }} <span class="fa fa-external-link" aria-hidden="true"></span></RouterLink>
       </header>
@@ -28,7 +28,7 @@
           <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="release">{{ tr('Release') }}</button>
         </div>
         <div v-else class="ap-bar plain">
-          <span>{{ tr('Open to') }} <b>{{ a.assignedUser || a.assignedRole }}</b>. {{ tr('You can approve or reject now, or claim it to keep it on your desk.') }}</span>
+          <span>{{ tr('Open to') }} <b>{{ a.assignedUser || tr(roleName(a.assignedRole)) }}</b>. {{ tr('You can approve or reject now, or claim it to keep it on your desk.') }}</span>
           <span class="ap-sp"></span>
           <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="claim">{{ tr('Claim') }}</button>
         </div>
@@ -70,7 +70,7 @@ import '@/modules/fct/pages/factoring.css'
 import '@/shared/styles/form-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { approvalApi, type ApprovalScreen } from '../services/approvalService'
+import { approvalApi, roleName, type ApprovalScreen } from '../services/approvalService'
 import { tr } from '@/shared/layout/language'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 

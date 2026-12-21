@@ -456,6 +456,15 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         }
         else if (secondUser && f.ApprovalStatusCode == "APPROVED")
         {
+            // nothing on the limit itself changed (only its business-line rules, which have their own approval): no limit approval (22 Dec 2026)
+            var bankAccounts = await db.Set<TrsBankAccount>().AsNoTracking().Where(x => x.BankId == f.BankId || x.BankId == dto.BankId).ToListAsync(cancellationToken);
+            var indexNames = await db.Set<AdmRateIndex>().AsNoTracking().ToDictionaryAsync(x => x.RateIndexId, x => x.RateIndexName, cancellationToken);
+            if (TrsBanksService.Changes(f, dto, bankAccounts, indexNames).Count == 0)
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                await SaveLineRulesAsync(f, lineRules, dto.PickedApprover, cancellationToken);
+                return f.FacilityId;
+            }
             f.PendingJson = System.Text.Json.JsonSerializer.Serialize(dto with { LineRules = null });
             f.PendingBy = User;
             f.PendingAt = clock.UtcNow;

@@ -2118,6 +2118,12 @@ export const AR: Record<string, string> = {
   'On approval the repossession stops and End of Day runs the finance again.': 'عند الموافقة يتوقف الاسترداد ويعالج إغلاق اليوم التمويل مجدداً.',
   'On approval the GL entry is reversed, the account\'s balance moves back and the lawyer\'s fees are due to them again.': 'عند الموافقة يُعكس القيد ويعود رصيد الحساب وتعود أتعاب المحامي مستحقة له.',
   'On approval the GL entry is reversed and the account\'s balance moves back.': 'عند الموافقة يُعكس القيد ويعود رصيد الحساب.',
+  // Approval task details (22 Dec 2026)
+  'Asked by': 'طلبها',
+  'Details': 'التفاصيل',
+  'more': 'أخرى',
+  'Treasury officer': 'موظف الخزينة',
+  'Operations officer': 'موظف العمليات',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

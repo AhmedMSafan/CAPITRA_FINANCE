@@ -37,3 +37,11 @@ export const approvalApi = {
   changeType: (typeCode: string, body: { isRequired: boolean; approverRole: string; isMakerPicks: boolean; reason: string | null }) => http.post<void>(`${base}/types/${typeCode}`, body),
   decideType: (typeCode: string, approve: boolean) => http.post<void>(`${base}/types/${typeCode}/${approve ? 'approve' : 'reject'}`, {}),
 }
+
+/** A role shown in words (22 Dec 2026): a code such as TREASURY_OFFICER reads "Treasury officer"; a role named in words stays as it is. */
+export function roleName(role: string | null | undefined): string {
+  if (!role) return ''
+  if (!/^[A-Z0-9_]+$/.test(role)) return role
+  const words = role.toLowerCase().replace(/_/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
