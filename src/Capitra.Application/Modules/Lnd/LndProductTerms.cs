@@ -50,6 +50,14 @@ public static class LndProductTerms
         [new("DECLINING", "Equal instalment, declining balance"), new("FLAT", "Equal instalment, equal P & I"),
          new("EQUAL_PRINCIPAL", "Fixed principal + variable interest")];
 
+    /// <summary>Commercial papers (Decree 869/2021 Cl 4.5; 21 Dec 2026): the kind, how many, and the step that waits for them.</summary>
+    public static readonly IReadOnlyList<CrmOptionDto> PaperTypes = [new("CHEQUE", "Cheque"), new("PROMISSORY_NOTE", "Promissory note")];
+
+    public static readonly IReadOnlyList<CrmOptionDto> PaperCounts = [new("PER_INSTALMENT", "One per instalment"), new("ONE_FOR_TOTAL", "One for the whole amount")];
+
+    public static readonly IReadOnlyList<CrmOptionDto> PaperSteps =
+        [new("CF_DELIVERY", "Delivery (before supplier payment)"), new("CF_SUPPLIER_PAYMENT", "Supplier payment")];
+
     /// <summary>The units of the early payment window before maturity (15 Dec 2026), stored as N_UNIT.</summary>
     public static readonly IReadOnlyList<CrmOptionDto> WindowUnits = [new("DAY", "Days"), new("MONTH", "Months")];
 
@@ -97,6 +105,8 @@ public static class LndProductTerms
         ProductId = productId, StatusCode = Statuses.Draft,
         RepaymentFrequencyCode = "1_MONTH", InterestMethodCode = "DECLINING", AnnualRatePct = 0, DayCountCode = "ACT_365",
         LateFeeGraceDays = 0, LateFeeTypeCode = "NONE", LateFeeBaseCode = "OVERDUE_INSTALMENT", PaymentOrder = DefaultPaymentOrder,
+        // a new product asks for commercial papers (Decree 869/2021 Cl 4.5; 21 Dec 2026): one cheque per instalment, checked at Delivery
+        IsPapersRequired = true,
     };
 
     /// <summary>The checks of the terms themselves, by field. An empty result means the terms can be sent for approval.</summary>
@@ -125,6 +135,9 @@ public static class LndProductTerms
         if (!string.IsNullOrWhiteSpace(v.EarlyPaymentWindow) && Window(v.EarlyPaymentWindow) is null)
             Add("earlyPaymentWindow", "Enter the early payment window: 0 to 999 days or months.");
         if (v.EarlySettlementFeePct is < 0 or > 100) Add("earlySettlementFeePct", "Enter an early settlement fee from 0 to 100%.");
+        if (!In(PaperTypes, v.PaperTypeCode)) Add("paperTypeCode", "Choose the paper type.");
+        if (!In(PaperCounts, v.PaperCountCode)) Add("paperCountCode", "Choose how many papers.");
+        if (!In(PaperSteps, v.PapersCheckStepCode)) Add("papersCheckStepCode", "Choose the step that waits for the papers.");
         return e;
     }
 
@@ -144,6 +157,9 @@ public static class LndProductTerms
         };
         static string Order(string? o) => string.Join(" › ", Parts(o).Select(p => Label(PaymentParts, p)));
         static string YesNo(bool b) => b ? "Yes" : "No";
+        static string Papers(LndProductVersion v) => !v.IsPapersRequired ? "Not required"
+            : $"{Label(PaperTypes, v.PaperTypeCode)}, {Label(PaperCounts, v.PaperCountCode).ToLowerInvariant()}, checked at {Label(PaperSteps, v.PapersCheckStepCode)}"
+              + (v.IsPaperReturnOnPayment ? "; handed back when paid" : "") + (v.IsPaperReturnAtClearance ? "; all handed back at clearance" : "");
         var fields = new (string Field, Func<LndProductVersion, string> Of)[]
         {
             ("Repayment", v => LndSchedule.FrequencyLabel(v.RepaymentFrequencyCode)),
@@ -159,6 +175,7 @@ public static class LndProductTerms
             ("Early settlement fee", v => $"{v.EarlySettlementFeePct:0.####}%"),
             ("Early payment window", v => WindowLabel(v.EarlyPaymentWindow)),
             ("Resale surplus", v => v.ResaleSurplusCode == "INCOME" ? "Kept as our income" : "Returned to the customer"),
+            ("Commercial papers", Papers),
         };
         return [.. fields.Select(f => (f.Field, Old: before is null ? "—" : f.Of(before), New: f.Of(after)))
             .Where(x => before is null || x.Old != x.New).Select(x => new LndTermChangeDto(x.Field, x.Old, x.New))];

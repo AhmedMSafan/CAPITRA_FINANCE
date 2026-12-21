@@ -16,7 +16,8 @@ public sealed record LndProductVersionDto(
     decimal PrepaymentFeePct, decimal EarlySettlementFeePct, string? ChangeReason,
     string CreatedBy, string? RequestedBy, DateTime? RequestedAt, string? DecidedBy, DateTime? DecidedAt, string? DecisionNotes,
     bool CanApprove, string? ApproveBlockedReason, int RowVersion, IReadOnlyList<LndTermChangeDto> Changes, string? EarlyPaymentWindow = null,
-    string ResaleSurplusCode = "CUSTOMER");
+    string ResaleSurplusCode = "CUSTOMER", bool IsPapersRequired = false, string PaperTypeCode = "CHEQUE", string PaperCountCode = "PER_INSTALMENT",
+    string PapersCheckStepCode = "CF_DELIVERY", bool IsPaperReturnOnPayment = true, bool IsPaperReturnAtClearance = true);
 
 public sealed record LndLendingProductDto(
     long ProductId, string ProductCode, string ProductNameEn, string? ProductNameAr, string BusinessLineCode, string LicenceCode,
@@ -25,7 +26,8 @@ public sealed record LndLendingProductDto(
 public sealed record LndProductOptionsDto(
     IReadOnlyList<CrmOptionDto> Frequencies, IReadOnlyList<CrmOptionDto> InterestMethods, IReadOnlyList<CrmOptionDto> DayCounts,
     IReadOnlyList<CrmOptionDto> LateFeeTypes, IReadOnlyList<CrmOptionDto> LateFeeBases, IReadOnlyList<CrmOptionDto> PaymentParts,
-    IReadOnlyList<CrmOptionDto> PrepaymentRecalcs, IReadOnlyList<CrmOptionDto>? WindowUnits = null);
+    IReadOnlyList<CrmOptionDto> PrepaymentRecalcs, IReadOnlyList<CrmOptionDto>? WindowUnits = null, IReadOnlyList<CrmOptionDto>? PaperTypes = null,
+    IReadOnlyList<CrmOptionDto>? PaperCounts = null, IReadOnlyList<CrmOptionDto>? PaperSteps = null);
 
 public sealed record LndProductTermsPageDto(
     DateOnly Today, bool CanEdit, bool CanApprove, IReadOnlyList<LndLendingProductDto> Products, LndProductOptionsDto Options);
@@ -35,7 +37,8 @@ public sealed record LndProductVersionSaveDto(
     string? InterestMethodCode, decimal? AnnualRatePct, string? DayCountCode, int? LateFeeGraceDays, string? LateFeeTypeCode, decimal? LateFeeRatePct,
     decimal? LateFeeFlatAmount, string? LateFeeBaseCode, IReadOnlyList<string>? PaymentOrder, bool IsInsuranceRequired, string? ChangeReason, int? RowVersion,
     bool IsPrepaymentAllowed = true, string? PrepaymentRecalcCode = null, decimal? PrepaymentFeePct = null, decimal? EarlySettlementFeePct = null,
-    string? EarlyPaymentWindow = null, string? ResaleSurplusCode = null);
+    string? EarlyPaymentWindow = null, string? ResaleSurplusCode = null, bool IsPapersRequired = false, string? PaperTypeCode = null,
+    string? PaperCountCode = null, string? PapersCheckStepCode = null, bool IsPaperReturnOnPayment = true, bool IsPaperReturnAtClearance = true);
 
 public sealed record LndProductDecisionDto(string? Notes);
 
@@ -74,7 +77,8 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
                         .Select(v => ToDto(v, v.ProductVersionId == inForce?.ProductVersionId, canApprove, Before(versions, v)))]);
             })],
             new LndProductOptionsDto(LndProductTerms.Frequencies, LndProductTerms.InterestMethods, LndProductTerms.DayCounts,
-                LndProductTerms.LateFeeTypes, LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits));
+                LndProductTerms.LateFeeTypes, LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits,
+                LndProductTerms.PaperTypes, LndProductTerms.PaperCounts, LndProductTerms.PaperSteps));
     }
 
     /// <summary>A new draft, copied from the latest approved version (or the defaults for a product without one), starting today.</summary>
@@ -122,6 +126,12 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         v.EarlySettlementFeePct = dto.EarlySettlementFeePct ?? 0;
         v.EarlyPaymentWindow = string.IsNullOrWhiteSpace(dto.EarlyPaymentWindow) ? null : Code(dto.EarlyPaymentWindow);
         v.ResaleSurplusCode = string.Equals(Code(dto.ResaleSurplusCode), "INCOME", StringComparison.Ordinal) ? "INCOME" : "CUSTOMER";
+        v.IsPapersRequired = dto.IsPapersRequired;
+        v.PaperTypeCode = string.IsNullOrWhiteSpace(dto.PaperTypeCode) ? "CHEQUE" : Code(dto.PaperTypeCode);
+        v.PaperCountCode = string.IsNullOrWhiteSpace(dto.PaperCountCode) ? "PER_INSTALMENT" : Code(dto.PaperCountCode);
+        v.PapersCheckStepCode = string.IsNullOrWhiteSpace(dto.PapersCheckStepCode) ? "CF_DELIVERY" : Code(dto.PapersCheckStepCode);
+        v.IsPaperReturnOnPayment = dto.IsPaperReturnOnPayment;
+        v.IsPaperReturnAtClearance = dto.IsPaperReturnAtClearance;
         v.ChangeReason = Blank(dto.ChangeReason);
         foreach (var (k, e) in LndProductTerms.Check(v)) missing.TryAdd(k, e);
         // a product may be stricter than the CF line parameters, never looser (21 Dec 2026): the maximum early payment fee
@@ -226,7 +236,8 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
             v.CreatedBy, v.RequestedBy, v.RequestedAt, v.DecidedBy, v.DecidedAt, v.DecisionNotes,
             v.StatusCode == S.Pending && canApprove && !SameUser(v.RequestedBy),
             v.StatusCode == S.Pending && SameUser(v.RequestedBy) ? "You sent this change; another user must approve it." : null, v.RowVersion,
-            LndProductTerms.Diff(before, v), v.EarlyPaymentWindow, v.ResaleSurplusCode);
+            LndProductTerms.Diff(before, v), v.EarlyPaymentWindow, v.ResaleSurplusCode, v.IsPapersRequired, v.PaperTypeCode, v.PaperCountCode,
+            v.PapersCheckStepCode, v.IsPaperReturnOnPayment, v.IsPaperReturnAtClearance);
 
     private static LndProductVersion Copy(LndProductVersion f) => new()
     {
@@ -236,6 +247,8 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         LateFeeFlatAmount = f.LateFeeFlatAmount, LateFeeBaseCode = f.LateFeeBaseCode, PaymentOrder = f.PaymentOrder,
         IsInsuranceRequired = f.IsInsuranceRequired, IsPrepaymentAllowed = f.IsPrepaymentAllowed, PrepaymentRecalcCode = f.PrepaymentRecalcCode,
         PrepaymentFeePct = f.PrepaymentFeePct, EarlySettlementFeePct = f.EarlySettlementFeePct, EarlyPaymentWindow = f.EarlyPaymentWindow, ResaleSurplusCode = f.ResaleSurplusCode,
+        IsPapersRequired = f.IsPapersRequired, PaperTypeCode = f.PaperTypeCode, PaperCountCode = f.PaperCountCode, PapersCheckStepCode = f.PapersCheckStepCode,
+        IsPaperReturnOnPayment = f.IsPaperReturnOnPayment, IsPaperReturnAtClearance = f.IsPaperReturnAtClearance,
     };
 
     private static string Code(string? s) => (s ?? "").Trim().ToUpperInvariant();

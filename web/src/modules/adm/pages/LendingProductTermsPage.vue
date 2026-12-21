@@ -86,6 +86,11 @@
                 <tr><td class="cfl-l">{{ tr('A payment goes to') }}</td><td class="cfl-v"><span class="ltv-order">
                   <span v-for="(part, i) in form.paymentOrder" :key="part" class="ltv-o"><i>{{ i + 1 }}</i>{{ tr(label(data.options.paymentParts, part)) }}</span></span></td></tr>
                 <tr><td class="cfl-l">{{ tr('Life and disability insurance') }}</td><td class="cfl-v"><span class="ltv-b">{{ tr(form.isInsuranceRequired ? 'Required' : 'Not required') }}</span></td></tr>
+                <tr><td class="cfl-l">{{ tr('Commercial papers') }}</td><td class="cfl-v"><span class="ltv-b">{{ tr(form.isPapersRequired ? 'Required' : 'Not required') }}</span>
+                  <template v-if="form.isPapersRequired"> · {{ tr(label(data.options.paperTypes, form.paperTypeCode)) }}, {{ tr(label(data.options.paperCounts, form.paperCountCode)).toLowerCase() }}
+                    · {{ tr('checked at') }} {{ tr(label(data.options.paperSteps, form.papersCheckStepCode)) }}
+                    <template v-if="form.isPaperReturnOnPayment"> · {{ tr('handed back when paid') }}</template>
+                    <template v-if="form.isPaperReturnAtClearance"> · {{ tr('all handed back at clearance') }}</template></template></td></tr>
               </tbody></table>
             </section>
             <section class="cfl-box t-brown">
@@ -167,6 +172,18 @@
                     </li>
                   </ol>
                   <label class="fc-field lt-check lt-full"><input v-model="form.isInsuranceRequired" type="checkbox"><span :title="help('Life and disability insurance required')">{{ tr('Life and disability insurance required') }}</span></label>
+                  <!-- commercial papers (Decree 869/2021 Cl 4.5; 21 Dec 2026) -->
+                  <label class="fc-field lt-check lt-full"><input v-model="form.isPapersRequired" type="checkbox"><span>{{ tr('Commercial papers required') }}</span></label>
+                  <template v-if="form.isPapersRequired">
+                    <label class="fc-field" :class="bad('paperTypeCode')"><span>{{ tr('Paper type') }}</span>
+                      <select v-model="form.paperTypeCode" class="fx-select"><option v-for="o in data.options.paperTypes" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select></label>
+                    <label class="fc-field" :class="bad('paperCountCode')"><span>{{ tr('How many') }}</span>
+                      <select v-model="form.paperCountCode" class="fx-select"><option v-for="o in data.options.paperCounts" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select></label>
+                    <label class="fc-field lt-full" :class="bad('papersCheckStepCode')"><span>{{ tr('Checked at') }}</span>
+                      <select v-model="form.papersCheckStepCode" class="fx-select"><option v-for="o in data.options.paperSteps" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select></label>
+                    <label class="fc-field lt-check"><input v-model="form.isPaperReturnOnPayment" type="checkbox"><span>{{ tr('Hand back when the instalment is paid') }}</span></label>
+                    <label class="fc-field lt-check"><input v-model="form.isPaperReturnAtClearance" type="checkbox"><span>{{ tr('Hand back all at final clearance') }}</span></label>
+                  </template>
                 </div>
               </section>
 
@@ -298,7 +315,9 @@ const form = reactive<Omit<LendingVersionSave, 'rowVersion'>>({
   repaymentFrequencyCode: '1_MONTH',
   interestMethodCode: 'DECLINING', annualRatePct: null, dayCountCode: 'ACT_365', lateFeeGraceDays: null, lateFeeTypeCode: 'NONE', lateFeeRatePct: null,
   lateFeeFlatAmount: null, lateFeeBaseCode: 'OVERDUE_INSTALMENT', paymentOrder: [], isInsuranceRequired: false, isPrepaymentAllowed: true,
-  prepaymentRecalcCode: 'REDUCE_INSTALMENT', prepaymentFeePct: 0, earlySettlementFeePct: 0, earlyPaymentWindow: null, resaleSurplusCode: 'CUSTOMER', changeReason: null
+  prepaymentRecalcCode: 'REDUCE_INSTALMENT', prepaymentFeePct: 0, earlySettlementFeePct: 0, earlyPaymentWindow: null, resaleSurplusCode: 'CUSTOMER',
+  isPapersRequired: false, paperTypeCode: 'CHEQUE', paperCountCode: 'PER_INSTALMENT', papersCheckStepCode: 'CF_DELIVERY', isPaperReturnOnPayment: true,
+  isPaperReturnAtClearance: true, changeReason: null
 })
 // "repay every N unit" and the early payment window, kept as N_UNIT in the form (15 Dec 2026)
 const every = reactive({ n: 1 as number | null, unit: 'MONTH' })
@@ -379,6 +398,8 @@ function fill(v: LendingVersion | null) {
     lateFeeBaseCode: v.lateFeeBaseCode, paymentOrder: [...v.paymentOrder], isInsuranceRequired: v.isInsuranceRequired,
     isPrepaymentAllowed: v.isPrepaymentAllowed, prepaymentRecalcCode: v.prepaymentRecalcCode, prepaymentFeePct: v.prepaymentFeePct,
     earlySettlementFeePct: v.earlySettlementFeePct, earlyPaymentWindow: v.earlyPaymentWindow, resaleSurplusCode: v.resaleSurplusCode ?? 'CUSTOMER',
+    isPapersRequired: v.isPapersRequired, paperTypeCode: v.paperTypeCode, paperCountCode: v.paperCountCode, papersCheckStepCode: v.papersCheckStepCode,
+    isPaperReturnOnPayment: v.isPaperReturnOnPayment, isPaperReturnAtClearance: v.isPaperReturnAtClearance,
     changeReason: v.changeReason
   })
   Object.assign(every, splitCode(v.repaymentFrequencyCode, 'MONTH'))

@@ -33,6 +33,13 @@ export type LendingVersion = {
   earlyPaymentWindow: string | null
   /** repossessed goods sold for more than owed (18 Dec 2026): CUSTOMER (default) or INCOME */
   resaleSurplusCode?: string
+  /** commercial papers (21 Dec 2026, Decree 869/2021 Cl 4.5) */
+  isPapersRequired: boolean
+  paperTypeCode: string
+  paperCountCode: string
+  papersCheckStepCode: string
+  isPaperReturnOnPayment: boolean
+  isPaperReturnAtClearance: boolean
   changeReason: string | null
   createdBy: string
   requestedBy: string | null
@@ -66,6 +73,7 @@ export type LendingProductsPage = {
   products: LendingProduct[]
   options: {
     frequencies: Option[]; interestMethods: Option[]; dayCounts: Option[]; lateFeeTypes: Option[]; lateFeeBases: Option[]; paymentParts: Option[]; prepaymentRecalcs: Option[]; windowUnits: Option[]
+    paperTypes: Option[]; paperCounts: Option[]; paperSteps: Option[]
   }
 }
 
@@ -88,6 +96,13 @@ export type LendingVersionSave = {
   earlyPaymentWindow: string | null
   /** repossessed goods sold for more than owed (18 Dec 2026): CUSTOMER (default) or INCOME */
   resaleSurplusCode?: string
+  /** commercial papers (21 Dec 2026, Decree 869/2021 Cl 4.5) */
+  isPapersRequired: boolean
+  paperTypeCode: string
+  paperCountCode: string
+  papersCheckStepCode: string
+  isPaperReturnOnPayment: boolean
+  isPaperReturnAtClearance: boolean
   changeReason: string | null
   rowVersion: number
 }

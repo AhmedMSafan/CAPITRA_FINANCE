@@ -81,6 +81,26 @@ public class LndProductVersion : AuditableEntity
     /// </summary>
     public string ResaleSurplusCode { get; set; } = "CUSTOMER";
 
+    // ---- commercial papers (Decree 869/2021 Cl 4.5; Ahmed, 21 Dec 2026): the customer's cheques or promissory notes held against the finance ----
+
+    /// <summary>The customer gives commercial papers before the finance goes on.</summary>
+    public bool IsPapersRequired { get; set; }
+
+    /// <summary>CHEQUE or PROMISSORY_NOTE.</summary>
+    public string PaperTypeCode { get; set; } = "CHEQUE";
+
+    /// <summary>PER_INSTALMENT (one paper for each instalment) or ONE_FOR_TOTAL (one paper for the whole amount).</summary>
+    public string PaperCountCode { get; set; } = "PER_INSTALMENT";
+
+    /// <summary>The step that waits for the papers: CF_DELIVERY or CF_SUPPLIER_PAYMENT.</summary>
+    public string PapersCheckStepCode { get; set; } = "CF_DELIVERY";
+
+    /// <summary>A paper is handed back to the customer once its instalment is paid.</summary>
+    public bool IsPaperReturnOnPayment { get; set; } = true;
+
+    /// <summary>Every paper still held is handed back at final clearance (the finance closed).</summary>
+    public bool IsPaperReturnAtClearance { get; set; } = true;
+
     /// <summary>What changed in this version and why.</summary>
     public string? ChangeReason { get; set; }
 

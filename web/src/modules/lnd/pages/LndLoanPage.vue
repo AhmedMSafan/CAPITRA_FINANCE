@@ -162,6 +162,39 @@
         </div>
       </section>
 
+      <!-- the customer's commercial papers (Decree 869/2021 Cl 4.5; 21 Dec 2026): recorded before the step the product names, handed back when paid -->
+      <section v-if="papers?.isRequired && papers.expected > 0" class="fx-card">
+        <header class="c3-panel-head lp-head">
+          <h3><button type="button" class="ln-tg" :aria-expanded="isOpen('papers')" @click="toggle('papers')"><span class="fa" :class="isOpen('papers') ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span><span class="fa fa-files-o" aria-hidden="true"></span>{{ tr('Commercial papers') }}
+            <small class="lp-pp-sub">{{ tr(papers.paperTypeLabel) }} · {{ papers.held }} {{ tr('of') }} {{ papers.expected }} {{ tr('received') }} · {{ tr('checked at') }} {{ tr(papers.checkStepLabel) }}</small></button></h3>
+          <span>
+            <button v-if="paperReady.length" type="button" class="fx-btn fx-btn--sm" :disabled="paperBusy" @click="handBack(paperReady.map((p) => p.paperId!))"><span class="fa fa-reply" aria-hidden="true"></span>{{ tr('Hand back') }} ({{ paperReady.length }})</button>
+            <button v-if="papers.canEdit" type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="paperBusy" @click="savePapers"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save papers') }}</button>
+          </span>
+        </header>
+        <div v-show="isOpen('papers')" class="fx-table-wrap lp-pp">
+          <table class="fx-table">
+            <thead><tr><th>{{ tr('Instalment') }}</th><th>{{ tr('Due') }}</th><th class="ln-num">{{ tr('Amount') }}</th><th>{{ tr(papers.paperTypeCode === 'CHEQUE' ? 'Cheque no.' : 'Note no.') }}</th><th v-if="papers.paperTypeCode === 'CHEQUE'">{{ tr('Bank') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="(p, i) in papers.papers" :key="p.installmentNo ?? 0">
+                <td>{{ p.installmentNo ?? tr('Whole amount') }}</td>
+                <td>{{ formatDate(p.dueDate) }}</td>
+                <td class="ln-num">{{ money(p.amount) }}</td>
+                <td><input v-if="papers.canEdit && p.statusCode !== 'RETURNED'" v-model="paperForm[i]!.paperNo" class="fx-search lp-pp-in" maxlength="50"><template v-else>{{ p.paperNo ?? '—' }}</template></td>
+                <td v-if="papers.paperTypeCode === 'CHEQUE'"><input v-if="papers.canEdit && p.statusCode !== 'RETURNED'" v-model="paperForm[i]!.bankName" class="fx-search lp-pp-in" maxlength="100"><template v-else>{{ p.bankName ?? '—' }}</template></td>
+                <td>
+                  <span v-if="p.statusCode === 'RETURNED'" class="lp-pp-st grey">{{ tr('Handed back') }} {{ p.returnedDate ? formatDate(p.returnedDate) : '' }}</span>
+                  <span v-else-if="p.canHandBack" class="lp-pp-st teal">{{ tr('Ready to hand back') }}</span>
+                  <span v-else-if="p.statusCode === 'HELD'" class="lp-pp-st navy">{{ tr('Held') }}</span>
+                  <span v-else class="lp-pp-st amber">{{ tr('Not received') }}</span>
+                </td>
+                <td><button v-if="p.canHandBack" type="button" class="fx-btn fx-btn--sm" :disabled="paperBusy" @click="handBack([p.paperId!])">{{ tr('Hand back') }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section v-if="receipts && ['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(loan.statusCode)" class="fx-card">
         <header class="c3-panel-head lp-head">
           <h3><button type="button" class="ln-tg" :aria-expanded="isOpen('payments')" @click="toggle('payments')"><span class="fa" :class="isOpen('payments') ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span><span class="fa fa-download" aria-hidden="true"></span>{{ tr('Payments') }}</button></h3>
@@ -436,7 +469,7 @@ import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
 import { getUser } from '@/shared/auth/session'
-import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote } from '../api/loans.api'
+import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote, type Papers } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number }>()
 const route = useRoute()
@@ -593,6 +626,37 @@ const withdraw = (id: number) => payoutCall(() => loansApi.withdrawPayout(props.
 // ---- receipts
 const PARTS: Record<string, string> = { LATE_FEE: 'Late fee', CHARGES: 'Charges', INSURANCE: 'Insurance', INTEREST: 'Interest', PRINCIPAL: 'Principal', RECOVERY: 'Recovery' }
 const receipts = ref<ReceiptsPage | null>(null)
+// the customer's commercial papers (21 Dec 2026)
+const papers = ref<Papers | null>(null)
+const paperForm = ref<{ installmentNo: number | null; paperNo: string | null; bankName: string | null }[]>([])
+const paperBusy = ref(false)
+const paperReady = computed(() => (papers.value?.papers ?? []).filter((p) => p.canHandBack && p.paperId))
+function setPapers(p: Papers) {
+  papers.value = p
+  paperForm.value = p.papers.map((x) => ({ installmentNo: x.installmentNo, paperNo: x.paperNo, bankName: x.bankName }))
+}
+async function savePapers() {
+  paperBusy.value = true
+  try {
+    setPapers(await loansApi.savePapers(props.loanId, paperForm.value))
+    showSuccess(tr('The papers are saved.'))
+  } catch (e) {
+    showError(e instanceof Error ? e.message : String(e))
+  } finally {
+    paperBusy.value = false
+  }
+}
+async function handBack(ids: number[]) {
+  paperBusy.value = true
+  try {
+    setPapers(await loansApi.returnPapers(props.loanId, ids))
+    showSuccess(tr('The papers are handed back.'))
+  } catch (e) {
+    showError(e instanceof Error ? e.message : String(e))
+  } finally {
+    paperBusy.value = false
+  }
+}
 // the customer's written notice to pay early (21 Dec 2026)
 const noticeDate = ref('')
 const noticeBusy = ref(false)
@@ -746,6 +810,7 @@ onMounted(async () => {
     loan.value = await loansApi.get(props.loanId)
     payouts.value = await loansApi.payouts(props.loanId)
     receipts.value = await loansApi.receipts(props.loanId)
+    setPapers(await loansApi.papers(props.loanId))
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
   }
@@ -762,6 +827,13 @@ h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .lp-head { display: flex; justify-content: space-between; align-items: center; }
 .lp-notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border: 1px solid #cdd8ea; border-radius: 8px; background: #f7f9fb; color: #10223a; font-size: 14px; }
 .lp-notice .fa { color: #2b4c7e; }
+.lp-pp-sub { margin-inline-start: 10px; font-size: 12.5px; font-weight: 400; color: #5b6b7b; }
+.lp-pp-in { min-height: 32px; max-width: 200px; }
+.lp-pp-st { display: inline-block; padding: 2px 9px; border-radius: 11px; border: 1px solid; font-size: 12px; font-weight: 500; }
+.lp-pp-st.navy { background: #e6edf7; border-color: #9fb0c3; color: #2b4c7e; }
+.lp-pp-st.amber { background: #fff1e6; border-color: #f6c79f; color: #b4560c; }
+.lp-pp-st.grey { background: #eef1f4; border-color: #cfd8e3; color: #5b6b7b; }
+.lp-pp-st.teal { background: #e1f0f0; border-color: #9ccaca; color: #0f6e6e; }
 .lp-notice-d { width: 170px; min-height: 34px; }
 .lp-bad { background: var(--fin-bad-50); color: var(--fin-ink); }
 .lp-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

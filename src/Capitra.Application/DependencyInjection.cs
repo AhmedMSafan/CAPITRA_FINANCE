@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Lnd.LndCfEligibilityCheck>();
         services.AddScoped<Modules.Lnd.LndIncomeCheck>();
         services.AddScoped<Modules.Lnd.LndLegalRules>();
+        services.AddScoped<Modules.Lnd.LndCommercialPaperService>();
         services.AddScoped<Modules.Crm.CrmClientIdImageService>();
         services.AddScoped<Modules.Lnd.LndLoanDocumentService>();
         services.AddScoped<Modules.Lnd.LndCfRulesService>();
