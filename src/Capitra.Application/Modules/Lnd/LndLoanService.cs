@@ -476,7 +476,8 @@ public sealed class LndLoanService(
             e = CheckGoods(dto, amount, categories);
             if (e.Count > 0) throw new BusinessValidationException(e);
             // banned goods (Decree 83/2021, FRA circular Sep 2026): a CF line parameter with its switch (21 Dec 2026)
-            var categoryName = await db.Set<LndLkpGoodsCategory>().AsNoTracking().Where(x => x.Code == dto.GoodsCategoryCode!.Trim().ToUpperInvariant())
+            var categoryCode = dto.GoodsCategoryCode!.Trim().ToUpperInvariant();
+            var categoryName = await db.Set<LndLkpGoodsCategory>().AsNoTracking().Where(x => x.Code == categoryCode)
                 .Select(x => x.NameEn + " " + x.NameAr).FirstOrDefaultAsync(cancellationToken);
             if (await legal.GoodsProblemAsync(dto.GoodsCategoryCode, categoryName, dto.GoodsDescription, cancellationToken) is { } banned)
                 throw BusinessValidationException.For("goodsDescription", banned);
