@@ -52,11 +52,8 @@
             <template v-if="openVersion.requestedBy"> · {{ tr('asked by') }} {{ openVersion.requestedBy }} {{ formatDateTime(openVersion.requestedAt) }}</template>
           </span>
           <template v-if="openVersion.statusCode === 'PENDING'">
-            <button v-if="mine && data.canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="takeBack"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Take back') }}</button>
-            <template v-if="openVersion.canApprove">
-              <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openDecision('reject')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-              <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="openDecision('approve')"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-            </template>
+            <!-- approved in the Inbox (21 Dec 2026) -->
+            <RouterLink to="/workflow/inbox" class="fx-btn fx-btn--sm"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Open the Inbox') }}</RouterLink>
           </template>
         </div>
         <p v-if="openVersion?.approveBlockedReason" class="c3-muted lt-gap0">{{ tr(openVersion.approveBlockedReason) }}</p>
@@ -226,6 +223,7 @@
             </div>
 
             <label v-if="editable" class="fc-field lt-reason" :class="bad('changeReason')"><span :title="help('What this change is and why')">{{ tr('What this change is and why') }}<b> *</b></span><input v-model="form.changeReason" class="fx-search" maxlength="1000"></label>
+            <ApproverPick v-if="editable" v-model="approver" type-code="LND_PRODUCT_TERMS" />
           </fieldset>
 
           <footer v-if="editable" class="lt-actions">
@@ -257,17 +255,6 @@
       </template>
     </Crm360Dialog>
 
-    <Crm360Dialog v-model:visible="deciding" :title="tr(decision === 'approve' ? 'Approve change' : 'Reject change')" :subtitle="product?.productNameEn ?? ''"
-                  :icon="decision === 'approve' ? 'fa-check-circle' : 'fa-times-circle'" :busy="busy" :width="520">
-      <p v-if="decision === 'approve'" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Once approved, new finances take these terms; finances already created keep theirs.') }}</p>
-      <label class="fc-field" :class="bad('notes')"><span>{{ tr(decision === 'approve' ? 'Notes' : 'Reason') }}<b v-if="decision === 'reject'"> *</b></span><input v-model="notes" class="fx-search" maxlength="1000"></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="deciding = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn" :class="decision === 'approve' ? 'fx-btn--teal' : 'fx-btn--primary'" :disabled="busy" @click="decide">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : decision === 'approve' ? 'fa-check' : 'fa-times'" aria-hidden="true"></span>{{ tr(decision === 'approve' ? 'Approve' : 'Reject') }}
-        </button>
-      </template>
-    </Crm360Dialog>
   </div>
 </template>
 
@@ -278,9 +265,9 @@ import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { SCHEDULE_TYPES, joinCode, splitCode } from '@/modules/lnd/frequency'
 import { ApiError } from '@/shared/api/http'
-import { getUser } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import '@/modules/lnd/components/cf-layout.css'
 import '@/shared/styles/form-style.css'
 import { tr } from '@/shared/layout/language'
@@ -290,7 +277,6 @@ import { lendingProductsApi, type LendingProductsPage, type LendingVersion, type
 const LINES: Record<string, string> = { CONSUMER_FINANCE: 'Consumer Finance' }
 // back to the product's business line
 const lineLink = computed(() => (product.value ? { name: 'adm-products-line', params: { line: product.value.businessLineCode } } : { name: 'adm-products' }))
-const me = (getUser()?.userName ?? '').toLowerCase()
 
 const props = defineProps<{ lendingProductId: number }>()
 const data = ref<LendingProductsPage | null>(null)
@@ -305,7 +291,6 @@ const product = computed(() => data.value?.products.find((p) => p.productId === 
 const version = computed(() => product.value?.versions.find((v) => v.productVersionId === versionId.value) ?? null)
 const openVersion = computed(() => product.value?.versions.find((v) => v.statusCode === 'DRAFT' || v.statusCode === 'PENDING') ?? null)
 const editable = computed(() => !!data.value?.canEdit && version.value?.statusCode === 'DRAFT')
-const mine = computed(() => !!me && (openVersion.value?.requestedBy ?? '').toLowerCase() === me)
 const label = (list: Option[], value: string) => list.find((o) => o.value === value)?.label ?? value
 /** The audit trail: each approved change's fields, newest first. */
 const audit = computed(() => (product.value?.versions ?? []).filter((v) => v.statusCode === 'APPROVED')
@@ -449,27 +434,15 @@ const createDraft = () => run(() => lendingProductsApi.createDraft(productId.val
 async function save(send: boolean) {
   const v = version.value!
   const ok = await run(() => lendingProductsApi.save(v.productVersionId, { ...form, rowVersion: v.rowVersion }), 'Change saved.', reopen)
-  if (ok && send) await run(() => lendingProductsApi.submit(v.productVersionId), 'Change sent for approval. Another admin must approve it.', reopen)
+  if (ok && send) {
+    // to the Inbox when Consumer finance settings › Approvals ask for a second user (21 Dec 2026), otherwise in force at once
+    await run(() => lendingProductsApi.submit(v.productVersionId, approver.value), 'Sent on: if it needs approval it waits in the Inbox, otherwise new finances take it from today.', reopen)
+  }
 }
 const discard = () => run(() => lendingProductsApi.discard(version.value!.productVersionId), 'Change discarded.', reopen)
-const takeBack = () => run(() => lendingProductsApi.takeBack(openVersion.value!.productVersionId), 'Change taken back.', reopen)
+const approver = ref<string | null>(null)
 
-const deciding = ref(false)
 const showAudit = ref(false)
-const decision = ref<'approve' | 'reject'>('approve')
-const notes = ref('')
-function openDecision(d: 'approve' | 'reject') {
-  decision.value = d
-  notes.value = ''
-  errors.value = {}
-  deciding.value = true
-}
-const decide = () => {
-  const id = openVersion.value!.productVersionId
-  return decision.value === 'approve'
-    ? run(() => lendingProductsApi.approve(id, notes.value || null), 'Change approved: new finances take these terms.', () => { deciding.value = false; reopen() })
-    : run(() => lendingProductsApi.reject(id, notes.value), 'Change rejected.', () => { deciding.value = false; reopen() })
-}
 
 async function load() {
   loading.value = true

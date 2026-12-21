@@ -35,9 +35,10 @@ public sealed class AdmLendingProductController(LndProductVersionService version
 
     [HttpPost("versions/{versionId:long}/submit")]
     [HasPermission(Permissions.Adm.ProductEdit)]
-    public async Task<LndProductTermsPageDto> Submit(long versionId, CancellationToken cancellationToken)
+    public async Task<LndProductTermsPageDto> Submit(long versionId, [FromQuery] string? approver, CancellationToken cancellationToken)
     {
-        await versions.SubmitAsync(versionId, cancellationToken);
+        // to the Inbox when Consumer finance settings › Approvals ask for a second user (21 Dec 2026), otherwise in force at once
+        await versions.SubmitAsync(versionId, approver, cancellationToken);
         return await Page(cancellationToken);
     }
 
@@ -54,22 +55,6 @@ public sealed class AdmLendingProductController(LndProductVersionService version
     public async Task<LndProductTermsPageDto> Discard(long versionId, CancellationToken cancellationToken)
     {
         await versions.DiscardAsync(versionId, cancellationToken);
-        return await Page(cancellationToken);
-    }
-
-    [HttpPost("versions/{versionId:long}/approve")]
-    [HasPermission(Permissions.Adm.ProductApprove)]
-    public async Task<LndProductTermsPageDto> Approve(long versionId, LndProductDecisionDto dto, CancellationToken cancellationToken)
-    {
-        await versions.ApproveAsync(versionId, dto, cancellationToken);
-        return await Page(cancellationToken);
-    }
-
-    [HttpPost("versions/{versionId:long}/reject")]
-    [HasPermission(Permissions.Adm.ProductApprove)]
-    public async Task<LndProductTermsPageDto> Reject(long versionId, LndProductDecisionDto dto, CancellationToken cancellationToken)
-    {
-        await versions.RejectAsync(versionId, dto, cancellationToken);
         return await Page(cancellationToken);
     }
 

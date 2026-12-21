@@ -71,14 +71,7 @@
                     </small>
                   </div>
                   <div class="c3-row-actions">
-                    <template v-if="p.pending.canApprove">
-                      <button type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy" @click="openDecision(p, 'approve')"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-                      <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openDecision(p, 'reject')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-                    </template>
-                    <template v-else-if="mine(p) && data.canEdit">
-                      <span class="c3-muted">{{ tr(p.pending.approveBlockedReason ?? '') }}</span>
-                      <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="withdraw(p)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Withdraw') }}</button>
-                    </template>
+                    <span class="c3-muted">{{ tr(p.pending.approveBlockedReason ?? '') }}</span>
                   </div>
                 </div>
               </article>
@@ -121,7 +114,7 @@
           <span class="fa fa-info-circle" aria-hidden="true"></span>
           <span>
             <template v-if="current.value !== null">{{ tr('Now:') }} {{ fmt(current, current.value) }}. </template>
-            {{ tr('Another user must approve the value before it is used. It is used from its start date; earlier days keep the value they had.') }}
+            {{ tr('When Consumer finance settings › Approvals ask for it, the value goes to the Inbox for another user. It is used from its start date; earlier days keep the value they had.') }}
           </span>
         </p>
         <div class="c3-grid c3-grid--2">
@@ -136,6 +129,7 @@
             <input v-model="form.decisionReference" class="fx-search" maxlength="200" :placeholder="tr('e.g. FRA Decision 1 of 2026')">
           </label>
           <label class="fc-field c3-wide" :class="bad('reason')"><span>{{ tr('Reason') }}<b> *</b></span><input v-model="form.reason" class="fx-search" maxlength="1000"></label>
+          <ApproverPick v-model="form.approver" type-code="LND_PARAMETER_CHANGE" class="c3-wide" />
         </div>
         <p v-if="current.suggestedLabel" class="lp-suggest">
           <span class="c3-muted">{{ tr('Suggested:') }} {{ fmt(current, current.suggestedValue) }} · {{ tr(current.source ?? '') }}</span>
@@ -149,21 +143,6 @@
       </template>
     </Crm360Dialog>
 
-    <Crm360Dialog v-model:visible="deciding" :title="tr(decision === 'approve' ? 'Approve Value' : 'Reject Value')" :subtitle="current ? tr(current.label) : ''"
-                  :icon="decision === 'approve' ? 'fa-check-circle' : 'fa-times-circle'" :busy="busy" :width="560">
-      <p v-if="current?.pending" class="c3-note">
-        <span class="fa fa-info-circle" aria-hidden="true"></span>
-        <span>{{ fmt(current, current.pending.value) }} {{ tr('from') }} {{ formatDate(current.pending.effectiveFromDate) }}<template v-if="current.pending.decisionReference"> · {{ current.pending.decisionReference }}</template> · {{ current.pending.requestedBy }}: {{ current.pending.reason }}</span>
-      </p>
-      <p v-if="decision === 'approve' && current?.isLegal" class="c3-muted">{{ tr('Check the value against the FRA decision itself before approving.') }}</p>
-      <label class="fc-field" :class="bad('notes')"><span>{{ tr(decision === 'approve' ? 'Notes' : 'Reason') }}<b v-if="decision === 'reject'"> *</b></span><input v-model="notes" class="fx-search" maxlength="1000"></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="deciding = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn" :class="decision === 'approve' ? 'fx-btn--teal' : 'fx-btn--primary'" :disabled="busy" @click="decide">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : decision === 'approve' ? 'fa-check' : 'fa-times'" aria-hidden="true"></span>{{ tr(decision === 'approve' ? 'Approve' : 'Reject') }}
-        </button>
-      </template>
-    </Crm360Dialog>
   </div>
 </template>
 
@@ -174,14 +153,13 @@ import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
-import { getUser } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { lndParametersApi, type LndParameter, type LndParametersPage } from '../api/lndParameters.api'
 
-const me = (getUser()?.userName ?? '').toLowerCase()
 
 const STATUS = { PENDING: 'Waiting', APPROVED: 'Approved', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn' } as const
 const STATUS_CHIP = { PENDING: 'fx-chip--warn', APPROVED: 'fx-chip--ok', REJECTED: 'fx-chip--bad', WITHDRAWN: 'fx-chip--teal' } as const
@@ -212,7 +190,6 @@ const groups = computed(() => {
 })
 
 const valueChip = (p: LndParameter) => (p.type === 'BOOL' ? (p.value === 'true' ? 'fx-chip--ok' : 'fx-chip--bad') : 'fx-chip--teal')
-const mine = (p: LndParameter) => !!me && (p.pending?.requestedBy ?? '').toLowerCase() === me
 const egp = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 /** A stored value in words, in the page language: Yes / No, "50%", "EGP 292,000" or the number with its unit. */
 function fmt(p: LndParameter, v: string | null): string {
@@ -230,11 +207,8 @@ function problemText(p: string) {
 
 // ---- dialogs
 const requesting = ref(false)
-const deciding = ref(false)
-const decision = ref<'approve' | 'reject'>('approve')
 const current = ref<LndParameter | null>(null)
-const form = reactive({ value: '', effectiveFromDate: '', decisionReference: '', reason: '' })
-const notes = ref('')
+const form = reactive({ value: '', effectiveFromDate: '', decisionReference: '', reason: '', approver: null as string | null })
 const errors = ref<Record<string, string[]>>({})
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
 
@@ -244,6 +218,7 @@ function openRequest(p: LndParameter) {
   form.effectiveFromDate = data.value?.today ?? ''
   form.decisionReference = ''
   form.reason = ''
+  form.approver = null
   errors.value = {}
   requesting.value = true
 }
@@ -251,13 +226,6 @@ function useSuggestion() {
   if (!current.value?.suggestedValue) return
   form.value = current.value.suggestedValue
   if (!form.decisionReference && current.value.source) form.decisionReference = current.value.source.split('.')[0] ?? ''
-}
-function openDecision(p: LndParameter, d: 'approve' | 'reject') {
-  current.value = p
-  decision.value = d
-  notes.value = ''
-  errors.value = {}
-  deciding.value = true
 }
 
 async function run(action: () => Promise<LndParametersPage>, done: string, close: () => void) {
@@ -280,12 +248,9 @@ const request = () => run(() => lndParametersApi.request(current.value!.code, ta
   value: String(form.value).trim(),
   effectiveFromDate: form.effectiveFromDate || null,
   decisionReference: form.decisionReference.trim() || null,
-  reason: form.reason
-}), 'Value sent for approval. Another user must approve it.', () => (requesting.value = false))
-const decide = () => decision.value === 'approve'
-  ? run(() => lndParametersApi.approve(current.value!.pending!.parameterValueId, notes.value || null), 'Value approved.', () => (deciding.value = false))
-  : run(() => lndParametersApi.reject(current.value!.pending!.parameterValueId, notes.value), 'Value rejected.', () => (deciding.value = false))
-const withdraw = (p: LndParameter) => run(() => lndParametersApi.withdraw(p.pending!.parameterValueId), 'Request withdrawn.', () => {})
+  reason: form.reason,
+  pickedApprover: form.approver
+}), 'Saved. If it needs approval, it waits in the Inbox.', () => (requesting.value = false))
 
 async function load() {
   loading.value = true

@@ -58,16 +58,13 @@ export type LndParameterHistory = {
 
 export type LndParametersPage = { today: string; canEdit: boolean; canApprove: boolean; scopes: LndScope[]; history: LndParameterHistory[] }
 
-export type LndValueRequest = { value: string; effectiveFromDate: string | null; decisionReference: string | null; reason: string }
+export type LndValueRequest = { value: string; effectiveFromDate: string | null; decisionReference: string | null; reason: string; pickedApprover?: string | null }
 
 const API = '/api/lnd/parameters'
-const value = (id: number, action: string) => `${API}/values/${id}/${action}`
 
 export const lndParametersApi = {
   get: () => http.get<LndParametersPage>(API),
   request: (code: string, scope: string, body: LndValueRequest) =>
     http.post<LndParametersPage>(`${API}/${encodeURIComponent(code)}/${encodeURIComponent(scope)}/request`, body),
-  approve: (id: number, notes: string | null) => http.post<LndParametersPage>(value(id, 'approve'), { notes }),
-  reject: (id: number, notes: string) => http.post<LndParametersPage>(value(id, 'reject'), { notes }),
-  withdraw: (id: number) => http.post<LndParametersPage>(value(id, 'withdraw'), { notes: null })
+  // a value that needs a second user is approved in the Inbox (21 Dec 2026)
 }

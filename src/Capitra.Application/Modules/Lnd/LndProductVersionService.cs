@@ -1,9 +1,11 @@
 ﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Crm;
+using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using S = Capitra.Application.Modules.Lnd.LndProductTerms.Statuses;
 
 namespace Capitra.Application.Modules.Lnd;
@@ -48,7 +50,7 @@ public sealed record LndProductDecisionDto(string? Notes);
 /// applies to new finances from then on (each finance keeps its own copy). Every approved change is the audit trail: field, old and
 /// new value, who asked, who approved, when. Kept as rows of LND_PRODUCT_VERSIONS, not shown as versions.
 /// </summary>
-public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, LndLegalRules legal)
+public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, LndLegalRules legal, IServiceProvider services)
 {
     private static readonly TimeZoneInfo Cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
 
@@ -66,6 +68,8 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         var ids = products.Select(x => x.ProductId).ToList();
         var versions = await db.Set<LndProductVersion>().AsNoTracking().Where(x => ids.Contains(x.ProductId)).ToListAsync(cancellationToken);
         var today = Today;
+        // a change waiting for approval is in the Inbox (21 Dec 2026): who has it
+        var inbox = await Approvals.OpenOfTypeAsync(TermsApproval, cancellationToken);
 
         return new LndProductTermsPageDto(today, canEdit, canApprove,
             [.. products.Select(p =>
@@ -74,7 +78,7 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
                 return new LndLendingProductDto(p.ProductId, p.ProductCode, p.ProductNameEn, p.ProductNameAr, p.BusinessLineCode,
                     LndProductTerms.Licences[p.BusinessLineCode], p.ProductTypeCode, p.IsActive, inForce?.VersionNo,
                     [.. versions.Where(v => v.ProductId == p.ProductId).OrderByDescending(v => v.VersionNo)
-                        .Select(v => ToDto(v, v.ProductVersionId == inForce?.ProductVersionId, canApprove, Before(versions, v)))]);
+                        .Select(v => ToDto(v, v.ProductVersionId == inForce?.ProductVersionId, inbox, Before(versions, v)))]);
             })],
             new LndProductOptionsDto(LndProductTerms.Frequencies, LndProductTerms.InterestMethods, LndProductTerms.DayCounts,
                 LndProductTerms.LateFeeTypes, LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits,
@@ -140,36 +144,72 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Sends a change for approval. Its terms must pass the checks and say what changes and why.</summary>
-    public async Task SubmitAsync(long versionId, CancellationToken cancellationToken)
+    /// <summary>The approval type of a change of terms (Ahmed, 21 Dec 2026): on, the change goes to the Inbox; off, it is in force at once.</summary>
+    public const string TermsApproval = "LND_PRODUCT_TERMS";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
+
+    /// <summary>
+    /// Sends a change of terms on: to the Inbox when Consumer finance settings › Approvals ask for a second user, otherwise in force at once.
+    /// Its terms must pass the checks and say what changes and why.
+    /// </summary>
+    public async Task<string> SubmitAsync(long versionId, string? pickedApprover, CancellationToken cancellationToken)
     {
         var v = await VersionAsync(versionId, cancellationToken);
         if (v.StatusCode != S.Draft) throw new BusinessRuleException("Only a draft can be sent for approval.");
         CheckAll(v);
         if (Blank(v.ChangeReason) is null) throw BusinessValidationException.For("changeReason", "Say what this change is and why.");
-        v.StatusCode = S.Pending;
+        if (await legal.FeeProblemAsync(v.PrepaymentFeePct, v.EarlySettlementFeePct, cancellationToken) is { } fee) throw BusinessValidationException.For("prepaymentFeePct", fee);
         v.RequestedBy = User;
         v.RequestedAt = clock.UtcNow;
+        if (!await Approvals.IsNeededAsync(TermsApproval, cancellationToken))
+        {
+            v.EffectiveFromDate = Today;
+            Decide(v, S.Approved, "No approval needed (Consumer finance settings).");
+            await db.SaveChangesAsync(cancellationToken);
+            return "Saved: the new terms are in force for new finances from today.";
+        }
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
+        v.StatusCode = S.Pending;
+        await db.SaveChangesAsync(cancellationToken);
+        var product = await ProductAsync(v.ProductId, cancellationToken);
+        await Approvals.RequestAsync(new WfeApprovalRequest(TermsApproval, v.ProductVersionId, product.ProductCode,
+            $"Terms of {product.ProductNameEn}: {v.ChangeReason}", PickedUser: pickedApprover), cancellationToken);
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
+        return "Sent for approval: it waits in the Inbox.";
+    }
+
+    /// <summary>Carries out the Inbox decision on a change of terms. Approved, it is in force for new finances from today.</summary>
+    public async Task DecideAsync(long versionId, bool approve, string approver, string? notes, CancellationToken cancellationToken)
+    {
+        var v = await PendingAsync(versionId, cancellationToken);
+        if (v.RequestedBy is not null && string.Equals(v.RequestedBy, approver, StringComparison.OrdinalIgnoreCase))
+            throw new BusinessRuleException("You sent this change for approval. Another user must approve it.");
+        if (approve)
+        {
+            CheckAll(v);
+            v.EffectiveFromDate = Today;
+        }
+        v.StatusCode = approve ? S.Approved : S.Rejected;
+        v.DecidedBy = approver;
+        v.DecidedAt = clock.UtcNow;
+        v.DecisionNotes = Blank(notes);
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task ApproveAsync(long versionId, LndProductDecisionDto dto, CancellationToken cancellationToken)
+    /// <summary>What the approval screen shows of a change of terms: the product and each field that changes.</summary>
+    public async Task<WfeApprovalDetailDto> DescribeAsync(long versionId, CancellationToken cancellationToken)
     {
-        var v = await PendingAsync(versionId, cancellationToken);
-        if (SameUser(v.RequestedBy)) throw new BusinessRuleException("You sent this change for approval. Another user must approve it.");
-        CheckAll(v);
-        // in force from its approval: new finances take it from now on
-        v.EffectiveFromDate = Today;
-        Decide(v, S.Approved, Blank(dto.Notes));
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task RejectAsync(long versionId, LndProductDecisionDto dto, CancellationToken cancellationToken)
-    {
-        var v = await PendingAsync(versionId, cancellationToken);
-        if (SameUser(v.RequestedBy)) throw new BusinessRuleException("You sent this version for approval. Take it back instead.");
-        Decide(v, S.Rejected, Blank(dto.Notes) ?? throw BusinessValidationException.For("notes", "Give the reason for the rejection."));
-        await db.SaveChangesAsync(cancellationToken);
+        var v = await db.Set<LndProductVersion>().AsNoTracking().SingleOrDefaultAsync(x => x.ProductVersionId == versionId, cancellationToken)
+            ?? throw new NotFoundException($"Product version {versionId} was not found.");
+        var product = await ProductAsync(v.ProductId, cancellationToken);
+        var versions = await db.Set<LndProductVersion>().AsNoTracking().Where(x => x.ProductId == v.ProductId).ToListAsync(cancellationToken);
+        var changes = LndProductTerms.Diff(Before(versions, v), v);
+        return new WfeApprovalDetailDto(
+            [new("Product", $"{product.ProductCode} · {product.ProductNameEn}"), new("What and why", v.ChangeReason ?? "—"),
+             new("In force", "For new finances, from the day it is approved")],
+            [.. changes.Select(c => $"{c.Field}: {c.OldValue} → {c.NewValue}")], "Open the product's terms", "adm-product-lending-terms",
+            new Dictionary<string, string> { ["productId"] = v.ProductId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
     }
 
     /// <summary>The requester takes a pending version back to draft, to change it.</summary>
@@ -177,6 +217,8 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
     {
         var v = await PendingAsync(versionId, cancellationToken);
         if (!SameUser(v.RequestedBy)) throw new BusinessRuleException("Only the user who sent the version can take it back.");
+        if (await Approvals.OpenOfAsync(TermsApproval, v.ProductVersionId, cancellationToken) is not null)
+            throw new BusinessRuleException("The change waits in the Inbox; the approver can reject it, and you can then change it again.");
         v.StatusCode = S.Draft;
         v.RequestedBy = null;
         v.RequestedAt = null;
@@ -228,14 +270,14 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         v.DecisionNotes = notes;
     }
 
-    private LndProductVersionDto ToDto(LndProductVersion v, bool inForce, bool canApprove, LndProductVersion? before) =>
+    private static LndProductVersionDto ToDto(LndProductVersion v, bool inForce, Dictionary<long, string> inbox, LndProductVersion? before) =>
         new(v.ProductVersionId, v.VersionNo, v.EffectiveFromDate, v.StatusCode, inForce,
             v.RepaymentFrequencyCode, v.InterestMethodCode, v.AnnualRatePct, v.DayCountCode, v.LateFeeGraceDays, v.LateFeeTypeCode, v.LateFeeRatePct,
             v.LateFeeFlatAmount, v.LateFeeBaseCode, LndProductTerms.Parts(v.PaymentOrder), v.IsInsuranceRequired, v.IsPrepaymentAllowed, v.PrepaymentRecalcCode,
             v.PrepaymentFeePct, v.EarlySettlementFeePct, v.ChangeReason,
             v.CreatedBy, v.RequestedBy, v.RequestedAt, v.DecidedBy, v.DecidedAt, v.DecisionNotes,
-            v.StatusCode == S.Pending && canApprove && !SameUser(v.RequestedBy),
-            v.StatusCode == S.Pending && SameUser(v.RequestedBy) ? "You sent this change; another user must approve it." : null, v.RowVersion,
+            false,
+            v.StatusCode != S.Pending ? null : inbox.TryGetValue(v.ProductVersionId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval", v.RowVersion,
             LndProductTerms.Diff(before, v), v.EarlyPaymentWindow, v.ResaleSurplusCode, v.IsPapersRequired, v.PaperTypeCode, v.PaperCountCode,
             v.PapersCheckStepCode, v.IsPaperReturnOnPayment, v.IsPaperReturnAtClearance);
 

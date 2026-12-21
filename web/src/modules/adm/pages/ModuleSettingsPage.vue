@@ -164,7 +164,7 @@ const busy = ref(false)
 // one module per page (Ahmed, 11 Dec 2026): its settings, or its history
 const props = defineProps<{ code: string }>()
 /** the CAPITRA form style (Preview 45): Treasury first, the other modules next */
-const formStyle = computed(() => ['TRS', 'COL'].includes(props.code.toUpperCase()))
+const formStyle = computed(() => ['TRS', 'COL', 'LND'].includes(props.code.toUpperCase()))
 provide('formStyle2', formStyle)
 const tab = ref(props.code)
 // a service whose card opens this page directly goes back to Core Services
