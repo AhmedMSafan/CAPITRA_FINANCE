@@ -45,7 +45,7 @@ public sealed record WfeApprovalScreenDto(
     DateTime? DecidedAt, WfeApprovalDetailDto Detail, string? DocumentName = null, bool CanRecall = false);
 
 /// <summary>A request the signed-in user asked for that still waits in the Inbox (Ahmed, 21 Dec 2026): it can be recalled.</summary>
-public sealed record WfeMyRequestDto(long InboxId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, string With, DateTime AskedAt);
+public sealed record WfeMyApprovalRequestDto(long InboxId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, string With, DateTime AskedAt);
 
 /// <summary>
 /// Set while the maker recalls a request (Ahmed, 21 Dec 2026): the module drops what waits as on a rejection, but without the second-user check,
@@ -253,7 +253,7 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
     }
 
     /// <summary>The requests the signed-in user asked for that still wait in the Inbox, newest first.</summary>
-    public async Task<IReadOnlyList<WfeMyRequestDto>> MineAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<WfeMyApprovalRequestDto>> MineAsync(CancellationToken cancellationToken)
     {
         var runs = await db.Set<WfeInstanceVariable>().AsNoTracking().Where(x => x.VariableName == "maker" && x.VariableValue == Me)
             .Select(x => x.WorkflowInstanceId).ToListAsync(cancellationToken);
@@ -264,13 +264,13 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         var vars = (await db.Set<WfeInstanceVariable>().AsNoTracking().Where(x => ids.Contains(x.WorkflowInstanceId)).ToListAsync(cancellationToken))
             .GroupBy(x => x.WorkflowInstanceId).ToDictionary(g => g.Key, g => g.ToDictionary(v => v.VariableName, v => v.VariableValue, StringComparer.OrdinalIgnoreCase));
         var types = await db.Set<WfeApprovalType>().AsNoTracking().ToDictionaryAsync(x => x.TypeCode, cancellationToken);
-        var list = new List<WfeMyRequestDto>();
+        var list = new List<WfeMyApprovalRequestDto>();
         foreach (var i in items)
         {
             var v = vars.GetValueOrDefault(i.WorkflowInstanceId) ?? new Dictionary<string, string?>();
             var code = v.GetValueOrDefault("approval_type");
             if (code is null || !types.TryGetValue(code, out var t)) continue;
-            list.Add(new WfeMyRequestDto(i.InboxItemId, code, t.TypeName, t.ModuleCode, v.GetValueOrDefault("title") ?? t.TypeName,
+            list.Add(new WfeMyApprovalRequestDto(i.InboxItemId, code, t.TypeName, t.ModuleCode, v.GetValueOrDefault("title") ?? t.TypeName,
                 v.GetValueOrDefault("entity_ref") ?? "", i.ClaimedBy ?? i.AssignedTo ?? i.AssignedRole ?? "", i.CreatedAt));
         }
         return list;

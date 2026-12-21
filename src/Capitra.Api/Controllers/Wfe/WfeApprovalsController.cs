@@ -29,7 +29,7 @@ public sealed class WfeApprovalsController(WfeApprovals approvals) : ControllerB
 
     /// <summary>The signed-in user's requests still waiting in the Inbox.</summary>
     [HttpGet("mine")]
-    public Task<IReadOnlyList<WfeMyRequestDto>> Mine(CancellationToken cancellationToken) => approvals.MineAsync(cancellationToken);
+    public Task<IReadOnlyList<WfeMyApprovalRequestDto>> Mine(CancellationToken cancellationToken) => approvals.MineAsync(cancellationToken);
 
     [HttpPost("{inboxId:long}/document")]
     [RequestSizeLimit(12 * 1024 * 1024)]
