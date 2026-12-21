@@ -7,6 +7,8 @@ export type ModuleSetting = {
   group: string
   label: string
   help: string
+  /** the law or decree behind the setting (21 Dec 2026) */
+  source?: string | null
   type: 'BOOL' | 'INT' | 'DECIMAL' | 'CHOICE' | 'TEXT'
   value: string
   valueLabel: string

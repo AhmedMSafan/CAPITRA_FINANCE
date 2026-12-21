@@ -28,7 +28,8 @@
         <header class="lpx-ch"><span class="lpx-ic fa" :class="sec.icon" aria-hidden="true"></span><h2>{{ tr(sec.title) }}</h2><small>{{ tr(sec.sub) }}</small></header>
         <article v-for="r in sec.rows" :key="r.key" class="lpx-row">
           <div class="lpx-text">
-            <b><span class="fa lpx-ri" :class="r.icon" aria-hidden="true"></span>{{ tr(r.label) }}<span v-if="r.legal" class="lpx-fra">{{ tr('FRA rule') }}</span></b>
+            <b><span class="fa lpx-ri" :class="r.icon" aria-hidden="true"></span>{{ tr(r.label) }}<span v-if="r.legal" class="lpx-fra">{{ tr('FRA rule') }}</span>
+              <HelpTip v-if="sourceOf(r)" :title="tr('Source')">{{ tr(sourceOf(r)!) }}</HelpTip></b>
             <span class="lpx-h">{{ tr(r.help) }}<template v-if="since(r)">{{ ` ${tr('In force from')} ${formatDate(since(r))}.` }}</template></span>
           </div>
           <div class="lpx-val">
@@ -106,6 +107,7 @@ import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import HelpTip from '@/shared/components/HelpTip.vue'
 import { lndParametersApi, type LndParameter, type LndParametersPage } from '@/modules/lnd/api/lndParameters.api'
 import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '../api/moduleSettings.api'
 
@@ -166,6 +168,8 @@ const canEdit = computed(() => !!params.value?.canEdit)
 const cf = computed(() => params.value?.scopes.find((s) => s.code === 'CF')?.parameters ?? [])
 const lnd = computed(() => settings.value?.modules.find((m) => m.code === 'LND')?.settings ?? [])
 const par = (c: string): LndParameter | undefined => cf.value.find((p) => p.code === c)
+/** The law or decree behind a parameter row (21 Dec 2026), shown behind a "?". */
+const sourceOf = (r: Row) => (r.kind === 'P' ? par(r.codes[0]!)?.source ?? null : null)
 const set = (c: string): ModuleSetting | undefined => lnd.value.find((s) => s.code === c)
 
 const unit = (c: string) => (par(c) ?? set(c))?.unit ?? null

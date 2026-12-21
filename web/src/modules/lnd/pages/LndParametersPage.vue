@@ -52,7 +52,7 @@
                     <span class="fa fa-calendar" aria-hidden="true"></span>{{ tr('Changes to') }} {{ p.nextValueLabel }} {{ tr('on') }} {{ formatDate(p.nextEffectiveFromDate) }}
                   </small>
                   <small v-if="p.value === null && p.source" class="c3-muted lp-source">
-                    <template v-if="p.suggestedLabel">{{ tr('Suggested:') }} {{ fmt(p, p.suggestedValue) }} · </template>{{ tr(p.source) }}
+                    <template v-if="p.suggestedLabel">{{ tr('Suggested:') }} {{ fmt(p, p.suggestedValue) }}</template> <HelpTip :title="tr('Source')">{{ tr(p.source) }}</HelpTip>
                   </small>
                 </div>
                 <div class="ms-value">
@@ -132,7 +132,7 @@
           <ApproverPick v-model="form.approver" type-code="LND_PARAMETER_CHANGE" class="c3-wide" />
         </div>
         <p v-if="current.suggestedLabel" class="lp-suggest">
-          <span class="c3-muted">{{ tr('Suggested:') }} {{ fmt(current, current.suggestedValue) }} · {{ tr(current.source ?? '') }}</span>
+          <span class="c3-muted">{{ tr('Suggested:') }} {{ fmt(current, current.suggestedValue) }} <HelpTip v-if="current.source" :title="tr('Source')">{{ tr(current.source) }}</HelpTip></span>
           <button type="button" class="fx-btn fx-btn--sm" @click="useSuggestion"><span class="fa fa-magic" aria-hidden="true"></span>{{ tr('Use suggestion') }}</button>
         </p>
         <p v-if="current.min !== null && current.type !== 'BOOL'" class="c3-muted">{{ tr('From') }} {{ current.min }} {{ tr('to') }} {{ current.max }}{{ current.unit ? ' ' + tr(current.unit) : '' }}.</p>
@@ -158,6 +158,7 @@ import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import HelpTip from '@/shared/components/HelpTip.vue'
 import { lndParametersApi, type LndParameter, type LndParametersPage } from '../api/lndParameters.api'
 
 
