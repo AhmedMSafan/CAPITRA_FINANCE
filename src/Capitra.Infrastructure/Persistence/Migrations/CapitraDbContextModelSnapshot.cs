@@ -30820,6 +30820,101 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("LND_CF_FUNDINGS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndCommercialPaper", b =>
+                {
+                    b.Property<long>("PaperId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("PAPER_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PaperId"));
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("BANK_NAME");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("DUE_DATE");
+
+                    b.Property<int?>("InstallmentNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("INSTALLMENT_NO");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<decimal>("PaperAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PAPER_AMOUNT");
+
+                    b.Property<string>("PaperNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("PAPER_NO");
+
+                    b.Property<string>("PaperTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("PAPER_TYPE_CODE");
+
+                    b.Property<DateOnly>("ReceivedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("RECEIVED_DATE");
+
+                    b.Property<string>("ReturnedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("RETURNED_BY");
+
+                    b.Property<DateOnly?>("ReturnedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("RETURNED_DATE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("STATUS_CODE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("PaperId")
+                        .HasName("PK_LND_COMMERCIAL_PAPERS");
+
+                    b.HasIndex("LoanId")
+                        .HasDatabaseName("IX_LND_COMMERCIAL_PAPERS_LOAN_ID");
+
+                    b.ToTable("LND_COMMERCIAL_PAPERS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndDisbursement", b =>
                 {
                     b.Property<long>("DisbursementId")
@@ -32307,6 +32402,18 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("IS_INSURANCE_REQUIRED");
 
+                    b.Property<bool>("IsPaperReturnAtClearance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_PAPER_RETURN_AT_CLEARANCE");
+
+                    b.Property<bool>("IsPaperReturnOnPayment")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_PAPER_RETURN_ON_PAYMENT");
+
+                    b.Property<bool>("IsPapersRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_PAPERS_REQUIRED");
+
                     b.Property<bool>("IsPrepaymentAllowed")
                         .HasColumnType("boolean")
                         .HasColumnName("IS_PREPAYMENT_ALLOWED");
@@ -32336,6 +32443,24 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("LATE_FEE_TYPE_CODE");
+
+                    b.Property<string>("PaperCountCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("PAPER_COUNT_CODE");
+
+                    b.Property<string>("PaperTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("PAPER_TYPE_CODE");
+
+                    b.Property<string>("PapersCheckStepCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("PAPERS_CHECK_STEP_CODE");
 
                     b.Property<string>("PaymentOrder")
                         .IsRequired()
@@ -52831,6 +52956,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_LND_CF_FUNDINGS_LND_LOANS");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndCommercialPaper", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Lnd.LndLoan", null)
+                        .WithMany()
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_LND_COMMERCIAL_PAPERS_LND_LOANS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndDisbursement", b =>

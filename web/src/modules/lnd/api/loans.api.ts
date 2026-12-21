@@ -371,6 +371,10 @@ export const loansApi = {
   receive: (id: number, body: { valueDate: string | null; sources: ReceiptSource[]; notes: string | null }) => http.post<ReceiptsPage>(`${API}/${id}/receipts`, body),
   prepaymentQuote: (id: number, kind: 'PREPAY' | 'SETTLE', principal: number | null) =>
     http.get<PrepaymentQuote>(`${API}/${id}/receipts/prepayment-quote?kind=${kind}${principal ? `&principal=${principal}` : ''}`),
+  papers: (id: number) => http.get<Papers>(`${API}/${id}/papers`),
+  savePapers: (id: number, papers: { installmentNo: number | null; paperNo: string | null; bankName: string | null }[]) =>
+    http.put<Papers>(`${API}/${id}/papers`, { papers }),
+  returnPapers: (id: number, paperIds: number[]) => http.post<Papers>(`${API}/${id}/papers/return`, { paperIds }),
   earlyPayNotice: (id: number, noticeDate: string | null) => http.post<ReceiptsPage>(`${API}/${id}/receipts/early-pay-notice`, { noticeDate }),
   prepay: (id: number, body: { kind: 'PREPAY' | 'SETTLE'; principalAmount: number | null; sources: ReceiptSource[]; notes: string | null }) =>
     http.post<ReceiptsPage>(`${API}/${id}/receipts/prepayment`, body),
@@ -385,6 +389,15 @@ export type ReversalPreview = {
     creditKeptBefore: number; creditKeptAfter: number }[]
 }
 
+/** A consumer finance's commercial papers (21 Dec 2026, Decree 869/2021 Cl 4.5). */
+export type Paper = {
+  paperId: number | null; installmentNo: number | null; dueDate: string; amount: number; paperNo: string | null; bankName: string | null
+  statusCode: 'MISSING' | 'HELD' | 'RETURNED'; receivedDate: string | null; returnedDate: string | null; returnedBy: string | null; canHandBack: boolean
+}
+export type Papers = {
+  isRequired: boolean; paperTypeCode: string; paperTypeLabel: string; paperCountCode: string; checkStepCode: string; checkStepLabel: string
+  isReturnOnPayment: boolean; isReturnAtClearance: boolean; expected: number; held: number; canEdit: boolean; papers: Paper[]
+}
 export type PrepaymentQuote = {
   kind: 'PREPAY' | 'SETTLE'; date: string; duesAmount: number; interestToDate: number; principalAmount: number; feeAmount: number; totalAmount: number
   principalNotDue: number; recalcCode: string; feePct: number

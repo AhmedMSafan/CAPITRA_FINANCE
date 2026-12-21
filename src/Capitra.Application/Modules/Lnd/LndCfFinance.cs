@@ -636,7 +636,7 @@ public sealed class LndCfFinanceWorkflowHandler(
 /// </summary>
 public sealed class LndCfFinanceService(
     ICapitraDbContext db, WfeInbox inbox, LndCfChargesPlanner planner, IClock clock, ICurrentUser currentUser,
-    LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls, LndLegalRules legal)
+    LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls, LndLegalRules legal, LndCommercialPaperService papers)
 {
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -724,6 +724,8 @@ public sealed class LndCfFinanceService(
             changes.AddRange(await planner.DecideAsync(loan, r.ChargeTimings, ct, r.ChargeAmounts));
             await db.SaveChangesAsync(ct);
         }
+        // the customer's commercial papers (Decree 869/2021 Cl 4.5; 21 Dec 2026): the step the product names waits for them
+        if (action == "ACCEPT" && await papers.MissingAsync(loan, item.StepCode ?? "", ct) is { } noPapers) throw new BusinessRuleException(noPapers);
         if (action == "ACCEPT" && string.Equals(item.StepCode, LndCfFinanceRules.Delivery, StringComparison.OrdinalIgnoreCase))
         {
             var d = r.Delivery ?? new LndCfDeliveryRequest(null, null, null, null);

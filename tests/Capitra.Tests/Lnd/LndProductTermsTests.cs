@@ -60,7 +60,7 @@ public sealed class LndProductTermsTests
         Assert.Equal(["Yearly rate", "Late fee", "Grace days"], changes.Select(x => x.Field));
         Assert.Equal(("22%", "24%"), (changes[0].OldValue, changes[0].NewValue));
         Assert.Equal(("—", "5"), (changes[2].OldValue, changes[2].NewValue)); // no late fee before: no grace days
-        Assert.Equal(13, LndProductTerms.Diff(null, after).Count); // with the early payment window (15 Dec 2026) and the resale surplus (18 Dec 2026)
+        Assert.Equal(14, LndProductTerms.Diff(null, after).Count); // with the early payment window (15 Dec 2026), the resale surplus (18 Dec 2026) and the commercial papers (21 Dec 2026)
     }
 
     [Fact]
