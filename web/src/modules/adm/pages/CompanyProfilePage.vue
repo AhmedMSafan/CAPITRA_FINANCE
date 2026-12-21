@@ -428,7 +428,7 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
                   <input type="checkbox" :checked="c.isOn" :disabled="!canEdit || saving" @change="changeSetting(c.switchCode, c.isOn ? 'false' : 'true')"><i></i>
                 </label>
               </td>
-              <td>{{ tr(c.label) }} <HelpTip :title="tr('Source')">{{ tr(c.source) }}</HelpTip></td>
+              <td><span class="cp-chk">{{ tr(c.label) }}<HelpTip :title="tr('Source')">{{ tr(c.source) }}</HelpTip></span></td>
               <td>
                 <template v-if="c.code === 'OWNER_FRA'">
                   <span class="cp-fig"><input v-model="figures['FIN.OWNER_NOTICE_PCT']" class="fx-search" :disabled="!canEdit || !c.isOn" @change="changeSetting('FIN.OWNER_NOTICE_PCT', figures['FIN.OWNER_NOTICE_PCT']!)"><em>% {{ tr('notice') }}</em></span>
@@ -600,6 +600,7 @@ const stamp = (at: string | null) => (at ? formatDate(at.slice(0, 10)) : '')
 .cp-sw.on i { background: #2b4c7e; }
 .cp-sw.on i::after { transform: translateX(18px); }
 [dir=rtl] .cp-sw.on i::after { transform: translateX(-18px); }
+.cp-chk { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cp-fig { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 10px; }
 .cp-fig input { width: 120px; min-height: 34px !important; }
 .cp-fig em { font-style: normal; color: #5b6b7b; font-size: 13px; white-space: nowrap; }
