@@ -118,36 +118,36 @@ public sealed class FinCompanyService(ICapitraDbContext db, ICurrentUser current
 
         var paid = le.PaidCapitalAmount ?? 0;
         list.Add(new("PAID_CAPITAL", C.FinCheckPaidCapital, C.FinMinPaidCapital,
-            $"Paid capital at least EGP {Num(C.FinMinPaidCapital).ToString("#,0", CultureInfo.InvariantCulture)}", "Law 18/2020 Art 9",
+            "Minimum paid capital", "Law 18/2020 Art 9 (at least EGP 10 million); FRA Decision 56/2020 Art 2, amended by Decision 94/2023 (EGP 75 million, in cash)",
             On(C.FinCheckPaidCapital), $"EGP {paid.ToString("#,0", CultureInfo.InvariantCulture)}",
             On(C.FinCheckPaidCapital) ? paid >= Num(C.FinMinPaidCapital) : null));
 
         var legal = holders.Where(h => h.HolderTypeCode is "COMPANY" or "FIN_INSTITUTION").Sum(h => h.SharePct);
-        list.Add(new("LEGAL_PERSONS", C.FinCheckLegalPersons, C.FinMinLegalPersonsPct, $"Legal persons own at least {Pct(Num(C.FinMinLegalPersonsPct))}",
+        list.Add(new("LEGAL_PERSONS", C.FinCheckLegalPersons, C.FinMinLegalPersonsPct, "Legal persons' minimum share",
             "Law 18/2020 Art 9", On(C.FinCheckLegalPersons), Pct(legal), On(C.FinCheckLegalPersons) ? legal >= Num(C.FinMinLegalPersonsPct) : null));
 
         var fin = holders.Where(h => h.HolderTypeCode == "FIN_INSTITUTION").Sum(h => h.SharePct);
         list.Add(new("FIN_INSTITUTIONS", C.FinCheckFinInstitutions, C.FinMinFinInstitutionsPct,
-            $"Financial institutions own at least {Pct(Num(C.FinMinFinInstitutionsPct))}", "Law 18/2020 Art 9", On(C.FinCheckFinInstitutions), Pct(fin),
+            "Financial institutions' minimum share", "Law 18/2020 Art 9", On(C.FinCheckFinInstitutions), Pct(fin),
             On(C.FinCheckFinInstitutions) ? fin >= Num(C.FinMinFinInstitutionsPct) : null));
 
         var missing = holders.Count(h => FraNeeded(h, Num(C.FinOwnerNoticePct), Num(C.FinOwnerApprovalPct)) is not null);
         list.Add(new("OWNER_FRA", C.FinCheckOwnerFra, null,
-            $"FRA notice from {Pct(Num(C.FinOwnerNoticePct))}, FRA approval from {Pct(Num(C.FinOwnerApprovalPct))}", "Law 18/2020 Art 9",
+            "FRA notice and approval of stakes", "FRA Board Decision 53/2018, ownership rules (to be confirmed by compliance)",
             On(C.FinCheckOwnerFra), missing == 0 ? "All recorded" : $"{missing} missing", On(C.FinCheckOwnerFra) ? missing == 0 : null));
 
         var today = DateOnly.FromDateTime(clock.UtcNow);
         var sitting = board.Where(b => b.EndDate is null || b.EndDate >= today).ToList();
         var women = sitting.Count(b => b.GenderCode == "F");
         var womenPct = sitting.Count == 0 ? 0 : Money.Round(women * 100m / sitting.Count, 2);
-        list.Add(new("BOARD_WOMEN", C.FinCheckBoardWomen, C.FinMinBoardWomenPct, $"Women at least {Pct(Num(C.FinMinBoardWomenPct))} of the board",
-            "Decree 53/2018", On(C.FinCheckBoardWomen), $"{Pct(womenPct)} ({women} of {sitting.Count})",
+        list.Add(new("BOARD_WOMEN", C.FinCheckBoardWomen, C.FinMinBoardWomenPct, "Women's minimum share of the board",
+            "FRA Board Decision 53/2018 (to be confirmed by compliance)", On(C.FinCheckBoardWomen), $"{Pct(womenPct)} ({women} of {sitting.Count})",
             On(C.FinCheckBoardWomen) ? sitting.Count > 0 && womenPct >= Num(C.FinMinBoardWomenPct) : null));
 
         var people = holders.Select(h => h.ScreeningResultCode).Concat(sitting.Select(b => b.ScreeningResultCode)).ToList();
         var notScreened = people.Count(r => r is null);
         var matches = people.Count(r => r == "MATCH");
-        list.Add(new("SCREENING", C.FinCheckScreening, null, "Owners and board screened against sanctions lists", "AML",
+        list.Add(new("SCREENING", C.FinCheckScreening, null, "Screening of owners and board", "AML: owners and board members screened against the sanctions lists",
             On(C.FinCheckScreening),
             matches > 0 ? $"{matches} match" : notScreened > 0 ? $"{notScreened} not screened" : people.Count == 0 ? "No one entered" : "Clear",
             On(C.FinCheckScreening) ? matches == 0 && notScreened == 0 && people.Count > 0 : null));
