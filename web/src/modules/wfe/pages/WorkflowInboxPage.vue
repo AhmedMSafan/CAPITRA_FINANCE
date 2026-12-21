@@ -43,6 +43,17 @@
       </span>
     </section>
 
+    <!-- what I asked for that still waits with another user (21 Dec 2026): open it to recall it -->
+    <section v-if="mine.length" class="ib-mine">
+      <div class="ib-mine-h"><span class="fa fa-paper-plane-o" aria-hidden="true"></span>{{ tr('Sent by me, waiting for approval') }} ({{ mine.length }})</div>
+      <div v-for="m in mine" :key="m.inboxId" class="ib-mine-r">
+        <span class="ib-mine-t">{{ tr(m.typeName) }} · {{ m.title }}</span>
+        <span class="ib-mine-w">{{ tr('with') }} {{ m.with }}</span>
+        <RouterLink class="fx-btn fx-btn--sm" :to="{ name: 'workflow-approval', params: { inboxId: m.inboxId } }">{{ tr('Open') }}</RouterLink>
+        <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="recall(m)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Recall') }}</button>
+      </div>
+    </section>
+
     <!-- the inbox at a glance (Ahmed, 28 Nov 2026): count tiles filter the list; one search; workflow chips -->
     <!-- the views as tabs (Ahmed, 19 Dec 2026): Open to me (the default: every task not on my desk, a covered colleague's included),
          Claimed by me, Overdue, Done; "All tasks" removed the same day -->
@@ -114,6 +125,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { WorkflowInboxTask } from '../models/workflow'
 import { workflowService } from '../services/workflowService'
 import { outOfOfficeApi, type CoverInfo } from '../services/outOfOfficeService'
+import { approvalApi, type MyRequest } from '../services/approvalService'
+import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 
 
@@ -122,6 +135,16 @@ type View = 'mine' | 'unclaimed' | 'overdue' | 'done'
 const tasks = ref<WorkflowInboxTask[]>([])
 const doneTasks = ref<WorkflowInboxTask[]>([])
 const covering = ref<CoverInfo[]>([])
+const mine = ref<MyRequest[]>([])
+async function recall(m: MyRequest) {
+  if (!await askConfirm(tr('Recall this request? It is taken out of the Inbox and nothing changes.'), { ok: tr('Recall') })) return
+  busy.value = true
+  try {
+    const r = await approvalApi.recall(m.inboxId)
+    showSuccess(tr(r.message))
+    await load()
+  } catch (e) { showError(e instanceof Error ? e.message : String(e)) } finally { busy.value = false }
+}
 function day(d: string) { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) }
 const view = ref<View>('unclaimed')
 const search = ref('')
@@ -274,6 +297,7 @@ async function load() {
     if (view.value === 'unclaimed' && !rows.value.some((r) => !r.t.isClaimedByMe) && rows.value.some((r) => r.t.isClaimedByMe)) view.value = 'mine'
     workflowService.getMyDone().then((x) => (doneTasks.value = x)).catch(() => (doneTasks.value = []))
     outOfOfficeApi.covering().then((x) => (covering.value = x)).catch(() => (covering.value = []))
+    approvalApi.mine().then((x) => (mine.value = x)).catch(() => (mine.value = []))
   } catch (e) {
     notice.value = { bad: true, title: tr('Unable to load the inbox'), detail: e instanceof Error ? e.message : '', failed: [] }
   }
@@ -285,6 +309,13 @@ onMounted(load)
 <style scoped>
 .ib-cover { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; padding: 10px 14px; border: 1px solid #f5c79f; border-radius: 10px; background: #fff4ea; color: #7a3d0a; font-size: 13px; line-height: 1.5; }
 .ib-cover > .fa { color: #E87722; margin-top: 3px; }
+.ib-mine { margin: 0 0 12px; border: 1px solid #a9b6c3; border-radius: 10px; background: #fff; font-size: 13px; overflow: hidden; }
+.ib-mine-h { display: flex; gap: 8px; align-items: center; padding: 8px 14px; background: #e6edf7; color: #2b4c7e; }
+.ib-mine-r { display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid #eef1f4; color: #10223a; }
+.ib-mine-r:nth-child(odd) { background: #f7f9fb; }
+.ib-mine-r:hover { background: #fdf3e3; }
+.ib-mine-t { flex: 1; }
+.ib-mine-w { color: #5b6b7b; }
 .ib-for { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: #fff0e3; color: #b5530d; font-size: 11px; font-weight: 700; }
 .ib-claim { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .ib-claim.is-claimed { background: #FDEFE3; color: #C25E12; }

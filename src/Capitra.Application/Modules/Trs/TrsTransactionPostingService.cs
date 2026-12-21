@@ -47,7 +47,7 @@ public sealed record TrsPostingRejectDto(string? Reason);
 /// Legal fees to lawyer (Dr 230105, 18 Dec 2026). The main screen lists what waits for approval; History lists everything with filters.
 /// </summary>
 public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay,
-    GlTranSetIds tranSetIds, GlPostingApi gl, Capitra.Application.Modules.Wfe.WfeApprovals approvals)
+    GlTranSetIds tranSetIds, GlPostingApi gl, Capitra.Application.Modules.Wfe.WfeApprovals approvals, Capitra.Application.Modules.Wfe.WfeRecall recall)
 {
     /// <summary>A transaction is always approved by another user, from the Inbox (Ahmed, 19 Dec 2026).</summary>
     public const string PostingApproval = "TRS_TRANSACTION";
@@ -203,7 +203,8 @@ public sealed class TrsTransactionPostingService(ICapitraDbContext db, ICurrentU
         var t = await db.Set<TrsTransaction>().FirstOrDefaultAsync(x => x.TransactionId == id, ct)
             ?? throw new NotFoundException($"Transaction {id} was not found.");
         if (t.StatusCode != Pending) throw new BusinessRuleException($"Transaction {t.TransactionNo} is already {t.StatusCode.ToLowerInvariant()}.");
-        if (string.Equals(t.CreatedBy, User, StringComparison.OrdinalIgnoreCase))
+        // a recall by the user who saved it (21 Dec 2026) is no decision of a second user
+        if (!recall.Active && string.Equals(t.CreatedBy, User, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("You saved this transaction; another user must approve or reject it.");
         return t;
     }

@@ -19,7 +19,7 @@ public sealed record LndProductVersionDto(
     string CreatedBy, string? RequestedBy, DateTime? RequestedAt, string? DecidedBy, DateTime? DecidedAt, string? DecisionNotes,
     bool CanApprove, string? ApproveBlockedReason, int RowVersion, IReadOnlyList<LndTermChangeDto> Changes, string? EarlyPaymentWindow = null,
     string ResaleSurplusCode = "CUSTOMER", bool IsPapersRequired = false, string PaperTypeCode = "CHEQUE", string PaperCountCode = "PER_INSTALMENT",
-    string PapersCheckStepCode = "CF_DELIVERY", bool IsPaperReturnOnPayment = true, bool IsPaperReturnAtClearance = true);
+    string PapersCheckStepCode = "CF_DELIVERY", bool IsPaperReturnOnPayment = true, bool IsPaperReturnAtClearance = true, long? RecallInboxId = null);
 
 public sealed record LndLendingProductDto(
     long ProductId, string ProductCode, string ProductNameEn, string? ProductNameAr, string BusinessLineCode, string LicenceCode,
@@ -70,6 +70,10 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
         var today = Today;
         // a change waiting for approval is in the Inbox (21 Dec 2026): who has it
         var inbox = await Approvals.OpenOfTypeAsync(TermsApproval, cancellationToken);
+        // the user who sent a change can recall it while it waits (21 Dec 2026): its Inbox task
+        var recallable = new Dictionary<long, long>();
+        foreach (var mine in versions.Where(x => x.StatusCode == S.Pending && SameUser(x.RequestedBy)))
+            if (await Approvals.OpenOfAsync(TermsApproval, mine.ProductVersionId, cancellationToken) is { } open) recallable[mine.ProductVersionId] = open.InboxId;
 
         return new LndProductTermsPageDto(today, canEdit, canApprove,
             [.. products.Select(p =>
@@ -78,7 +82,8 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
                 return new LndLendingProductDto(p.ProductId, p.ProductCode, p.ProductNameEn, p.ProductNameAr, p.BusinessLineCode,
                     LndProductTerms.Licences[p.BusinessLineCode], p.ProductTypeCode, p.IsActive, inForce?.VersionNo,
                     [.. versions.Where(v => v.ProductId == p.ProductId).OrderByDescending(v => v.VersionNo)
-                        .Select(v => ToDto(v, v.ProductVersionId == inForce?.ProductVersionId, inbox, Before(versions, v)))]);
+                        .Select(v => ToDto(v, v.ProductVersionId == inForce?.ProductVersionId, inbox, Before(versions, v)) with
+                { RecallInboxId = recallable.TryGetValue(v.ProductVersionId, out var rid) ? rid : null })]);
             })],
             new LndProductOptionsDto(LndProductTerms.Frequencies, LndProductTerms.InterestMethods, LndProductTerms.DayCounts,
                 LndProductTerms.LateFeeTypes, LndProductTerms.LateFeeBases, LndProductTerms.PaymentParts, LndProductTerms.PrepaymentRecalcs, LndProductTerms.WindowUnits,
@@ -183,6 +188,15 @@ public sealed class LndProductVersionService(ICapitraDbContext db, ICurrentUser 
     public async Task DecideAsync(long versionId, bool approve, string approver, string? notes, CancellationToken cancellationToken)
     {
         var v = await PendingAsync(versionId, cancellationToken);
+        if (services.GetRequiredService<WfeRecall>().Active)
+        {
+            // the maker recalls the change (21 Dec 2026): back to a draft they can change and send again
+            v.StatusCode = S.Draft;
+            v.RequestedBy = null;
+            v.RequestedAt = null;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
         if (v.RequestedBy is not null && string.Equals(v.RequestedBy, approver, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("You sent this change for approval. Another user must approve it.");
         if (approve)

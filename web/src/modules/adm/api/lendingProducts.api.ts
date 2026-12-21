@@ -40,6 +40,8 @@ export type LendingVersion = {
   papersCheckStepCode: string
   isPaperReturnOnPayment: boolean
   isPaperReturnAtClearance: boolean
+  /** my waiting change's Inbox task, to recall it (21 Dec 2026) */
+  recallInboxId: number | null
   changeReason: string | null
   createdBy: string
   requestedBy: string | null

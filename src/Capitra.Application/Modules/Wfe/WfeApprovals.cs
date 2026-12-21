@@ -42,7 +42,19 @@ public sealed record WfeApprovalScreenDto(
     long InboxId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, decimal? Amount, string? ClientName,
     string Maker, DateTime AskedAt, string? AssignedRole, string? AssignedUser, string Status, string? ClaimedBy, DateTime? ClaimedAt,
     bool IsMaker, bool IsClaimedByMe, bool IsClaimedByOther, bool CanDecide, bool IsDocumentNeeded, string? Outcome, string? DecidedBy,
-    DateTime? DecidedAt, WfeApprovalDetailDto Detail, string? DocumentName = null);
+    DateTime? DecidedAt, WfeApprovalDetailDto Detail, string? DocumentName = null, bool CanRecall = false);
+
+/// <summary>A request the signed-in user asked for that still waits in the Inbox (Ahmed, 21 Dec 2026): it can be recalled.</summary>
+public sealed record WfeMyRequestDto(long InboxId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, string With, DateTime AskedAt);
+
+/// <summary>
+/// Set while the maker recalls a request (Ahmed, 21 Dec 2026): the module drops what waits as on a rejection, but without the second-user check,
+/// and a module may give it back to the maker (a draft again, a value withdrawn).
+/// </summary>
+public sealed class WfeRecall
+{
+    public bool Active { get; set; }
+}
 
 /// <summary>Approve or reject; a comment is needed to reject.</summary>
 public sealed record WfeApprovalDecisionDto(bool Approve, string? Comment);
@@ -61,7 +73,7 @@ public sealed record WfeApprovalTypeChangeDto(bool IsRequired, string ApproverRo
 /// out through the module's handler. The maker never approves their own request.
 /// </summary>
 public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser, WfeRuntime runtime, WfeInbox inbox, IUserDirectory directory,
-    IEnumerable<IWfeApprovalHandler> handlers)
+    IEnumerable<IWfeApprovalHandler> handlers, WfeRecall recall, IClock clock)
 {
     public const string WorkflowCode = "APPROVAL";
 
@@ -191,7 +203,77 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
             vars.GetValueOrDefault("entity_ref") ?? "", amount, vars.GetValueOrDefault("client_name"), maker, item.CreatedAt, item.AssignedRole,
             item.AssignedTo, item.InboxStatus, item.ClaimedBy, item.ClaimedAt, isMaker, claimedByMe, claimedByOther, open && !isMaker && !claimedByOther,
             t.IsDocumentNeeded, item.Outcome, open ? null : item.ClaimedBy, open ? null : item.CompletedAt, detail,
-            await db.Set<WfeApprovalDocument>().AsNoTracking().Where(x => x.InboxItemId == inboxId).Select(x => x.FileName).FirstOrDefaultAsync(cancellationToken));
+            await db.Set<WfeApprovalDocument>().AsNoTracking().Where(x => x.InboxItemId == inboxId).Select(x => x.FileName).FirstOrDefaultAsync(cancellationToken),
+            open && isMaker);
+    }
+
+    /// <summary>
+    /// The maker recalls a request still waiting in the Inbox (Ahmed, 21 Dec 2026): the module drops what waits as on a rejection (a hold is
+    /// released, a value withdrawn, a change back to draft), and the task closes as RECALLED. Only the maker, and only while it is open.
+    /// </summary>
+    public async Task<string> RecallAsync(long inboxId, CancellationToken cancellationToken)
+    {
+        await using var tx = await db.BeginTransactionAsync(cancellationToken);
+        var (item0, vars) = await LoadAsync(inboxId, cancellationToken);
+        if (item0.InboxStatus is not (WfeRuntime.Open or WfeRuntime.Claimed or WfeRuntime.InProgress))
+            throw new BusinessRuleException("This request is already decided; it cannot be recalled.");
+        if (!Same(vars.GetValueOrDefault("maker"), Me)) throw new BusinessRuleException("Only the user who asked for it can recall it.");
+        var typeCode = vars.GetValueOrDefault("approval_type") ?? throw new BusinessRuleException("This task is not an approval.");
+        var entityId = long.Parse(vars.GetValueOrDefault("entity_id") ?? "0", CultureInfo.InvariantCulture);
+        recall.Active = true;
+        try { await HandlerOf(typeCode).RejectAsync(typeCode, entityId, Me, "Recalled by the user who asked.", cancellationToken); }
+        finally { recall.Active = false; }
+
+        var now = clock.UtcNow;
+        var item = await db.Set<WfeInboxItem>().FirstAsync(x => x.InboxItemId == inboxId, cancellationToken);
+        item.InboxStatus = WfeRuntime.Cancelled;
+        item.Outcome = "RECALLED";
+        item.ClaimedBy = Me;
+        item.CompletedAt = now;
+        if (await db.Set<WfeStepInstance>().FirstOrDefaultAsync(x => x.StepInstanceId == item.StepInstanceId, cancellationToken) is { } step)
+        {
+            step.StepStatus = WfeRuntime.Cancelled;
+            step.Outcome = "RECALLED";
+            step.CompletedAt = now;
+            step.CompletedBy = Me;
+        }
+        if (await db.Set<WfeWorkflowInstance>().FirstOrDefaultAsync(x => x.WorkflowInstanceId == item.WorkflowInstanceId, cancellationToken) is { } run)
+        {
+            run.InstanceStatus = WfeRuntime.Cancelled;
+            run.CompletedAt = now;
+        }
+        db.Set<WfeInstanceHist>().Add(new WfeInstanceHist
+        {
+            WorkflowInstanceId = item.WorkflowInstanceId, EventType = "RECALLED", ActionCode = "RECALL", PerformedBy = Me, EventAt = now,
+            Details = "Recalled by the user who asked for it.",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return "Recalled.";
+    }
+
+    /// <summary>The requests the signed-in user asked for that still wait in the Inbox, newest first.</summary>
+    public async Task<IReadOnlyList<WfeMyRequestDto>> MineAsync(CancellationToken cancellationToken)
+    {
+        var runs = await db.Set<WfeInstanceVariable>().AsNoTracking().Where(x => x.VariableName == "maker" && x.VariableValue == Me)
+            .Select(x => x.WorkflowInstanceId).ToListAsync(cancellationToken);
+        var items = await db.Set<WfeInboxItem>().AsNoTracking()
+            .Where(x => runs.Contains(x.WorkflowInstanceId) && (x.InboxStatus == WfeRuntime.Open || x.InboxStatus == WfeRuntime.Claimed || x.InboxStatus == WfeRuntime.InProgress))
+            .OrderByDescending(x => x.InboxItemId).Take(200).ToListAsync(cancellationToken);
+        var ids = items.Select(x => x.WorkflowInstanceId).ToList();
+        var vars = (await db.Set<WfeInstanceVariable>().AsNoTracking().Where(x => ids.Contains(x.WorkflowInstanceId)).ToListAsync(cancellationToken))
+            .GroupBy(x => x.WorkflowInstanceId).ToDictionary(g => g.Key, g => g.ToDictionary(v => v.VariableName, v => v.VariableValue, StringComparer.OrdinalIgnoreCase));
+        var types = await db.Set<WfeApprovalType>().AsNoTracking().ToDictionaryAsync(x => x.TypeCode, cancellationToken);
+        var list = new List<WfeMyRequestDto>();
+        foreach (var i in items)
+        {
+            var v = vars.GetValueOrDefault(i.WorkflowInstanceId) ?? new Dictionary<string, string?>();
+            var code = v.GetValueOrDefault("approval_type");
+            if (code is null || !types.TryGetValue(code, out var t)) continue;
+            list.Add(new WfeMyRequestDto(i.InboxItemId, code, t.TypeName, t.ModuleCode, v.GetValueOrDefault("title") ?? t.TypeName,
+                v.GetValueOrDefault("entity_ref") ?? "", i.ClaimedBy ?? i.AssignedTo ?? i.AssignedRole ?? "", i.CreatedAt));
+        }
+        return list;
     }
 
     /// <summary>The approver attaches the approval document (one per task; a new one replaces it), before Approve.</summary>
