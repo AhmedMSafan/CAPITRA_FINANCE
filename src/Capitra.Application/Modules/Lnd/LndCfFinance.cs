@@ -636,7 +636,7 @@ public sealed class LndCfFinanceWorkflowHandler(
 /// </summary>
 public sealed class LndCfFinanceService(
     ICapitraDbContext db, WfeInbox inbox, LndCfChargesPlanner planner, IClock clock, ICurrentUser currentUser,
-    LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls)
+    LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls, LndLegalRules legal)
 {
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -718,6 +718,9 @@ public sealed class LndCfFinanceService(
             // Credit's values for this finance (its own copy): every financial value can change; the down payment first, as the charges follow it
             var productRate = await db.Set<LndProductVersion>().Where(x => x.ProductVersionId == loan.ProductVersionId).Select(x => x.AnnualRatePct).SingleAsync(ct);
             changes = LndCfFinanceRules.ApplyTerms(loan, r.Terms ?? new LndCfTermsRequest(), productRate, r.RateMarginPct);
+            // the CF line parameters (21 Dec 2026): the minimum term and the maximum early payment fee
+            if (await legal.TermProblemAsync(loan.TermMonths, ct) is { } shortTerm) throw BusinessValidationException.For("termMonths", shortTerm);
+            if (await legal.FeeProblemAsync(loan.PrepaymentFeePct, loan.EarlySettlementFeePct, ct) is { } fee) throw BusinessValidationException.For("prepaymentFeePct", fee);
             changes.AddRange(await planner.DecideAsync(loan, r.ChargeTimings, ct, r.ChargeAmounts));
             await db.SaveChangesAsync(ct);
         }

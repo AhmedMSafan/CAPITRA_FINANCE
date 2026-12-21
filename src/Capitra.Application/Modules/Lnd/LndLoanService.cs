@@ -93,7 +93,7 @@ public sealed record LndLoanStatusChangeDto(string? Reason, int? RowVersion);
 /// </summary>
 public sealed class LndLoanService(
     ICapitraDbContext db, ICurrentUser currentUser, IClock clock, WfeRuntime runtime, IScrUserProfiles profiles, ILndParameters parameters,
-    LndCfEligibilityCheck eligibility, LndIncomeCheck incomeCheck)
+    LndCfEligibilityCheck eligibility, LndIncomeCheck incomeCheck, LndLegalRules legal)
 {
     public static class Statuses
     {
@@ -475,11 +475,19 @@ public sealed class LndLoanService(
             // main data only: the amount is the price less the down payment (Credit decides the charges later)
             e = CheckGoods(dto, amount, categories);
             if (e.Count > 0) throw new BusinessValidationException(e);
+            // banned goods (Decree 83/2021, FRA circular Sep 2026): a CF line parameter with its switch (21 Dec 2026)
+            var categoryName = await db.Set<LndLkpGoodsCategory>().AsNoTracking().Where(x => x.Code == dto.GoodsCategoryCode!.Trim().ToUpperInvariant())
+                .Select(x => x.NameEn + " " + x.NameAr).FirstOrDefaultAsync(cancellationToken);
+            if (await legal.GoodsProblemAsync(dto.GoodsCategoryCode, categoryName, dto.GoodsDescription, cancellationToken) is { } banned)
+                throw BusinessValidationException.For("goodsDescription", banned);
             supplier = (await CfSuppliersAsync(cancellationToken)).FirstOrDefault(x => x.ApplicationId == dto.SupplierApplicationId);
             e = CheckSupplier(dto, supplier);
             if (e.Count > 0) throw new BusinessValidationException(e);
         }
         e = CheckTerms(version, amount, term, disbursement, first);
+        // the minimum term of a consumer finance (Law 18/2020 Art 1.3): a CF line parameter with its switch (21 Dec 2026)
+        if (LndProductTerms.Licences[product.BusinessLineCode] == "CF" && await legal.TermProblemAsync(term, cancellationToken) is { } shortTerm)
+            e["termMonths"] = [shortTerm];
         // the products have no limits (Ahmed, 27 Nov 2026); the licence's legal limits per customer still apply to each finance
         var licence = LndProductTerms.Licences[product.BusinessLineCode];
         if (product.ProductTypeCode == "CASH_ADVANCE"

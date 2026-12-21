@@ -20,14 +20,42 @@ public sealed record LndPrepaymentQuoteDto(
 
 public sealed record LndPrepaymentRequestDto(string? Kind, decimal? PrincipalAmount, IReadOnlyList<LndReceiptSourceDto>? Sources, string? Notes);
 
+/// <summary>The date of the customer's written notice to pay early; null clears it.</summary>
+public sealed record LndEarlyPayNoticeDto(DateOnly? NoticeDate);
+
 public sealed partial class LndReceiptService
 {
+    /// <summary>
+    /// Records the customer's written notice to pay early (Decree 869/2021 Cl 10; 21 Dec 2026): Pay off and Pay and reschedule are allowed the
+    /// CF line parameter's notice days after it. The notice cannot be dated after today; it goes to the finance's history.
+    /// </summary>
+    public async Task RecordEarlyPayNoticeAsync(long loanId, LndEarlyPayNoticeDto dto, CancellationToken cancellationToken)
+    {
+        var loan = await db.Set<LndLoan>().SingleOrDefaultAsync(x => x.LoanId == loanId, cancellationToken)
+            ?? throw new NotFoundException($"Loan {loanId} was not found.");
+        if (loan.StatusCode != St.Active) throw new BusinessRuleException("Only an active finance takes an early payment notice.");
+        var today = GlTime.Today(clock);
+        if (dto.NoticeDate > today) throw BusinessValidationException.For("noticeDate", "The notice cannot be dated after today.");
+        if (dto.NoticeDate < loan.DisbursementDate) throw BusinessValidationException.For("noticeDate", "The notice cannot be dated before the finance started.");
+        if (dto.NoticeDate == loan.EarlyPayNoticeDate) return;
+        loan.EarlyPayNoticeDate = dto.NoticeDate;
+        db.Set<LndLoanEvent>().Add(new LndLoanEvent
+        {
+            LoanId = loan.LoanId, EventCode = "EARLY_PAY_NOTICE", EventDate = today, EventAmount = 0,
+            Notes = dto.NoticeDate is { } d ? $"The customer's written notice to pay early, dated {d:dd MMM yyyy}." : "The early payment notice was cleared.",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<LndPrepaymentQuoteDto> QuoteAsync(long loanId, string? kind, decimal? principal, CancellationToken cancellationToken)
     {
         var loan = await db.Set<LndLoan>().AsNoTracking().SingleOrDefaultAsync(x => x.LoanId == loanId, cancellationToken)
             ?? throw new NotFoundException($"Loan {loanId} was not found.");
         var schedule = await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == loanId).OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken);
-        var q = LndPrepayment.Make(loan, schedule, (kind ?? "").Trim().ToUpperInvariant(), principal, GlTime.Today(clock));
+        var day = GlTime.Today(clock);
+        var q = LndPrepayment.Make(loan, schedule, (kind ?? "").Trim().ToUpperInvariant(), principal, day);
+        // the early payment rules (Decree 869/2021 Cl 10; 21 Dec 2026): from instalment N, after the written notice
+        if (q.Problem is null && await legal.EarlyPayProblemAsync(loan, schedule, day, cancellationToken) is { } early) q = q with { Problem = early };
         return ToDto(loan, q);
     }
 
@@ -46,6 +74,7 @@ public sealed partial class LndReceiptService
         var kind = (dto.Kind ?? "").Trim().ToUpperInvariant();
         var q = LndPrepayment.Make(loan, schedule, kind, dto.PrincipalAmount, today);
         if (q.Problem is not null) throw new BusinessRuleException(q.Problem);
+        if (await legal.EarlyPayProblemAsync(loan, schedule, today, cancellationToken) is { } early) throw new BusinessRuleException(early);
         var product = await db.Set<AdmProduct>().AsNoTracking().SingleAsync(x => x.ProductId == loan.ProductId, cancellationToken);
 
         var sources = await CheckSourcesAsync(loan, dto.Sources ?? [], cancellationToken);

@@ -70,6 +70,7 @@
             <span>{{ current.codes.length > 1 ? `${tr(current.part ?? 'Value')} ${i + 1}` : tr('Value') }}<template v-if="unit(c)"> ({{ tr(unit(c)!) }})</template><b> *</b></span>
             <select v-if="type(c) === 'BOOL'" v-model="form.values[i]" class="fx-select"><option value="true">{{ tr('Yes') }}</option><option value="false">{{ tr('No') }}</option></select>
             <select v-else-if="type(c) === 'CHOICE'" v-model="form.values[i]" class="fx-select"><option v-for="o in set(c)?.choices ?? []" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
+            <input v-else-if="type(c) === 'TEXT'" v-model="form.values[i]" class="fx-search" maxlength="200">
             <input v-else v-model="form.values[i]" class="fx-search" inputmode="decimal">
           </label>
           <template v-if="current.kind === 'P'">
@@ -146,6 +147,19 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
     S('LND.CF_DOWN_PAYMENT_PROOF', 'Down payment taken by the supplier needs its receipt', 'Delivery needs the receipt before the finance is booked.', 'fa-file-text-o'),
     S('LND.CF_WAIT_FOR_CLAIM', 'Wait for the claim before the schedule', 'Yes: the workflow stops until the claim (charges, insurance, down payment) is paid.', 'fa-flag-o'),
     S('LND.CF_DEFAULT_SOURCE', 'Default source of funds', 'What the supplier payment starts with: a bank limit or our own funds. The user can change it on each payment.', 'fa-university')
+  ] },
+  // early payment and what can be financed (21 Dec 2026, Preview 61, A1-A3): FRA rules, each with its switch
+  { title: 'Early payment', sub: 'pay off and pay and reschedule', icon: 'fa-fast-forward', tone: 't-navy', rows: [
+    P(['LND.EARLY_PAY_CHECK'], 'Check the early payment rules', 'Yes: Pay off and Pay and reschedule are stopped before the instalment below, or until the written notice days have passed.', 'fa-toggle-on', true),
+    P(['LND.EARLY_PAY_FROM_INSTALMENT'], 'Early payment allowed from instalment', 'Paying early is allowed once the finance has reached this instalment.', 'fa-list-ol', true),
+    P(['LND.EARLY_PAY_NOTICE_DAYS'], 'Written notice before paying', 'The notice is recorded on the finance (Payments); paying early is allowed this many days after it. 0: no notice.', 'fa-envelope-o', true),
+    P(['LND.EARLY_PAY_MAX_FEE_PCT'], 'Maximum early payment fee', 'A product\'s prepayment and early settlement fees cannot be above this.', 'fa-percent', true)
+  ] },
+  { title: 'What can be financed', sub: 'term and goods', icon: 'fa-ban', tone: 't-amber', rows: [
+    P(['LND.MIN_TERM_CHECK'], 'Check the minimum term', 'Yes: New Finance and Credit approval stop a shorter term.', 'fa-toggle-on', true),
+    P(['LND.MIN_TERM_MONTHS'], 'Minimum term', 'A consumer finance is at least this many months.', 'fa-calendar', true),
+    P(['LND.BANNED_GOODS_CHECK'], 'Check the banned goods', 'Yes: New Finance stops goods whose category or description holds a banned word.', 'fa-toggle-on', true),
+    P(['LND.BANNED_GOODS'], 'Banned goods', 'Words, separated by commas, in English or Arabic. Everything else may be financed.', 'fa-diamond', true)
   ] },
   { title: 'Delinquency', sub: 'days late', icon: 'fa-clock-o', tone: 't-amber', rows: [
     P(['LND.NON_ACCRUAL_DAYS'], 'Stop accruing interest after', 'Days late before interest goes to suspense (non-accrual).', 'fa-pause-circle'),

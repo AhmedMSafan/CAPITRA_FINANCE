@@ -7,7 +7,7 @@ export type ModuleSetting = {
   group: string
   label: string
   help: string
-  type: 'BOOL' | 'INT' | 'DECIMAL' | 'CHOICE'
+  type: 'BOOL' | 'INT' | 'DECIMAL' | 'CHOICE' | 'TEXT'
   value: string
   valueLabel: string
   defaultValue: string

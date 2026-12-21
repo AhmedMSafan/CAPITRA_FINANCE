@@ -35,7 +35,7 @@ public sealed record LndReceiptListDto(
 public sealed record LndReceiptsPageDto(
     long LoanId, string LoanStatusCode, bool CanReceive, DateOnly Today, decimal OverdueToday, decimal CreditBalance,
     IReadOnlyList<LndDepositAccountDto> DepositAccounts, IReadOnlyList<LndCollectedChequeDto> Cheques, IReadOnlyList<LndReceiptListDto> Receipts,
-    decimal? WrittenOffAmount = null, decimal? RecoveredAmount = null);
+    decimal? WrittenOffAmount = null, decimal? RecoveredAmount = null, DateOnly? EarlyPayNoticeDate = null);
 
 /// <summary>
 /// Customer payments of a retail loan, through the shared Collection module (Ahmed, 11 Nov 2026: COL_ for every business line).
@@ -50,7 +50,7 @@ public sealed record LndReceiptsPageDto(
 /// </para>
 /// </summary>
 public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock, AdmProductEventRuleService rules,
-    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
+    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, LndLegalRules legal)
 {
     public const string RuleCode = "LND_RECEIPT";
 
@@ -89,7 +89,7 @@ public sealed partial class LndReceiptService(ICapitraDbContext db, IClock clock
                 t.StatusCode, t.GlTranSetId,
                 string.Join(", ", sources.Where(s => s.RepaymentTxnId == t.RepaymentTxnId).Select(s => $"{Label(s.SourceType)} {s.SourceAmount:#,0.00}")),
                 t.CreatedBy))],
-            writtenOff ? woTotal : null, writtenOff ? recovered : null);
+            writtenOff ? woTotal : null, writtenOff ? recovered : null, loan.EarlyPayNoticeDate);
     }
 
     /// <summary>What was written off on the loan (approved write-offs) and what was recovered since.</summary>

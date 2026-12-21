@@ -179,6 +179,16 @@
           <template v-else>{{ tr('Due today:') }} <b>{{ money(receipts.overdueToday) }}</b></template>
           · {{ tr('Customer credit balance:') }} <b>{{ money(receipts.creditBalance) }}</b>
         </p>
+        <!-- the customer's written notice to pay early (Decree 869/2021 Cl 10; 21 Dec 2026): Pay off and Pay and reschedule wait the notice days -->
+        <div v-if="loan.statusCode === 'ACTIVE' && loan.goods" class="lp-notice">
+          <span class="fa fa-envelope-o" aria-hidden="true"></span>
+          <span>{{ tr('Written notice to pay early:') }} <b>{{ receipts.earlyPayNoticeDate ? formatDate(receipts.earlyPayNoticeDate) : tr('none') }}</b></span>
+          <template v-if="receipts.canReceive">
+            <input v-model="noticeDate" type="date" class="fx-search lp-notice-d" :max="receipts.today">
+            <button type="button" class="fx-btn fx-btn--sm" :disabled="!noticeDate || noticeBusy" @click="saveNotice(noticeDate)">{{ tr('Record notice') }}</button>
+            <button v-if="receipts.earlyPayNoticeDate" type="button" class="fx-btn fx-btn--sm" :disabled="noticeBusy" @click="saveNotice(null)">{{ tr('Clear') }}</button>
+          </template>
+        </div>
         <div v-if="receipts.receipts.length" class="fx-table-wrap">
           <table class="fx-table">
             <thead><tr><th>{{ tr('Receipt') }}</th><th>{{ tr('Value date') }}</th><th>{{ tr('From') }}</th><th class="ln-num">{{ tr('Received') }}</th><th class="ln-num">{{ tr('Applied') }}</th><th>{{ tr('GL') }}</th><th>{{ tr('By') }}</th><th></th></tr></thead>
@@ -583,6 +593,21 @@ const withdraw = (id: number) => payoutCall(() => loansApi.withdrawPayout(props.
 // ---- receipts
 const PARTS: Record<string, string> = { LATE_FEE: 'Late fee', CHARGES: 'Charges', INSURANCE: 'Insurance', INTEREST: 'Interest', PRINCIPAL: 'Principal', RECOVERY: 'Recovery' }
 const receipts = ref<ReceiptsPage | null>(null)
+// the customer's written notice to pay early (21 Dec 2026)
+const noticeDate = ref('')
+const noticeBusy = ref(false)
+async function saveNotice(date: string | null) {
+  noticeBusy.value = true
+  try {
+    receipts.value = await loansApi.earlyPayNotice(props.loanId, date)
+    noticeDate.value = ''
+    showSuccess(tr(date ? 'The written notice is recorded.' : 'The written notice is cleared.'))
+  } catch (e) {
+    showError(e instanceof Error ? e.message : String(e))
+  } finally {
+    noticeBusy.value = false
+  }
+}
 const receiving = ref(false)
 const canReverse = hasPermission('LND.RECEIPT.REVERSE')
 const reversing = ref(false)
@@ -735,6 +760,9 @@ onMounted(async () => {
 .ln-num { text-align: end; white-space: nowrap; }
 h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .lp-head { display: flex; justify-content: space-between; align-items: center; }
+.lp-notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border: 1px solid #cdd8ea; border-radius: 8px; background: #f7f9fb; color: #10223a; font-size: 14px; }
+.lp-notice .fa { color: #2b4c7e; }
+.lp-notice-d { width: 170px; min-height: 34px; }
 .lp-bad { background: var(--fin-bad-50); color: var(--fin-ink); }
 .lp-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .lp-sources { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }

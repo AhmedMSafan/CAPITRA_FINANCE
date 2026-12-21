@@ -20,7 +20,7 @@ export type LndParameter = {
   group: string
   label: string
   help: string
-  type: 'BOOL' | 'INT' | 'DECIMAL' | 'CHOICE'
+  type: 'BOOL' | 'INT' | 'DECIMAL' | 'CHOICE' | 'TEXT'
   isLegal: boolean
   min: number | null
   max: number | null
