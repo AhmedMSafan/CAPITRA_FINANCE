@@ -183,6 +183,25 @@ public sealed class LndParameterService(ICapitraDbContext db, ICurrentUser curre
             [$"{d?.Label ?? r.ParameterCode}: {Show(now?.ValueText)} → {Show(r.ValueText)}"], "Open the CF line parameters", "adm-cf-line-parameters", null);
     }
 
+    public async Task<string?> ValueAsync(string code, string scope, DateOnly day, CancellationToken cancellationToken)
+    {
+        var rows = await db.Set<LndParameterValue>().AsNoTracking()
+            .Where(x => x.ParameterCode == code && x.ScopeCode == scope && x.StatusCode == S.Approved && x.EffectiveFromDate <= day)
+            .ToListAsync(cancellationToken);
+        return LndParameterCatalog.InForce(rows, code, scope, day)?.ValueText;
+    }
+
+    public async Task<decimal?> NumberAsync(string code, string scope, DateOnly day, CancellationToken cancellationToken) =>
+        await ValueAsync(code, scope, day, cancellationToken) is { } v ? decimal.Parse(v, NumberStyles.Number, CultureInfo.InvariantCulture) : null;
+
+    public async Task<IReadOnlyList<string>> ProblemsAsync(string scope, DateOnly day, CancellationToken cancellationToken)
+    {
+        var rows = await db.Set<LndParameterValue>().AsNoTracking()
+            .Where(x => x.ScopeCode == scope && x.StatusCode == S.Approved && x.EffectiveFromDate <= day)
+            .ToListAsync(cancellationToken);
+        return LndParameterCatalog.Problems(rows, scope, day);
+    }
+
     private async Task<LndParameterValue> PendingAsync(long id, CancellationToken cancellationToken)
     {
         var r = await db.Set<LndParameterValue>().SingleOrDefaultAsync(x => x.ParameterValueId == id, cancellationToken)
