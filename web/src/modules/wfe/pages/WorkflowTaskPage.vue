@@ -429,6 +429,11 @@ function formatDateTime(value?: string | null) {
 
     try {
       task.value = await workflowService.getTask(inboxId.value)
+      // an approval has its own screen (21 Dec 2026): links from the bell, the Home page or the workflow home land there too
+      if (task.value?.workflowCode === 'APPROVAL') {
+        await router.replace({ name: 'workflow-approval', params: { inboxId: inboxId.value } })
+        return
+      }
       // the data panel is extra: the task works without it
       workflowService.getTaskData(inboxId.value).then(x => (data.value = x)).catch(() => (data.value = null))
       await loadForm()
