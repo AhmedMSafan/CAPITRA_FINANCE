@@ -54,7 +54,7 @@
           <template v-if="openVersion.statusCode === 'PENDING'">
             <!-- approved in the Inbox (21 Dec 2026) -->
             <RouterLink to="/workflow/inbox" class="fx-btn fx-btn--sm"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Open the Inbox') }}</RouterLink>
-            <button v-if="openVersion.recallInboxId" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="recall(openVersion.recallInboxId)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Recall') }}</button>
+            <CancelChange type="LND_PRODUCT_TERMS" :entity="openVersion.productVersionId" @done="load" />
           </template>
         </div>
         <p v-if="openVersion?.approveBlockedReason" class="c3-muted lt-gap0">{{ tr(openVersion.approveBlockedReason) }}</p>
@@ -269,7 +269,7 @@ import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
-import { recallRequest } from '@/modules/wfe/recall'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import '@/modules/lnd/components/cf-layout.css'
 import '@/shared/styles/form-style.css'
 import { tr } from '@/shared/layout/language'
@@ -446,11 +446,6 @@ const approver = ref<string | null>(null)
 
 const showAudit = ref(false)
 
-// the user who asked recalls it while it waits (21 Dec 2026)
-async function recall(inboxId: number) {
-  busy.value = true
-  try { if (await recallRequest(inboxId)) await load() } finally { busy.value = false }
-}
 async function load() {
   loading.value = true
   try {

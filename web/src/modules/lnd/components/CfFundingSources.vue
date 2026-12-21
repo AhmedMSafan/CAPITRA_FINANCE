@@ -36,7 +36,8 @@
       <div v-if="mode === 'BANK'" class="cff-pad">
         <div v-if="saved?.approvalStatus === 'PENDING'" class="cff-bar warn">
           {{ tr('Going above the rule is waiting for approval') }}<template v-if="saved.approvalWith"> · {{ tr('with') }} {{ saved.approvalWith }}</template>.
-          {{ tr('Accept again once it is approved.') }}</div>
+          {{ tr('Accept again once it is approved.') }}
+          <CancelChange type="TRS_OVERRIDE" :entity="saved.overrideId" @done="emit('changed')" /></div>
         <div v-else-if="saved?.approvalStatus === 'APPROVED'" class="cff-bar plain">{{ tr('Going above the rule is approved. Accept to pay the supplier.') }}</div>
 
         <label class="fc-field"><span>{{ tr('Bank limit') }}<b> *</b></span>
@@ -111,8 +112,10 @@ import '@/shared/styles/form-style.css'
 import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
 import type { CfFunding } from '../api/loans.api'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 
 const props = defineProps<{ loanId: number; funding: CfFunding; net: number; view?: boolean; error?: string | null }>()
+const emit = defineEmits<{ changed: [] }>()
 
 type Mode = 'BANK' | 'OWN_FUNDS'
 const MODES: { key: Mode; label: string; hint: string }[] = [

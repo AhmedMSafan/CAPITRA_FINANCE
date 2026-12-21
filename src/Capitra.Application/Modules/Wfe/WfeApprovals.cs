@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
@@ -42,10 +42,13 @@ public sealed record WfeApprovalScreenDto(
     long InboxId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, decimal? Amount, string? ClientName,
     string Maker, DateTime AskedAt, string? AssignedRole, string? AssignedUser, string Status, string? ClaimedBy, DateTime? ClaimedAt,
     bool IsMaker, bool IsClaimedByMe, bool IsClaimedByOther, bool CanDecide, bool IsDocumentNeeded, string? Outcome, string? DecidedBy,
-    DateTime? DecidedAt, WfeApprovalDetailDto Detail, string? DocumentName = null, bool CanRecall = false);
+    DateTime? DecidedAt, WfeApprovalDetailDto Detail, string? DocumentName = null);
 
-/// <summary>A request the signed-in user asked for that still waits in the Inbox (Ahmed, 21 Dec 2026): it can be recalled.</summary>
-public sealed record WfeMyApprovalRequestDto(long InboxId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, string With, DateTime AskedAt);
+/// <summary>Cancel change: the approval type and the item waiting.</summary>
+public sealed record WfeCancelChangeDto(string TypeCode, long EntityId);
+
+/// <summary>A request the signed-in user asked for that still waits in the Inbox (Ahmed, 21 Dec 2026): Cancel change shows on its screen.</summary>
+public sealed record WfeMyApprovalRequestDto(long InboxId, long EntityId, string TypeCode, string TypeName, string ModuleCode, string Title, string EntityRef, string With, DateTime AskedAt);
 
 /// <summary>
 /// Set while the maker recalls a request (Ahmed, 21 Dec 2026): the module drops what waits as on a rejection, but without the second-user check,
@@ -203,25 +206,34 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
             vars.GetValueOrDefault("entity_ref") ?? "", amount, vars.GetValueOrDefault("client_name"), maker, item.CreatedAt, item.AssignedRole,
             item.AssignedTo, item.InboxStatus, item.ClaimedBy, item.ClaimedAt, isMaker, claimedByMe, claimedByOther, open && !isMaker && !claimedByOther,
             t.IsDocumentNeeded, item.Outcome, open ? null : item.ClaimedBy, open ? null : item.CompletedAt, detail,
-            await db.Set<WfeApprovalDocument>().AsNoTracking().Where(x => x.InboxItemId == inboxId).Select(x => x.FileName).FirstOrDefaultAsync(cancellationToken),
-            open && isMaker);
+            await db.Set<WfeApprovalDocument>().AsNoTracking().Where(x => x.InboxItemId == inboxId).Select(x => x.FileName).FirstOrDefaultAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// Cancel change (Ahmed, 21 Dec 2026): the user who made a change cancels it on its screen while it waits. Already decided: nothing happens
+    /// (false), no message.
+    /// </summary>
+    public async Task<bool> CancelAsync(string typeCode, long entityId, CancellationToken cancellationToken)
+    {
+        var open = await OpenOfAsync(typeCode, entityId, cancellationToken);
+        if (open is not { } o || !Same(o.Maker, Me)) return false;
+        return await RecallAsync(o.InboxId, cancellationToken);
     }
 
     /// <summary>
     /// The maker recalls a request still waiting in the Inbox (Ahmed, 21 Dec 2026): the module drops what waits as on a rejection (a hold is
     /// released, a value withdrawn, a change back to draft), and the task closes as RECALLED. Only the maker, and only while it is open.
     /// </summary>
-    public async Task<string> RecallAsync(long inboxId, CancellationToken cancellationToken)
+    private async Task<bool> RecallAsync(long inboxId, CancellationToken cancellationToken)
     {
         await using var tx = await db.BeginTransactionAsync(cancellationToken);
         var (item0, vars) = await LoadAsync(inboxId, cancellationToken);
-        if (item0.InboxStatus is not (WfeRuntime.Open or WfeRuntime.Claimed or WfeRuntime.InProgress))
-            throw new BusinessRuleException("This request is already decided; it cannot be recalled.");
-        if (!Same(vars.GetValueOrDefault("maker"), Me)) throw new BusinessRuleException("Only the user who asked for it can recall it.");
+        if (item0.InboxStatus is not (WfeRuntime.Open or WfeRuntime.Claimed or WfeRuntime.InProgress)) return false;
+        if (!Same(vars.GetValueOrDefault("maker"), Me)) return false;
         var typeCode = vars.GetValueOrDefault("approval_type") ?? throw new BusinessRuleException("This task is not an approval.");
         var entityId = long.Parse(vars.GetValueOrDefault("entity_id") ?? "0", CultureInfo.InvariantCulture);
         recall.Active = true;
-        try { await HandlerOf(typeCode).RejectAsync(typeCode, entityId, Me, "Recalled by the user who asked.", cancellationToken); }
+        try { await HandlerOf(typeCode).RejectAsync(typeCode, entityId, Me, "Change cancelled by the user who made it.", cancellationToken); }
         finally { recall.Active = false; }
 
         var now = clock.UtcNow;
@@ -245,11 +257,11 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
         db.Set<WfeInstanceHist>().Add(new WfeInstanceHist
         {
             WorkflowInstanceId = item.WorkflowInstanceId, EventType = "RECALLED", ActionCode = "RECALL", PerformedBy = Me, EventAt = now,
-            Details = "Recalled by the user who asked for it.",
+            Details = "Change cancelled by the user who made it.",
         });
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return "Recalled.";
+        return true;
     }
 
     /// <summary>The requests the signed-in user asked for that still wait in the Inbox, newest first.</summary>
@@ -270,7 +282,7 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
             var v = vars.GetValueOrDefault(i.WorkflowInstanceId) ?? new Dictionary<string, string?>();
             var code = v.GetValueOrDefault("approval_type");
             if (code is null || !types.TryGetValue(code, out var t)) continue;
-            list.Add(new WfeMyApprovalRequestDto(i.InboxItemId, code, t.TypeName, t.ModuleCode, v.GetValueOrDefault("title") ?? t.TypeName,
+            list.Add(new WfeMyApprovalRequestDto(i.InboxItemId, long.Parse(v.GetValueOrDefault("entity_id") ?? "0", CultureInfo.InvariantCulture), code, t.TypeName, t.ModuleCode, v.GetValueOrDefault("title") ?? t.TypeName,
                 v.GetValueOrDefault("entity_ref") ?? "", i.ClaimedBy ?? i.AssignedTo ?? i.AssignedRole ?? "", i.CreatedAt));
         }
         return list;

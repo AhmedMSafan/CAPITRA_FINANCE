@@ -153,6 +153,7 @@
                   <template v-else> · {{ tr('the approved values stay in force until then') }}</template></small>
                 <ul v-if="f.pendingChanges?.length"><li v-for="c in f.pendingChanges" :key="c">{{ c }}</li></ul></div>
               <div class="tb-push tb-with">{{ tr('In the Inbox') }}<template v-if="f.approvalWith"> · {{ tr('with') }} {{ f.approvalWith }}</template></div>
+              <CancelChange type="TRS_LIMIT" :entity="f.facilityId" @done="afterCancel" />
             </div>
             <div class="tb-nums">
               <div class="n1"><small>{{ tr('Limit') }}</small><b>{{ formatAmount(f.approvedLimit) }}</b></div>
@@ -200,6 +201,7 @@
                   <span class="tb-wait">{{ t.pendingActionCode === 'REVERSE' ? tr('Reversal waiting for approval') : tr('Activation waiting for approval') }}
                     <template v-if="t.pendingDate"> · {{ tr('received') }} {{ formatDate(t.pendingDate) }}</template> · {{ t.pendingBy }}</span>
                   <span v-if="t.approvalWith" class="tb-muted">{{ tr('with') }} {{ t.approvalWith }}</span>
+                  <CancelChange :type="['TRS_TRANCHE_ACTIVATE', 'TRS_TRANCHE_REVERSE']" :entity="t.trancheId" @done="afterCancel" />
                 </div>
                 <div v-else class="tb-btns">
                   <button v-if="t.statusCode !== 'DRAFT'" type="button" class="fx-btn fx-btn--sm" @click="openInterest(f, t)"><span class="fa fa-line-chart" aria-hidden="true"></span>{{ tr('Interest') }}</button>
@@ -240,6 +242,7 @@
                     <small v-else-if="r.statusCode === 'PENDING'" class="tb-muted"><br>{{ tr('saved by') }} {{ r.changedBy }} · {{ formatDate(r.changedAt) }}</small></td>
                   <td class="fx-r"><div class="tb-racts">
                     <small v-if="r.statusCode === 'PENDING' && r.verifyBlockedReason" class="tb-wait">{{ r.verifyBlockedReason }}</small>
+                    <CancelChange v-if="r.statusCode === 'PENDING'" type="TRS_BANK_RULE" :entity="r.ruleId" @done="afterCancel" />
                     <button v-if="canEdit && limitOptions" type="button" class="fx-btn fx-btn--sm" @click="openRule(r)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
                     <button v-if="canEdit && r.statusCode === 'ACTIVE'" type="button" class="fx-btn fx-btn--sm" @click="openStop(r)">{{ tr('Deactivate') }}</button>
                   </div></td>
@@ -419,6 +422,7 @@ import TrsBankDialog from '../components/TrsBankDialog.vue'
 import TrsFacilityDialog from '../components/TrsFacilityDialog.vue'
 import TrsTrancheDialog from '../components/TrsTrancheDialog.vue'
 import TrsRuleDialog from '../components/TrsRuleDialog.vue'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { label, money, save } from '../components/trs'
 import '@/shared/styles/form-style.css'
 
@@ -483,6 +487,8 @@ function openTranche(facilityId: number, trancheId: number | null) {
   editTranche.value = trancheId === null ? null : ctxFacility.value?.tranches.find((t) => t.trancheId === trancheId) ?? null
   dlg.tranche = true
 }
+// after Cancel change (21 Dec 2026)
+async function afterCancel() { await Promise.all([loadAll(), loadBank()]) }
 async function afterFacilitySaved() {
   await Promise.all([loadAll(), loadLimits()])
 }

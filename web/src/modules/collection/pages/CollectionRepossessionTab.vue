@@ -38,6 +38,7 @@
         </div>
         <div v-if="r.statusCode === 'PENDING'" class="lg2-foot">
           <small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Interest and late fees stop from the approval.') }}</small>
+          <CancelChange type="COL_REPOSSESSION" :entity="r.repossessionId" @done="reload" />
         </div>
       </div>
 
@@ -68,7 +69,8 @@
           <div v-if="pendingLoss > 0"><small>{{ tr('Resale loss') }}</small><span class="rp-o">{{ formatAmount(pendingLoss) }}</span></div>
           <div v-if="pendingSurplus > 0"><small>{{ tr(r.saleSurplusRule === 'INCOME' ? 'Surplus, kept as our income' : 'Surplus, returned to the customer') }}</small><span class="rp-o">{{ formatAmount(pendingSurplus) }}</span></div>
         </div>
-        <div class="lg2-foot"><small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Approving posts the GL, moves the bank account and closes the finance as settled.') }}</small></div>
+        <div class="lg2-foot"><small><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('Waiting for approval in the Inbox. Approving posts the GL, moves the bank account and closes the finance as settled.') }}</small>
+          <CancelChange type="COL_REPOSSESSION_SALE" :entity="r.repossessionId" @done="reload" /></div>
       </div>
 
       <div v-if="r.statusCode === 'TAKEN' && v.canWork && r.saleStatusCode !== 'PENDING'" class="lg2-card">
@@ -131,6 +133,7 @@ import { showError } from '@/shared/feedback/feedback'
 import { phase3Api, type ColRepossessionView } from '../api/phase3.api'
 import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 
 const props = defineProps<{ loanId: number }>()
 const STATUS: Record<string, string> = { PENDING: 'Waiting for approval', APPROVED: 'Approved', TAKEN: 'Goods taken back', SOLD: 'Sold · finance settled', REJECTED: 'Rejected' }
@@ -157,6 +160,7 @@ async function run(f: () => Promise<ColRepossessionView>) { try { v.value = awai
 const openIt = () => run(() => phase3Api.openRepossession(props.loanId, reason.value.trim(), openApprover.value))
 const taken = () => run(() => phase3Api.goodsTaken(props.loanId, { takenDate: t.takenDate, storage: t.storage, conditionCode: t.conditionCode, estimatedValue: Number(t.estimatedValue) }))
 const sell = () => run(() => phase3Api.sale(props.loanId, { saleDate: s.saleDate, buyer: s.buyer, salePrice: price.value, accountId: s.accountId!, surplusRule: s.surplusRule, pickedApprover: saleApprover.value }))
+const reload = () => run(() => phase3Api.repossession(props.loanId))
 onMounted(async () => { await run(() => phase3Api.repossession(props.loanId)); s.surplusRule = r.value?.surplusRule ?? 'CUSTOMER' })
 defineExpose({ fill: (x: Partial<typeof s>) => Object.assign(s, x) })
 </script>

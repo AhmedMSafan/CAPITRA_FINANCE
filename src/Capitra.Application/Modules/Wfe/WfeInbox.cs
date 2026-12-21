@@ -99,8 +99,13 @@ public sealed class WfeInbox(ICapitraDbContext db, ICurrentUser currentUser, Wfe
             .Where(x => x.InboxStatus == WfeRuntime.Open || x.InboxStatus == WfeRuntime.Claimed || x.InboxStatus == WfeRuntime.InProgress)
             .OrderBy(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
-        return await WithEntityAsync(rows.Where(CanAccess).Select(Map).ToList(), cancellationToken);
+        // a request I asked for is never a task of mine (Ahmed, 21 Dec 2026): I cancel it on the screen where I made the change
+        return await WithEntityAsync(rows.Where(CanAccess).Where(r => !MyOwnApproval(r)).Select(Map).ToList(), cancellationToken);
     }
+
+    private bool MyOwnApproval(WfeInboxItem r) =>
+        r.Instance?.Variables is { } v && v.Any(x => x.VariableName == "approval_type")
+        && v.Any(x => x.VariableName == "maker" && string.Equals(x.VariableValue, currentUser.UserName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Every open, claimed or in-progress task of every user, for the live operations of the Workflow Engine home.</summary>
     /// <summary>The tasks I completed, the latest 200 first (Ahmed, 19 Dec 2026: the Inbox's Done tab).</summary>

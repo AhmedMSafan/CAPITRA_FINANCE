@@ -43,28 +43,18 @@
       </span>
     </section>
 
-    <!-- what I asked for that still waits with another user (21 Dec 2026): open it to recall it -->
-    <section v-if="mine.length" class="ib-mine">
-      <div class="ib-mine-h"><span class="fa fa-paper-plane-o" aria-hidden="true"></span>{{ tr('Sent by me, waiting for approval') }} ({{ mine.length }})</div>
-      <div v-for="m in mine" :key="m.inboxId" class="ib-mine-r">
-        <span class="ib-mine-t">{{ tr(m.typeName) }} · {{ m.title }}</span>
-        <span class="ib-mine-w">{{ tr('with') }} {{ m.with }}</span>
-        <RouterLink class="fx-btn fx-btn--sm" :to="{ name: 'workflow-approval', params: { inboxId: m.inboxId } }">{{ tr('Open') }}</RouterLink>
-        <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="recall(m)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Recall') }}</button>
-      </div>
-    </section>
-
     <!-- the inbox at a glance (Ahmed, 28 Nov 2026): count tiles filter the list; one search; workflow chips -->
     <!-- the views as tabs (Ahmed, 19 Dec 2026): Open to me (the default: every task not on my desk, a covered colleague's included),
          Claimed by me, Overdue, Done; "All tasks" removed the same day -->
     <div class="ib-tabs" role="tablist">
-      <button v-for="v in views" :key="v.key" type="button" role="tab" class="ib-tab" :aria-selected="view === v.key" @click="view = v.key">
+      <!-- approval tasks in a tab of their own, set apart at the end (Ahmed, 21 Dec 2026) -->
+      <button v-for="v in views" :key="v.key" type="button" role="tab" class="ib-tab" :class="{ 'ib-tab--ap': v.key === 'approval' }" :aria-selected="view === v.key" @click="view = v.key">
         {{ tr(v.label) }}<em :class="{ bad: v.key === 'overdue' && v.count > 0 }">{{ v.count }}</em>
       </button>
     </div>
     <div class="ib-bar">
       <input v-model="search" class="fx-search" type="search" :placeholder="tr('Search by reference, customer or step')" :aria-label="tr('Search tasks')">
-      <div class="ib-wf" role="group" :aria-label="tr('Workflow')">
+      <div v-if="view !== 'approval'" class="ib-wf" role="group" :aria-label="tr('Workflow')">
         <button type="button" :class="{ on: !workflow }" @click="workflow = ''">{{ tr('All') }} {{ rows.length }}</button>
         <button v-for="w in workflows" :key="w.code" type="button" :class="{ on: workflow === w.code }" @click="workflow = w.code">
           {{ w.name }} {{ rows.filter((r) => r.t.workflowCode === w.code).length }}</button>
@@ -82,7 +72,7 @@
           </thead>
           <tbody>
             <tr v-for="r in shown" :key="r.t.inboxId" :class="{ 'ib-od': r.rank === 0 }">
-              <td><input v-if="r.claimable" v-model="selected" type="checkbox" class="fx-check" :value="r.t.inboxId" :aria-label="`Select ${r.ref}`"></td>
+              <td><input v-if="r.claimable && view !== 'approval'" v-model="selected" type="checkbox" class="fx-check" :value="r.t.inboxId" :aria-label="`Select ${r.ref}`"></td>
               <td>
                 <RouterLink :to="taskLink(r.t)"><b>{{ r.t.entityRef || r.t.subject || r.ref }}</b></RouterLink>
                 <span v-if="r.t.workflowName" class="ib-wtag">{{ r.t.workflowName }}</span>
@@ -99,9 +89,13 @@
               <td><b v-if="r.t.isClaimedByMe" class="ib-me">{{ tr('You') }}</b><template v-else>{{ r.t.claimedByName || r.t.claimedBy || '—' }}</template></td>
               <td class="fx-r">
                 <RouterLink v-if="view === 'done'" class="fx-btn fx-btn--sm" :to="taskLink(r.t)">{{ tr('View') }}</RouterLink>
+                <!-- an approval task: Approve or Reject on the line (Ahmed, 21 Dec 2026) -->
+                <template v-else-if="view === 'approval'">
+                  <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openReject(r.t)">{{ tr('Reject') }}</button>
+                  <button type="button" class="fx-btn fx-btn--sm ib-approve" :disabled="busy" @click="approve(r.t)">{{ tr('Approve') }}</button>
+                </template>
                 <template v-else-if="r.claimable">
                   <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="claim([r.t.inboxId])">{{ r.t.claimedBy ? tr('Take over') : tr('Claim') }}</button>
-                  <RouterLink v-if="r.t.workflowCode === 'APPROVAL' && !r.t.claimedBy" class="fx-btn fx-btn--sm ib-approve" :to="taskLink(r.t)">{{ tr('Approve') }}</RouterLink>
                 </template>
                 <template v-else>
                   <button v-if="r.t.isClaimedByMe" type="button" class="fx-btn fx-btn--sm" style="margin-inline-end: 6px" :disabled="busy" :title="tr('Give the task back to the shared list')" @click="release(r.t)">{{ tr('Release') }}</button>
@@ -114,6 +108,14 @@
       </div>
       <div v-if="!shown.length" class="fx-empty"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('No tasks match these filters.') }}</div>
     </div>
+
+    <Crm360Dialog v-model:visible="rejecting" :title="tr('Reject')" :subtitle="rejectTask ? rejectTask.subject || rejectTask.entityRef || '' : ''" icon="fa-times" :busy="busy" :width="520">
+      <label class="fc-field ib-why"><span>{{ tr('Why') }}<b> *</b></span><textarea v-model="rejectWhy" class="fx-search" rows="3"></textarea></label>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="rejecting = false">{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn fx-btn--primary" :disabled="busy || !rejectWhy.trim()" @click="reject">{{ tr('Reject') }}</button>
+      </template>
+    </Crm360Dialog>
   </div>
 </template>
 
@@ -125,26 +127,19 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { WorkflowInboxTask } from '../models/workflow'
 import { workflowService } from '../services/workflowService'
 import { outOfOfficeApi, type CoverInfo } from '../services/outOfOfficeService'
-import { approvalApi, type MyRequest } from '../services/approvalService'
-import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
+import { useRouter } from 'vue-router'
+import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import { approvalApi } from '../services/approvalService'
+import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 
 
-type View = 'mine' | 'unclaimed' | 'overdue' | 'done'
+type View = 'mine' | 'unclaimed' | 'overdue' | 'done' | 'approval'
+const isApproval = (t: WorkflowInboxTask) => t.workflowCode === 'APPROVAL'
 
 const tasks = ref<WorkflowInboxTask[]>([])
 const doneTasks = ref<WorkflowInboxTask[]>([])
 const covering = ref<CoverInfo[]>([])
-const mine = ref<MyRequest[]>([])
-async function recall(m: MyRequest) {
-  if (!await askConfirm(tr('Recall this request? It is taken out of the Inbox and nothing changes.'), { ok: tr('Recall') })) return
-  busy.value = true
-  try {
-    const r = await approvalApi.recall(m.inboxId)
-    showSuccess(tr(r.message))
-    await load()
-  } catch (e) { showError(e instanceof Error ? e.message : String(e)) } finally { busy.value = false }
-}
 function day(d: string) { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) }
 const view = ref<View>('unclaimed')
 const search = ref('')
@@ -178,7 +173,10 @@ function dueLabel(d: Date) {
   return `${p(d.getDate())}-${mon} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-const rows = computed(() => toRows(tasks.value))
+// the normal tasks; approval tasks have their own tab
+const allRows = computed(() => toRows(tasks.value))
+const rows = computed(() => allRows.value.filter((r) => !isApproval(r.t)))
+const approvalRows = computed(() => allRows.value.filter((r) => isApproval(r.t)))
 // the Done tab: the tasks I completed, newest first
 const doneRows = computed(() => toRows(doneTasks.value).map((r) => ({ ...r, rank: 2, claimable: false, unclaimed: false,
   sla: r.t.completedOn ? `${tr('Done')} ${received(r.t.completedOn)}` : tr('Done'), slaClass: '' }))
@@ -218,17 +216,19 @@ const views = computed(() => [
   { key: 'unclaimed' as View, label: 'Open to me', count: rows.value.filter((r) => !r.t.isClaimedByMe).length },
   { key: 'mine' as View, label: 'Claimed by me', count: rows.value.filter((r) => r.t.isClaimedByMe).length },
   { key: 'overdue' as View, label: 'Overdue', count: rows.value.filter((r) => r.rank === 0).length },
-  { key: 'done' as View, label: 'Done', count: doneTasks.value.length }
+  { key: 'done' as View, label: 'Done', count: doneTasks.value.length },
+  { key: 'approval' as View, label: 'Approval tasks', count: approvalRows.value.length }
 ])
 
 const workflows = computed(() => {
   const m = new Map<string, string>()
-  for (const t of tasks.value) if (t.workflowCode) m.set(t.workflowCode, t.workflowName || t.workflowCode)
+  for (const t of tasks.value) if (t.workflowCode && !isApproval(t)) m.set(t.workflowCode, t.workflowName || t.workflowCode)
   return [...m].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name))
 })
 
 const shown = computed(() => {
   const q = search.value.trim().toUpperCase()
+  if (view.value === 'approval') return approvalRows.value.filter((r) => (!q || r.search.includes(q)) && (!workflow.value || r.t.workflowCode === workflow.value))
   if (view.value === 'done') return doneRows.value.filter((r) => (!q || r.search.includes(q)) && (!workflow.value || r.t.workflowCode === workflow.value))
   return rows.value.filter((r) =>
     (!q || r.search.includes(q)) &&
@@ -276,6 +276,33 @@ async function claim(ids: number[]) {
   }
 }
 
+// Approve or Reject on the line (Ahmed, 21 Dec 2026); a type that needs the approval document opens the approval page to attach it
+const router = useRouter()
+const err = (e: unknown) => (e instanceof Error ? e.message : String(e))
+async function approve(t: WorkflowInboxTask) {
+  busy.value = true
+  try {
+    const a = await approvalApi.screen(t.inboxId)
+    if (a.isDocumentNeeded && !a.documentName) { await router.push(taskLink(t)); return }
+    if (!await askConfirm(`${tr('Approve')}: ${a.title}?`, { ok: tr('Approve') })) return
+    showSuccess(tr((await approvalApi.decide(t.inboxId, true, null)).message))
+    await load()
+  } catch (e) { showError(err(e)) } finally { busy.value = false }
+}
+const rejecting = ref(false)
+const rejectTask = ref<WorkflowInboxTask | null>(null)
+const rejectWhy = ref('')
+function openReject(t: WorkflowInboxTask) { rejectTask.value = t; rejectWhy.value = ''; rejecting.value = true }
+async function reject() {
+  if (!rejectTask.value || !rejectWhy.value.trim()) return
+  busy.value = true
+  try {
+    showSuccess(tr((await approvalApi.decide(rejectTask.value.inboxId, false, rejectWhy.value.trim())).message))
+    rejecting.value = false
+    await load()
+  } catch (e) { showError(err(e)) } finally { busy.value = false }
+}
+
 async function release(t: WorkflowInboxTask) {
   busy.value = true
   try {
@@ -295,9 +322,10 @@ async function load() {
     tasks.value = await workflowService.getMyInbox()
     // Open to me empty but tasks on my desk (on opening, or after claiming the last one): show Claimed by me (Ahmed, 20 Dec 2026)
     if (view.value === 'unclaimed' && !rows.value.some((r) => !r.t.isClaimedByMe) && rows.value.some((r) => r.t.isClaimedByMe)) view.value = 'mine'
+    // nothing normal to work but approvals waiting: show Approval tasks
+    if (view.value === 'unclaimed' && !rows.value.length && approvalRows.value.length) view.value = 'approval'
     workflowService.getMyDone().then((x) => (doneTasks.value = x)).catch(() => (doneTasks.value = []))
     outOfOfficeApi.covering().then((x) => (covering.value = x)).catch(() => (covering.value = []))
-    approvalApi.mine().then((x) => (mine.value = x)).catch(() => (mine.value = []))
   } catch (e) {
     notice.value = { bad: true, title: tr('Unable to load the inbox'), detail: e instanceof Error ? e.message : '', failed: [] }
   }
@@ -309,13 +337,6 @@ onMounted(load)
 <style scoped>
 .ib-cover { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; padding: 10px 14px; border: 1px solid #f5c79f; border-radius: 10px; background: #fff4ea; color: #7a3d0a; font-size: 13px; line-height: 1.5; }
 .ib-cover > .fa { color: #E87722; margin-top: 3px; }
-.ib-mine { margin: 0 0 12px; border: 1px solid #a9b6c3; border-radius: 10px; background: #fff; font-size: 13px; overflow: hidden; }
-.ib-mine-h { display: flex; gap: 8px; align-items: center; padding: 8px 14px; background: #e6edf7; color: #2b4c7e; }
-.ib-mine-r { display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid #eef1f4; color: #10223a; }
-.ib-mine-r:nth-child(odd) { background: #f7f9fb; }
-.ib-mine-r:hover { background: #fdf3e3; }
-.ib-mine-t { flex: 1; }
-.ib-mine-w { color: #5b6b7b; }
 .ib-for { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: #fff0e3; color: #b5530d; font-size: 11px; font-weight: 700; }
 .ib-claim { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .ib-claim.is-claimed { background: #FDEFE3; color: #C25E12; }
@@ -361,5 +382,7 @@ tr.ib-od td:first-child { box-shadow: inset 3px 0 #c0392b; }
 .ib-tab[aria-selected=true] { background: #dde3e9; color: #10223a; border-color: #c3ced8; }
 .ib-tab em { font-style: normal; padding: 0 7px; border-radius: 999px; background: #fff; font-size: 11px; color: #34495e; }
 .ib-tab em.bad { background: #fdecea; color: #c0392b; }
+.ib-tab--ap { margin-inline-start: auto; }
+.ib-why { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; }
 .ib-approve { margin-inline-start: 6px; background: #e87722; border-color: #e87722; color: #fff; }
 </style>

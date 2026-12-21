@@ -270,10 +270,10 @@ public sealed class ColBankTransferService(
 public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, ProductActionPosting posting, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
 {
     /// <summary>Approve posts, Reject cancels. Never by the user who saved it. The caller's transaction holds it.</summary>
-    public async Task DecideAsync(ColRepaymentTransaction t, string action, string user, string? reason, CancellationToken ct)
+    public async Task DecideAsync(ColRepaymentTransaction t, string action, string user, string? reason, CancellationToken ct, bool checkMaker = true)
     {
         if (t.StatusCode != ColBankTransferService.PendingApproval) throw new BusinessRuleException($"Bank transfer {t.RepaymentNumber} is not waiting for approval.");
-        if (string.Equals(t.CreatedBy, user, StringComparison.OrdinalIgnoreCase))
+        if (checkMaker && string.Equals(t.CreatedBy, user, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("You saved this bank transfer. Another user must approve or reject it.");
         var sources = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == t.RepaymentTxnId).ToListAsync(ct);
         if (string.Equals(action, "ACCEPT", StringComparison.OrdinalIgnoreCase))
@@ -296,9 +296,9 @@ public sealed class ColBankTransferPosting(ICapitraDbContext db, IClock clock, P
     }
 
     /// <summary>A reversal's Approve reverses it; Reject leaves the transfer as it was. Never by the user who asked for it.</summary>
-    public async Task DecideReversalAsync(ColRepaymentTransaction t, string action, string user, CancellationToken ct)
+    public async Task DecideReversalAsync(ColRepaymentTransaction t, string action, string user, CancellationToken ct, bool checkMaker = true)
     {
-        if (string.Equals(t.ReversalRequestedBy, user, StringComparison.OrdinalIgnoreCase))
+        if (checkMaker && string.Equals(t.ReversalRequestedBy, user, StringComparison.OrdinalIgnoreCase))
             throw new BusinessRuleException("You asked for this reversal. Another user must approve or reject it.");
         if (string.Equals(action, "ACCEPT", StringComparison.OrdinalIgnoreCase)) await ReverseAsync(t, user, ct);
         else

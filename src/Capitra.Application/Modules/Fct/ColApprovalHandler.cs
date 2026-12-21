@@ -153,8 +153,8 @@ public sealed class ColApprovalHandler(ICapitraDbContext db, IServiceProvider se
         if (typeCode == ColBankTransferService.ReverseApproval)
         {
             if (t.StatusCode != ColBankTransferService.ReversalPending) throw new BusinessRuleException($"Bank transfer {t.RepaymentNumber} has no reversal waiting.");
-            await poster.DecideReversalAsync(t, action, approver, cancellationToken);
+            await poster.DecideReversalAsync(t, action, approver, cancellationToken, checkMaker);
         }
-        else await poster.DecideAsync(t, action, approver, comment, cancellationToken);
+        else await poster.DecideAsync(t, action, approver, comment, cancellationToken, checkMaker);
     }
 }

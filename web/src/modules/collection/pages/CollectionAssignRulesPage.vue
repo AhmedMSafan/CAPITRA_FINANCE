@@ -51,7 +51,8 @@
               <td class="cl-rr">{{ r.maxPerCollector ?? '—' }}</td>
               <td><template v-if="r.pendingBy"><span class="cl-b cl-po">{{ tr(r.isNew ? 'New rule waiting for approval' : 'Change waiting for approval') }}</span>
                 <div class="cl-sub">{{ tr('by') }} {{ r.pendingBy }}</div>
-                <div class="cl-sub"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('In the Inbox') }}</div></template>
+                <div class="cl-sub"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr('In the Inbox') }}</div>
+                <CancelChange type="COL_ASSIGN_RULE" :entity="r.ruleId" @done="load" /></template>
                 <span v-else class="cl-b" :class="r.isActive ? 'ar-on' : 'cl-sx'">{{ tr(r.isActive ? 'Active' : 'Off') }}</span></td>
               <td class="cl-rr"><button v-if="data?.canEdit" type="button" class="lg2-edit" @click="edit(r)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button></td>
             </tr>
@@ -114,6 +115,7 @@ import { formatAmount } from '@/shared/format/money'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { phase3Api, type ColAssignRule, type ColAssignRuleSave, type ColAssignRules } from '../api/phase3.api'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { messageOf } from './collection'
 
 const data = ref<ColAssignRules | null>(null)
@@ -138,7 +140,8 @@ async function save() {
   if (!form.value) return
   try { data.value = await phase3Api.saveAssignRule(form.value); form.value = null; showSuccess(tr('Saved.')) } catch (e) { showError(messageOf(e)) }
 }
-onMounted(async () => { try { data.value = await phase3Api.assignRules() } catch (e) { showError(messageOf(e)) } })
+async function load() { try { data.value = await phase3Api.assignRules() } catch (e) { showError(messageOf(e)) } }
+onMounted(load)
 </script>
 
 <style scoped>
