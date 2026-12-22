@@ -22,13 +22,23 @@ public sealed record LndWriteOffFiguresDto(
 public sealed record LndWriteOffDto(
     long WriteOffId, string StatusCode, string Reason, LndWriteOffFiguresDto Figures, string RequestedBy, DateTime RequestedAt,
     string? DecidedBy, DateTime? DecidedAt, string? DecisionNotes, DateOnly? WriteOffDate, string? GlTranSetId,
-    bool CanApprove, string? ApproveBlockedReason, bool CanWithdraw);
+    bool CanApprove, string? ApproveBlockedReason, bool CanWithdraw, string? BoardResolutionNo = null, DateOnly? BoardResolutionDate = null,
+    long? BoardDocumentId = null, string? CreditMemo = null, decimal ProvisionAmount = 0);
 
 public sealed record LndWriteOffsPageDto(
     long LoanId, string LoanStatusCode, bool IsWriteOffProposed, bool IsNonAccrual, DateOnly? LastEodDate, DateOnly Today,
-    LndWriteOffFiguresDto Figures, bool CanRequest, string? RequestBlockedReason, IReadOnlyList<LndWriteOffDto> Requests);
+    LndWriteOffFiguresDto Figures, bool CanRequest, string? RequestBlockedReason, IReadOnlyList<LndWriteOffDto> Requests,
+    LndWriteOffConditionsDto? Conditions = null);
 
-public sealed record LndWriteOffRequestDto(string? Reason, string? PickedApprover = null);
+/// <summary>
+/// What a write-off needs (FRA Decree 137/2025; Ahmed, 22 Dec 2026), each a CF parameter switch: a board resolution, the credit department's
+/// memo (a draft is written from the finance) and a full provision (booked against needed).
+/// </summary>
+public sealed record LndWriteOffConditionsDto(bool BoardRequired, bool MemoRequired, bool FullProvisionRequired, decimal ProvisionBooked,
+    decimal ProvisionNeeded, string MemoDraft);
+
+public sealed record LndWriteOffRequestDto(string? Reason, string? PickedApprover = null, string? BoardResolutionNo = null, DateOnly? BoardResolutionDate = null,
+    long? BoardDocumentId = null, string? CreditMemo = null);
 
 public sealed record LndWriteOffDecisionDto(string? Notes);
 
@@ -40,7 +50,8 @@ public sealed record LndWriteOffDecisionDto(string? Notes);
 /// is not written off.
 /// </summary>
 public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurrentUser currentUser, AdmProductEventRuleService rules,
-    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, IServiceProvider services)
+    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, IServiceProvider services,
+    ILndParameters parameters)
 {
     public const string RuleCode = "LND_WRITE_OFF";
 
@@ -105,6 +116,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         var inbox = await Approvals.OpenOfTypeAsync(WriteOffApproval, cancellationToken);
         var blocked = loan.StatusCode != St.Active ? "Only an active loan can be written off."
             : pending ? "A write-off request is waiting for a decision." : null;
+        var conditions = loan.StatusCode == St.Active ? await ConditionsAsync(loan, schedule, today, cancellationToken) : null;
         return new LndWriteOffsPageDto(loanId, loan.StatusCode, loan.IsWriteOffProposed, loan.IsNonAccrual, loan.LastEodDate, today,
             Figures(loan, schedule, today), canRequest && blocked is null, blocked,
             [.. requests.Select(r =>
@@ -112,8 +124,9 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
                 var waiting = r.StatusCode != Statuses.Pending ? null
                     : inbox.TryGetValue(r.WriteOffId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval";
                 return new LndWriteOffDto(r.WriteOffId, r.StatusCode, r.Reason, ToFigures(r), r.RequestedBy, r.RequestedAt, r.DecidedBy, r.DecidedAt,
-                    r.DecisionNotes, r.WriteOffDate, r.GlTranSetId, false, waiting, false);
-            })]);
+                    r.DecisionNotes, r.WriteOffDate, r.GlTranSetId, false, waiting, false, r.BoardResolutionNo, r.BoardResolutionDate, r.BoardDocumentId,
+                    r.CreditMemo, r.ProvisionAmount);
+            })], conditions);
     }
 
     public async Task<long> RequestAsync(long loanId, LndWriteOffRequestDto dto, CancellationToken cancellationToken)
@@ -126,7 +139,28 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         if (await db.Set<LndWriteOff>().AnyAsync(x => x.LoanId == loanId && x.StatusCode == Statuses.Pending, cancellationToken))
             throw new BusinessRuleException("A write-off request for this loan is already waiting for a decision.");
         var schedule = await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == loanId).ToListAsync(cancellationToken);
-        var w = new LndWriteOff { LoanId = loanId, Reason = reason, RequestedBy = User, RequestedAt = clock.UtcNow };
+        // the conditions of FRA Decree 137/2025 (22 Dec 2026), each with its switch
+        var c = await ConditionsAsync(loan, schedule, GlTime.Today(clock), cancellationToken);
+        var resolution = Blank(dto.BoardResolutionNo);
+        var memo = Blank(dto.CreditMemo);
+        if (resolution is { Length: > 100 }) throw BusinessValidationException.For("boardResolutionNo", "The resolution number is longer than 100 characters.");
+        if (memo is { Length: > 4000 }) throw BusinessValidationException.For("creditMemo", "The memo is longer than 4,000 characters.");
+        if (dto.BoardResolutionDate is { } rd && rd > GlTime.Today(clock)) throw BusinessValidationException.For("boardResolutionDate", "The resolution date cannot be after today.");
+        if (c.BoardRequired)
+        {
+            if (resolution is null) throw BusinessValidationException.For("boardResolutionNo", "Enter the board resolution's number.");
+            if (dto.BoardResolutionDate is null) throw BusinessValidationException.For("boardResolutionDate", "Enter the board resolution's date.");
+            if (dto.BoardDocumentId is null) throw BusinessValidationException.For("boardDocumentId", "Attach the signed board resolution.");
+        }
+        if (dto.BoardDocumentId is { } doc && !await db.Set<LndLoanDocument>().AnyAsync(x => x.DocumentId == doc && x.LoanId == loanId && x.IsActive, cancellationToken))
+            throw BusinessValidationException.For("boardDocumentId", "The document was not found on this finance.");
+        if (c.MemoRequired && memo is null) throw BusinessValidationException.For("creditMemo", "Write the credit department's memo.");
+        if (ProvisionShort(c) is { } shortOf) throw new BusinessRuleException(shortOf);
+        var w = new LndWriteOff
+        {
+            LoanId = loanId, Reason = reason, RequestedBy = User, RequestedAt = clock.UtcNow, BoardResolutionNo = resolution,
+            BoardResolutionDate = dto.BoardResolutionDate, BoardDocumentId = dto.BoardDocumentId, CreditMemo = memo, ProvisionAmount = loan.ProvisionAmount,
+        };
         Apply(w, Figures(loan, schedule, GlTime.Today(clock)));
         await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
         db.Set<LndWriteOff>().Add(w);
@@ -156,6 +190,8 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         var schedule = await db.Set<LndInstallment>().Where(x => x.LoanId == loanId).OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken);
         var today = await businessDay.PostingDateAsync(cancellationToken);
         var figures = Figures(loan, schedule, today);
+        // checked again: the provision may have changed while it waited
+        if (ProvisionShort(await ConditionsAsync(loan, schedule, today, cancellationToken)) is { } shortOf) throw new BusinessRuleException(shortOf);
 
         string? glId = null;
         if (figures.TotalAmount > 0)
@@ -182,6 +218,9 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         loan.LateFeeSuspenseAmount = 0;
         loan.IsNonAccrual = false;
         loan.IsWriteOffProposed = false;
+        // the provision booked on the finance is used by the write-off (22 Dec 2026)
+        w.ProvisionAmount = loan.ProvisionAmount;
+        loan.ProvisionAmount = 0;
         loan.DaysLate = figures.DaysLate;
         Apply(w, figures);
         w.StatusCode = Statuses.Approved;
@@ -195,7 +234,8 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
             LoanId = loanId, EventCode = "WRITTEN_OFF", EventDate = today, EventAmount = figures.TotalAmount, GlTranSetId = glId,
             SourceDocumentType = "LND_WRITE_OFF", SourceDocumentId = w.WriteOffId,
             Notes = Cut($"Written off: principal {figures.PrincipalAmount:#,0.00}, interest {figures.InterestAmount + figures.InterestSuspenseAmount:#,0.00}, "
-                + $"late fees {figures.LateFeeAmount + figures.LateFeeSuspenseAmount:#,0.00}. {w.Reason}", 1000),
+                + $"late fees {figures.LateFeeAmount + figures.LateFeeSuspenseAmount:#,0.00}; provision used {w.ProvisionAmount:#,0.00}"
+                + (w.BoardResolutionNo is null ? "" : $"; board resolution {w.BoardResolutionNo} of {w.BoardResolutionDate:dd MMM yyyy}") + $". {w.Reason}", 1000),
         });
         await db.SaveChangesAsync(cancellationToken);
         await loans.ChangeStatusAsync(loanId, St.WrittenOff, Cut($"Write-off {w.WriteOffId}: {w.Reason}", 500), null, cancellationToken);
@@ -225,9 +265,53 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         return new([new("Finance", loan.LoanNumber), new("Customer", client ?? "—"), new("Days late", f.DaysLate.ToString(CultureInfo.InvariantCulture)),
                 new("Principal", N(f.PrincipalAmount)), new("Interest", N(f.InterestAmount + f.InterestSuspenseAmount)),
                 new("Late fees", N(f.LateFeeAmount + f.LateFeeSuspenseAmount)), new("Charges and insurance", N(f.ChargesAmount + f.InsuranceAmount)),
-                new("Total written off", N(f.TotalAmount)), new("Reason", w.Reason)],
+                new("Total written off", N(f.TotalAmount)), new("Provision booked", N(loan.ProvisionAmount)), new("Reason", w.Reason),
+                new("Board resolution", w.BoardResolutionNo is null ? "—" : $"{w.BoardResolutionNo} of {w.BoardResolutionDate:dd MMM yyyy}"),
+                new("Signed resolution", w.BoardDocumentId is null ? "None" : "On the finance's documents"),
+                new("Credit department memo", w.CreditMemo ?? "—")],
             ["On approval, the amounts are worked out again for the day, the GL posts and the finance is written off."],
             "Open the finance", "lnd-loan", new Dictionary<string, string> { ["loanId"] = loan.LoanId.ToString(CultureInfo.InvariantCulture) });
+    }
+
+    /// <summary>The write-off's conditions for the finance today, and a draft of the credit department's memo.</summary>
+    private async Task<LndWriteOffConditionsDto> ConditionsAsync(LndLoan loan, IReadOnlyList<LndInstallment> schedule, DateOnly day, CancellationToken ct)
+    {
+        async Task<bool> On(string code) => await parameters.ValueAsync(code, LndParameterCatalog.ConsumerFinance, day, ct) == "true";
+        var needed = LndProvisionService.BaseOf(loan, schedule);
+        return new(await On(LndParameterCatalog.Codes.WriteOffBoard), await On(LndParameterCatalog.Codes.WriteOffMemo),
+            await On(LndParameterCatalog.Codes.WriteOffFullProvision), loan.ProvisionAmount, needed, await MemoDraftAsync(loan, schedule, day, ct));
+    }
+
+    private static string? ProvisionShort(LndWriteOffConditionsDto c) =>
+        c.FullProvisionRequired && c.ProvisionBooked + 0.005m < c.ProvisionNeeded
+            ? $"The provision booked is {c.ProvisionBooked:#,0.00} of {c.ProvisionNeeded:#,0.00}: a full provision is needed first (Provisions › Run now, or the month-end run)."
+            : null;
+
+    /// <summary>A draft of the credit department's memo, written from the finance: what it is, what is owed, the collection done.</summary>
+    private async Task<string> MemoDraftAsync(LndLoan loan, IReadOnlyList<LndInstallment> schedule, DateOnly day, CancellationToken ct)
+    {
+        var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(ct);
+        var f = Figures(loan, schedule, day);
+        var contacts = await db.Set<Capitra.Domain.Modules.Col.ColCollectionContact>().AsNoTracking().CountAsync(x => x.LoanId == loan.LoanId, ct);
+        var promises = await db.Set<Capitra.Domain.Modules.Col.ColPromiseToPay>().AsNoTracking().Where(x => x.LoanId == loan.LoanId)
+            .Select(x => x.StatusCode).ToListAsync(ct);
+        var visits = await db.Set<Capitra.Domain.Modules.Col.ColVisit>().AsNoTracking().CountAsync(x => x.LoanId == loan.LoanId, ct);
+        var legal = await db.Set<Capitra.Domain.Modules.Col.ColLegalCase>().AsNoTracking().Where(x => x.LoanId == loan.LoanId)
+            .OrderByDescending(x => x.LegalCaseId).Select(x => x.StageCode).FirstOrDefaultAsync(ct);
+        var repossession = await db.Set<Capitra.Domain.Modules.Col.ColRepossession>().AsNoTracking().Where(x => x.LoanId == loan.LoanId)
+            .OrderByDescending(x => x.RepossessionId).Select(x => x.StatusCode).FirstOrDefaultAsync(ct);
+        static string N(decimal v) => v.ToString("#,0.00", CultureInfo.InvariantCulture);
+        return string.Join("\n", new[]
+        {
+            $"Finance {loan.LoanNumber}, customer {client ?? "—"}: financed {N(loan.PrincipalAmount)} on {loan.DisbursementDate:dd MMM yyyy}.",
+            $"{f.DaysLate} days late on {day:dd MMM yyyy}. Owed: principal {N(f.PrincipalAmount)}, interest {N(f.InterestAmount + f.InterestSuspenseAmount)}, "
+                + $"late fees {N(f.LateFeeAmount + f.LateFeeSuspenseAmount)}, charges and insurance {N(f.ChargesAmount + f.InsuranceAmount)}; total {N(f.TotalAmount)}.",
+            $"Provision booked: {N(loan.ProvisionAmount)}.",
+            $"Collection: {contacts} contact(s), {visits} visit(s), {promises.Count} promise(s) to pay ({promises.Count(p => p == "BROKEN")} broken)"
+                + (legal is null ? ", no legal case" : $", legal case at {legal.ToLowerInvariant()}")
+                + (repossession is null ? ", no repossession." : $", repossession {repossession.ToLowerInvariant()}."),
+            "Reasons for the write-off: ",
+        });
     }
 
     private async Task<LndWriteOff> PendingAsync(long writeOffId, CancellationToken cancellationToken)

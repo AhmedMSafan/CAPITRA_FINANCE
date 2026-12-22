@@ -13,6 +13,8 @@ export const lndRoutes: RouteRecordRaw[] = [
     props: (r) => ({ clientId: Number(r.params.clientId) }), meta: meta('Consumer Finance Customer Workspace')
   },
   { path: 'lnd/parameters', name: 'lnd-parameters', component: () => import('./pages/LndParametersPage.vue'), meta: meta('Consumer Finance Parameters') },
+  // the month-end provisions and the written-off finances (23 Dec 2026)
+  { path: 'lnd/provisions', name: 'lnd-provisions', component: () => import('./pages/LndProvisionsPage.vue'), meta: meta('Provisions') },
   { path: 'lnd/eod', name: 'lnd-eod', component: () => import('./pages/LndEodPage.vue'), meta: meta('End of Day') },
   // New Finance: a full page; from a customer, the customer comes filled in (?clientId=)
   { path: 'lending/finance/new', name: 'lnd-finance-new', component: () => import('./pages/LndFinanceNewPage.vue'), meta: meta('New Finance') },

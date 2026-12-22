@@ -73,6 +73,12 @@ public static class LndParameterCatalog
         public const string LateFeeWaiverAllowed = "LND.LATE_FEE_WAIVER_ALLOWED";
         public const string LateFeeWaiverMaxPct = "LND.LATE_FEE_WAIVER_MAX_PCT";
         public const string LateFeeWaiverReason = "LND.LATE_FEE_WAIVER_REASON";
+        public const string ProvisionPost = "LND.PROVISION_POST";
+        public const string Stage2AfterDays = "LND.STAGE_2_AFTER_DAYS";
+        public const string Stage3AfterDays = "LND.STAGE_3_AFTER_DAYS";
+        public const string WriteOffFullProvision = "LND.WRITE_OFF_FULL_PROVISION";
+        public const string WriteOffBoard = "LND.WRITE_OFF_BOARD";
+        public const string WriteOffMemo = "LND.WRITE_OFF_MEMO";
     }
 
     public static readonly IReadOnlyList<LndScopeDefinition> Scopes =
@@ -86,6 +92,10 @@ public static class LndParameterCatalog
 
     private static Dictionary<string, string> Cf(string v) => new() { [ConsumerFinance] = v };
     private static Dictionary<string, string> All(string v) => new() { [ConsumerFinance] = v };
+
+    private const string StageSource = "EAS 47 Financial Instruments: more than 30 days late is the usual sign that credit risk has risen a lot, more than 90 days of credit-impaired.";
+
+    private const string WriteOffSource = "FRA Decree 137/2025 (solvency standards): a write-off needs a board resolution, a credit department memo and a full provision.";
 
     private const string HardshipSource = "FRA consumer finance guide (2026): customers who fall behind are followed up, and the product's rescheduling conditions are disclosed.";
 
@@ -176,6 +186,26 @@ public static class LndParameterCatalog
         new(Codes.BannedGoods, "What can be financed", "Banned goods",
             "What can be financed is the Consumer Finance Goods Categories list; a category whose name holds one of these words is flagged there, and an item that mentions one is warned about (22 Dec 2026).",
             ModuleSettingType.Text, CfOnly, true, Suggested: Cf(DefaultBannedGoods), Source: "Decree 83/2021; FRA circular of September 2026."),
+
+        // provisioning and the write-off conditions (Ahmed, 22 Dec 2026)
+        new(Codes.ProvisionPost, "Provisions", "Post the provision to GL",
+            "Yes: the month-end provisioning posts the change of each finance's provision (rule LND_PROVISION). No: it is worked out and shown on the Provisions report only, for the accountants to book.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: StageSource),
+        new(Codes.Stage2AfterDays, "Provisions", "Stage 2 after",
+            "A finance more than this many days late is in stage 2 (credit risk risen a lot).",
+            ModuleSettingType.WholeNumber, CfOnly, true, 1, 3650, "days late", Cf("30"), StageSource),
+        new(Codes.Stage3AfterDays, "Provisions", "Stage 3 after",
+            "A finance more than this many days late is in stage 3 (credit-impaired).",
+            ModuleSettingType.WholeNumber, CfOnly, true, 1, 3650, "days late", Cf("90"), StageSource),
+        new(Codes.WriteOffFullProvision, "Write-off", "Full provision before write-off",
+            "Yes: a finance is written off only once its provision covers all of its principal and unpaid income taken.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: WriteOffSource),
+        new(Codes.WriteOffBoard, "Write-off", "Board resolution required",
+            "Yes: the write-off request gives the board resolution's number, date and signed copy.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: WriteOffSource),
+        new(Codes.WriteOffMemo, "Write-off", "Credit department memo required",
+            "Yes: the write-off request carries the credit department's memo: the finance, what is owed, the collection done and why.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: WriteOffSource),
 
         // hardship and the late fee waiver (Ahmed, 22 Dec 2026)
         new(Codes.HardshipAllowed, "Hardship", "Hardship cases allowed",

@@ -98,7 +98,10 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
     public async Task<bool> IsNeededAsync(string typeCode, CancellationToken cancellationToken)
     {
         var t = await TypeAsync(typeCode, cancellationToken);
-        return t.IsAlways || t.IsRequired;
+        if (t.IsAlways || t.IsRequired) return true;
+        // switched off (22 Dec 2026): the action is done by this user alone; kept for the maker-checker conflicts report, saved with the action
+        db.Set<WfeApprovalSkip>().Add(new WfeApprovalSkip { TypeCode = t.TypeCode });
+        return false;
     }
 
     /// <summary>Whether the type lets the maker pick the approver, and the users they can pick (the role's members, not the maker).</summary>

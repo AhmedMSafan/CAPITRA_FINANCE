@@ -24,7 +24,7 @@ public sealed class LndLoanDocumentService(ICapitraDbContext db, ICurrentUser cu
 
     /// <summary>The key facts the customer signed (FRA, 15 Dec 2026): Schedule and contract waits for it.</summary>
     public const string KeyFactsSigned = "KEY_FACTS_SIGNED";
-    public static readonly string[] DocumentTypes = ["DELIVERY_NOTE", "NEW_SCHEDULE", "CONTRACT", "DOWN_PAYMENT_RECEIPT", KeyFactsSigned, "HARDSHIP", "LATE_FEE_WAIVER", "OTHER"];
+    public static readonly string[] DocumentTypes = ["DELIVERY_NOTE", "NEW_SCHEDULE", "CONTRACT", "DOWN_PAYMENT_RECEIPT", KeyFactsSigned, "HARDSHIP", "LATE_FEE_WAIVER", "BOARD_RESOLUTION", "OTHER"];
 
     private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase)
     {

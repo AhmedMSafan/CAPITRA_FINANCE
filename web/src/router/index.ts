@@ -399,6 +399,13 @@ const router = createRouter({
           meta: { moduleName: 'ADMINISTRATION', functionName: 'User Management' }
         },
         {
+          // the maker-checker conflicts report (23 Dec 2026)
+          path: 'admin/maker-checker-conflicts',
+          name: 'admin-conflicts',
+          component: () => import('@/modules/wfe/pages/MakerCheckerConflictsPage.vue'),
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Maker-checker conflicts' }
+        },
+        {
           path: 'admin/roles',
           name: 'admin-roles',
           component: () => import('@/modules/sec/pages/RoleManagementPage.vue'),

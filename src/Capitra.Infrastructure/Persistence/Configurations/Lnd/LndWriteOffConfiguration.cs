@@ -20,6 +20,8 @@ public sealed class LndWriteOffConfiguration : IEntityTypeConfiguration<LndWrite
         builder.Property(x => x.DecidedBy).HasMaxLength(100);
         builder.Property(x => x.DecisionNotes).HasMaxLength(1000);
         builder.Property(x => x.GlTranSetId).HasMaxLength(40);
+        builder.Property(x => x.BoardResolutionNo).HasMaxLength(100);
+        builder.Property(x => x.CreditMemo).HasMaxLength(4000);
         builder.HasOne<LndLoan>().WithMany().HasForeignKey(x => x.LoanId).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();
     }

@@ -32112,6 +32112,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("PRODUCT_VERSION_ID");
 
+                    b.Property<decimal>("ProvisionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PROVISION_AMOUNT");
+
                     b.Property<decimal>("RateMarginPct")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
@@ -32900,6 +32905,175 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("LND_PRODUCT_VERSIONS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndProvision", b =>
+                {
+                    b.Property<long>("ProvisionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("PROVISION_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ProvisionId"));
+
+                    b.Property<decimal>("BaseAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("BASE_AMOUNT");
+
+                    b.Property<int>("BucketNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("BUCKET_NO");
+
+                    b.Property<decimal>("ChangeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("CHANGE_AMOUNT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<int>("DaysLate")
+                        .HasColumnType("integer")
+                        .HasColumnName("DAYS_LATE");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LOAN_ID");
+
+                    b.Property<decimal>("PreviousAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PREVIOUS_AMOUNT");
+
+                    b.Property<long>("ProvisionRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PROVISION_RUN_ID");
+
+                    b.Property<decimal>("RatePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("RATE_PCT");
+
+                    b.Property<decimal>("RequiredAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("REQUIRED_AMOUNT");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<int>("StageNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("STAGE_NO");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("ProvisionId")
+                        .HasName("PK_LND_PROVISIONS");
+
+                    b.HasIndex("LoanId")
+                        .HasDatabaseName("IX_LND_PROVISIONS_LOAN_ID");
+
+                    b.HasIndex("ProvisionRunId")
+                        .HasDatabaseName("IX_LND_PROVISIONS_PROVISION_RUN_ID");
+
+                    b.ToTable("LND_PROVISIONS", (string)null);
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndProvisionRun", b =>
+                {
+                    b.Property<long>("ProvisionRunId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("PROVISION_RUN_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ProvisionRunId"));
+
+                    b.Property<decimal>("ChargedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("CHARGED_AMOUNT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("GlTranSetIds")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("GL_TRAN_SET_IDS");
+
+                    b.Property<bool>("IsGlPosted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_GL_POSTED");
+
+                    b.Property<bool>("IsMonthEnd")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_MONTH_END");
+
+                    b.Property<int>("LoansCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("LOANS_COUNT");
+
+                    b.Property<decimal>("ProvisionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PROVISION_AMOUNT");
+
+                    b.Property<decimal>("ReleasedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("RELEASED_AMOUNT");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateOnly>("RunDate")
+                        .HasColumnType("date")
+                        .HasColumnName("RUN_DATE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("ProvisionRunId")
+                        .HasName("PK_LND_PROVISION_RUNS");
+
+                    b.HasIndex("RunDate")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_LND_PROVISION_RUNS_RUN_DATE");
+
+                    b.ToTable("LND_PROVISION_RUNS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndWriteOff", b =>
                 {
                     b.Property<long>("WriteOffId")
@@ -32908,6 +33082,19 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("WRITE_OFF_ID");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("WriteOffId"));
+
+                    b.Property<long?>("BoardDocumentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("BOARD_DOCUMENT_ID");
+
+                    b.Property<DateOnly?>("BoardResolutionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("BOARD_RESOLUTION_DATE");
+
+                    b.Property<string>("BoardResolutionNo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("BOARD_RESOLUTION_NO");
 
                     b.Property<decimal>("ChargesAmount")
                         .HasPrecision(18, 2)
@@ -32923,6 +33110,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("CreditMemo")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("CREDIT_MEMO");
 
                     b.Property<int>("DaysLate")
                         .HasColumnType("integer")
@@ -32980,6 +33172,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("PRINCIPAL_AMOUNT");
+
+                    b.Property<decimal>("ProvisionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PROVISION_AMOUNT");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -47732,6 +47929,54 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("WFE_APPROVAL_DOCUMENTS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeApprovalSkip", b =>
+                {
+                    b.Property<long>("ApprovalSkipId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("APPROVAL_SKIP_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ApprovalSkipId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("TypeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("TYPE_CODE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("ApprovalSkipId")
+                        .HasName("PK_WFE_APPROVAL_SKIPS");
+
+                    b.HasIndex("TypeCode")
+                        .HasDatabaseName("IX_WFE_APPROVAL_SKIPS_TYPE_CODE");
+
+                    b.ToTable("WFE_APPROVAL_SKIPS", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Wfe.WfeApprovalType", b =>
                 {
                     b.Property<long>("ApprovalTypeId")
@@ -53499,6 +53744,23 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_LND_PRODUCT_VERSIONS_ADM_PRODUCTS");
+                });
+
+            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndProvision", b =>
+                {
+                    b.HasOne("Capitra.Domain.Modules.Lnd.LndLoan", null)
+                        .WithMany()
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_LND_PROVISIONS_LND_LOANS");
+
+                    b.HasOne("Capitra.Domain.Modules.Lnd.LndProvisionRun", null)
+                        .WithMany()
+                        .HasForeignKey("ProvisionRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_LND_PROVISIONS_LND_PROVISION_RUNS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndWriteOff", b =>
