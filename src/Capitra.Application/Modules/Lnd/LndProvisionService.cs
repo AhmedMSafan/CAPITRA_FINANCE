@@ -273,7 +273,6 @@ public sealed class LndProvisionsEodJob(LndProvisionService provisions) : IEodJo
         var run = await provisions.MonthEndAsync(context, cancellationToken);
         return run is null ? new EodJobOutcome(0, "Not month-end: nothing to do.")
             : new EodJobOutcome(run.LoansCount, string.Create(CultureInfo.InvariantCulture,
-                $"{run.LoansCount} finance(s); provision {run.ProvisionAmount:#,0.00} (more {run.ChargedAmount:#,0.00}, released {run.ReleasedAmount:#,0.00})"
-                + (run.IsGlPosted ? "; posted." : "; not posted.")));
+                $"{run.LoansCount} finance(s); provision {run.ProvisionAmount:#,0.00} (more {run.ChargedAmount:#,0.00}, released {run.ReleasedAmount:#,0.00}){(run.IsGlPosted ? "; posted." : "; not posted.")}"));
     }
 }
