@@ -51,7 +51,7 @@ public sealed class LndHardshipService(ICapitraDbContext db, ICurrentUser curren
         ["JOB_LOSS"] = "Job loss", ["ILLNESS"] = "Illness", ["DEATH_IN_FAMILY"] = "Death in the family", ["DISASTER"] = "Disaster", ["OTHER"] = "Other",
     };
 
-    private static readonly IReadOnlyDictionary<string, string> Changes = new Dictionary<string, string>
+    private static readonly Dictionary<string, string> Changes = new()
     {
         [StopOn] = "Stop late fees: on", [StopOff] = "Stop late fees: off", [End] = "End the case early",
     };

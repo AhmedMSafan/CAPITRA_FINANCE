@@ -90,7 +90,7 @@ public sealed class LndLateFeeWaiverService(ICapitraDbContext db, ICurrentUser c
     {
         var loan = await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
         var bills = await BillsAsync(loanId, true, ct);
-        var due = bills.Sum(x => x.LateFeeLeft);
+        var due = bills.Sum(Left);
         var pct = await parameters.NumberAsync(P.LateFeeWaiverMaxPct, Cf, Today, ct) ?? 100;
         var allowed = await OnAsync(P.LateFeeWaiverAllowed, ct);
         var problem = !allowed ? "Waiving late fees is switched off (Consumer Finance Parameters › Late fee waiver)."
