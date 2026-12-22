@@ -67,6 +67,18 @@ public sealed class LndLegalRules(ILndParameters parameters, IClock clock)
         return termMonths < min ? $"The term is {termMonths} months; a consumer finance is at least {min:0} months." : null;
     }
 
+    /// <summary>
+    /// The warning when the item mentions a banned good (22 Dec 2026): the message, or null when nothing matches or the warning is off. The
+    /// user confirms to continue.
+    /// </summary>
+    public async Task<string?> BannedWarningAsync(CancellationToken ct, params string?[] texts)
+    {
+        if (!await OnAsync(P.BannedGoodsWarning, ct)) return null;
+        var word = BannedWord(await parameters.ValueAsync(P.BannedGoods, Cf, Today, ct), texts);
+        return word is null ? null
+            : $"The item mentions \"{word}\", a banned good (Decree 83/2021; FRA circular of September 2026). Continue only if the item is not a banned good.";
+    }
+
     /// <summary>The banned goods (for information): the words of the CF line parameter in force, as a list.</summary>
     public async Task<IReadOnlyList<string>> BannedGoodsAsync(CancellationToken ct) =>
         (await parameters.ValueAsync(P.BannedGoods, Cf, Today, ct) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

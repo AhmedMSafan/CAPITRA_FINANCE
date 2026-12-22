@@ -2153,6 +2153,9 @@ export const AR: Record<string, string> = {
   'Clearance No.': 'رقم المخالصة',
   'Copy': 'نسخة',
   'The clearance letter prints once the finance is cleared: Ask for clearance on the finance.': 'يُطبع خطاب المخالصة بعد مخالصة التمويل: اطلب المخالصة من صفحة التمويل.',
+  // Banned goods warning (22 Dec 2026)
+  'Go back': 'رجوع',
+  'Continue': 'متابعة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
