@@ -2213,6 +2213,9 @@ export const AR: Record<string, string> = {
   'Late fee waiver allowed': 'السماح بإعفاء غرامات التأخير',
   'Most that can be waived': 'أقصى ما يمكن إعفاؤه',
   'Reason required': 'السبب مطلوب',
+  'Remove the file': 'إزالة الملف',
+  'Choose a file or drop it here': 'اختر ملفًا أو أفلته هنا',
+  'PDF, image, Word, Excel or text · up to 20 MB': 'PDF أو صورة أو Word أو Excel أو نص · حتى 20 ميجابايت',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

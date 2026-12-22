@@ -154,10 +154,10 @@
                 <span class="cp-sub">{{ tr('At most') }} {{ formatAmount(waiver.maxAmount) }} ({{ waiver.maxPct }}% {{ tr('of the late fees due') }})</span>
               </div>
               <div class="cp-wv-f">
-                <label class="cp-f"><small>{{ tr('Reason') }}<b v-if="waiver.reasonRequired"> *</b></small>
+                <label class="cp-wf"><span>{{ tr('Reason') }}<b v-if="waiver.reasonRequired"> *</b></span>
                   <select v-model="waiveForm.reasonCode" class="fx-select" :disabled="busy"><option v-for="(l, k) in WAIVER_REASONS" :key="k" :value="k">{{ tr(l) }}</option></select></label>
-                <label class="cp-f"><small>{{ tr('Notes') }}<b v-if="waiveForm.reasonCode === 'OTHER'"> *</b></small><input v-model="waiveForm.notes" class="fx-search" maxlength="1000" :disabled="busy"></label>
-                <label class="cp-f"><small>{{ tr('Document') }}</small><input type="file" class="fx-search" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.txt" :disabled="busy" @change="pickWaiveFile"></label>
+                <label class="cp-wf"><span>{{ tr('Notes') }}<b v-if="waiveForm.reasonCode === 'OTHER'"> *</b></span><input v-model="waiveForm.notes" class="fx-search" maxlength="1000" :disabled="busy"></label>
+                <div class="cp-wf cp-wf-wide"><span>{{ tr('Document') }}</span><FileDrop v-model="waiveFile" :disabled="busy" /></div>
               </div>
               <ApproverPick v-model="waiveApprover" type-code="LND_LATE_FEE_WAIVER" />
               <button type="button" class="fx-btn fx-btn--primary cp-go" :disabled="!canWaive" @click="askWaiver">
@@ -283,7 +283,7 @@
                   @update:visible="(v: boolean) => { if (!v) reversing = null }">
       <div class="cp-rv">
         <p class="cp-sub">{{ tr('Once approved, the waiver\'s GL is reversed and the late fees are due again on the bills.') }}</p>
-        <label class="cp-f"><small>{{ tr('Why') }} <b>*</b></small><input v-model="reverseReason" class="fx-search" maxlength="500"></label>
+        <label class="cp-wf"><span>{{ tr('Why') }}<b> *</b></span><input v-model="reverseReason" class="fx-search" maxlength="500"></label>
         <ApproverPick v-model="reverseApprover" type-code="LND_LATE_FEE_WAIVER_REVERSE" />
       </div>
       <template #footer>
@@ -355,6 +355,7 @@ import FinanceBillsTable from './FinanceBillsTable.vue'
 import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import FileDrop from '@/shared/components/FileDrop.vue'
 import { loansApi, WAIVER_REASONS, type LateFeeWaiver, type LateFeeWaiverView } from '@/modules/lnd/api/loans.api'
 
 // the approver, when paying dues needs approval and the maker picks (Collection Settings > Approvals, 20 Dec 2026)
@@ -523,7 +524,6 @@ function waiveAll() {
   if (!waiver.value) return
   waive.value = Object.fromEntries(waiver.value.bills.map((b) => [b.installmentNo, b.lateFeeLeft]))
 }
-function pickWaiveFile(e: Event) { waiveFile.value = (e.target as HTMLInputElement).files?.[0] ?? null }
 async function askWaiver() {
   const loanId = due.value?.loanId
   if (loanId == null || !canWaive.value) return
@@ -744,7 +744,17 @@ onMounted(async () => {
 .cp-wv-t td, .cp-wv-t th { padding: 8px 12px; }
 .cp-wv-tot td { font-weight: 600; }
 .cp-wv-row { display: flex; align-items: center; gap: 12px; }
-.cp-wv-f { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.cp-wv-f { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; align-items: start; }
+/* clear field boxes (Ahmed, 22 Dec 2026, Preview 45) */
+.cp-wf { display: flex; flex-direction: column; gap: 6px; }
+.cp-wf-wide { grid-column: 1 / -1; }
+.cp-wf > span { font-size: 13px; font-weight: 400; color: #5b6b7b; }
+.cp-wf > span b { color: #c0392b; font-weight: 400; }
+.cp-wf .fx-search, .cp-wf .fx-select, .cp-wv-t .cp-amt { min-height: 40px; box-sizing: border-box; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 8px;
+  font-size: 15px; color: #10223a; }
+.cp-wf .fx-search:focus, .cp-wf .fx-select:focus, .cp-wv-t .cp-amt:focus { outline: none; background: #fff; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, 0.12); }
+.cp-wv-t .cp-amt.is-bad { border-color: #c0392b; }
+.cp-wf .fx-search, .cp-wf .fx-select { flex: none; height: 40px; width: 100%; min-width: 0; }
 .cp-wv-wait { display: inline-flex; gap: 6px; align-items: center; justify-self: start; margin: 0; padding: 6px 10px; border: 1px solid #f6c79f; border-radius: 8px;
   background: #fff1e6; color: #b4560c; font-size: 13px; }
 .cp-rv { display: grid; gap: 10px; padding: 14px 18px; }
