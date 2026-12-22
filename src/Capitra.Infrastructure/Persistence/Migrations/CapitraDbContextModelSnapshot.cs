@@ -31550,6 +31550,43 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("CLAIM_STATUS_CODE");
 
+                    b.Property<string>("ClearanceNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("CLEARANCE_NO");
+
+                    b.Property<DateTime?>("ClearancePrintedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CLEARANCE_PRINTED_AT");
+
+                    b.Property<string>("ClearanceRejectReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("CLEARANCE_REJECT_REASON");
+
+                    b.Property<DateTime?>("ClearanceRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CLEARANCE_REQUESTED_AT");
+
+                    b.Property<string>("ClearanceRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CLEARANCE_REQUESTED_BY");
+
+                    b.Property<string>("ClearanceStatusCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("CLEARANCE_STATUS_CODE");
+
+                    b.Property<DateTime?>("ClearedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CLEARED_AT");
+
+                    b.Property<string>("ClearedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CLEARED_BY");
+
                     b.Property<long>("ClientId")
                         .HasColumnType("bigint")
                         .HasColumnName("CLIENT_ID");
@@ -31929,6 +31966,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     b.HasKey("LoanId")
                         .HasName("PK_LND_LOANS");
+
+                    b.HasIndex("ClearanceNo")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_LND_LOANS_CLEARANCE_NO");
 
                     b.HasIndex("GoodsCategoryCode")
                         .HasDatabaseName("IX_LND_LOANS_GOODS_CATEGORY_CODE");

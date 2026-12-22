@@ -201,6 +201,29 @@ public class LndLoan : AuditableEntity
     /// </summary>
     public DateOnly? EarlyPayNoticeDate { get; set; }
 
+    /// <summary>
+    /// Final clearance (RFP 5.C.5; Ahmed, 22 Dec 2026): PENDING while a second user checks it in the Inbox, CLEARED once approved (the letter
+    /// has its number); null before it is asked for or after a rejection.
+    /// </summary>
+    public string? ClearanceStatusCode { get; set; }
+
+    /// <summary>The clearance letter's number, CLR-yyyy-000001, given on approval.</summary>
+    public string? ClearanceNo { get; set; }
+
+    public string? ClearanceRequestedBy { get; set; }
+
+    public DateTime? ClearanceRequestedAt { get; set; }
+
+    public string? ClearedBy { get; set; }
+
+    public DateTime? ClearedAt { get; set; }
+
+    /// <summary>Why the last request was rejected; cleared when it is asked for again.</summary>
+    public string? ClearanceRejectReason { get; set; }
+
+    /// <summary>When the letter was first printed: later prints say Copy.</summary>
+    public DateTime? ClearancePrintedAt { get; set; }
+
     /// <summary>CF_FINANCE step 5 (27 Nov 2026): the day the goods were delivered; the finance is booked and its schedule runs from it.</summary>
     public DateOnly? DeliveryDate { get; set; }
 

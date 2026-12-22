@@ -63,6 +63,7 @@ public static class ModuleSettingCatalog
 
         public const string LndCfSegregation = "LND.CF_SEGREGATION";
         public const string LndCfDownPaymentProof = "LND.CF_DOWN_PAYMENT_PROOF";
+        public const string LndClearancePapersBack = "LND.CLEARANCE_PAPERS_BACK";
         public const string LndCfMinAge = "LND.CF_MIN_AGE";
         public const string LndCfMaxAgeAtEnd = "LND.CF_MAX_AGE_AT_END";
         public const string LndCfBlockOverdue = "LND.CF_BLOCK_OVERDUE";
@@ -221,6 +222,9 @@ public static class ModuleSettingCatalog
         new("LND", Codes.LndCfSegregation, "Segregation of duties", "The person who entered a finance cannot approve or pay it",
             "Yes: the person who entered a finance cannot do its Credit approval or its Supplier payment, and the person who approved its credit cannot pay the supplier. No: anyone holding a step's role does it.",
             ModuleSettingType.YesNo, "false"),
+        new("LND", Codes.LndClearancePapersBack, "Final clearance", "All commercial papers handed back before clearance",
+            "Yes: a finance is cleared only when none of its customer's cheques or promissory notes is still held. No: clearance is asked for while papers are held; the approver sees them.",
+            ModuleSettingType.YesNo, "true"),
         new("LND", Codes.LndCfDownPaymentProof, "Down payment", "Down payment taken by the supplier needs its receipt",
             "Yes: when the supplier takes the down payment, Delivery needs the receipt uploaded and confirmed before the finance is booked, and the supplier is paid only after that. No: no receipt is asked for.",
             ModuleSettingType.YesNo, "true"),
