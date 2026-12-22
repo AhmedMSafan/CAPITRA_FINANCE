@@ -38,6 +38,8 @@ export type ColWorkRow = {
   legalClosedReason?: string | null
   /** a repossession in progress: PENDING, APPROVED or TAKEN (18 Dec 2026) */
   repossessionStatus?: string | null
+  /** an open hardship case's end date (22 Dec 2026): reminders and legal steps wait */
+  hardshipUntil?: string | null
 }
 
 export type ColBucketCount = { bucket: string; count: number; amount: number }

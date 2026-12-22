@@ -39,6 +39,30 @@ export type Clearance = {
   clearedBy: string | null; clearedAt: string | null; rejectReason: string | null; waiting: string | null; canAsk: boolean; cannotAskReason: string | null
   papersHeld: number
 }
+/** A hardship case (22 Dec 2026). */
+export type HardshipCase = {
+  caseId: number; statusCode: 'PENDING' | 'OPEN' | 'ENDED' | 'REJECTED'; reasonCode: string; fromDate: string; toDate: string; notes: string | null
+  documentId: number | null; isLateFeeStopped: boolean; requestedBy: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null
+  rejectReason: string | null; endedDate: string | null; endedBy: string | null; endReason: string | null
+  changeCode: 'STOP_ON' | 'STOP_OFF' | 'END' | null; changeReason: string | null; changeRequestedBy: string | null; waiting: string | null
+}
+export type Hardship = {
+  current: HardshipCase | null; past: HardshipCase[]; canOpen: boolean; cannotOpenReason: string | null; defaultStopLateFees: boolean; maxDays: number; today: string
+}
+export const HARDSHIP_REASONS: Record<string, string> = {
+  JOB_LOSS: 'Job loss', ILLNESS: 'Illness', DEATH_IN_FAMILY: 'Death in the family', DISASTER: 'Disaster', OTHER: 'Other'
+}
+/** Waive late fees (22 Dec 2026): the bills with late fees, the most that can be waived, the waiver waiting and the ones done. */
+export type LateFeeWaiver = {
+  waiverId: number; statusCode: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVERSE_PENDING' | 'REVERSED'; amount: number; reasonCode: string; notes: string | null
+  requestedBy: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null; rejectReason: string | null; waivedDate: string | null
+  glTranSetId: string | null; reversalReason: string | null; waiting: string | null; canReverse: boolean; cannotReverseReason: string | null
+}
+export type LateFeeWaiverView = {
+  allowed: boolean; problem: string | null; reasonRequired: boolean; lateFeesDue: number; maxAmount: number; maxPct: number
+  bills: { installmentId: number; installmentNo: number; dueDate: string; lateFeeLeft: number }[]; waiting: LateFeeWaiver | null; done: LateFeeWaiver[]
+}
+export const WAIVER_REASONS: Record<string, string> = { HARDSHIP: 'Hardship', OUR_ERROR: 'Our error', GOODWILL: 'Goodwill', OTHER: 'Other' }
 export type ClearancePrint = { clearanceNo: string; clearedAt: string; clearedBy: string; isCopy: boolean }
 
 export type CfStepView = {
@@ -391,6 +415,18 @@ export const loansApi = {
   clearance: (id: number) => http.get<Clearance>(`${API}/${id}/clearance`),
   askClearance: (id: number, pickedApprover: string | null) => http.post<Clearance>(`${API}/${id}/clearance`, { pickedApprover }),
   printClearance: (id: number) => http.post<ClearancePrint>(`${API}/${id}/clearance/print`, {}),
+  /** hardship (22 Dec 2026): opened and changed here, approved in the Inbox */
+  hardship: (id: number) => http.get<Hardship>(`${API}/${id}/hardship`),
+  openHardship: (id: number, body: { reasonCode: string; fromDate: string; toDate: string; notes: string | null; documentId: number | null; stopLateFees: boolean; pickedApprover: string | null }) =>
+    http.post<Hardship>(`${API}/${id}/hardship`, body),
+  changeHardship: (id: number, changeCode: 'STOP_ON' | 'STOP_OFF' | 'END', reason: string, pickedApprover: string | null) =>
+    http.post<Hardship>(`${API}/${id}/hardship/change`, { changeCode, reason, pickedApprover }),
+  /** waive late fees (22 Dec 2026), from Pay Customer Dues */
+  lateFeeWaivers: (id: number) => http.get<LateFeeWaiverView>(`${API}/${id}/late-fee-waivers`),
+  waiveLateFees: (id: number, body: { lines: { installmentNo: number; amount: number }[]; reasonCode: string | null; notes: string | null; documentId: number | null; pickedApprover: string | null }) =>
+    http.post<{ message: string }>(`${API}/${id}/late-fee-waivers`, body),
+  reverseWaiver: (id: number, waiverId: number, reason: string, pickedApprover: string | null) =>
+    http.post<{ message: string }>(`${API}/${id}/late-fee-waivers/${waiverId}/reverse`, { reason, pickedApprover }),
   savePapers: (id: number, papers: { installmentNo: number | null; paperNo: string | null; bankName: string | null }[]) =>
     http.put<Papers>(`${API}/${id}/papers`, { papers }),
   returnPapers: (id: number, paperIds: number[]) => http.post<Papers>(`${API}/${id}/papers/return`, { paperIds }),

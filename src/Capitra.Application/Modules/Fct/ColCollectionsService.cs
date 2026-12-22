@@ -32,7 +32,8 @@ public sealed record ColWorkRowDto(
     long LoanId, string LoanNumber, string? Goods, string? Supplier, long ClientId, string ClientName, string? Mobile, int DaysLate, string Bucket,
     decimal OverdueAmount, int OverdueBills, DateTime? LastContactAt, string? LastContactChannel, string? LastContactOutcome,
     decimal? PromiseAmount, DateOnly? PromiseDate, string? PromiseStatus, string? Collector, string? CollectorName, string? NextActionCode,
-    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false, string? LegalClosedReason = null, string? RepossessionStatus = null);
+    DateOnly? NextActionDate, int? DueInDays = null, bool InLegal = false, string? LegalClosedReason = null, string? RepossessionStatus = null,
+    DateOnly? HardshipUntil = null);
 
 public sealed record ColBucketCountDto(string Bucket, int Count, decimal Amount);
 
@@ -77,7 +78,7 @@ public sealed record ColDashboardDto(DateOnly Today, IReadOnlyList<ColBucketCoun
 /// not assigned; a supervisor (COLLECTION.ASSIGN) works all and assigns.
 /// </summary>
 public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay,
-    IModuleSettings settings, IUserDirectory users, LndFinanceSummaryService summary, ICustomerEmailSender email)
+    IModuleSettings settings, IUserDirectory users, LndFinanceSummaryService summary, ICustomerEmailSender email, LndHardshipService hardship)
 {
     public static readonly ColOptionDto[] Channels =
     [
@@ -218,6 +219,10 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
         var repos = (await db.Set<ColRepossession>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && (x.StatusCode == "PENDING" || x.StatusCode == "APPROVED" || x.StatusCode == "TAKEN"))
             .Select(x => new { x.LoanId, x.StatusCode }).ToListAsync(ct)).GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.First().StatusCode);
         rows = [.. rows.Select(r => repos.TryGetValue(r.LoanId, out var rs) ? r with { RepossessionStatus = rs } : r)];
+        // hardship (22 Dec 2026): an open case shows on the row with its end date
+        var hardship = (await db.Set<LndHardshipCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.StatusCode == LndHardshipService.Open)
+            .Select(x => new { x.LoanId, x.ToDate }).ToListAsync(ct)).GroupBy(x => x.LoanId).ToDictionary(g => g.Key, g => g.Max(x => x.ToDate));
+        rows = [.. rows.Select(r => hardship.TryGetValue(r.LoanId, out var until) ? r with { HardshipUntil = until } : r)];
         // broken promises first, then the next action that is due soonest, then the most days late
         return [.. rows.OrderBy(r => r.PromiseStatus == "BROKEN" ? 0 : 1).ThenBy(r => r.NextActionDate ?? DateOnly.MaxValue)
             .ThenByDescending(r => r.DaysLate)];
@@ -584,6 +589,8 @@ public sealed class ColCollectionsService(ICapitraDbContext db, ICurrentUser cur
                            select new { l.LoanId, l.LoanNumber, l.ClientId, c.ClientName, c.Email }).ToDictionaryAsync(x => x.LoanId, ct);
         var legal = (await db.Set<ColLegalCase>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.StageCode != "CLOSED").Select(x => x.LoanId)
             .ToListAsync(ct)).ToHashSet();
+        // hardship (22 Dec 2026): no reminder while the customer's case pauses Collections
+        legal.UnionWith(await hardship.CollectionPausedAsync(ids, day, ct));
         var sentBefore = (await db.Set<ColCollectionContact>().AsNoTracking().Where(x => ids.Contains(x.LoanId) && x.ReminderCode != null)
                 .Select(x => new { x.LoanId, x.ReminderCode, x.ContactAt }).ToListAsync(ct))
             .GroupBy(x => (x.LoanId, x.ReminderCode!)).ToDictionary(g => g.Key, g => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(g.Max(x => x.ContactAt), Cairo)));

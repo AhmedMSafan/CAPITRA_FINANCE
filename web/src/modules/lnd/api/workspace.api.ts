@@ -14,6 +14,8 @@ export type LwLoan = {
   netPaidAmount?: number | null
   /** The payoff today: principal, interest and fees due. */
   payoffAmount?: number | null
+  /** an open hardship case's end date (22 Dec 2026) */
+  hardshipUntil?: string | null
   /** The workflow step a consumer finance is waiting at, if any. */
   stepName: string | null
   /** Completed workflow steps, each opens view only with its GL tran sets (28 Nov 2026). */

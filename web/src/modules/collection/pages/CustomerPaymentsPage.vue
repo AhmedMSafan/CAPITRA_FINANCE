@@ -93,16 +93,29 @@
 
       <section class="fx-card">
         <div v-if="isFinance" class="cp-h"><h2>{{ tr('Pay finance') }} {{ financeNo }}</h2></div>
-        <div v-if="isFinance" class="cp-modes" role="radiogroup" :aria-label="tr('How the finance is paid')">
-          <button v-for="m in MODES" :key="m.key" type="button" role="radio" class="cp-mode" :class="{ on: mode === m.key }" :aria-checked="mode === m.key"
-                  :disabled="busy" @click="mode = m.key">
-            <span class="cp-rad" aria-hidden="true"></span><span><b>{{ tr(m.label) }}</b><small>{{ tr(m.hint) }}</small></span></button>
+        <!-- the finance's transactions in one list (22 Dec 2026, Preview 73): only those valid for the finance; a new transaction is one more row -->
+        <div v-if="isFinance" class="cp-tx">
+          <span id="cp-tx-l" class="cp-tx-l">{{ tr('Transaction') }}</span>
+          <button type="button" class="cp-tx-sel" aria-haspopup="listbox" :aria-expanded="txOpen" aria-labelledby="cp-tx-l" :disabled="busy" @click="txOpen = !txOpen">
+            <span class="cp-tx-ic" :class="txNow.tone"><span class="fa" :class="txNow.icon" aria-hidden="true"></span></span>
+            <span class="cp-tx-t"><b>{{ tr(txNow.label) }}<span v-if="txNow.approval" class="cp-tx-tag">{{ tr('needs approval') }}</span></b><small>{{ txNow.hint }}</small></span>
+            <span class="fa cp-tx-car" :class="txOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></span>
+          </button>
+          <div v-if="txOpen" class="cp-tx-ov" @click="txOpen = false"></div>
+          <div v-if="txOpen" class="cp-tx-list" role="listbox" :aria-labelledby="'cp-tx-l'">
+            <button v-for="m in txList" :key="m.key" type="button" role="option" class="cp-tx-row" :class="{ on: mode === m.key }" :aria-selected="mode === m.key"
+                    @click="mode = m.key; txOpen = false">
+              <span class="cp-tx-ic" :class="m.tone"><span class="fa" :class="m.icon" aria-hidden="true"></span></span>
+              <span class="cp-tx-t"><b>{{ tr(m.label) }}<span v-if="m.approval" class="cp-tx-tag">{{ tr('needs approval') }}</span></b><small>{{ m.hint }}</small></span>
+              <span v-if="mode === m.key" class="fa fa-check cp-tx-ok" aria-hidden="true"></span>
+            </button>
+          </div>
         </div>
         <div v-else class="cp-h"><h2>{{ tr('Payment sources') }}</h2>
           <button v-if="canEdit" type="button" class="fx-btn cp-auto" :disabled="busy || !due || !data.sources.length" @click="allocateFull">
             <span class="fa fa-bolt" aria-hidden="true"></span>{{ tr('Allocate full amount') }}</button>
         </div>
-        <div class="fx-table-wrap">
+        <div v-if="!waiving" class="fx-table-wrap">
           <table class="fx-table">
             <thead><tr><th>{{ tr('Source') }}</th><th class="fx-r">{{ tr('Available') }}</th><th class="fx-r">{{ tr('Use') }}</th></tr></thead>
             <tbody>
@@ -118,7 +131,58 @@
           </table>
         </div>
         <!-- a finance: the plan worked out by the server for the amounts entered (15 Dec 2026, Preview 3) -->
-        <div v-if="canEdit && due && isFinance" class="cp-pay">
+        <!-- Waive late fees (22 Dec 2026): a transaction of its own, approved in the Inbox -->
+        <div v-if="due && waiving" class="cp-wv">
+          <div v-if="!waiver" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+          <template v-else>
+            <p v-if="waiver.problem" class="cp-late">{{ tr(waiver.problem) }}</p>
+            <p v-else-if="waiver.waiting" class="cp-wv-wait"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Waiver') }} {{ formatAmount(waiver.waiting.amount) }} · {{ tr(waiver.waiting.waiting ?? '') }}</p>
+            <template v-else-if="waiver.bills.length && canEdit">
+              <table class="fx-table cp-wv-t">
+                <thead><tr><th>{{ tr('Bill') }}</th><th>{{ tr('Due date') }}</th><th class="fx-r">{{ tr('Late fee due') }}</th><th class="fx-r">{{ tr('Waive') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="b in waiver.bills" :key="b.installmentNo" class="cp-nohand">
+                    <td>{{ b.installmentNo }}</td><td>{{ formatDate(b.dueDate) }}</td><td class="fx-r">{{ formatAmount(b.lateFeeLeft) }}</td>
+                    <td class="fx-r"><input v-model.number="waive[b.installmentNo]" class="fx-search cp-amt" :class="{ 'is-bad': (Number(waive[b.installmentNo]) || 0) > b.lateFeeLeft }"
+                      type="number" min="0" step="0.01" inputmode="decimal" :max="b.lateFeeLeft" :disabled="busy" :aria-label="tr('Waive') + ' ' + b.installmentNo"></td>
+                  </tr>
+                  <tr class="cp-wv-tot"><td colspan="2">{{ tr('Total') }}</td><td class="fx-r">{{ formatAmount(waiver.lateFeesDue) }}</td><td class="fx-r">{{ formatAmount(waiveTotal) }}</td></tr>
+                </tbody>
+              </table>
+              <div class="cp-wv-row">
+                <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="waiveAll"><span class="fa fa-bolt" aria-hidden="true"></span>{{ tr('Waive all') }}</button>
+                <span class="cp-sub">{{ tr('At most') }} {{ formatAmount(waiver.maxAmount) }} ({{ waiver.maxPct }}% {{ tr('of the late fees due') }})</span>
+              </div>
+              <div class="cp-wv-f">
+                <label class="cp-f"><small>{{ tr('Reason') }}<b v-if="waiver.reasonRequired"> *</b></small>
+                  <select v-model="waiveForm.reasonCode" class="fx-select" :disabled="busy"><option v-for="(l, k) in WAIVER_REASONS" :key="k" :value="k">{{ tr(l) }}</option></select></label>
+                <label class="cp-f"><small>{{ tr('Notes') }}<b v-if="waiveForm.reasonCode === 'OTHER'"> *</b></small><input v-model="waiveForm.notes" class="fx-search" maxlength="1000" :disabled="busy"></label>
+                <label class="cp-f"><small>{{ tr('Document') }}</small><input type="file" class="fx-search" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.txt" :disabled="busy" @change="pickWaiveFile"></label>
+              </div>
+              <ApproverPick v-model="waiveApprover" type-code="LND_LATE_FEE_WAIVER" />
+              <button type="button" class="fx-btn fx-btn--primary cp-go" :disabled="!canWaive" @click="askWaiver">
+                <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></span>{{ tr('Ask to waive') }} {{ formatAmount(waiveTotal) }}</button>
+            </template>
+            <p v-else-if="!waiver.bills.length" class="cp-sub">{{ tr('No late fees are due on this finance.') }}</p>
+            <template v-if="waiver.done.length">
+              <h3 class="cp-does">{{ tr('Waivers') }}</h3>
+              <table class="fx-table cp-wv-t">
+                <thead><tr><th>{{ tr('Asked') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>{{ tr('Reason') }}</th><th>{{ tr('Status') }}</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="w in waiver.done" :key="w.waiverId" class="cp-nohand">
+                    <td>{{ w.requestedBy }}<div class="cp-sub">{{ formatDate(w.requestedAt.slice(0, 10)) }}</div></td>
+                    <td class="fx-r">{{ formatAmount(w.amount) }}</td>
+                    <td>{{ tr(WAIVER_REASONS[w.reasonCode] ?? w.reasonCode) }}<div v-if="w.notes" class="cp-sub">{{ w.notes }}</div></td>
+                    <td>{{ tr(WAIVER_STATUS[w.statusCode] ?? w.statusCode) }}<div v-if="w.waiting" class="cp-sub">{{ tr(w.waiting) }}</div><div v-else-if="w.rejectReason" class="cp-sub">{{ w.rejectReason }}</div></td>
+                    <td class="fx-r"><button v-if="w.canReverse" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="reversing = w; reverseReason = ''">
+                      <span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reverse') }}</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+          </template>
+        </div>
+        <div v-if="canEdit && due && isFinance && !waiving" class="cp-pay">
           <div v-if="planBusy" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Working out...') }}</div>
           <template v-else-if="plan">
             <p v-if="plan.problem" class="cp-late">{{ tr(plan.problem) }}</p>
@@ -159,7 +223,7 @@
               <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}{{ mode === 'PAYOFF' ? ' ' + tr('and close the finance') : '' }}</button>
           </template>
         </div>
-        <div v-else-if="canEdit && due" class="cp-pay">
+        <div v-else-if="canEdit && due && !waiving" class="cp-pay">
           <div class="cp-row"><span>{{ tr('Due') }} {{ due.reference }} {{ tr('outstanding') }}</span><b>{{ formatAmount(due.outstandingAmount) }}</b></div>
           <div class="cp-row"><span>{{ tr('Allocated from') }} {{ parts.length }} {{ tr(parts.length === 1 ? 'source' : 'sources') }}</span><b :class="{ 'cp-late': tooMuch }">{{ formatAmount(allocated) }}</b></div>
           <div class="cp-row cp-sub"><span>{{ tr('Left on the due after') }}</span><b>{{ formatAmount(round(due.outstandingAmount - allocated)) }}</b></div>
@@ -215,6 +279,18 @@
       </section>
     </div>
     <div v-else-if="loading" class="fx-card fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
+    <Crm360Dialog :visible="!!reversing" :title="tr('Reverse the waiver')" :subtitle="reversing ? formatAmount(reversing.amount) : ''" icon="fa-undo" :busy="busy" :width="520"
+                  @update:visible="(v: boolean) => { if (!v) reversing = null }">
+      <div class="cp-rv">
+        <p class="cp-sub">{{ tr('Once approved, the waiver\'s GL is reversed and the late fees are due again on the bills.') }}</p>
+        <label class="cp-f"><small>{{ tr('Why') }} <b>*</b></small><input v-model="reverseReason" class="fx-search" maxlength="500"></label>
+        <ApproverPick v-model="reverseApprover" type-code="LND_LATE_FEE_WAIVER_REVERSE" />
+      </div>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="reversing = null">{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn fx-btn--primary" :disabled="busy || !reverseReason.trim()" @click="reverseWaiver"><span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send for approval') }}</button>
+      </template>
+    </Crm360Dialog>
     <!-- Preview 15 (17 Dec 2026): the finance's bills and its settlement -->
     <Teleport to="body">
       <div v-if="detail" class="cp-ov" @click.self="detail = null">
@@ -278,6 +354,8 @@ import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinanceBil
 import FinanceBillsTable from './FinanceBillsTable.vue'
 import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import { loansApi, WAIVER_REASONS, type LateFeeWaiver, type LateFeeWaiverView } from '@/modules/lnd/api/loans.api'
 
 // the approver, when paying dues needs approval and the maker picks (Collection Settings > Approvals, 20 Dec 2026)
 const approver = ref<string | null>(null)
@@ -289,11 +367,12 @@ const fromLending = route.query.cfLoanId != null || route.query.finLoanId != nul
 const fromWorkspace = route.query.clientId != null && !fromLending
 
 const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
-type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF'
-const MODES: { key: Mode; label: string; hint: string }[] = [
-  { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the schedule does not change.' },
-  { key: 'RESCHEDULE', label: 'Pay & reschedule', hint: 'Dues and interest to date; the rest reduces the principal; a new schedule starts.' },
-  { key: 'PAYOFF', label: 'Pay off', hint: 'Pays everything due today and closes the finance.' },
+type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF' | 'WAIVE'
+type Tx = { key: Mode; label: string; hint: string; icon: string; tone: string; approval?: boolean }
+const MODES: Tx[] = [
+  { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the schedule does not change.', icon: 'fa-list-alt', tone: 'i-navy' },
+  { key: 'RESCHEDULE', label: 'Pay & reschedule', hint: 'Dues and interest to date; the rest reduces the principal; a new schedule starts.', icon: 'fa-refresh', tone: 'i-teal' },
+  { key: 'PAYOFF', label: 'Pay off', hint: 'Pays everything due today and closes the finance.', icon: 'fa-check-circle', tone: 'i-amber' },
 ]
 const UNITS: [string, string][] = [['WEEK', 'Week'], ['MONTH', 'Month'], ['YEAR', 'Year']]
 const HOLIDAY_RULES: [string, string][] = [['MODIFIED_FORWARD', 'Next business day (same month)'], ['FORWARD', 'Next business day'],
@@ -392,7 +471,7 @@ let planTimer: ReturnType<typeof setTimeout> | undefined
 watch([dueKey, mode, shape, allocated], () => {
   clearTimeout(planTimer)
   plan.value = null
-  if (!isFinance.value || (allocated.value <= 0 && mode.value !== 'PAYOFF')) return
+  if (!isFinance.value || mode.value === 'WAIVE' || (allocated.value <= 0 && mode.value !== 'PAYOFF')) return
   planBusy.value = true
   planTimer = setTimeout(async () => {
     try {
@@ -409,6 +488,79 @@ watch([dueKey, mode, shape, allocated], () => {
     }
   }, 350)
 }, { deep: true })
+
+// the transaction list (22 Dec 2026, Preview 73): Waive late fees shows when the finance has late fees due, or a waiver to follow
+const txOpen = ref(false)
+const waiver = ref<LateFeeWaiverView | null>(null)
+const txList = computed<Tx[]>(() => {
+  const w = waiver.value
+  const list = [...MODES]
+  if (w && (w.lateFeesDue > 0 || w.waiting || w.done.some((x) => x.statusCode === 'APPROVED' || x.statusCode === 'REVERSE_PENDING')))
+    list.push({ key: 'WAIVE', label: 'Waive late fees', icon: 'fa-scissors', tone: 'i-brown', approval: true,
+      hint: `${tr('Late fees due')} ${formatAmount(w.lateFeesDue)} ${tr('on')} ${w.bills.length} ${tr(w.bills.length === 1 ? 'bill' : 'bills')}; ${tr('taken off once approved.')}` })
+  return list.map((m) => (m.key === 'WAIVE' ? m : { ...m, hint: tr(m.hint) }))
+})
+const txNow = computed<Tx>(() => txList.value.find((m) => m.key === mode.value) ?? txList.value[0]!)
+const waiving = computed(() => isFinance.value && mode.value === 'WAIVE')
+const WAIVER_STATUS: Record<string, string> = {
+  PENDING: 'Waiting for approval', APPROVED: 'Waived', REJECTED: 'Rejected', REVERSE_PENDING: 'Reversal waiting for approval', REVERSED: 'Reversed'
+}
+async function loadWaiver(loanId: number | null | undefined) {
+  waiver.value = null
+  waive.value = {}
+  if (loanId == null) return
+  try { waiver.value = await loansApi.lateFeeWaivers(loanId) } catch (e) { showError(messageOf(e)) }
+}
+watch(() => (isFinance.value ? due.value?.loanId : null), (id) => { void loadWaiver(id) })
+const waive = ref<Record<number, number | null>>({})
+const waiveForm = ref({ reasonCode: 'HARDSHIP', notes: '' })
+const waiveFile = ref<File | null>(null)
+const waiveApprover = ref<string | null>(null)
+const waiveTotal = computed(() => round(Object.values(waive.value).reduce<number>((t, v) => t + (Number(v) || 0), 0)))
+const canWaive = computed(() => !busy.value && !!waiver.value && waiveTotal.value > 0 && waiveTotal.value <= waiver.value.maxAmount + 0.001
+  && waiver.value.bills.every((b) => (Number(waive.value[b.installmentNo]) || 0) <= b.lateFeeLeft && (Number(waive.value[b.installmentNo]) || 0) >= 0))
+function waiveAll() {
+  if (!waiver.value) return
+  waive.value = Object.fromEntries(waiver.value.bills.map((b) => [b.installmentNo, b.lateFeeLeft]))
+}
+function pickWaiveFile(e: Event) { waiveFile.value = (e.target as HTMLInputElement).files?.[0] ?? null }
+async function askWaiver() {
+  const loanId = due.value?.loanId
+  if (loanId == null || !canWaive.value) return
+  busy.value = true
+  try {
+    const documentId = waiveFile.value ? (await loansApi.addDocument(loanId, waiveFile.value, tr('Late fee waiver'), 'LATE_FEE_WAIVER')).documentId : null
+    const lines = Object.entries(waive.value).map(([no, a]) => ({ installmentNo: Number(no), amount: Number(a) || 0 })).filter((l) => l.amount > 0)
+    const r = await loansApi.waiveLateFees(loanId, { lines, reasonCode: waiveForm.value.reasonCode, notes: waiveForm.value.notes.trim() || null, documentId, pickedApprover: waiveApprover.value })
+    showSuccess(tr(r.message))
+    waiveForm.value = { reasonCode: 'HARDSHIP', notes: '' }
+    waiveFile.value = null
+    await loadWaiver(loanId)
+  } catch (e) {
+    showError(messageOf(e))
+  } finally {
+    busy.value = false
+  }
+}
+// a done waiver is reversed by a Collections supervisor, approved in the Inbox
+const reversing = ref<LateFeeWaiver | null>(null)
+const reverseReason = ref('')
+const reverseApprover = ref<string | null>(null)
+async function reverseWaiver() {
+  const loanId = due.value?.loanId
+  if (loanId == null || !reversing.value) return
+  busy.value = true
+  try {
+    const r = await loansApi.reverseWaiver(loanId, reversing.value.waiverId, reverseReason.value.trim(), reverseApprover.value)
+    showSuccess(tr(r.message))
+    reversing.value = null
+    await loadWaiver(loanId)
+  } catch (e) {
+    showError(messageOf(e))
+  } finally {
+    busy.value = false
+  }
+}
 
 async function payFinance() {
   if (clientId.value == null || !due.value?.loanId || !canPayFinance.value) return
@@ -564,12 +716,38 @@ onMounted(async () => {
 .cp-due { color: #b4570e; }
 .cp-od { color: #b42318; }
 .cp-top .cp-d { width: 150px; }
-.cp-modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 12px 16px 4px; }
-.cp-mode { display: flex; gap: 9px; align-items: flex-start; padding: 9px 12px; border: 2px solid #e3e8ec; border-radius: 10px; background: #fff; text-align: start; font: inherit; color: #10223a; cursor: pointer; }
-.cp-mode.on { border-color: #0f6e6e; background: #E6F3F4; }
-.cp-mode small { display: block; color: #2b3d4f; font-size: 12.5px; }
-.cp-rad { flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid #8796a2; }
-.cp-mode.on .cp-rad { border: 5px solid #0f6e6e; }
+/* the transaction list (22 Dec 2026, Preview 73) */
+.cp-tx { position: relative; padding: 12px 16px 6px; }
+.cp-tx-l { display: block; font-size: 13px; color: #5b6b7b; margin-bottom: 5px; }
+.cp-tx-sel { display: flex; align-items: center; gap: 12px; width: 100%; border: 1px solid #9fb0c3; background: #f7f9fb; border-radius: 8px; padding: 9px 14px;
+  font: inherit; color: #10223a; text-align: start; cursor: pointer; }
+.cp-tx-ic { flex: none; width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.cp-tx-ic.i-navy { background: #e8eef6; color: #2b4c7e; }
+.cp-tx-ic.i-teal { background: #e6f3f4; color: #0f6e6e; }
+.cp-tx-ic.i-amber { background: #fff1e6; color: #b4560c; }
+.cp-tx-ic.i-brown { background: #f3ece6; color: #7a4a2a; }
+.cp-tx-t b { display: block; font-weight: 600; }
+.cp-tx-t small { display: block; color: #5b6b7b; font-size: 13px; }
+.cp-tx-car { margin-inline-start: auto; color: #5b6b7b; }
+.cp-tx-tag { margin-inline-start: 8px; padding: 1px 8px; border-radius: 10px; background: #fff1e6; border: 1px solid #f6c79f; color: #b4560c; font-size: 12px; font-weight: 400; }
+.cp-tx-ov { position: fixed; inset: 0; z-index: 20; }
+.cp-tx-list { position: absolute; inset-inline: 16px; top: calc(100% - 2px); z-index: 21; border: 1px solid #9fb0c3; border-radius: 8px; background: #fff;
+  box-shadow: 0 8px 22px rgba(16, 34, 58, .14); overflow: hidden; }
+.cp-tx-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-bottom: 1px solid #eef2f6; background: #fff;
+  font: inherit; color: #10223a; text-align: start; cursor: pointer; }
+.cp-tx-row:nth-child(even) { background: #f7f9fb; }
+.cp-tx-row:hover { background: #fff6e6; }
+.cp-tx-row.on { box-shadow: inset 3px 0 0 #E87722; }
+.cp-tx-ok { margin-inline-start: auto; color: #E87722; }
+/* Waive late fees */
+.cp-wv { padding: 10px 16px 16px; display: grid; gap: 10px; }
+.cp-wv-t td, .cp-wv-t th { padding: 8px 12px; }
+.cp-wv-tot td { font-weight: 600; }
+.cp-wv-row { display: flex; align-items: center; gap: 12px; }
+.cp-wv-f { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.cp-wv-wait { display: inline-flex; gap: 6px; align-items: center; justify-self: start; margin: 0; padding: 6px 10px; border: 1px solid #f6c79f; border-radius: 8px;
+  background: #fff1e6; color: #b4560c; font-size: 13px; }
+.cp-rv { display: grid; gap: 10px; padding: 14px 18px; }
 .cp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 8px; }
 .cp-o { display: flex; align-items: center; gap: 8px; border: 1px solid #e3e8ec; border-radius: 8px; padding: 6px 10px; background: #fff; font-size: 13.5px; }
 .cp-o.on { border-color: #0f6e6e; background: #E6F3F4; font-weight: 600; }

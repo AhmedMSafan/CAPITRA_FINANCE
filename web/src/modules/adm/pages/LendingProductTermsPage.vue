@@ -108,6 +108,10 @@
               <table class="cfl-rows"><tbody>
                 <tr><td class="cfl-l">{{ tr('Pay and reschedule') }}</td><td class="cfl-v"><span class="ltv-b">{{ tr(form.isPrepaymentAllowed ? 'Allowed' : 'Not allowed') }}</span>
                   <template v-if="form.isPrepaymentAllowed"> · {{ tr('fee') }} {{ form.prepaymentFeePct ?? 0 }}%</template></td></tr>
+                <!-- what a Pay and reschedule does, and the CF line's early payment rules in force (22 Dec 2026) -->
+                <tr v-if="form.isPrepaymentAllowed"><td class="cfl-l">{{ tr('Pay and reschedule gives') }}</td><td class="cfl-v">{{ tr(form.prepaymentRecalcCode === 'REDUCE_TERM' ? 'Shorter term, same instalment' : 'Lower instalment, same term') }}</td></tr>
+                <tr v-if="earlyRules"><td class="cfl-l">{{ tr('Early payment rules (CF line)') }}</td><td class="cfl-v"><span class="ltv-rule">{{ earlyRules }}</span>
+                  <RouterLink :to="{ name: 'lnd-parameters' }" class="ltv-link">{{ tr('Consumer Finance Parameters') }}</RouterLink></td></tr>
                 <tr><td class="cfl-l">{{ tr('Early settlement fee') }}</td><td class="cfl-v">{{ form.earlySettlementFeePct ?? 0 }}%</td></tr>
                 <tr><td class="cfl-l">{{ tr('Early payment window') }}</td><td class="cfl-v">{{ windowPart.n ? `${windowPart.n} ${tr(label(data.options.windowUnits, windowPart.unit)).toLowerCase()}` : '—' }} · {{ tr('before maturity, no fee inside it') }}</td></tr>
                 <tr><td class="cfl-l">{{ tr('Repossessed goods sold for more than due') }}</td><td class="cfl-v">{{ tr(form.resaleSurplusCode === 'INCOME' ? 'Keep the surplus as our income' : 'Return the surplus to the customer') }}</td></tr>
@@ -274,6 +278,7 @@ import '@/modules/lnd/components/cf-layout.css'
 import '@/shared/styles/form-style.css'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import { lndParametersApi } from '@/modules/lnd/api/lndParameters.api'
 import { lendingProductsApi, type LendingProductsPage, type LendingVersion, type LendingVersionSave, type Option } from '../api/lendingProducts.api'
 
 const LINES: Record<string, string> = { CONSUMER_FINANCE: 'Consumer Finance' }
@@ -458,6 +463,22 @@ async function load() {
   }
 }
 onMounted(load)
+
+// the CF line's early payment rules in force, read-only (22 Dec 2026): shown when the user can read the parameters
+const earlyRules = ref<string | null>(null)
+onMounted(async () => {
+  try {
+    const page = await lndParametersApi.get()
+    const ps = page.scopes.find((x) => x.code === 'CF')?.parameters ?? []
+    const v = (code: string) => ps.find((x) => x.code === code)?.value ?? null
+    if (v('LND.EARLY_PAY_CHECK') !== 'true') { earlyRules.value = tr('Off'); return }
+    const parts = [tr('On'), `${tr('from instalment')} ${v('LND.EARLY_PAY_FROM_INSTALMENT') ?? '—'}`]
+    const notice = Number(v('LND.EARLY_PAY_NOTICE_DAYS') ?? 0)
+    parts.push(notice > 0 ? `${tr('notice')} ${notice} ${tr('days')}` : tr('no notice'))
+    if (v('LND.EARLY_PAY_MAX_FEE_PCT') != null) parts.push(`${tr('fee at most')} ${v('LND.EARLY_PAY_MAX_FEE_PCT')}%`)
+    earlyRules.value = parts.join(' · ')
+  } catch { earlyRules.value = null }
+})
 </script>
 
 <style scoped>
@@ -486,6 +507,8 @@ onMounted(load)
 .ltv-order { display: flex; flex-wrap: wrap; gap: 6px; }
 .ltv-o { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 14px; background: #fbefdc; border: 1px solid #efcf9c; color: #8a5a0c; font-size: 13.5px; }
 .ltv-o i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #c27a12; color: #fff; font-size: 11px; font-style: normal; }
+.ltv-rule { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #fff1e6; border: 1px solid #f6c79f; color: #b4560c; font-size: 13px; }
+.ltv-link { margin-inline-start: 10px; font-size: 13px; color: #2b4c7e; }
 .ltv-b { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #e6edf7; border: 1px solid #b9c8dc; color: #2b4c7e; font-size: 13px; font-weight: 500; }
 @media (max-width: 1000px) { .ltv { grid-template-columns: 1fr; } }
 .lt-main-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
