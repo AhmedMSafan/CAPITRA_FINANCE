@@ -1,10 +1,13 @@
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
 using Capitra.Application.Modules.Gl;
+using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Fct;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Capitra.Application.Modules.Crm;
 
@@ -38,7 +41,7 @@ public sealed record CrmBankAccountDto(
     long BankAccountId, string BankName, string? BranchName, string? SwiftCode, string? AccountNumber, string? Iban, string AccountHolderName,
     string? AccountHolderNameAr, long CurrencyId, string CurrencyCode, string AccountTypeCode, bool IsPrimary, string StatusCode,
     string ChangedBy, DateTime ChangedAt, string? VerifiedBy, DateTime? VerifiedAt, string? VerificationMethodCode, string? Notes,
-    DateTime PayableFromAt, bool IsPayable);
+    DateTime PayableFromAt, bool IsPayable, string? Waiting = null);
 
 public sealed record CrmBankAccountHistoryDto(
     long BankAccountHistoryId, long BankAccountId, string ActionCode, string BankName, string? AccountNumber, string? Iban, string CurrencyCode,
@@ -65,7 +68,8 @@ public sealed record CrmCustomer360Dto(
 
 public sealed record CrmBankAccountFormDto(
     string BankName, string? BranchName, string? SwiftCode, string? AccountNumber, string? Iban, string AccountHolderName,
-    string? AccountHolderNameAr, long CurrencyId, string AccountTypeCode, bool IsPrimary, string? Notes);
+    string? AccountHolderNameAr, long CurrencyId, string AccountTypeCode, bool IsPrimary, string? Notes, string? VerificationMethodCode = null,
+    string? PickedApprover = null);
 
 public sealed record CrmVerifyDto(string? VerificationMethodCode, string? Notes);
 
@@ -78,8 +82,18 @@ public sealed record CrmAddRoleDto(string RoleCode, string? Notes, string? Busin
 /// account can be paid only when VERIFIED and the waiting period after its last change has passed. Administration > Module Settings
 /// decides whether the second person is needed, the waiting period, the KYC warning and the review cycle (7 Nov 2026).
 /// </summary>
-public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IModuleSettings moduleSettings)
+public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IModuleSettings moduleSettings,
+    IServiceProvider services)
 {
+    /// <summary>
+    /// A changed compliance profile and a new or changed bank account are verified through the Inbox (Ahmed, 22 Dec 2026): Customer settings ›
+    /// Approvals, each with its switch (default Yes). With a switch off, the change is verified at once.
+    /// </summary>
+    public const string ComplianceApproval = "CRM_COMPLIANCE_VERIFY";
+
+    public const string BankAccountApproval = "CRM_BANK_ACCOUNT_VERIFY";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
     public static readonly IReadOnlyList<CrmOptionDto> Roles =
     [
         new("CLIENT", "Client"),
@@ -134,14 +148,12 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
     public static readonly string[] VerificationMethods = ["BANK_LETTER", "CALL_BACK", "BANK_STATEMENT"];
 
     /// <summary>The module settings this service uses, read once per request (<see cref="LoadSettingsAsync"/>).</summary>
-    private sealed record Rules(bool ComplianceMakerChecker, bool BankAccountMakerChecker, int WaitingDays, int ReviewWarningDays);
+    private sealed record Rules(int WaitingDays, int ReviewWarningDays);
 
-    private Rules rules = new(true, true, 2, 30);
+    private Rules rules = new(2, 30);
 
     private async Task LoadSettingsAsync(CancellationToken cancellationToken) =>
         rules = new(
-            await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.CrmComplianceMakerChecker, cancellationToken),
-            await moduleSettings.BoolAsync(ModuleSettingCatalog.Codes.CrmBankAccountMakerChecker, cancellationToken),
             await moduleSettings.BankAccountWaitingDaysAsync(cancellationToken),
             await moduleSettings.IntAsync(ModuleSettingCatalog.Codes.CrmKycExpiryWarningDays, cancellationToken));
 
@@ -176,9 +188,13 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         var bank = BankBadge(accounts, now);
         var ready = ReadyToPay(c, compliance, accounts, now);
 
-        var (canVerify, blocked) = c.ComplianceVerifiedAt is not null
-            ? (false, "The compliance profile is already verified.")
-            : rules.ComplianceMakerChecker && SameUser(c.ComplianceChangedBy) ? (false, "You made the last change; another user must verify it.") : (true, (string?)null);
+        // verified in the Inbox (22 Dec 2026): where it waits, said on the page
+        var complianceOpen = c.ComplianceVerifiedAt is null ? await Approvals.OpenOfAsync(ComplianceApproval, c.ClientId, cancellationToken) : null;
+        var (canVerify, blocked) = (false, c.ComplianceVerifiedAt is not null ? (string?)null
+            : complianceOpen is { } co ? $"Waiting for verification · In the Inbox with {co.With}" : "Not verified. Save the profile again to ask for verification.");
+        var accountsWaiting = await Approvals.OpenOfTypeAsync(BankAccountApproval, cancellationToken);
+        var complianceChecker = await Approvals.IsNeededAsync(ComplianceApproval, cancellationToken);
+        var bankChecker = await Approvals.IsNeededAsync(BankAccountApproval, cancellationToken);
 
         return new CrmCustomer360Dto(
             new CrmProfileDto(c.ClientId, c.ClientNumber, c.ClientName, c.ClientNameAr, c.ShortName, c.ClientType, c.LegalStructure, c.TaxNumber,
@@ -192,11 +208,15 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
             [.. roles.Select(r => new CrmRoleDto(r.ClientRoleId, r.RoleCode, RoleLabel(r), r.StatusCode, r.ActiveSinceDate, r.Notes,
                 r.StatusCode == CrmClientRole.Active ? [] : ByWorkflow(r) ? [ByWorkflowBlocker] : RoleBlockers(r.RoleCode, c, compliance),
                 r.BusinessLineCode, ByWorkflow(r)))],
-            [.. accounts.Select(a => ToDto(a, currencies, now))],
+            [.. accounts.Select(a => ToDto(a, currencies, now) with
+            {
+                Waiting = a.StatusCode != CrmClientBankAccount.Pending ? null
+                    : accountsWaiting.TryGetValue(a.BankAccountId, out var w) ? $"In the Inbox · with {w}" : "Waiting for verification",
+            })],
             [.. bankHistory.Select(h => new CrmBankAccountHistoryDto(h.BankAccountHistoryId, h.BankAccountId, h.ActionCode, h.BankName,
                 h.AccountNumber, h.Iban, currencies.GetValueOrDefault(h.CurrencyId) ?? "", h.IsPrimary, h.StatusCode, h.VerificationMethodCode,
                 h.Notes, h.CreatedBy, h.CreatedAt))],
-            programs, rules.WaitingDays, rules.BankAccountMakerChecker, rules.ComplianceMakerChecker,
+            programs, rules.WaitingDays, bankChecker, complianceChecker,
             [.. parties.Select(p => new CrmPartyDto(p.PartyId, p.PartyTypeCode, p.FullName, p.NationalIdNo, p.Nationality, p.OwnershipPct,
                 p.ScreeningResultCode, p.ScreenedBy, p.ScreenedAt))]);
     }
@@ -243,6 +263,7 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         });
         Unverify(c, "PARTY_ADDED", $"{name} ({type.ToLowerInvariant()}) added.");
         await db.SaveChangesAsync(cancellationToken);
+        await AskComplianceAsync(c, cancellationToken);
     }
 
     public async Task RemovePartyAsync(long clientId, long partyId, CancellationToken cancellationToken)
@@ -254,6 +275,7 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         Unverify(c, "PARTY_REMOVED", $"{p.FullName} removed.");
         await db.SaveChangesAsync(cancellationToken);
         await SyncPepAsync(c, cancellationToken);
+        await AskComplianceAsync(c, cancellationToken);
     }
 
     /// <summary>Records a person's screening (CLEAR or MATCH, or null to clear it); a MATCH blocks the customer and suspends its roles.</summary>
@@ -277,6 +299,7 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
             await SuspendRolesIfBlockedAsync(c, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
+        await AskComplianceAsync(c, cancellationToken);
     }
 
     /// <summary>The customer is PEP-related when one of its people screened as PEP; no longer entered by hand.</summary>
@@ -448,8 +471,6 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         return RoleBlockers(roleCode, c, ComplianceBadge(c, await PartiesAsync(clientId, cancellationToken)));
     }
 
-    private bool SameUser(string? by) => by is not null && string.Equals(by, User, StringComparison.OrdinalIgnoreCase);
-
     private CrmBankAccountDto ToDto(CrmClientBankAccount a, Dictionary<long, string> currencies, DateTime now) =>
         new(a.BankAccountId, a.BankName, a.BranchName, a.SwiftCode, a.AccountNumber, a.Iban, a.AccountHolderName, a.AccountHolderNameAr,
             a.CurrencyId, currencies.GetValueOrDefault(a.CurrencyId) ?? "", a.AccountTypeCode, a.IsPrimary, a.StatusCode, a.ChangedBy, a.ChangedAt,
@@ -482,7 +503,8 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         var changed = c.RiskGrade != dto.RiskGrade || c.KycStatus != dto.KycStatus || c.KycExpiryDate != dto.KycExpiryDate
             || c.AmlStatus != dto.AmlStatus || c.AmlCheckDate != dto.AmlCheckDate || c.SanctionsStatus != dto.SanctionsStatus
             || c.IsBlacklisted != dto.IsBlacklisted || c.BlacklistReason != reason || c.NextReviewDate != dto.NextReviewDate;
-        if (!changed) return;
+        // nothing changed: a profile not verified (rejected, say) is sent for verification again
+        if (!changed) { await AskComplianceAsync(c, cancellationToken); return; }
 
         c.RiskGrade = dto.RiskGrade;
         c.KycStatus = dto.KycStatus;
@@ -500,21 +522,46 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         AddHistory(c, "SAVE", dto.Notes);
         await SuspendRolesIfBlockedAsync(c, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await AskComplianceAsync(c, cancellationToken);
     }
 
-    public async Task VerifyComplianceAsync(long clientId, CrmVerifyDto dto, CancellationToken cancellationToken)
+    /// <summary>
+    /// A company's compliance profile not verified goes to the Inbox for verification, once (22 Dec 2026); with the approval switched off it is
+    /// verified at once. An individual's profile is not verified.
+    /// </summary>
+    private async Task AskComplianceAsync(CrmClient c, CancellationToken cancellationToken)
+    {
+        if (IsIndividual(c) || c.ComplianceVerifiedAt is not null) return;
+        if (!await Approvals.IsNeededAsync(ComplianceApproval, cancellationToken))
+        {
+            await VerifyComplianceAsync(c.ClientId, null, cancellationToken);
+            return;
+        }
+        if (await Approvals.OpenOfAsync(ComplianceApproval, c.ClientId, cancellationToken) is not null) return;
+        await Approvals.RequestAsync(new(ComplianceApproval, c.ClientId, c.ClientNumber, $"Verify the compliance profile of {c.ClientName}", null, c.ClientName),
+            cancellationToken);
+    }
+
+    /// <summary>The approver verifies (the Inbox), or the profile is verified at once with no approval asked for.</summary>
+    internal async Task VerifyComplianceAsync(long clientId, string? notes, CancellationToken cancellationToken)
     {
         await LoadSettingsAsync(cancellationToken);
         var c = await ClientAsync(clientId, cancellationToken);
         if (c.ComplianceVerifiedAt is not null) throw new BusinessRuleException("The compliance profile is already verified.");
-        if (rules.ComplianceMakerChecker && SameUser(c.ComplianceChangedBy))
-            throw new BusinessRuleException("You made the last change to this compliance profile. Another user must verify it.");
         c.ComplianceVerifiedBy = User;
         c.ComplianceVerifiedAt = clock.UtcNow;
         c.LastReviewDate = Today;
         // no next review date yet: the review cycle of the customer's risk grade (Module Settings)
         c.NextReviewDate ??= Today.AddMonths(await moduleSettings.ReviewMonthsAsync(c.RiskGrade, cancellationToken));
-        AddHistory(c, "VERIFY", dto.Notes);
+        AddHistory(c, "VERIFY", notes);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The approver rejects (the Inbox): the profile stays not verified, with the reason; saving it again asks once more.</summary>
+    internal async Task RejectComplianceAsync(long clientId, string? notes, CancellationToken cancellationToken)
+    {
+        var c = await ClientAsync(clientId, cancellationToken);
+        AddHistory(c, "VERIFY_REJECTED", notes);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -658,13 +705,17 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         a.Notes = Blank(dto.Notes);
         if (detailsChanged)
         {
+            // how the account was confirmed is said by the user who enters it (22 Dec 2026); the approver checks it in the Inbox
+            var method = dto.VerificationMethodCode?.Trim().ToUpperInvariant();
+            if (method is null || !VerificationMethods.Contains(method))
+                throw BusinessValidationException.For("verificationMethodCode", "Choose how the account was confirmed with the customer.");
             // any change of the details needs a new verification and restarts the waiting period
             a.StatusCode = CrmClientBankAccount.Pending;
             a.ChangedBy = User;
             a.ChangedAt = now;
             a.VerifiedBy = null;
             a.VerifiedAt = null;
-            a.VerificationMethodCode = null;
+            a.VerificationMethodCode = method;
         }
 
         if (a.IsPrimary)
@@ -679,25 +730,80 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         await db.SaveChangesAsync(cancellationToken);
         AddHistory(a, "SAVE", dto.Notes);
         await db.SaveChangesAsync(cancellationToken);
+        if (a.StatusCode == CrmClientBankAccount.Pending) await AskBankAccountAsync(a, dto.PickedApprover, cancellationToken);
         return a.BankAccountId;
     }
 
-    public async Task VerifyBankAccountAsync(long clientId, long bankAccountId, CrmVerifyDto dto, CancellationToken cancellationToken)
+    /// <summary>A pending bank account goes to the Inbox for verification, once (22 Dec 2026); with the approval switched off it is verified at once.</summary>
+    private async Task AskBankAccountAsync(CrmClientBankAccount a, string? picked, CancellationToken cancellationToken)
     {
-        var a = await AccountAsync(clientId, bankAccountId, cancellationToken);
+        if (!await Approvals.IsNeededAsync(BankAccountApproval, cancellationToken))
+        {
+            await VerifyBankAccountAsync(a.BankAccountId, null, cancellationToken);
+            return;
+        }
+        if (await Approvals.OpenOfAsync(BankAccountApproval, a.BankAccountId, cancellationToken) is not null) return;
+        var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == a.ClientId).Select(x => x.ClientName).FirstAsync(cancellationToken);
+        await Approvals.RequestAsync(new(BankAccountApproval, a.BankAccountId, a.AccountNumber ?? a.Iban ?? "", $"Verify the bank account of {client} at {a.BankName}",
+            null, client, picked), cancellationToken);
+    }
+
+    /// <summary>The approver verifies (the Inbox), or it is verified at once with no approval asked for.</summary>
+    internal async Task VerifyBankAccountAsync(long bankAccountId, string? notes, CancellationToken cancellationToken)
+    {
+        var a = await db.Set<CrmClientBankAccount>().FirstOrDefaultAsync(x => x.BankAccountId == bankAccountId, cancellationToken)
+            ?? throw new NotFoundException($"Bank account {bankAccountId} was not found.");
         if (a.StatusCode != CrmClientBankAccount.Pending) throw new BusinessRuleException("Only a pending bank account can be verified.");
-        await LoadSettingsAsync(cancellationToken);
-        if (rules.BankAccountMakerChecker && SameUser(a.ChangedBy))
-            throw new BusinessRuleException("You made the last change to this bank account. Another user must verify it.");
-        var method = dto.VerificationMethodCode?.Trim().ToUpperInvariant();
-        if (method is null || !VerificationMethods.Contains(method))
-            throw BusinessValidationException.For("verificationMethodCode", "Choose how the account was confirmed.");
         a.StatusCode = CrmClientBankAccount.Verified;
         a.VerifiedBy = User;
         a.VerifiedAt = clock.UtcNow;
-        a.VerificationMethodCode = method;
-        AddHistory(a, "VERIFY", dto.Notes);
+        AddHistory(a, "VERIFY", notes);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The approver rejects (the Inbox): the account is suspended with the reason; Reactivate sends it for verification again.</summary>
+    internal async Task RejectBankAccountAsync(long bankAccountId, string? notes, CancellationToken cancellationToken)
+    {
+        var a = await db.Set<CrmClientBankAccount>().FirstOrDefaultAsync(x => x.BankAccountId == bankAccountId, cancellationToken)
+            ?? throw new NotFoundException($"Bank account {bankAccountId} was not found.");
+        if (a.StatusCode != CrmClientBankAccount.Pending) throw new BusinessRuleException("Only a pending bank account can be rejected.");
+        a.StatusCode = CrmClientBankAccount.Suspended;
+        a.IsPrimary = false;
+        AddHistory(a, "VERIFY_REJECTED", notes);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>What the approval screen shows: the company's compliance profile, or the bank account and how it was confirmed.</summary>
+    public async Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken)
+    {
+        static string D(DateOnly? d) => d is { } x ? x.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "—";
+        if (typeCode == ComplianceApproval)
+        {
+            var c = await db.Set<CrmClient>().AsNoTracking().FirstOrDefaultAsync(x => x.ClientId == entityId, cancellationToken)
+                ?? throw new NotFoundException($"Customer {entityId} was not found.");
+            var parties = await db.Set<CrmClientParty>().AsNoTracking().Where(x => x.ClientId == c.ClientId).OrderBy(x => x.PartyId).ToListAsync(cancellationToken);
+            var last = await db.Set<CrmClientComplianceHistory>().AsNoTracking().Where(x => x.ClientId == c.ClientId).OrderByDescending(x => x.ComplianceHistoryId)
+                .Select(x => x.Notes).FirstOrDefaultAsync(cancellationToken);
+            return new([new("Customer", $"{c.ClientName} · {c.ClientNumber}"), new("Risk grade", c.RiskGrade ?? "—"),
+                    new("KYC", $"{c.KycStatus ?? "—"} · expires {D(c.KycExpiryDate)}"), new("AML", $"{c.AmlStatus ?? "—"} · checked {D(c.AmlCheckDate)}"),
+                    new("Sanctions", c.SanctionsStatus ?? "—"), new("PEP-related", c.IsPep ? "Yes" : "No"),
+                    new("Blacklisted", c.IsBlacklisted ? "Yes · " + c.BlacklistReason : "No"), new("Next review", D(c.NextReviewDate)),
+                    new("Changed by", c.ComplianceChangedBy ?? "—")],
+                [.. parties.Select(p => $"{p.PartyTypeCode.ToLowerInvariant()}: {p.FullName}{(p.OwnershipPct is decimal o ? $" ({o:0.##}%)" : "")} · screening {p.ScreeningResultCode?.ToLowerInvariant() ?? "not done"}"),
+                 .. last is null ? Array.Empty<string>() : [$"Note: {last}"]],
+                "Open the customer", "crm-customer-workspace", new Dictionary<string, string> { ["clientId"] = c.ClientId.ToString(CultureInfo.InvariantCulture) },
+                "tab=compliance");
+        }
+        var a = await db.Set<CrmClientBankAccount>().AsNoTracking().FirstOrDefaultAsync(x => x.BankAccountId == entityId, cancellationToken)
+            ?? throw new NotFoundException($"Bank account {entityId} was not found.");
+        var name = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == a.ClientId).Select(x => x.ClientName).FirstAsync(cancellationToken);
+        var ccy = await db.Set<CrmLkpCurrency>().AsNoTracking().Where(x => x.CurrencyId == a.CurrencyId).Select(x => x.CurrencyCode).FirstOrDefaultAsync(cancellationToken);
+        return new([new("Customer", name), new("Bank", $"{a.BankName}{(a.BranchName is null ? "" : " · " + a.BranchName)}"),
+                new("Account No.", a.AccountNumber ?? "—"), new("IBAN", a.Iban ?? "—"), new("SWIFT / BIC", a.SwiftCode ?? "—"), new("Holder", a.AccountHolderName),
+                new("Currency", ccy ?? "—"), new("Confirmed by", a.VerificationMethodCode?.Replace('_', ' ').ToLowerInvariant() ?? "—"), new("Changed by", a.ChangedBy)],
+            ["Check the account with the customer through a channel you already trust, never the contact details that came with the change."],
+            "Open the customer", "crm-customer-workspace", new Dictionary<string, string> { ["clientId"] = a.ClientId.ToString(CultureInfo.InvariantCulture) },
+            "tab=bank");
     }
 
     public async Task SuspendBankAccountAsync(long clientId, long bankAccountId, CrmVerifyDto dto, CancellationToken cancellationToken)
@@ -721,9 +827,11 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         a.ChangedAt = clock.UtcNow;
         a.VerifiedBy = null;
         a.VerifiedAt = null;
-        a.VerificationMethodCode = null;
         AddHistory(a, "REACTIVATE", dto.Notes);
         await db.SaveChangesAsync(cancellationToken);
+        // back to verification (22 Dec 2026): how it was confirmed stays as entered
+        if (a.VerificationMethodCode is null) throw new BusinessRuleException("Edit the account and say how it was confirmed with the customer.");
+        await AskBankAccountAsync(a, null, cancellationToken);
     }
 
     private void AddHistory(CrmClientBankAccount a, string action, string? notes) =>

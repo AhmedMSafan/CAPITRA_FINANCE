@@ -134,6 +134,8 @@ export type CrmBankAccount = {
   accountHolderName: string; accountHolderNameAr: string | null; currencyId: number; currencyCode: string; accountTypeCode: string
   isPrimary: boolean; statusCode: string; changedBy: string; changedAt: string; verifiedBy: string | null; verifiedAt: string | null
   verificationMethodCode: string | null; notes: string | null; payableFromAt: string; isPayable: boolean
+  /** where its verification waits in the Inbox (22 Dec 2026) */
+  waiting: string | null
 }
 
 export type CrmBankAccountHistory = {
@@ -165,6 +167,8 @@ export type CrmPartyForm = { partyTypeCode: string; fullName: string; nationalId
 export type CrmBankAccountForm = {
   bankName: string; branchName: string | null; swiftCode: string | null; accountNumber: string | null; iban: string | null
   accountHolderName: string; accountHolderNameAr: string | null; currencyId: number; accountTypeCode: string; isPrimary: boolean; notes: string | null
+  /** how the account was confirmed with the customer, said by the user who enters it (22 Dec 2026) */
+  verificationMethodCode: string | null; pickedApprover: string | null
 }
 
 const c360 = (id: number) => `${API}/${id}`
@@ -191,7 +195,6 @@ export const crm360Api = {
   /** The Overview tab: roles, open work, latest activity and the customer's workspaces. */
   overview: (id: number) => http.get<CrmCustomerOverview>(`${c360(id)}/360/overview`),
   saveCompliance: (id: number, body: CrmCompliance) => http.put<void>(`${c360(id)}/compliance`, body),
-  verifyCompliance: (id: number, notes: string | null) => http.post<void>(`${c360(id)}/compliance/verify`, { notes }),
   addParty: (id: number, form: CrmPartyForm) => http.post<void>(`${c360(id)}/parties`, form),
   removeParty: (id: number, partyId: number) => http.post<void>(`${c360(id)}/parties/${partyId}/remove`),
   screenParty: (id: number, partyId: number, resultCode: string | null) => http.post<void>(`${c360(id)}/parties/${partyId}/screening`, { resultCode }),
@@ -201,8 +204,6 @@ export const crm360Api = {
   suspendRole: (id: number, roleId: number, notes: string) => http.post<void>(`${c360(id)}/roles/${roleId}/suspend`, { notes }),
   addBankAccount: (id: number, body: CrmBankAccountForm) => http.post<number>(`${c360(id)}/bank-accounts`, body),
   updateBankAccount: (id: number, accountId: number, body: CrmBankAccountForm) => http.put<number>(`${c360(id)}/bank-accounts/${accountId}`, body),
-  verifyBankAccount: (id: number, accountId: number, verificationMethodCode: string, notes: string | null) =>
-    http.post<void>(`${c360(id)}/bank-accounts/${accountId}/verify`, { verificationMethodCode, notes }),
   suspendBankAccount: (id: number, accountId: number, notes: string) => http.post<void>(`${c360(id)}/bank-accounts/${accountId}/suspend`, { notes }),
   reactivateBankAccount: (id: number, accountId: number) => http.post<void>(`${c360(id)}/bank-accounts/${accountId}/reactivate`, {})
 }

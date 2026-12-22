@@ -34,6 +34,8 @@ export type CfSupplier = {
 export type CfChangeRequest = {
   changeRequestId: number; changes: { fieldName: string; oldValue: string | null; newValue: string | null }[]; reason: string; requestedBy: string
   requestedAt: string; isMine: boolean; canDecide: boolean
+  /** where it waits in the Inbox (22 Dec 2026) */
+  waiting: string | null
 }
 
 export type CfOptions = { goodsCategories: CfOption[]; collectors: CfOption[]; partyTypes: CfOption[]; riskRatings: CfOption[]; documentTypes: CfOption[] }
@@ -67,10 +69,8 @@ export const cfSuppliersApi = {
   update: (id: number, r: CfSupplierRequest) => http.put<CfSupplier>(`${API}/${id}`, r),
   /** Changes an active supplier's terms without a new approval, with a reason (CRM.CF_SUPPLIER.AMEND). */
   /** Asks for a change of an active supplier's terms; another admin approves it. */
-  amend: (id: number, terms: CfSupplierRequest, reason: string) => http.post<CfSupplier>(`${API}/${id}/amend`, { terms, reason }),
-  approveChange: (changeId: number, notes: string | null) => http.post<CfSupplier>(`${API}/changes/${changeId}/approve`, { notes }),
-  rejectChange: (changeId: number, notes: string) => http.post<CfSupplier>(`${API}/changes/${changeId}/reject`, { notes }),
-  takeBackChange: (changeId: number) => http.post<CfSupplier>(`${API}/changes/${changeId}/take-back`, {}),
+  amend: (id: number, terms: CfSupplierRequest, reason: string, pickedApprover: string | null = null) =>
+    http.post<CfSupplier>(`${API}/${id}/amend`, { terms, reason, pickedApprover }),
   submit: (id: number) => http.post<CfSupplier>(`${API}/${id}/submit`),
   steps: (id: number) => http.get<CfStepView[]>(`${API}/${id}/steps`),
   saveSiteVisit: (id: number, inboxId: number, siteVisitDate: string | null) =>

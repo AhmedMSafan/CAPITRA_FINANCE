@@ -9,10 +9,12 @@ namespace Capitra.Application.Modules.Lnd;
 /// </summary>
 public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApprovalHandler
 {
-    public bool Handles(string typeCode) => typeCode is LndParameterService.ParameterApproval or LndProductVersionService.TermsApproval;
+    public bool Handles(string typeCode) =>
+        typeCode is LndParameterService.ParameterApproval or LndProductVersionService.TermsApproval or LndWriteOffService.WriteOffApproval;
 
     public Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken) =>
-        typeCode == LndParameterService.ParameterApproval
+        typeCode == LndWriteOffService.WriteOffApproval ? services.GetRequiredService<LndWriteOffService>().DescribeAsync(entityId, cancellationToken)
+        : typeCode == LndParameterService.ParameterApproval
             ? services.GetRequiredService<LndParameterService>().DescribeAsync(entityId, cancellationToken)
             : services.GetRequiredService<LndProductVersionService>().DescribeAsync(entityId, cancellationToken);
 
@@ -23,7 +25,11 @@ public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApproval
         DecideAsync(typeCode, entityId, false, approver, comment, cancellationToken);
 
     private Task DecideAsync(string typeCode, long entityId, bool approve, string approver, string? comment, CancellationToken cancellationToken) =>
-        typeCode == LndParameterService.ParameterApproval
+        // a write-off (22 Dec 2026): approve posts it, reject leaves the finance as it is
+        typeCode == LndWriteOffService.WriteOffApproval
+            ? approve ? services.GetRequiredService<LndWriteOffService>().ApproveAsync(entityId, comment, true, cancellationToken)
+                : services.GetRequiredService<LndWriteOffService>().RejectAsync(entityId, comment, cancellationToken)
+        : typeCode == LndParameterService.ParameterApproval
             ? services.GetRequiredService<LndParameterService>().DecideAsync(entityId, approve, approver, comment, cancellationToken)
             : services.GetRequiredService<LndProductVersionService>().DecideAsync(entityId, approve, approver, comment, cancellationToken);
 }

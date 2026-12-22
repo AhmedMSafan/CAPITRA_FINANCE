@@ -20,8 +20,6 @@ const api = (loanId: number) => `/api/lnd/loans/${loanId}/write-offs`
 
 export const writeOffsApi = {
   get: (loanId: number) => http.get<WriteOffsPage>(api(loanId)),
-  request: (loanId: number, reason: string) => http.post<WriteOffsPage>(api(loanId), { reason }),
-  withdraw: (loanId: number, id: number) => http.post<WriteOffsPage>(`${api(loanId)}/${id}/withdraw`, {}),
-  approve: (loanId: number, id: number, notes: string | null) => http.post<WriteOffsPage>(`${api(loanId)}/${id}/approve`, { notes }),
-  reject: (loanId: number, id: number, notes: string | null) => http.post<WriteOffsPage>(`${api(loanId)}/${id}/reject`, { notes })
+  /** approved or rejected in the Inbox (22 Dec 2026) */
+  request: (loanId: number, reason: string, pickedApprover: string | null) => http.post<WriteOffsPage>(api(loanId), { reason, pickedApprover })
 }

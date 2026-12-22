@@ -10,6 +10,7 @@ using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Capitra.Domain.Modules.Wfe;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Capitra.Application.Modules.Crm.CfSuppliers;
 
@@ -56,12 +57,12 @@ public sealed record CrmCfFieldChangeDto(string FieldName, string? OldValue, str
 /// signed-in user asked (may take it back, may not approve); CanDecide: another user who may approve or reject it.
 /// </summary>
 public sealed record CrmCfChangeRequestDto(long ChangeRequestId, IReadOnlyList<CrmCfFieldChangeDto> Changes, string Reason, string RequestedBy,
-    DateTime RequestedAt, bool IsMine, bool CanDecide);
+    DateTime RequestedAt, bool IsMine, bool CanDecide, string? Waiting = null);
 
 public sealed record CrmCfDecisionRequest(string? Notes);
 
 /// <summary>New terms for an active supplier, with the reason for the change.</summary>
-public sealed record CrmCfAmendRequest(CrmCfSupplierRequest Terms, string? Reason);
+public sealed record CrmCfAmendRequest(CrmCfSupplierRequest Terms, string? Reason, string? PickedApprover = null);
 
 public sealed record CrmCfSupplierOptionsDto(
     IReadOnlyList<CrmCfOptionDto> GoodsCategories, IReadOnlyList<CrmCfOptionDto> Collectors, IReadOnlyList<CrmCfOptionDto> PartyTypes,
@@ -95,8 +96,13 @@ public sealed record CrmCfDocumentFile(string FileName, string MimeType, string 
 /// (<see cref="CrmCfSupplierWorkflowHandler"/>). One open application per customer.
 /// </summary>
 public sealed class CrmCfSupplierService(
-    ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IScrUserProfiles profiles, WfeRuntime runtime, WfeInbox inbox, CrmCustomer360Service customers)
+    ICapitraDbContext db, ICurrentUser currentUser, IClock clock, IScrUserProfiles profiles, WfeRuntime runtime, WfeInbox inbox, CrmCustomer360Service customers,
+    IServiceProvider services)
 {
+    /// <summary>A change of an active supplier's terms is approved in the Inbox (Ahmed, 22 Dec 2026): Consumer finance settings › Approvals.</summary>
+    public const string ChangeApproval = "CF_SUPPLIER_CHANGE";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
     public const string DataEntryStep = "DATA_ENTRY";
     public const string DataEntryName = "Data entry";
     public const long MaxFileBytes = 20 * 1024 * 1024;
@@ -205,8 +211,10 @@ public sealed class CrmCfSupplierService(
             .FirstOrDefaultAsync(x => x.ApplicationId == applicationId && x.StatusCode == ChangeStatus.Pending, ct);
         if (q is null) return null;
         var mine = string.Equals(q.RequestedBy, currentUser.UserName, StringComparison.OrdinalIgnoreCase);
+        // decided in the Inbox (22 Dec 2026): who has it
+        var open = await Approvals.OpenOfAsync(ChangeApproval, q.ChangeRequestId, ct);
         return new CrmCfChangeRequestDto(q.ChangeRequestId, JsonSerializer.Deserialize<List<CrmCfFieldChangeDto>>(q.ChangesJson) ?? [], q.Reason,
-            q.RequestedBy, q.RequestedAt, mine, !mine);
+            q.RequestedBy, q.RequestedAt, mine, false, open is { } o ? $"In the Inbox · with {o.With}" : "Waiting for approval");
     }
 
     public static class ChangeStatus
@@ -232,21 +240,31 @@ public sealed class CrmCfSupplierService(
         // worked out on a copy: nothing changes until the change is approved
         var a = await ApplicationAsync(applicationId, ct, tracking: false);
         var changes = await WorkChangeAsync(a, r.Terms, ct);
-        db.Add(new CrmCfSupplierChangeRequest
+        var q = new CrmCfSupplierChangeRequest
         {
             ApplicationId = a.ApplicationId, TermsJson = JsonSerializer.Serialize(r.Terms), ChangesJson = JsonSerializer.Serialize(changes), Reason = reason,
             StatusCode = ChangeStatus.Pending, RequestedBy = Me, RequestedAt = clock.UtcNow,
-        });
+        };
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
+        db.Add(q);
         await db.SaveChangesAsync(ct);
+        // to the Inbox for approval (22 Dec 2026); with the approval switched off the terms apply at once
+        if (await Approvals.IsNeededAsync(ChangeApproval, ct))
+        {
+            var name = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == a.ClientId).Select(x => x.ClientName).FirstAsync(ct);
+            await Approvals.RequestAsync(new(ChangeApproval, q.ChangeRequestId, a.ApplicationRef, $"Change the terms of supplier {name}", null, name, r.PickedApprover), ct);
+        }
+        else await ApproveChangeAsync(q.ChangeRequestId, null, false, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return await GetAsync(applicationId, ct);
     }
 
-    /// <summary>Approves a change asked for by another user: the terms apply now, one audit row per field changed.</summary>
-    public async Task<CrmCfSupplierDto> ApproveChangeAsync(long changeRequestId, CrmCfDecisionRequest r, CancellationToken ct)
+    /// <summary>The approver approves (the Inbox), or the terms apply at once with no approval asked for (checkMaker false): one audit row per field.</summary>
+    internal async Task ApproveChangeAsync(long changeRequestId, string? notes, bool checkMaker, CancellationToken ct)
     {
         var q = await PendingRequestAsync(changeRequestId, ct);
-        if (string.Equals(q.RequestedBy, Me, StringComparison.OrdinalIgnoreCase))
-            throw new BusinessRuleException("You asked for this change. Another admin must approve it.");
+        if (checkMaker && string.Equals(q.RequestedBy, Me, StringComparison.OrdinalIgnoreCase))
+            throw new BusinessRuleException("You asked for this change. Another user must approve it.");
         var a = await ApplicationAsync(q.ApplicationId, ct);
         var terms = JsonSerializer.Deserialize<CrmCfSupplierRequest>(q.TermsJson) ?? throw new BusinessRuleException("The change cannot be read.");
         var changes = await WorkChangeAsync(a, terms, ct); // applied to the supplier; checked again on today's data
@@ -257,32 +275,31 @@ public sealed class CrmCfSupplierService(
                 ApplicationId = a.ApplicationId, FieldName = c.FieldName, OldValue = c.OldValue, NewValue = c.NewValue, Reason = q.Reason,
                 ChangeRequestId = q.ChangeRequestId, ApprovedBy = Me, ApprovedAt = now,
             });
-        Decide(q, ChangeStatus.Approved, ScrValidation.Clean(r.Notes));
+        Decide(q, ChangeStatus.Approved, ScrValidation.Clean(notes));
         await db.SaveChangesAsync(ct);
-        return await GetAsync(a.ApplicationId, ct);
     }
 
-    /// <summary>Rejects a change asked for by another user, with the reason; the terms stay as they are.</summary>
-    public async Task<CrmCfSupplierDto> RejectChangeAsync(long changeRequestId, CrmCfDecisionRequest r, CancellationToken ct)
+    /// <summary>
+    /// The approver rejects (the Inbox): the terms stay as they are. Cancel change by the user who asked (22 Dec 2026) takes it back instead.
+    /// </summary>
+    internal async Task RejectChangeAsync(long changeRequestId, string? notes, CancellationToken ct)
     {
         var q = await PendingRequestAsync(changeRequestId, ct);
-        if (string.Equals(q.RequestedBy, Me, StringComparison.OrdinalIgnoreCase))
-            throw new BusinessRuleException("You asked for this change. Take it back instead, or another admin rejects it.");
-        var notes = ScrValidation.Clean(r.Notes) ?? throw BusinessValidationException.For("notes", "Write why the change is rejected.");
-        Decide(q, ChangeStatus.Rejected, notes);
+        Decide(q, services.GetRequiredService<WfeRecall>().Active ? ChangeStatus.TakenBack : ChangeStatus.Rejected, ScrValidation.Clean(notes));
         await db.SaveChangesAsync(ct);
-        return await GetAsync(q.ApplicationId, ct);
     }
 
-    /// <summary>The one who asked for a change takes it back before it is decided.</summary>
-    public async Task<CrmCfSupplierDto> TakeBackChangeAsync(long changeRequestId, CancellationToken ct)
+    /// <summary>What the approval screen shows of a change of a supplier's terms: the supplier, each field that changes and why.</summary>
+    public async Task<WfeApprovalDetailDto> DescribeChangeAsync(long changeRequestId, CancellationToken ct)
     {
-        var q = await PendingRequestAsync(changeRequestId, ct);
-        if (!string.Equals(q.RequestedBy, Me, StringComparison.OrdinalIgnoreCase))
-            throw new BusinessRuleException("Only the admin who asked for the change can take it back.");
-        Decide(q, ChangeStatus.TakenBack, null);
-        await db.SaveChangesAsync(ct);
-        return await GetAsync(q.ApplicationId, ct);
+        var q = await db.Set<CrmCfSupplierChangeRequest>().AsNoTracking().FirstOrDefaultAsync(x => x.ChangeRequestId == changeRequestId, ct)
+            ?? throw new NotFoundException($"Change {changeRequestId} was not found.");
+        var a = await db.Set<CrmCfSupplierApplication>().AsNoTracking().FirstAsync(x => x.ApplicationId == q.ApplicationId, ct);
+        var name = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == a.ClientId).Select(x => x.ClientName).FirstAsync(ct);
+        var changes = JsonSerializer.Deserialize<List<CrmCfFieldChangeDto>>(q.ChangesJson) ?? [];
+        return new([new("Supplier", name), new("Reference", a.ApplicationRef), new("Reason", q.Reason)],
+            changes.Count == 0 ? ["No visible change."] : [.. changes.Select(c => $"{c.FieldName}: {c.OldValue ?? "—"} → {c.NewValue ?? "—"}")],
+            "Open the supplier", "crm-cf-supplier", new Dictionary<string, string> { ["applicationId"] = a.ApplicationId.ToString(CultureInfo.InvariantCulture) });
     }
 
     private async Task<CrmCfSupplierChangeRequest> PendingRequestAsync(long id, CancellationToken ct)

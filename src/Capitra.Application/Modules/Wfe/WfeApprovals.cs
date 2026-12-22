@@ -210,7 +210,8 @@ public sealed class WfeApprovals(ICapitraDbContext db, ICurrentUser currentUser,
     }
 
     /// <summary>The setup changes the user who made them can cancel while they wait (Ahmed, 22 Dec 2026).</summary>
-    public static readonly string[] CancellableTypes = ["LND_PARAMETER_CHANGE", "LND_PRODUCT_TERMS", "TRS_LIMIT", "TRS_BANK_RULE", "COL_ASSIGN_RULE"];
+    public static readonly string[] CancellableTypes = ["LND_PARAMETER_CHANGE", "LND_PRODUCT_TERMS", "TRS_LIMIT", "TRS_BANK_RULE", "COL_ASSIGN_RULE",
+        "CF_SUPPLIER_CHANGE"];
 
     /// <summary>
     /// Cancel change (Ahmed, 21 Dec 2026): the user who made a change cancels it on its screen while it waits. Already decided: nothing happens

@@ -1,6 +1,6 @@
 <template>
-  <!-- Write-off of a retail loan: one user asks with a reason, another approves or rejects (four eyes). Approving posts the product's
-       rule LND_WRITE_OFF and makes the loan WRITTEN_OFF. -->
+  <!-- Write-off of a retail loan: one user asks with a reason, another approves or rejects it in the Inbox (22 Dec 2026). Approving posts
+       the product's rule LND_WRITE_OFF and makes the loan WRITTEN_OFF. -->
   <section v-if="page && (page.loanStatusCode === 'ACTIVE' || page.requests.length)" class="fx-card">
     <header class="c3-panel-head wo-head">
       <h3><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Write-off') }}</h3>
@@ -30,14 +30,7 @@
             <td><template v-if="w.decidedBy">{{ w.decidedBy }}<br><small>{{ w.decidedAt ? formatDateTime(w.decidedAt) : '' }}{{ w.decisionNotes ? ' · ' + w.decisionNotes : '' }}</small></template></td>
             <td>{{ w.glTranSetId ?? '' }}</td>
             <td class="wo-actions">
-              <template v-if="w.canApprove">
-                <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" @click="openDecision(w.writeOffId, 'approve')"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-                <button type="button" class="fx-btn fx-btn--sm" @click="openDecision(w.writeOffId, 'reject')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-              </template>
-              <button v-if="w.canWithdraw" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="call(() => writeOffsApi.withdraw(loanId, w.writeOffId), 'Write-off request withdrawn.')">
-                <span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Withdraw') }}
-              </button>
-              <small v-else-if="w.statusCode === 'PENDING' && w.approveBlockedReason" class="c3-muted">{{ tr(w.approveBlockedReason) }}</small>
+              <small v-if="w.statusCode === 'PENDING' && w.approveBlockedReason" class="c3-muted"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr(w.approveBlockedReason) }}</small>
             </td>
           </tr>
         </tbody>
@@ -47,22 +40,13 @@
     <Crm360Dialog v-model:visible="asking" :title="tr('Ask for Write-off')" icon="fa-ban" :busy="busy" :width="560">
       <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Another user approves it. Approving posts the GL and the finance becomes written off; the amounts are worked out again on that day.') }}</p>
       <label class="fc-field" :class="{ 'c3-bad': !!errors.reason }"><span>{{ tr('Reason') }}<b> *</b></span><textarea v-model="reason" class="fx-search" rows="3" maxlength="1000"></textarea></label>
+      <ApproverPick v-model="approver" type-code="LND_WRITE_OFF" />
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="asking = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Close') }}</button>
         <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="ask"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></span>{{ tr('Send') }}</button>
       </template>
     </Crm360Dialog>
 
-    <Crm360Dialog v-model:visible="deciding" :title="tr(decision === 'approve' ? 'Approve Write-off' : 'Reject Write-off')" :icon="decision === 'approve' ? 'fa-check-circle' : 'fa-times-circle'" :busy="busy" :width="520">
-      <p v-if="decision === 'approve'" class="c3-note"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>{{ tr('Approving posts the GL today and the finance becomes written off. This cannot be undone here.') }}</p>
-      <label class="fc-field" :class="{ 'c3-bad': !!errors.notes }"><span>{{ tr(decision === 'approve' ? 'Notes' : 'Reason') }}<b v-if="decision === 'reject'"> *</b></span><input v-model="notes" class="fx-search" maxlength="1000"></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="deciding = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Close') }}</button>
-        <button type="button" class="fx-btn" :class="decision === 'approve' ? 'fx-btn--teal' : 'fx-btn--primary'" :disabled="busy" @click="decide">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : decision === 'approve' ? 'fa-check' : 'fa-times'" aria-hidden="true"></span>{{ tr(decision === 'approve' ? 'Approve' : 'Reject') }}
-        </button>
-      </template>
-    </Crm360Dialog>
   </section>
 </template>
 
@@ -73,6 +57,7 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { writeOffsApi, type WriteOffsPage } from '../api/writeOffs.api'
 
 const props = defineProps<{ loanId: number }>()
@@ -86,24 +71,15 @@ const money = (n: number) => egp.format(n)
 const page = ref<WriteOffsPage | null>(null)
 const busy = ref(false)
 const asking = ref(false)
-const deciding = ref(false)
-const decision = ref<'approve' | 'reject'>('approve')
-const decidingId = ref(0)
 const reason = ref('')
-const notes = ref('')
+const approver = ref<string | null>(null)
 const errors = ref<Record<string, string[]>>({})
 
 function openAsk() {
   reason.value = ''
+  approver.value = null
   errors.value = {}
   asking.value = true
-}
-function openDecision(id: number, d: 'approve' | 'reject') {
-  decidingId.value = id
-  decision.value = d
-  notes.value = ''
-  errors.value = {}
-  deciding.value = true
 }
 
 async function call(action: () => Promise<WriteOffsPage>, done: string, close?: () => void) {
@@ -123,10 +99,7 @@ async function call(action: () => Promise<WriteOffsPage>, done: string, close?: 
     busy.value = false
   }
 }
-const ask = () => call(() => writeOffsApi.request(props.loanId, reason.value), 'Write-off sent. Another user must approve it.', () => (asking.value = false))
-const decide = () => decision.value === 'approve'
-  ? call(() => writeOffsApi.approve(props.loanId, decidingId.value, notes.value || null), 'Finance written off.', () => (deciding.value = false))
-  : call(() => writeOffsApi.reject(props.loanId, decidingId.value, notes.value || null), 'Write-off rejected.', () => (deciding.value = false))
+const ask = () => call(() => writeOffsApi.request(props.loanId, reason.value, approver.value), 'Write-off sent to the Inbox for approval.', () => (asking.value = false))
 
 async function load() {
   try {

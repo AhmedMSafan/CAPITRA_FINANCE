@@ -35,8 +35,6 @@ public static class ModuleSettingCatalog
 {
     public static class Codes
     {
-        public const string CrmComplianceMakerChecker = "CRM.COMPLIANCE_MAKER_CHECKER";
-        public const string CrmBankAccountMakerChecker = "CRM.BANK_ACCOUNT_MAKER_CHECKER";
         public const string CrmBankAccountWaiting = "CRM.BANK_ACCOUNT_WAITING";
         public const string CrmBankAccountWaitingDays = "CRM.BANK_ACCOUNT_WAITING_DAYS";
         public const string CrmKycExpiryWarningDays = "CRM.KYC_EXPIRY_WARNING_DAYS";
@@ -161,9 +159,6 @@ public static class ModuleSettingCatalog
             "Yes: a month not opened yet opens by itself with the first payment, receipt or journal dated in it while it is the current month. Closing stays manual. No: someone must open each month on the Accounting periods page.",
             ModuleSettingType.YesNo, "true"),
 
-        new("CRM", Codes.CrmComplianceMakerChecker, "Compliance", "Compliance profile needs a maker and a checker",
-            "Yes: a second user must verify every change to a customer's KYC, AML, sanctions and risk grade. No: the user who made the change can verify it.",
-            ModuleSettingType.YesNo, "true"),
         new("CRM", Codes.CrmKycExpiryWarningDays, "Compliance", "Warn before KYC expires",
             "A customer whose KYC expires within this many days shows Due for review.",
             ModuleSettingType.WholeNumber, "30", 0, 365, "days"),
@@ -175,9 +170,6 @@ public static class ModuleSettingCatalog
             ModuleSettingType.WholeNumber, "24", 1, 120, "months"),
         new("CRM", Codes.CrmReviewMonthsHigh, "Compliance", "Review cycle, high risk", "",
             ModuleSettingType.WholeNumber, "12", 1, 120, "months"),
-        new("CRM", Codes.CrmBankAccountMakerChecker, "Bank accounts", "Bank account needs a maker and a checker",
-            "Yes: a second user must verify a new or changed bank account before it can be paid. No: the user who made the change can verify it. We recommend Yes.",
-            ModuleSettingType.YesNo, "true"),
         new("CRM", Codes.CrmBankAccountWaiting, "Bank accounts", "Wait after a bank account change",
             "Yes: a new or changed bank account cannot be paid until the waiting days have passed, even once verified.",
             ModuleSettingType.YesNo, "true"),

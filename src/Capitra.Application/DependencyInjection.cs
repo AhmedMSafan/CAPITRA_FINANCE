@@ -135,6 +135,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Wfe.IWfeApprovalHandler, Modules.Trs.TrsApprovalHandler>();
         services.AddScoped<Modules.Wfe.IWfeApprovalHandler, Modules.Fct.ColApprovalHandler>();
         services.AddScoped<Modules.Wfe.IWfeApprovalHandler, Modules.Lnd.LndApprovalHandler>();
+        services.AddScoped<Modules.Wfe.IWfeApprovalHandler, Modules.Crm.CrmApprovalHandler>();
         // payments from bank limits (Ahmed, 19 Dec 2026): the checks and usages, and Going above a rule
         services.AddScoped<Modules.Trs.TrsLimitFunding>();
         services.AddScoped<Modules.Wfe.IWfeApprovalHandler, Modules.Trs.TrsLimitOverrideHandler>();
