@@ -54,4 +54,17 @@ public class LndWriteOff : AuditableEntity
     public DateOnly? WriteOffDate { get; set; }
 
     public string? GlTranSetId { get; set; }
+
+    /// <summary>The board's resolution to write it off (FRA Decree 137/2025, 22 Dec 2026): its number, date and signed copy.</summary>
+    public string? BoardResolutionNo { get; set; }
+
+    public DateOnly? BoardResolutionDate { get; set; }
+
+    public long? BoardDocumentId { get; set; }
+
+    /// <summary>The credit department's memo: the finance, what is owed, the collection done and why it is written off.</summary>
+    public string? CreditMemo { get; set; }
+
+    /// <summary>The provision booked on the finance when it was asked for and, once approved, the provision used by the write-off.</summary>
+    public decimal ProvisionAmount { get; set; }
 }

@@ -67,7 +67,8 @@ export const appMenu: MenuGroup[] = [
     icon: 'pi pi-shopping-cart',
     links: [
       { label: 'Consumer Finance Workspace', to: { name: 'lnd-workspace' } },
-      { label: 'Finance Calculator', to: { name: 'tls-loan-calculator' } }
+      { label: 'Finance Calculator', to: { name: 'tls-loan-calculator' } },
+      { label: 'Provisions', to: { name: 'lnd-provisions' } }
     ]
   },
   {
@@ -137,6 +138,7 @@ export const appMenu: MenuGroup[] = [
       { label: 'Company profile', to: '/admin/company', icon: 'pi pi-building' },
       { label: 'Users', to: '/admin/users', icon: 'pi pi-users' },
       { label: 'Roles', to: '/admin/roles', icon: 'pi pi-shield' },
+      { label: 'Maker-checker conflicts', to: { name: 'admin-conflicts' }, icon: 'pi pi-user-minus' },
       { label: 'Reference Data', to: '/admin/reference-data', icon: 'pi pi-list' },
       { label: 'Consumer Finance Parameters', to: { name: 'lnd-parameters' }, icon: 'pi pi-sliders-h' }
     ]

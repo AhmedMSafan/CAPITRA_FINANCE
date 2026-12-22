@@ -39,6 +39,9 @@ public class LndLoan : AuditableEntity
     /// <summary>Late fees taken to suspense while the loan is in non-accrual.</summary>
     public decimal LateFeeSuspenseAmount { get; set; }
 
+    /// <summary>The provision for doubtful finances booked on the finance by the last provisioning run (22 Dec 2026).</summary>
+    public decimal ProvisionAmount { get; set; }
+
     /// <summary>End of day found the loan at or beyond the write-off days: it waits for a write-off decision.</summary>
     public bool IsWriteOffProposed { get; set; }
 

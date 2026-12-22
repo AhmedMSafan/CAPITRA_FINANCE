@@ -313,3 +313,17 @@ public sealed class WfeApprovalDocumentConfiguration : IEntityTypeConfiguration<
         builder.ConfigureAudit();
     }
 }
+
+public sealed class WfeApprovalSkipConfiguration : IEntityTypeConfiguration<WfeApprovalSkip>
+{
+    public void Configure(EntityTypeBuilder<WfeApprovalSkip> builder)
+    {
+        builder.ToTable("WFE_APPROVAL_SKIPS");
+        builder.HasKey(x => x.ApprovalSkipId);
+        builder.HasIndex(x => x.TypeCode);
+
+        builder.Property(x => x.ApprovalSkipId).UseIdentityByDefaultColumn();
+        builder.Property(x => x.TypeCode).HasMaxLength(50);
+        builder.ConfigureAudit();
+    }
+}
