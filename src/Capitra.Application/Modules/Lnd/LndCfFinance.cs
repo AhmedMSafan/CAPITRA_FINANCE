@@ -739,6 +739,12 @@ public sealed class LndCfFinanceService(
                 EventAmount = LndCfFinanceRules.SupplierDue(loan).PayableAmount,
                 Notes = Cut($"Returned by {User} on {LndLoanService.CairoToday(clock):dd MMM yyyy}: {comment}", 1000),
             });
+            // in the status history too, where who did what is looked for (Ahmed, 22 Dec 2026)
+            db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist
+            {
+                LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = loan.StatusCode,
+                Reason = Cut($"Supplier payment returned by {User}: {comment}", 500),
+            });
             await db.SaveChangesAsync(ct);
             if (item.IsClaimedByMe) await inbox.ReleaseAsync(inboxId, ct);
             await tx.CommitAsync(ct);
