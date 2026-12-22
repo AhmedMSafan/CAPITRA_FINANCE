@@ -57,14 +57,15 @@
       <div class="hs-two">
         <label class="fc-field" :class="{ 'c3-bad': !!errors.reasonCode }"><span>{{ tr('Reason') }}<b> *</b></span>
           <select v-model="form.reasonCode" class="fx-select"><option v-for="(l, k) in HARDSHIP_REASONS" :key="k" :value="k">{{ tr(l) }}</option></select></label>
-        <label class="fc-field hs-switch"><span>{{ tr('Stop late fees') }}</span>
-          <span class="hs-tg"><input v-model="form.stopLateFees" type="checkbox"> {{ tr(form.stopLateFees ? 'On' : 'Off') }}</span></label>
+        <div class="fc-field"><span id="hs-stop">{{ tr('Stop late fees') }}</span>
+          <button type="button" class="hs-tg" role="switch" :aria-checked="form.stopLateFees" aria-labelledby="hs-stop" @click="form.stopLateFees = !form.stopLateFees">
+            <span class="hs-sw" :class="{ on: form.stopLateFees }" aria-hidden="true"><span></span></span>{{ tr(form.stopLateFees ? 'On' : 'Off') }}</button></div>
         <label class="fc-field" :class="{ 'c3-bad': !!errors.fromDate }"><span>{{ tr('From') }}<b> *</b></span><input v-model="form.fromDate" type="date" class="fx-search" :min="page.today"></label>
         <label class="fc-field" :class="{ 'c3-bad': !!errors.toDate }"><span>{{ tr('To') }}<b> *</b></span><input v-model="form.toDate" type="date" class="fx-search" :min="form.fromDate"></label>
       </div>
       <p class="hs-help">{{ tr('At most') }} {{ page.maxDays }} {{ tr('days') }}.</p>
       <label class="fc-field" :class="{ 'c3-bad': !!errors.notes }"><span>{{ tr('Notes') }}<b v-if="form.reasonCode === 'OTHER'"> *</b></span><input v-model="form.notes" class="fx-search" maxlength="1000"></label>
-      <label class="fc-field"><span>{{ tr('Document') }}</span><input type="file" class="fx-search" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.txt" @change="pick"></label>
+      <div class="fc-field"><span>{{ tr('Document') }}</span><FileDrop v-model="file" :disabled="busy" /></div>
       <ApproverPick v-model="openApprover" type-code="LND_HARDSHIP_OPEN" />
     </div>
     <template #footer>
@@ -75,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { provide, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -83,6 +84,7 @@ import { formatDate, formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import FileDrop from '@/shared/components/FileDrop.vue'
 import { HARDSHIP_REASONS, loansApi, type Hardship, type HardshipCase } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number; loanNumber: string; statusCode: string }>()
@@ -96,6 +98,7 @@ const CHANGE_HELP: Record<string, string> = {
   END: 'Once approved, the case ends that day: late fees and collections resume; nothing is charged back.',
 }
 const canEdit = hasPermission('LND.LOAN.EDIT')
+provide('formStyle2', true) // the CAPITRA form style for the dialogs (Preview 45)
 const page = ref<Hardship | null>(null)
 const busy = ref(false)
 const errors = ref<Record<string, string[]>>({})
@@ -121,7 +124,6 @@ function openAsk() {
   asking.value = true
 }
 defineExpose({ openAsk })
-function pick(e: Event) { file.value = (e.target as HTMLInputElement).files?.[0] ?? null }
 
 async function run(action: () => Promise<Hardship>, done: string) {
   busy.value = true
@@ -192,5 +194,14 @@ async function sendChange() {
 .hs-dlg { display: grid; gap: 10px; padding: 14px 18px; }
 .hs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
 .hs-help { margin: 0; color: #5b6b7b; font-size: 13px; }
-.hs-tg { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; }
+/* clear field boxes (Ahmed, 22 Dec 2026) */
+.hs-dlg .fc-field .fx-search, .hs-dlg .fc-field .fx-select { border-color: #9fb0c3; }
+.hs-dlg .fc-field > span { font-size: 13px; color: #5b6b7b; }
+.hs-tg { display: flex; align-items: center; gap: 10px; min-height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid #9fb0c3; border-radius: 8px;
+  background: #f7f9fb; font: inherit; font-size: 15px; color: #10223a; cursor: pointer; text-align: start; }
+.hs-tg:focus-visible { outline: none; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, 0.12); }
+.hs-sw { position: relative; width: 36px; height: 20px; border-radius: 10px; background: #c3ccd6; transition: background .15s; }
+.hs-sw span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.hs-sw.on { background: #e87722; }
+.hs-sw.on span { left: 18px; }
 </style>
