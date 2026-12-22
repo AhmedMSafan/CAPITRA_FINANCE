@@ -10,6 +10,7 @@ using Capitra.Domain.Modules.Col;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
+using Capitra.Application.Modules.Lnd;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
 namespace Capitra.Application.Modules.Fct;
@@ -48,7 +49,7 @@ public sealed record ColLegalFeeAddDto(DateOnly? FeeDate, string? FeeName, decim
 /// charged to the customer it is also a due of the customer in Pay Customer Dues, paid back by the rule "Legal fee payment".
 /// </summary>
 public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUser, IClock clock, BusinessDay businessDay, IUserDirectory users,
-    ProductActionPosting posting)
+    ProductActionPosting posting, LndHardshipService hardship)
 {
     public static readonly ColOptionDto[] Stages =
     [
@@ -118,6 +119,8 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         if (loan.StatusCode is not (St.Active or St.WrittenOff)) throw new BusinessRuleException("Only an active or written-off finance can be sent to legal.");
         if (await db.Set<ColLegalCase>().AnyAsync(x => x.LoanId == loanId && x.StageCode != "CLOSED", ct))
             throw new BusinessRuleException("The finance is already in legal.");
+        // hardship (22 Dec 2026): no new legal step while the customer's case pauses Collections
+        await hardship.CheckCollectionAsync(loanId, ct);
         db.Set<ColLegalCase>().Add(new ColLegalCase
         {
             LoanId = loanId, ClientId = loan.ClientId, CaseTypeCode = type, LawyerCode = lawyer, Reason = reason, SentDate = await businessDay.TodayAsync(ct),
@@ -132,6 +135,8 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         var c = await OpenCaseAsync(loanId, caseId, ct);
         var stage = (dto.StageCode ?? "").Trim().ToUpperInvariant();
         if (Stages.All(s => s.Code != stage)) throw BusinessValidationException.For("stageCode", "Choose the stage.");
+        // hardship (22 Dec 2026): the case is not moved to its next stage while the customer is in hardship; closing it is allowed
+        if (stage != c.StageCode && stage != "CLOSED") await hardship.CheckCollectionAsync(loanId, ct);
         if (dto.AmountClaimed is < 0) throw BusinessValidationException.For("amountClaimed", "The amount claimed cannot be negative.");
         var number = Clean(dto.CaseNumber, 100, "caseNumber", "case number");
         var court = Clean(dto.CourtName, 200, "courtName", "court");
@@ -190,6 +195,7 @@ public sealed class ColLegalService(ICapitraDbContext db, ICurrentUser currentUs
         if (name.Length > 200) throw BusinessValidationException.For("feeName", "The fee name is longer than 200 characters.");
         if (dto.Amount is not > 0) throw BusinessValidationException.For("amount", "Enter the fee amount.");
         if (decimal.Round(dto.Amount.Value, 2) != dto.Amount) throw BusinessValidationException.For("amount", "Use at most 2 decimals.");
+        await hardship.CheckCollectionAsync(loanId, ct);
         var to = (dto.ChargedToCode ?? "").Trim().ToUpperInvariant();
         if (to is not (Customer or Company)) throw BusinessValidationException.For("chargedToCode", "Choose who pays the fee.");
         var today = await businessDay.PostingDateAsync(ct);

@@ -42,7 +42,10 @@ public static class LndEod
     /// cure, and the write-off proposal. An active loan gets the full day; a closed loan only has its last interest accrued and its
     /// suspense released.
     /// </summary>
-    public static Result Process(LndLoan loan, IReadOnlyList<LndInstallment> schedule, DateOnly day, int nonAccrualDays, int writeOffDays)
+    // stopLateFees: an open hardship case stops late fees on the day (22 Dec 2026); no fee is charged and the days are counted as if it were,
+    // so nothing is charged back once the case ends
+    public static Result Process(LndLoan loan, IReadOnlyList<LndInstallment> schedule, DateOnly day, int nonAccrualDays, int writeOffDays,
+        bool stopLateFees = false)
     {
         decimal accrued = 0, suspended = 0, feeCharged = 0, feeSuspended = 0, toSusp = 0, fromSusp = 0, feeToSusp = 0, feeFromSusp = 0;
         bool wentNa = false, cured = false;
@@ -94,7 +97,7 @@ public static class LndEod
         {
             var (fee, days) = LateFee(loan, i, day);
             i.LateFeeDays = days;
-            if (fee <= 0) continue;
+            if (fee <= 0 || stopLateFees) continue;
             i.LateFeeDueAmount += fee;
             if (na) { feeSuspended += fee; loan.LateFeeSuspenseAmount += fee; }
             else feeCharged += fee;

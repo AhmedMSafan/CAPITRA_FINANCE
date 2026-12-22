@@ -10,7 +10,9 @@
           <b>{{ loan?.loanNumber ?? '' }}</b>
         </nav>
         <!-- a step's working or view-only screen: the step's name comes first in the title (29 Nov 2026) -->
-        <h1><template v-if="stepTitle && stepShown"><span class="lp-step">{{ tr(stepTitle) }}</span><span class="lp-sep" aria-hidden="true">·</span></template>{{ loan?.loanNumber ?? tr('Finance') }} <span v-if="loan" class="fx-chip" :class="CHIP[loan.statusCode] ?? 'fx-chip--teal'">{{ tr(STATUS[loan.statusCode] ?? loan.statusCode) }}</span></h1>
+        <h1><template v-if="stepTitle && stepShown"><span class="lp-step">{{ tr(stepTitle) }}</span><span class="lp-sep" aria-hidden="true">·</span></template>{{ loan?.loanNumber ?? tr('Finance') }} <span v-if="loan" class="fx-chip" :class="CHIP[loan.statusCode] ?? 'fx-chip--teal'">{{ tr(STATUS[loan.statusCode] ?? loan.statusCode) }}</span>
+          <!-- hardship (22 Dec 2026): an open case shows on the finance -->
+          <span v-if="hardshipNow?.statusCode === 'OPEN'" class="lp-hs-chip"><span class="fa fa-life-ring" aria-hidden="true"></span>{{ tr('Hardship') }} · {{ tr('until') }} {{ formatDate(hardshipNow.toDate) }}</span></h1>
       </div>
       <div class="fx-actions">
         <!-- customer documents (9 Dec 2026) -->
@@ -21,6 +23,8 @@
           <RouterLink :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'key-facts' } }" class="fx-btn"><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Key facts') }}</RouterLink>
           <RouterLink v-if="loan.installments.length" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'statement' } }" class="fx-btn"><span class="fa fa-list-alt" aria-hidden="true"></span>{{ tr('Statement') }}</RouterLink>
           <RouterLink v-if="loan.statusCode === 'ACTIVE' && loan.isPrepaymentAllowed" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'payoff' } }" class="fx-btn"><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Early settlement quote') }}</RouterLink>
+          <!-- hardship (22 Dec 2026): only on an active finance with no case open or waiting -->
+          <button v-if="loan.statusCode === 'ACTIVE' && hardshipCanOpen" type="button" class="fx-btn" @click="hardshipPanel?.openAsk()"><span class="fa fa-life-ring" aria-hidden="true"></span>{{ tr('Hardship') }}</button>
           <!-- final clearance (RFP 5.C.5; 22 Dec 2026): asked for, approved in the Inbox, then the numbered letter prints -->
           <template v-if="loan.statusCode === 'CLOSED' && clearance">
             <RouterLink v-if="clearance.statusCode === 'CLEARED'" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'clearance' } }" class="fx-btn fx-btn--teal">
@@ -250,6 +254,8 @@
         </div>
       </section>
 
+      <LndHardshipPanel v-if="['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(loan.statusCode)" ref="hardshipPanel" :loan-id="loanId" :loan-number="loan.loanNumber"
+                        :status-code="loan.statusCode" @state="hardshipState" @changed="reloadLoan" />
       <LndWriteOffPanel v-if="loan.statusCode === 'ACTIVE' || loan.statusCode === 'WRITTEN_OFF'" ref="writeOffPanel" :loan-id="loanId" @changed="reloadLoan" />
 
       <!-- shown once the schedule is built (a consumer finance builds it at Schedule and contract) -->
@@ -489,9 +495,10 @@ import CfStepsStrip from '../components/CfStepsStrip.vue'
 import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
+import LndHardshipPanel from '../components/LndHardshipPanel.vue'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { getUser } from '@/shared/auth/session'
-import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote, type Papers, type Clearance } from '../api/loans.api'
+import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote, type Papers, type Clearance, type HardshipCase } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number }>()
 const route = useRoute()
@@ -525,6 +532,14 @@ async function stepChanged() {
   stepVersion.value++
 }
 const writeOffPanel = ref<{ load: () => Promise<void> } | null>(null)
+// hardship (22 Dec 2026): the panel tells the page whether a case is open and whether one can be asked for
+const hardshipPanel = ref<{ openAsk: () => void } | null>(null)
+const hardshipNow = ref<HardshipCase | null>(null)
+const hardshipCanOpen = ref(false)
+function hardshipState(current: HardshipCase | null, canOpen: boolean) {
+  hardshipNow.value = current
+  hardshipCanOpen.value = canOpen
+}
 
 async function reloadLoan() {
   try {
@@ -899,5 +914,7 @@ h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .lp-idate { color: #9a4a08; font-size: 12px; }
 .ln-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cf-clr-wait { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border: 1px solid #f6c79f; border-radius: 8px; background: #fff1e6; color: #b4560c; font-size: 13px; max-width: 360px; }
+.lp-hs-chip { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: 8px; padding: 2px 10px; border-radius: 12px; background: #fff1e6;
+  border: 1px solid #f6c79f; color: #b4560c; font-size: 13px; font-weight: 400; vertical-align: middle; }
 .cf-clr-dlg { display: grid; gap: 10px; padding: 14px 18px; }
 </style>

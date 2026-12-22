@@ -20,7 +20,7 @@ public sealed record LndWsLoanDto(
     long LoanId, string LoanNumber, string ProductCode, string ProductName, string LicenceCode, string StatusCode, decimal PrincipalAmount,
     decimal PrincipalOutstanding, decimal OverdueAmount, int DaysLate, bool IsNonAccrual, DateOnly? NextDueDate, decimal NextDueAmount,
     DateOnly DisbursementDate, DateOnly MaturityDate, string? StepName = null, IReadOnlyList<LndCfStepViewDto>? CompletedSteps = null,
-    decimal? NetPaidAmount = null, decimal? PayoffAmount = null);
+    decimal? NetPaidAmount = null, decimal? PayoffAmount = null, DateOnly? HardshipUntil = null);
 
 /// <summary>
 /// A consumer finance's upfront claim, like a factoring claim (created when Credit approves): OPEN (unpaid), PARTIALLY_PAID, PAID or
@@ -93,6 +93,10 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, LndReceiptService 
         var netPaid = await db.Set<LndCfFunding>().AsNoTracking().Where(f => ids.Contains(f.LoanId) && f.StatusCode == "EXECUTED")
             .ToDictionaryAsync(f => f.LoanId, f => f.FundedAmount, cancellationToken);
 
+        // hardship (22 Dec 2026): an open case shows on the finance with its end date
+        var hardship = (await db.Set<LndHardshipCase>().AsNoTracking().Where(h => ids.Contains(h.LoanId) && h.StatusCode == LndHardshipService.Open)
+            .Select(h => new { h.LoanId, h.ToDate }).ToListAsync(cancellationToken)).GroupBy(h => h.LoanId).ToDictionary(g => g.Key, g => g.Max(h => h.ToDate));
+
         var rows = loans.Select(x =>
         {
             var s = schedules[x.l.LoanId].OrderBy(i => i.InstallmentNo).ToList();
@@ -106,7 +110,8 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, LndReceiptService 
                 x.l.WorkflowInstanceId is { } run ? openSteps.GetValueOrDefault(run) : null, null,
                 netPaid.TryGetValue(x.l.LoanId, out var paid) ? paid : null,
                 // the payoff today: principal, interest and fees due (as on the finance summary)
-                open && s.Count > 0 && LndPrepayment.Make(x.l, s, LndPrepayment.Settle, null, today) is { Problem: null } q ? q.TotalAmount : null);
+                open && s.Count > 0 && LndPrepayment.Make(x.l, s, LndPrepayment.Settle, null, today) is { Problem: null } q ? q.TotalAmount : null,
+                hardship.TryGetValue(x.l.LoanId, out var until) ? until : null);
         }).ToList();
         // the completed steps of each consumer finance, each opens view only with its GL tran sets (28 Nov 2026, the factoring standard)
         for (var i = 0; i < rows.Count; i++)

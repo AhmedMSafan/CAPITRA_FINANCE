@@ -66,6 +66,13 @@ public static class LndParameterCatalog
         public const string MinTermMonths = "LND.MIN_TERM_MONTHS";
         public const string BannedGoods = "LND.BANNED_GOODS";
         public const string BannedGoodsWarning = "LND.BANNED_GOODS_WARNING";
+        public const string HardshipAllowed = "LND.HARDSHIP_ALLOWED";
+        public const string HardshipMaxDays = "LND.HARDSHIP_MAX_DAYS";
+        public const string HardshipStopLateFees = "LND.HARDSHIP_STOP_LATE_FEES";
+        public const string HardshipStopCollection = "LND.HARDSHIP_STOP_COLLECTION";
+        public const string LateFeeWaiverAllowed = "LND.LATE_FEE_WAIVER_ALLOWED";
+        public const string LateFeeWaiverMaxPct = "LND.LATE_FEE_WAIVER_MAX_PCT";
+        public const string LateFeeWaiverReason = "LND.LATE_FEE_WAIVER_REASON";
     }
 
     public static readonly IReadOnlyList<LndScopeDefinition> Scopes =
@@ -79,6 +86,8 @@ public static class LndParameterCatalog
 
     private static Dictionary<string, string> Cf(string v) => new() { [ConsumerFinance] = v };
     private static Dictionary<string, string> All(string v) => new() { [ConsumerFinance] = v };
+
+    private const string HardshipSource = "FRA consumer finance guide (2026): customers who fall behind are followed up, and the product's rescheduling conditions are disclosed.";
 
     private const string Summary = "Public summary, to be confirmed against the decision by compliance";
 
@@ -167,6 +176,29 @@ public static class LndParameterCatalog
         new(Codes.BannedGoods, "What can be financed", "Banned goods",
             "What can be financed is the Consumer Finance Goods Categories list; a category whose name holds one of these words is flagged there, and an item that mentions one is warned about (22 Dec 2026).",
             ModuleSettingType.Text, CfOnly, true, Suggested: Cf(DefaultBannedGoods), Source: "Decree 83/2021; FRA circular of September 2026."),
+
+        // hardship and the late fee waiver (Ahmed, 22 Dec 2026)
+        new(Codes.HardshipAllowed, "Hardship", "Hardship cases allowed",
+            "Yes: an active finance's page offers Hardship; a case is opened once approved in the Inbox.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: HardshipSource),
+        new(Codes.HardshipMaxDays, "Hardship", "Longest hardship case",
+            "From its start date to its end date, both counted.",
+            ModuleSettingType.WholeNumber, CfOnly, true, 1, 365, "days", Cf("90"), HardshipSource + " The figure is a suggestion, to be confirmed by compliance."),
+        new(Codes.HardshipStopLateFees, "Hardship", "Stop late fees by default",
+            "The Stop late fees switch of a new case starts on (Yes) or off (No). While it is on, End of Day charges no new late fees on the finance.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: HardshipSource),
+        new(Codes.HardshipStopCollection, "Hardship", "Stop reminders and legal steps",
+            "Yes: while a case is open, no automatic reminders are sent and no new legal step, legal fee or repossession is started on the finance.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: HardshipSource),
+        new(Codes.LateFeeWaiverAllowed, "Late fee waiver", "Late fee waiver allowed",
+            "Yes: Pay Customer Dues offers Waive late fees; the waiver is done once approved in the Inbox.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: HardshipSource),
+        new(Codes.LateFeeWaiverMaxPct, "Late fee waiver", "Most that can be waived",
+            "A share of the late fees due on the finance when the waiver is asked for.",
+            ModuleSettingType.Number, CfOnly, true, 0, 100, "%", Cf("100"), HardshipSource + " The figure is a suggestion, to be confirmed by compliance."),
+        new(Codes.LateFeeWaiverReason, "Late fee waiver", "Reason required",
+            "Yes: a waiver is asked for only with its reason.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: HardshipSource),
     ];
 
     public static LndParameterDefinition? Find(string? code) =>

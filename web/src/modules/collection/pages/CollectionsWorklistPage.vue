@@ -113,7 +113,7 @@
                 <RouterLink :to="{ name: 'collection-case', params: { loanId: r.loanId } }">{{ r.loanNumber }}</RouterLink>
                 <div class="cl-sub">{{ [r.goods, r.supplier].filter(Boolean).join(' · ') || '—' }}</div>
               </td>
-              <td>{{ r.clientName }} <span v-if="r.inLegal" class="cl-b cl-pb">{{ tr('In legal') }}</span><span v-else-if="r.legalClosedReason" class="cl-b cl-sx">{{ tr('Legal closed') }} · {{ tr(r.legalClosedReason) }}</span><span v-if="r.repossessionStatus" class="cl-b cl-sp">{{ tr(r.repossessionStatus === 'TAKEN' ? 'Goods repossessed' : r.repossessionStatus === 'APPROVED' ? 'Repossession approved' : 'Repossession waiting for approval') }}</span><div class="cl-sub">{{ r.mobile || '—' }}</div></td>
+              <td>{{ r.clientName }} <span v-if="r.inLegal" class="cl-b cl-pb">{{ tr('In legal') }}</span><span v-else-if="r.legalClosedReason" class="cl-b cl-sx">{{ tr('Legal closed') }} · {{ tr(r.legalClosedReason) }}</span><span v-if="r.hardshipUntil" class="cl-b cl-hs">{{ tr('Hardship') }} · {{ tr('until') }} {{ formatDate(r.hardshipUntil) }}</span><span v-if="r.repossessionStatus" class="cl-b cl-sp">{{ tr(r.repossessionStatus === 'TAKEN' ? 'Goods repossessed' : r.repossessionStatus === 'APPROVED' ? 'Repossession approved' : 'Repossession waiting for approval') }}</span><div class="cl-sub">{{ r.mobile || '—' }}</div></td>
               <td v-if="r.dueInDays != null"><span class="cl-b cl-po">{{ tr(DUE_SOON) }}</span><div class="cl-sub">{{ dueIn(r.dueInDays) }}</div></td>
               <td v-else><span class="cl-b" :class="bucketClass(r.bucket)">{{ r.bucket }}</span> {{ r.daysLate }}</td>
               <td class="cl-rr"><b>{{ formatAmount(r.overdueAmount) }}</b>

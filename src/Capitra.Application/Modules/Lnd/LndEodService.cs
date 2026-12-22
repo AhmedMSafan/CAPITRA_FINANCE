@@ -41,7 +41,7 @@ public sealed record LndEodRequestDto(DateOnly? RunDate);
 /// A day that failed is run again after the cause is fixed; what step 1 applied stays applied.
 /// </summary>
 public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParameters parameters, AdmProductEventRuleService rules,
-    ProductActionPosting posting, LndReceiptService receipts)
+    ProductActionPosting posting, LndReceiptService receipts, LndHardshipService hardship)
 {
     public const string RuleCode = "LND_EOD";
 
@@ -185,6 +185,9 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
                         || db.Set<LndInstallment>().Any(i => i.LoanId == l.LoanId && i.InterestAccruedAmount < i.InterestDueAmount)))))
             .OrderBy(l => l.LoanId).ToListAsync(cancellationToken);
         var ids = loans.Select(x => x.LoanId).ToList();
+        // hardship (22 Dec 2026): the cases past their end date end first, then the open ones stop the day's late fees
+        await hardship.EndExpiredAsync(day, cancellationToken);
+        var stopped = await hardship.LateFeesStoppedAsync(day, cancellationToken);
         var schedules = (await db.Set<LndInstallment>().Where(x => ids.Contains(x.LoanId)).ToListAsync(cancellationToken))
             .ToLookup(x => x.LoanId);
 
@@ -194,7 +197,7 @@ public sealed class LndEodService(ICapitraDbContext db, IClock clock, ILndParame
             if (!nonAccrualDays.TryGetValue(loan.LicenceCode, out var naDays) || !writeOffDays.TryGetValue(loan.LicenceCode, out var woDays))
                 throw new BusinessRuleException($"Finance {loan.LoanNumber}: licence {loan.LicenceCode} has no approved {LndParameterCatalog.Codes.NonAccrualDays} "
                     + $"or {LndParameterCatalog.Codes.WriteOffDays} on {day:yyyy-MM-dd}. Set them in Consumer Finance Parameters.");
-            var r = LndEod.Process(loan, [.. schedules[loan.LoanId]], day, naDays, woDays);
+            var r = LndEod.Process(loan, [.. schedules[loan.LoanId]], day, naDays, woDays, stopped.Contains(loan.LoanId));
             var events = Events(loan, r, day);
             db.Set<LndLoanEvent>().AddRange(events);
             results.Add((loan, r, events));

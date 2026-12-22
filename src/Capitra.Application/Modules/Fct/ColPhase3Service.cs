@@ -470,6 +470,8 @@ public sealed class ColPhase3Service(ICapitraDbContext db, ICurrentUser currentU
         var reason = Blank(dto.Reason) ?? throw new BusinessRuleException("Enter the reason.");
         var loan = await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
         if (loan.StatusCode != St.Active) throw new BusinessRuleException("Only an active finance's goods can be repossessed.");
+        // hardship (22 Dec 2026): no repossession while the customer's case pauses Collections
+        await services.GetRequiredService<LndHardshipService>().CheckCollectionAsync(loanId, ct);
         if (await db.Set<ColRepossession>().AnyAsync(x => x.LoanId == loanId && Live.Contains(x.StatusCode), ct))
             throw new BusinessRuleException("This finance already has a repossession in progress.");
         await using var tx = await db.BeginTransactionAsync(ct);
