@@ -1,6 +1,6 @@
 <template>
-  <!-- Customer 360 > Bank Accounts: the accounts the customer can be paid into. Any change sets an account back to Pending; another
-       user verifies it (how it was confirmed is recorded); it can be paid once the waiting period after its last change has passed. -->
+  <!-- Customer 360 > Bank Accounts: the accounts the customer can be paid into. Any change sets an account back to Pending, with how it was
+       confirmed; it is verified in the Inbox (22 Dec 2026); it can be paid once the waiting period after its last change has passed. -->
   <div class="c3-tab">
     <section class="c3-panel">
       <header class="c3-panel-head">
@@ -29,7 +29,8 @@
               <td><span class="fx-chip" :class="chip(a.statusCode)">{{ tr(label(a.statusCode)) }}</span></td>
               <td>
                 <template v-if="a.verifiedBy">{{ a.verifiedBy }}<div class="c3-muted">{{ formatDateTime(a.verifiedAt) }} · {{ tr(label(a.verificationMethodCode)) }}</div></template>
-                <span v-else class="c3-muted">{{ tr('Changed by') }} {{ a.changedBy }}</span>
+                <template v-else><span class="c3-muted">{{ tr('Changed by') }} {{ a.changedBy }}</span>
+                  <div v-if="a.waiting" class="c3-muted"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr(a.waiting) }}</div></template>
               </td>
               <td>
                 <span v-if="a.statusCode !== 'VERIFIED'" class="c3-muted">—</span>
@@ -38,10 +39,6 @@
               <td>
                 <div class="c3-row-actions">
                   <button v-if="canEdit && a.statusCode !== 'SUSPENDED'" type="button" class="fx-btn fx-btn--sm" :title="tr('Edit')" :aria-label="tr('Edit')" @click="openEdit(a)"><span class="fa fa-pencil" aria-hidden="true"></span></button>
-                  <button v-if="canVerify && a.statusCode === 'PENDING'" type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="mine(a)"
-                          :title="tr(mine(a) ? 'You made the last change; another user must verify it.' : 'Verify')" @click="openVerify(a)">
-                    <span class="fa fa-check-circle" aria-hidden="true"></span>{{ tr('Verify') }}
-                  </button>
                   <button v-if="canEdit && a.statusCode !== 'SUSPENDED'" type="button" class="fx-btn fx-btn--sm" :title="tr('Suspend')" :aria-label="tr('Suspend')" @click="openSuspend(a)"><span class="fa fa-ban" aria-hidden="true"></span></button>
                   <button v-if="canEdit && a.statusCode === 'SUSPENDED'" type="button" class="fx-btn fx-btn--sm" @click="reactivate(a)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Reactivate') }}</button>
                 </div>
@@ -86,25 +83,15 @@
           <select v-model="form.accountTypeCode" class="fx-select"><option v-for="t in TYPES" :key="t" :value="t">{{ tr(label(t)) }}</option></select></label>
         <label class="fc-field"><span>{{ tr('Primary Account') }}</span>
           <select v-model="form.isPrimary" class="fx-select"><option :value="true">{{ tr('Yes') }}</option><option :value="false">{{ tr('No') }}</option></select></label>
+        <label class="fc-field" :class="bad('verificationMethodCode')"><span>{{ tr('Confirmed with the customer by') }}<b> *</b></span>
+          <select v-model="form.verificationMethodCode" class="fx-select"><option :value="null" disabled></option><option v-for="m in METHODS" :key="m" :value="m">{{ tr(label(m)) }}</option></select></label>
         <label class="fc-field c3-wide"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="1000"></label>
       </div>
+      <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Confirm the account with the customer through a channel you already trust, never the contact details that came with the change.') }}</p>
+      <ApproverPick v-model="form.pickedApprover" type-code="CRM_BANK_ACCOUNT_VERIFY" />
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="editing = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
         <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="save"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save') }}</button>
-      </template>
-    </Crm360Dialog>
-
-    <Crm360Dialog v-model:visible="verifying" :title="tr('Verify Bank Account')" :subtitle="current ? `${current.bankName} · ${current.accountNumber || current.iban}` : ''"
-                  icon="fa-check-circle" :busy="busy" :width="560">
-      <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Confirm the account with the customer through a channel you already trust, never the contact details that came with the change.') }}</p>
-      <div class="c3-grid c3-grid--2">
-        <label class="fc-field" :class="bad('verificationMethodCode')"><span>{{ tr('Confirmed by') }}<b> *</b></span>
-          <select v-model="method" class="fx-select"><option value="" disabled></option><option v-for="m in METHODS" :key="m" :value="m">{{ tr(label(m)) }}</option></select></label>
-        <label class="fc-field"><span>{{ tr('Notes') }}</span><input v-model="notes" class="fx-search" maxlength="1000"></label>
-      </div>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="verifying = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="verify"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check-circle'" aria-hidden="true"></span>{{ tr('Verify') }}</button>
       </template>
     </Crm360Dialog>
 
@@ -121,12 +108,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
-import { getUser } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import { crm360Api, type CrmBadge, type CrmBankAccount, type CrmBankAccountForm, type CrmBankAccountHistory, type CrmOption } from '../api/crm.api'
 import Crm360Dialog from './Crm360Dialog.vue'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { chip, label } from './crm360'
 
 const props = defineProps<{
@@ -139,27 +126,23 @@ const TYPES = ['CURRENT', 'SAVINGS', 'OTHER']
 const METHODS = ['CALL_BACK', 'BANK_LETTER', 'BANK_STATEMENT']
 
 const editing = ref(false)
-const verifying = ref(false)
 const suspending = ref(false)
 const busy = ref(false)
 const editId = ref<number | null>(null)
 const current = ref<CrmBankAccount | null>(null)
-const method = ref('')
 const notes = ref('')
 const errors = ref<Record<string, string[]>>({})
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
-const me = getUser()?.userName ?? ''
-// with no maker-checker (Administration > Module Settings) the user who made the change may verify it
-const mine = (a: CrmBankAccount) => props.makerChecker && !!me && a.changedBy.toLowerCase() === me.toLowerCase()
 const ruleNote = computed(() => {
-  const who = props.makerChecker ? tr("A new or changed account needs another user's verification") : tr('A new or changed account must be verified')
+  const who = props.makerChecker ? tr('A new or changed account is verified in the Inbox') : tr('A new or changed account is verified when saved')
   const wait = props.waitingDays > 0 ? tr(`then waits ${props.waitingDays} day(s) before it can be paid.`) : tr('then it can be paid at once.')
   return `${who}, ${wait}`
 })
 
 const empty = (): CrmBankAccountForm => ({
   bankName: '', branchName: null, swiftCode: null, accountNumber: null, iban: null, accountHolderName: props.holderName, accountHolderNameAr: null,
-  currencyId: props.defaultCurrencyId, accountTypeCode: 'CURRENT', isPrimary: !props.accounts.some((x) => x.isPrimary), notes: null
+  currencyId: props.defaultCurrencyId, accountTypeCode: 'CURRENT', isPrimary: !props.accounts.some((x) => x.isPrimary), notes: null,
+  verificationMethodCode: null, pickedApprover: null
 })
 const form = reactive<CrmBankAccountForm>(empty())
 
@@ -169,16 +152,9 @@ function openEdit(a: CrmBankAccount | null) {
   Object.assign(form, a ? {
     bankName: a.bankName, branchName: a.branchName, swiftCode: a.swiftCode, accountNumber: a.accountNumber, iban: a.iban,
     accountHolderName: a.accountHolderName, accountHolderNameAr: a.accountHolderNameAr, currencyId: a.currencyId, accountTypeCode: a.accountTypeCode,
-    isPrimary: a.isPrimary, notes: a.notes
+    isPrimary: a.isPrimary, notes: a.notes, verificationMethodCode: a.verificationMethodCode, pickedApprover: null
   } : empty())
   editing.value = true
-}
-function openVerify(a: CrmBankAccount) {
-  current.value = a
-  method.value = ''
-  notes.value = ''
-  errors.value = {}
-  verifying.value = true
 }
 function openSuspend(a: CrmBankAccount) {
   current.value = a
@@ -205,11 +181,9 @@ async function run(action: () => Promise<unknown>, done: string, close: () => vo
 }
 
 const save = () => run(() => (editId.value ? crm360Api.updateBankAccount(props.clientId, editId.value, { ...form }) : crm360Api.addBankAccount(props.clientId, { ...form })),
-  editId.value ? 'Bank account saved.' : props.makerChecker ? 'Bank account added. Another user must verify it.' : 'Bank account added. Verify it to use it.', () => (editing.value = false))
-const verify = () => run(() => crm360Api.verifyBankAccount(props.clientId, current.value!.bankAccountId, method.value, notes.value || null),
-  'Bank account verified.', () => (verifying.value = false))
+  props.makerChecker ? 'Bank account saved. It is verified in the Inbox.' : 'Bank account saved.', () => (editing.value = false))
 const suspend = () => run(() => crm360Api.suspendBankAccount(props.clientId, current.value!.bankAccountId, notes.value), 'Bank account suspended.', () => (suspending.value = false))
-const reactivate = (a: CrmBankAccount) => run(() => crm360Api.reactivateBankAccount(props.clientId, a.bankAccountId), 'Bank account reactivated. It must be verified again.', () => {})
+const reactivate = (a: CrmBankAccount) => run(() => crm360Api.reactivateBankAccount(props.clientId, a.bankAccountId), 'Bank account reactivated. It is verified again in the Inbox.', () => {})
 </script>
 
 <style scoped>

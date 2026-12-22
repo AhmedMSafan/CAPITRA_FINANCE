@@ -26,8 +26,8 @@ public sealed class ModuleSettingsTests
     }
 
     [Theory]
-    [InlineData(C.CrmBankAccountMakerChecker, "Yes", "true")]
-    [InlineData(C.CrmBankAccountMakerChecker, "false", "false")]
+    [InlineData(C.CrmBankAccountWaiting, "Yes", "true")]
+    [InlineData(C.CrmBankAccountWaiting, "false", "false")]
     [InlineData(C.CrmBankAccountWaitingDays, " 5 ", "5")]
     [InlineData(C.FctMinAdvancePct, "62.5", "62.5")]
     [InlineData(C.TrsSuggestOrder, "own_first", "OWN_FIRST")]
@@ -35,7 +35,7 @@ public sealed class ModuleSettingsTests
         Assert.Equal(stored, ModuleSettingCatalog.Normalize(D(code), raw).Value);
 
     [Theory]
-    [InlineData(C.CrmBankAccountMakerChecker, "maybe")]
+    [InlineData(C.CrmBankAccountWaiting, "maybe")]
     [InlineData(C.CrmBankAccountWaitingDays, "0")]
     [InlineData(C.CrmBankAccountWaitingDays, "91")]
     [InlineData(C.CrmBankAccountWaitingDays, "2.5")]

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Capitra.Api.Controllers.Lnd;
 
-/// <summary>Write-off of a retail loan. Reading needs LND.LOAN.VIEW; asking LND.WRITE_OFF.REQUEST; deciding LND.WRITE_OFF.APPROVE.</summary>
+/// <summary>Write-off of a retail loan. Reading needs LND.LOAN.VIEW; asking LND.WRITE_OFF.REQUEST; it is decided in the Inbox (22 Dec 2026).</summary>
 [ApiController]
 [Route("api/lnd/loans/{loanId:long}/write-offs")]
 public sealed class LndWriteOffController(LndWriteOffService writeOffs) : ControllerBase
@@ -19,30 +19,6 @@ public sealed class LndWriteOffController(LndWriteOffService writeOffs) : Contro
     public async Task<LndWriteOffsPageDto> Ask(long loanId, LndWriteOffRequestDto dto, CancellationToken cancellationToken)
     {
         await writeOffs.RequestAsync(loanId, dto, cancellationToken);
-        return await Page(loanId, cancellationToken);
-    }
-
-    [HttpPost("{writeOffId:long}/withdraw")]
-    [HasPermission(Permissions.Lnd.WriteOffRequest)]
-    public async Task<LndWriteOffsPageDto> Withdraw(long loanId, long writeOffId, CancellationToken cancellationToken)
-    {
-        await writeOffs.WithdrawAsync(loanId, writeOffId, cancellationToken);
-        return await Page(loanId, cancellationToken);
-    }
-
-    [HttpPost("{writeOffId:long}/approve")]
-    [HasPermission(Permissions.Lnd.WriteOffApprove)]
-    public async Task<LndWriteOffsPageDto> Approve(long loanId, long writeOffId, LndWriteOffDecisionDto dto, CancellationToken cancellationToken)
-    {
-        await writeOffs.ApproveAsync(loanId, writeOffId, dto, cancellationToken);
-        return await Page(loanId, cancellationToken);
-    }
-
-    [HttpPost("{writeOffId:long}/reject")]
-    [HasPermission(Permissions.Lnd.WriteOffApprove)]
-    public async Task<LndWriteOffsPageDto> Reject(long loanId, long writeOffId, LndWriteOffDecisionDto dto, CancellationToken cancellationToken)
-    {
-        await writeOffs.RejectAsync(loanId, writeOffId, dto, cancellationToken);
         return await Page(loanId, cancellationToken);
     }
 

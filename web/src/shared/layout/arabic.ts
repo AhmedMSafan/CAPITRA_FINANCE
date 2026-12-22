@@ -2124,6 +2124,21 @@ export const AR: Record<string, string> = {
   'more': 'أخرى',
   'Treasury officer': 'موظف الخزينة',
   'Operations officer': 'موظف العمليات',
+  // Approvals moved to the Inbox (22 Dec 2026)
+  'Confirmed with the customer by': 'تم التأكيد مع العميل عن طريق',
+  'Write-off sent to the Inbox for approval.': 'أُرسل الإعدام إلى صندوق المهام للموافقة.',
+  'Change sent to the Inbox for approval.': 'أُرسل التغيير إلى صندوق المهام للموافقة.',
+  'Change saved: the new terms apply to new finances.': 'حُفظ التغيير: تطبق الشروط الجديدة على التمويلات الجديدة.',
+  'The change applies once it is approved in the Inbox, to new finances only; finances already created keep their terms.': 'يطبق التغيير بعد الموافقة عليه في صندوق المهام، على التمويلات الجديدة فقط؛ وتحتفظ التمويلات القائمة بشروطها.',
+  'A new or changed account is verified in the Inbox': 'يتم التحقق من الحساب الجديد أو المعدل في صندوق المهام',
+  'A new or changed account is verified when saved': 'يتم التحقق من الحساب الجديد أو المعدل عند الحفظ',
+  'Bank account saved. It is verified in the Inbox.': 'حُفظ الحساب البنكي. يتم التحقق منه في صندوق المهام.',
+  'Bank account saved.': 'حُفظ الحساب البنكي.',
+  'Bank account reactivated. It is verified again in the Inbox.': 'أعيد تفعيل الحساب البنكي. يتم التحقق منه مجدداً في صندوق المهام.',
+  'Compliance profile saved. It is verified in the Inbox.': 'حُفظ ملف الامتثال. يتم التحقق منه في صندوق المهام.',
+  'Compliance profile saved and verified.': 'حُفظ ملف الامتثال وتم التحقق منه.',
+  'Waiting for verification': 'بانتظار التحقق',
+  'Not verified. Save the profile again to ask for verification.': 'غير محقق. احفظ الملف مجدداً لطلب التحقق.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

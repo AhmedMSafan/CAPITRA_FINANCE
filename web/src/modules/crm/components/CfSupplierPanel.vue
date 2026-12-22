@@ -47,13 +47,9 @@
           <template v-for="(c, i) in app.pendingChange.changes" :key="c.fieldName"><template v-if="i"> · </template>{{ tr(c.fieldName) }} <b>{{ c.oldValue ?? '—' }} → {{ c.newValue ?? '—' }}</b></template>
           · {{ tr('asked by') }} {{ app.pendingChange.requestedBy }} {{ formatDateTime(app.pendingChange.requestedAt) }} · <i>{{ app.pendingChange.reason }}</i>
         </span>
-        <template v-if="hasPermission('CRM.CF_SUPPLIER.AMEND')">
-          <button v-if="app.pendingChange.isMine" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="takeBack"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Take back') }}</button>
-          <template v-if="app.pendingChange.canDecide">
-            <button type="button" class="fx-btn fx-btn--sm fc-btn-reject" :disabled="busy" @click="rejectChange"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-            <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="approveChange"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-          </template>
-        </template>
+        <!-- approved or rejected in the Inbox; the user who asked can cancel it while it waits (22 Dec 2026) -->
+        <span v-if="app.pendingChange.waiting" class="c3-muted"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr(app.pendingChange.waiting) }}</span>
+        <CancelChange type="CF_SUPPLIER_CHANGE" :entity="app.pendingChange.changeRequestId" @done="load" />
       </div>
       <div class="fc-grid fc-grid--3">
         <div class="fc-field fc-full"><span>{{ tr('Goods the supplier sells on finance') }} <b>*</b></span>
@@ -99,8 +95,9 @@
         <label class="fc-field fc-full"><span>{{ tr('Notes') }}</span><textarea v-model="form.notes" class="fx-search fc-textarea" maxlength="2000" :disabled="!termsOpen"></textarea></label>
       </div>
       <div v-if="amending" class="cf-amend">
-        <p class="c3-muted"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The change applies after another admin approves it, to new finances only; finances already created keep their terms.') }}</p>
+        <p class="c3-muted"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The change applies once it is approved in the Inbox, to new finances only; finances already created keep their terms.') }}</p>
         <label class="fc-field"><span>{{ tr('Reason for the change') }} <b>*</b></span><input v-model="amendReason" class="fx-search" maxlength="1000"></label>
+        <ApproverPick v-model="amendApprover" type-code="CF_SUPPLIER_CHANGE" />
         <div class="cf-amend-actions">
           <button type="button" class="fx-btn" :disabled="busy" @click="cancelAmend"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
           <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="saveAmend"><span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send for approval') }}</button>
@@ -267,6 +264,8 @@ import { errorText, fieldErrors } from '@/modules/scr/api/scr.api'
 import CfSupplierDocuments from './CfSupplierDocuments.vue'
 import CfSupplierSteps from './CfSupplierSteps.vue'
 import Crm360Dialog from './Crm360Dialog.vue'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
+import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { CF_CHIP, CF_STATUS, cfSuppliersApi, type CfOptions, type CfSupplier, type CfSupplierRequest } from '../api/cfSuppliers.api'
 
 const props = defineProps<{ clientId: number; inboxId: number | null }>()
@@ -371,28 +370,13 @@ const saveAmend = () => run(async () => {
     showError(tr('Write why the terms are changed.'))
     return
   }
-  fill(await cfSuppliersApi.amend(app.value!.applicationId, { ...form }, amendReason.value.trim()))
+  fill(await cfSuppliersApi.amend(app.value!.applicationId, { ...form }, amendReason.value.trim(), amendApprover.value))
   amending.value = false
   amendReason.value = ''
-  showSuccess(tr('Change sent for approval. Another admin must approve it.'))
+  amendApprover.value = null
+  showSuccess(tr(app.value?.pendingChange ? 'Change sent to the Inbox for approval.' : 'Change saved: the new terms apply to new finances.'))
 })
-
-const approveChange = () => run(async () => {
-  fill(await cfSuppliersApi.approveChange(app.value!.pendingChange!.changeRequestId, null))
-  showSuccess(tr('Change approved: the new terms apply to new finances.'))
-})
-
-const rejectChange = () => run(async () => {
-  const notes = window.prompt(tr('Why is the change rejected?'))?.trim()
-  if (!notes) return
-  fill(await cfSuppliersApi.rejectChange(app.value!.pendingChange!.changeRequestId, notes))
-  showSuccess(tr('Change rejected.'))
-})
-
-const takeBack = () => run(async () => {
-  fill(await cfSuppliersApi.takeBackChange(app.value!.pendingChange!.changeRequestId))
-  showSuccess(tr('Change taken back.'))
-})
+const amendApprover = ref<string | null>(null)
 
 const save = () => run(async () => {
   if (app.value) {

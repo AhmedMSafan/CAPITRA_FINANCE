@@ -4,17 +4,13 @@
     <div class="at-row at-h"><span>{{ tr('Approval') }}</span><span>{{ tr('Needs approval') }}</span><span>{{ tr('Approver role') }}</span><span>{{ tr('Maker selects a specific approver') }}</span><span></span></div>
     <div v-for="t in types" :key="t.typeCode" class="at-row">
       <div><b>{{ tr(t.name) }}</b><small v-if="t.description">{{ tr(t.description) }}</small>
-        <small v-if="t.pendingBy" class="at-wait">{{ tr('Waiting for approval') }}: {{ t.pendingIsRequired ? tr('Yes') : tr('No') }} · {{ t.pendingApproverRole }} ·
-          {{ tr('maker picks') }} {{ t.pendingIsMakerPicks ? tr('Yes') : tr('No') }} — {{ t.pendingReason }} ({{ t.pendingBy }})</small></div>
+</div>
       <span><span class="at-chip" :class="{ no: !t.isRequired }">{{ t.isAlways ? tr('Always') : t.isRequired ? tr('Yes') : tr('No') }}</span></span>
       <span>{{ t.approverRole || '—' }}</span>
       <span><span class="at-chip" :class="{ no: !t.isMakerPicks }">{{ t.isMakerPicks ? tr('Yes') : tr('No') }}</span></span>
       <span class="at-acts">
-        <template v-if="t.pendingBy && canEdit">
-          <button type="button" class="fx-btn fx-btn--sm" :disabled="busy || !t.canApprovePending" :title="t.canApprovePending ? '' : tr('You asked for this change; another user must approve it.')" @click="decide(t, true)">{{ tr('Approve') }}</button>
-          <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="decide(t, false)">{{ tr('Reject') }}</button>
-        </template>
-        <button v-else-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="open(t)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Change') }}</button>
+        <!-- a change is saved at once (19 Dec 2026): nothing waits for approval here -->
+        <button v-if="canEdit" type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="open(t)"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Change') }}</button>
       </span>
     </div>
     <p class="at-note">{{ tr('The maker can never approve their own request. The approval goes to the Inbox of the approver role, or of the user the maker selects.') }}</p>
@@ -71,14 +67,6 @@ async function send() {
     await approvalApi.changeType(edit.value.typeCode, { ...form, reason: null })
     showSuccess(tr('Saved.'))
     show.value = false
-    emit('changed')
-  } catch (e) { showError(msg(e)) } finally { busy.value = false }
-}
-async function decide(t: ApprovalType, approve: boolean) {
-  busy.value = true
-  try {
-    await approvalApi.decideType(t.typeCode, approve)
-    showSuccess(tr(approve ? 'Approved.' : 'Rejected.'))
     emit('changed')
   } catch (e) { showError(msg(e)) } finally { busy.value = false }
 }

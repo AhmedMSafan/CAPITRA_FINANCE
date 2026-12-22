@@ -31,11 +31,6 @@ public sealed class CrmCustomer360Controller(CrmCustomer360Service service, CrmC
     public Task SaveCompliance(long clientId, CrmComplianceDto dto, CancellationToken cancellationToken) =>
         service.SaveComplianceAsync(clientId, dto, cancellationToken);
 
-    [HttpPost("compliance/verify")]
-    [HasPermission(Permissions.Crm.Verify)]
-    public Task VerifyCompliance(long clientId, CrmVerifyDto dto, CancellationToken cancellationToken) =>
-        service.VerifyComplianceAsync(clientId, dto, cancellationToken);
-
     /// <summary>Owners, managers and authorised signatories of the customer (part of its compliance; each change needs verifying again).</summary>
     [HttpPost("parties")]
     [HasPermission(Permissions.Crm.Edit)]
@@ -75,11 +70,6 @@ public sealed class CrmCustomer360Controller(CrmCustomer360Service service, CrmC
     [HasPermission(Permissions.Crm.Edit)]
     public Task<long> UpdateBankAccount(long clientId, long bankAccountId, CrmBankAccountFormDto dto, CancellationToken cancellationToken) =>
         service.SaveBankAccountAsync(clientId, bankAccountId, dto, cancellationToken);
-
-    [HttpPost("bank-accounts/{bankAccountId:long}/verify")]
-    [HasPermission(Permissions.Crm.Verify)]
-    public Task VerifyBankAccount(long clientId, long bankAccountId, CrmVerifyDto dto, CancellationToken cancellationToken) =>
-        service.VerifyBankAccountAsync(clientId, bankAccountId, dto, cancellationToken);
 
     [HttpPost("bank-accounts/{bankAccountId:long}/suspend")]
     [HasPermission(Permissions.Crm.Edit)]

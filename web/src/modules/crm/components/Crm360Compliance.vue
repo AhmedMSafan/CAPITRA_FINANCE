@@ -8,10 +8,6 @@
         <span class="fx-chip" :class="tone(badge.code)">{{ tr(badge.label) }}</span>
         <div class="c3-actions">
           <button v-if="canEdit" type="button" class="fx-btn" @click="openEdit"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
-          <button v-if="canVerify && !individual" type="button" class="fx-btn fx-btn--teal" :disabled="!state.canVerify" :title="state.verifyBlockedReason ? tr(state.verifyBlockedReason) : ''"
-                  @click="verifying = true">
-            <span class="fa fa-check-circle" aria-hidden="true"></span>{{ tr('Verify') }}
-          </button>
         </div>
       </header>
       <ul v-if="badge.reasons.length" class="c3-reasons"><li v-for="r in badge.reasons" :key="r">{{ tr(r) }}</li></ul>
@@ -26,7 +22,8 @@
         <div><dt>{{ tr('Blacklisted') }}</dt><dd>{{ tr(p.isBlacklisted ? 'Yes' : 'No') }}<template v-if="p.blacklistReason"> · {{ p.blacklistReason }}</template></dd></div>
         <div v-if="!individual"><dt>{{ tr('Next Review') }}</dt><dd>{{ formatDate(p.nextReviewDate) || '—' }}</dd></div>
         <div><dt>{{ tr('Last Changed') }}</dt><dd>{{ state.changedBy ? `${state.changedBy} · ${formatDateTime(state.changedAt)}` : '—' }}</dd></div>
-        <div v-if="!individual"><dt>{{ tr('Verified') }}</dt><dd>{{ state.verifiedBy ? `${state.verifiedBy} · ${formatDateTime(state.verifiedAt)}` : tr('Not verified') }}</dd></div>
+        <!-- verified in the Inbox (22 Dec 2026) -->
+        <div v-if="!individual"><dt>{{ tr('Verified') }}</dt><dd>{{ state.verifiedBy ? `${state.verifiedBy} · ${formatDateTime(state.verifiedAt)}` : tr(state.verifyBlockedReason ?? 'Not verified') }}</dd></div>
       </dl>
     </section>
 
@@ -77,14 +74,6 @@
       </template>
     </Crm360Dialog>
 
-    <Crm360Dialog v-model:visible="verifying" :title="tr('Verify Compliance Profile')" icon="fa-check-circle" :busy="busy" :width="520">
-      <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Confirm that you checked the KYC documents and the AML and sanctions results.') }}</p>
-      <label class="fc-field"><span>{{ tr('Notes') }}</span><input v-model="verifyNotes" class="fx-search" maxlength="1000"></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="verifying = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="verify"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check-circle'" aria-hidden="true"></span>{{ tr('Verify') }}</button>
-      </template>
-    </Crm360Dialog>
   </div>
 </template>
 
@@ -113,9 +102,7 @@ const pepRelated = computed(() => props.parties.some((x) => x.screeningResultCod
 const tone = (code: string) => ({ CLEAR: 'fx-chip--ok', DUE: 'fx-chip--warn', PENDING: 'fx-chip--warn', EDD: 'fx-chip--warn', EXPIRED: 'fx-chip--bad', BLOCKED: 'fx-chip--bad' } as Record<string, string>)[code] ?? 'fx-chip--teal'
 
 const editing = ref(false)
-const verifying = ref(false)
 const busy = ref(false)
-const verifyNotes = ref('')
 const errors = ref<Record<string, string[]>>({})
 const form = reactive<CrmCompliance>({ ...p.value })
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
@@ -149,11 +136,7 @@ async function run(action: () => Promise<void>, done: string, close: () => void)
 const blank = (v: string | null) => (v ? v : null)
 const save = () => run(() => crm360Api.saveCompliance(props.clientId, {
   ...form, kycExpiryDate: blank(form.kycExpiryDate), amlCheckDate: blank(form.amlCheckDate), nextReviewDate: blank(form.nextReviewDate)
-}), props.individual ? 'Compliance profile saved.' : props.makerChecker ? 'Compliance profile saved. Another user must verify it.' : 'Compliance profile saved. Verify it to make it count.', () => (editing.value = false))
-const verify = () => run(() => crm360Api.verifyCompliance(props.clientId, verifyNotes.value || null), 'Compliance profile verified.', () => {
-  verifying.value = false
-  verifyNotes.value = ''
-})
+}), props.individual ? 'Compliance profile saved.' : props.makerChecker ? 'Compliance profile saved. It is verified in the Inbox.' : 'Compliance profile saved and verified.', () => (editing.value = false))
 </script>
 
 <style scoped>

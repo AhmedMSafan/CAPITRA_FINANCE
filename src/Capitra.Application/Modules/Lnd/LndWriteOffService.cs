@@ -5,9 +5,12 @@ using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Gl.Journals;
+using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Adm;
+using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using St = Capitra.Application.Modules.Lnd.LndLoanService.Statuses;
 
 namespace Capitra.Application.Modules.Lnd;
@@ -25,7 +28,7 @@ public sealed record LndWriteOffsPageDto(
     long LoanId, string LoanStatusCode, bool IsWriteOffProposed, bool IsNonAccrual, DateOnly? LastEodDate, DateOnly Today,
     LndWriteOffFiguresDto Figures, bool CanRequest, string? RequestBlockedReason, IReadOnlyList<LndWriteOffDto> Requests);
 
-public sealed record LndWriteOffRequestDto(string? Reason);
+public sealed record LndWriteOffRequestDto(string? Reason, string? PickedApprover = null);
 
 public sealed record LndWriteOffDecisionDto(string? Notes);
 
@@ -37,9 +40,14 @@ public sealed record LndWriteOffDecisionDto(string? Notes);
 /// is not written off.
 /// </summary>
 public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurrentUser currentUser, AdmProductEventRuleService rules,
-    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay)
+    ProductActionPosting posting, LndLoanService loans, Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, IServiceProvider services)
 {
     public const string RuleCode = "LND_WRITE_OFF";
+
+    /// <summary>A write-off is approved in the Inbox (Ahmed, 22 Dec 2026): Consumer finance settings › Approvals, default Yes.</summary>
+    public const string WriteOffApproval = "LND_WRITE_OFF";
+
+    private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
 
     public static readonly IReadOnlyList<string> AmountCodes =
     [
@@ -93,18 +101,18 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         var schedule = await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == loanId).OrderBy(x => x.InstallmentNo).ToListAsync(cancellationToken);
         var requests = await db.Set<LndWriteOff>().AsNoTracking().Where(x => x.LoanId == loanId).OrderByDescending(x => x.WriteOffId).ToListAsync(cancellationToken);
         var pending = requests.Any(x => x.StatusCode == Statuses.Pending);
+        // approved or rejected in the Inbox (22 Dec 2026): who has it
+        var inbox = await Approvals.OpenOfTypeAsync(WriteOffApproval, cancellationToken);
         var blocked = loan.StatusCode != St.Active ? "Only an active loan can be written off."
             : pending ? "A write-off request is waiting for a decision." : null;
         return new LndWriteOffsPageDto(loanId, loan.StatusCode, loan.IsWriteOffProposed, loan.IsNonAccrual, loan.LastEodDate, today,
             Figures(loan, schedule, today), canRequest && blocked is null, blocked,
             [.. requests.Select(r =>
             {
-                var approveBlocked = r.StatusCode != Statuses.Pending ? null
-                    : SameUser(r.RequestedBy) ? "You asked for this write-off. Another user must approve it."
-                    : loan.StatusCode != St.Active ? "The loan is no longer active." : null;
+                var waiting = r.StatusCode != Statuses.Pending ? null
+                    : inbox.TryGetValue(r.WriteOffId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval";
                 return new LndWriteOffDto(r.WriteOffId, r.StatusCode, r.Reason, ToFigures(r), r.RequestedBy, r.RequestedAt, r.DecidedBy, r.DecidedAt,
-                    r.DecisionNotes, r.WriteOffDate, r.GlTranSetId, canApprove && r.StatusCode == Statuses.Pending && approveBlocked is null, approveBlocked,
-                    r.StatusCode == Statuses.Pending && SameUser(r.RequestedBy));
+                    r.DecisionNotes, r.WriteOffDate, r.GlTranSetId, false, waiting, false);
             })]);
     }
 
@@ -120,16 +128,28 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         var schedule = await db.Set<LndInstallment>().AsNoTracking().Where(x => x.LoanId == loanId).ToListAsync(cancellationToken);
         var w = new LndWriteOff { LoanId = loanId, Reason = reason, RequestedBy = User, RequestedAt = clock.UtcNow };
         Apply(w, Figures(loan, schedule, GlTime.Today(clock)));
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
         db.Set<LndWriteOff>().Add(w);
         await db.SaveChangesAsync(cancellationToken);
+        // to the Inbox for approval (22 Dec 2026); with the approval switched off it is written off at once
+        if (await Approvals.IsNeededAsync(WriteOffApproval, cancellationToken))
+        {
+            var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(cancellationToken);
+            await Approvals.RequestAsync(new(WriteOffApproval, w.WriteOffId, loan.LoanNumber, $"Write off {loan.LoanNumber}", w.TotalAmount, client, dto.PickedApprover),
+                cancellationToken);
+        }
+        else await ApproveAsync(w.WriteOffId, null, false, cancellationToken);
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
         return w.WriteOffId;
     }
 
-    public async Task ApproveAsync(long loanId, long writeOffId, LndWriteOffDecisionDto dto, CancellationToken cancellationToken)
+    /// <summary>The approver approves (the Inbox), or the write-off goes through at once when no approval is asked for (checkMaker false).</summary>
+    internal async Task ApproveAsync(long writeOffId, string? notes, bool checkMaker, CancellationToken cancellationToken)
     {
-        await using var tx = await db.BeginTransactionAsync(cancellationToken);
-        var w = await PendingAsync(loanId, writeOffId, cancellationToken);
-        if (SameUser(w.RequestedBy)) throw new BusinessRuleException("You asked for this write-off. Another user must approve it.");
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
+        var w = await PendingAsync(writeOffId, cancellationToken);
+        var loanId = w.LoanId;
+        if (checkMaker && SameUser(w.RequestedBy)) throw new BusinessRuleException("You asked for this write-off. Another user must approve it.");
         var loan = await db.Set<LndLoan>().SingleAsync(x => x.LoanId == loanId, cancellationToken);
         if (loan.StatusCode != St.Active) throw new BusinessRuleException("The loan is no longer active. Reject the request.");
         var product = await db.Set<AdmProduct>().AsNoTracking().SingleAsync(x => x.ProductId == loan.ProductId, cancellationToken);
@@ -167,7 +187,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         w.StatusCode = Statuses.Approved;
         w.DecidedBy = User;
         w.DecidedAt = clock.UtcNow;
-        w.DecisionNotes = Blank(dto.Notes);
+        w.DecisionNotes = Blank(notes);
         w.WriteOffDate = today;
         w.GlTranSetId = glId;
         db.Set<LndLoanEvent>().Add(new LndLoanEvent
@@ -179,33 +199,40 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         });
         await db.SaveChangesAsync(cancellationToken);
         await loans.ChangeStatusAsync(loanId, St.WrittenOff, Cut($"Write-off {w.WriteOffId}: {w.Reason}", 500), null, cancellationToken);
-        await tx.CommitAsync(cancellationToken);
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
     }
 
-    public async Task RejectAsync(long loanId, long writeOffId, LndWriteOffDecisionDto dto, CancellationToken cancellationToken)
+    /// <summary>The approver rejects (the Inbox): nothing is posted. The caller's transaction holds it.</summary>
+    internal async Task RejectAsync(long writeOffId, string? notes, CancellationToken cancellationToken)
     {
-        var w = await PendingAsync(loanId, writeOffId, cancellationToken);
-        if (SameUser(w.RequestedBy)) throw new BusinessRuleException("You asked for this write-off. Withdraw it instead.");
+        var w = await PendingAsync(writeOffId, cancellationToken);
         w.StatusCode = Statuses.Rejected;
         w.DecidedBy = User;
         w.DecidedAt = clock.UtcNow;
-        w.DecisionNotes = Blank(dto.Notes) ?? throw BusinessValidationException.For("notes", "Give the reason for the rejection.");
+        w.DecisionNotes = Blank(notes);
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task WithdrawAsync(long loanId, long writeOffId, CancellationToken cancellationToken)
+    /// <summary>What the approval screen shows of a write-off: the finance, the customer and what is written off.</summary>
+    public async Task<WfeApprovalDetailDto> DescribeAsync(long writeOffId, CancellationToken cancellationToken)
     {
-        var w = await PendingAsync(loanId, writeOffId, cancellationToken);
-        if (!SameUser(w.RequestedBy)) throw new BusinessRuleException("Only the user who asked for the write-off can withdraw it.");
-        w.StatusCode = Statuses.Withdrawn;
-        w.DecidedBy = User;
-        w.DecidedAt = clock.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        var w = await db.Set<LndWriteOff>().AsNoTracking().SingleOrDefaultAsync(x => x.WriteOffId == writeOffId, cancellationToken)
+            ?? throw new NotFoundException($"Write-off request {writeOffId} was not found.");
+        var loan = await db.Set<LndLoan>().AsNoTracking().SingleAsync(x => x.LoanId == w.LoanId, cancellationToken);
+        var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).Select(x => x.ClientName).FirstOrDefaultAsync(cancellationToken);
+        var f = ToFigures(w);
+        static string N(decimal v) => v.ToString("N2", CultureInfo.InvariantCulture);
+        return new([new("Finance", loan.LoanNumber), new("Customer", client ?? "—"), new("Days late", f.DaysLate.ToString(CultureInfo.InvariantCulture)),
+                new("Principal", N(f.PrincipalAmount)), new("Interest", N(f.InterestAmount + f.InterestSuspenseAmount)),
+                new("Late fees", N(f.LateFeeAmount + f.LateFeeSuspenseAmount)), new("Charges and insurance", N(f.ChargesAmount + f.InsuranceAmount)),
+                new("Total written off", N(f.TotalAmount)), new("Reason", w.Reason)],
+            ["On approval, the amounts are worked out again for the day, the GL posts and the finance is written off."],
+            "Open the finance", "lnd-loan", new Dictionary<string, string> { ["loanId"] = loan.LoanId.ToString(CultureInfo.InvariantCulture) });
     }
 
-    private async Task<LndWriteOff> PendingAsync(long loanId, long writeOffId, CancellationToken cancellationToken)
+    private async Task<LndWriteOff> PendingAsync(long writeOffId, CancellationToken cancellationToken)
     {
-        var w = await db.Set<LndWriteOff>().SingleOrDefaultAsync(x => x.WriteOffId == writeOffId && x.LoanId == loanId, cancellationToken)
+        var w = await db.Set<LndWriteOff>().SingleOrDefaultAsync(x => x.WriteOffId == writeOffId, cancellationToken)
             ?? throw new NotFoundException($"Write-off request {writeOffId} was not found.");
         if (w.StatusCode != Statuses.Pending) throw new BusinessRuleException($"The write-off request is {w.StatusCode.ToLowerInvariant()} already.");
         return w;

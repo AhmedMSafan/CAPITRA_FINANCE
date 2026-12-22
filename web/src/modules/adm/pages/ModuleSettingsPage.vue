@@ -62,23 +62,6 @@
                     <span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Change') }}
                   </button>
                 </div>
-                <div v-if="s.pendingValue !== null" class="ms-pending">
-                  <span class="fa fa-clock-o" aria-hidden="true"></span>
-                  <div class="ms-pending-text">
-                    <b>{{ tr('Waiting for approval:') }} {{ show(s, s.value) }} → {{ show(s, s.pendingValue) }}</b>
-                    <small>{{ s.requestedBy }} · {{ formatDateTime(s.requestedAt) }}<template v-if="s.pendingReason"> · {{ s.pendingReason }}</template></small>
-                  </div>
-                  <div v-if="canEdit" class="c3-row-actions">
-                    <template v-if="s.canApprove">
-                      <button type="button" class="fx-btn fx-btn--sm fx-btn--teal" :disabled="busy" @click="openDecision(s, 'approve')"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Approve') }}</button>
-                      <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="openDecision(s, 'reject')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
-                    </template>
-                    <template v-else-if="mine(s)">
-                      <span class="c3-muted">{{ tr(s.approveBlockedReason ?? '') }}</span>
-                      <button type="button" class="fx-btn fx-btn--sm" :disabled="busy" @click="withdraw(s)"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Withdraw') }}</button>
-                    </template>
-                  </div>
-                </div>
               </article>
             </div>
           </section>
@@ -121,17 +104,6 @@
       </template>
     </Crm360Dialog>
 
-    <Crm360Dialog v-model:visible="deciding" :title="tr(decision === 'approve' ? 'Approve Change' : 'Reject Change')" :subtitle="current ? tr(current.label) : ''"
-                  :icon="decision === 'approve' ? 'fa-check-circle' : 'fa-times-circle'" :busy="busy" :width="520">
-      <p v-if="current" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ show(current, current.value) }} → {{ show(current, current.pendingValue) }} · {{ current.requestedBy }}<template v-if="current.pendingReason">: {{ current.pendingReason }}</template></p>
-      <label class="fc-field" :class="bad('notes')"><span>{{ tr(decision === 'approve' ? 'Notes' : 'Reason') }}<b v-if="decision === 'reject'"> *</b></span><input v-model="notes" class="fx-search" maxlength="1000"></label>
-      <template #footer>
-        <button type="button" class="fx-btn" :disabled="busy" @click="deciding = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn" :class="decision === 'approve' ? 'fx-btn--teal' : 'fx-btn--primary'" :disabled="busy" @click="decide">
-          <span class="fa" :class="busy ? 'fa-spinner fa-spin' : decision === 'approve' ? 'fa-check' : 'fa-times'" aria-hidden="true"></span>{{ tr(decision === 'approve' ? 'Approve' : 'Reject') }}
-        </button>
-      </template>
-    </Crm360Dialog>
   </div>
 </template>
 
@@ -146,7 +118,7 @@ import { ApiError } from '@/shared/api/http'
 import ApprovalTypesTab from '../components/ApprovalTypesTab.vue'
 import HelpTip from '@/shared/components/HelpTip.vue'
 import { approvalApi, type ApprovalType } from '@/modules/wfe/services/approvalService'
-import { getUser, hasPermission } from '@/shared/auth/session'
+import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDateTime } from '@/shared/format/datetime'
 import { currentLang, tr } from '@/shared/layout/language'
@@ -154,7 +126,6 @@ import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '../api/moduleSettings.api'
 
 const canEdit = hasPermission('ADM.SETTINGS.EDIT')
-const me = (getUser()?.userName ?? '').toLowerCase()
 
 const ACTIONS = { CHANGE: 'Changed', REQUEST: 'Requested', APPROVE: 'Approved', REJECT: 'Rejected', CANCEL: 'Withdrawn' } as const
 const ACTION_CHIP = { CHANGE: 'fx-chip--teal', REQUEST: 'fx-chip--warn', APPROVE: 'fx-chip--ok', REJECT: 'fx-chip--bad', CANCEL: 'fx-chip--teal' } as const
@@ -209,15 +180,11 @@ const shownGroup = computed(() => (groupTab.value === APPROVALS && approvalTypes
   : groups.value.some((g) => g.name === groupTab.value) ? groupTab.value : approvalTypes.value.length ? APPROVALS : groups.value[0]?.name ?? ''))
 
 const valueChip = (s: ModuleSetting) => (s.type === 'BOOL' ? (s.value === 'true' ? 'fx-chip--ok' : 'fx-chip--bad') : 'fx-chip--teal')
-const mine = (s: ModuleSetting) => !!me && (s.requestedBy ?? '').toLowerCase() === me
 
 // ---- dialogs
 const changing = ref(false)
-const deciding = ref(false)
-const decision = ref<'approve' | 'reject'>('approve')
 const current = ref<ModuleSetting | null>(null)
 const value = ref('')
-const notes = ref('')
 const errors = ref<Record<string, string[]>>({})
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
 /** A value in words, in the page language: Yes / No, the choice's label, or the number with its unit. */
@@ -235,13 +202,6 @@ function openChange(s: ModuleSetting) {
   value.value = s.type === 'BOOL' ? (s.value === 'true' ? 'false' : 'true') : s.value
   errors.value = {}
   changing.value = true
-}
-function openDecision(s: ModuleSetting, d: 'approve' | 'reject') {
-  current.value = s
-  decision.value = d
-  notes.value = ''
-  errors.value = {}
-  deciding.value = true
 }
 
 async function run(action: () => Promise<ModuleSettingsPage>, done: string, close: () => void) {
@@ -262,10 +222,6 @@ async function run(action: () => Promise<ModuleSettingsPage>, done: string, clos
 
 const request = () => run(() => moduleSettingsApi.request(current.value!.code, String(value.value).trim(), null),
   'Saved. The new value is in force.', () => (changing.value = false))
-const decide = () => decision.value === 'approve'
-  ? run(() => moduleSettingsApi.approve(current.value!.code, notes.value || null), 'Change approved. It is now in force.', () => (deciding.value = false))
-  : run(() => moduleSettingsApi.reject(current.value!.code, notes.value), 'Change rejected.', () => (deciding.value = false))
-const withdraw = (s: ModuleSetting) => run(() => moduleSettingsApi.cancel(s.code), 'Change withdrawn.', () => {})
 
 /** The Module Settings manual (public/manuals/administration), in the page language, at the open tab's section. */
 function openManual() {
