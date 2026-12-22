@@ -10,10 +10,12 @@ namespace Capitra.Application.Modules.Lnd;
 public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApprovalHandler
 {
     public bool Handles(string typeCode) =>
-        typeCode is LndParameterService.ParameterApproval or LndProductVersionService.TermsApproval or LndWriteOffService.WriteOffApproval;
+        typeCode is LndParameterService.ParameterApproval or LndProductVersionService.TermsApproval or LndWriteOffService.WriteOffApproval
+            or LndClearanceService.ClearanceApproval;
 
     public Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken) =>
         typeCode == LndWriteOffService.WriteOffApproval ? services.GetRequiredService<LndWriteOffService>().DescribeAsync(entityId, cancellationToken)
+        : typeCode == LndClearanceService.ClearanceApproval ? services.GetRequiredService<LndClearanceService>().DescribeAsync(entityId, cancellationToken)
         : typeCode == LndParameterService.ParameterApproval
             ? services.GetRequiredService<LndParameterService>().DescribeAsync(entityId, cancellationToken)
             : services.GetRequiredService<LndProductVersionService>().DescribeAsync(entityId, cancellationToken);
@@ -26,7 +28,11 @@ public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApproval
 
     private Task DecideAsync(string typeCode, long entityId, bool approve, string approver, string? comment, CancellationToken cancellationToken) =>
         // a write-off (22 Dec 2026): approve posts it, reject leaves the finance as it is
-        typeCode == LndWriteOffService.WriteOffApproval
+        // final clearance (22 Dec 2026): approve numbers the letter, reject keeps the reason
+        typeCode == LndClearanceService.ClearanceApproval
+            ? approve ? services.GetRequiredService<LndClearanceService>().ClearAsync(entityId, cancellationToken)
+                : services.GetRequiredService<LndClearanceService>().RejectAsync(entityId, comment, cancellationToken)
+        : typeCode == LndWriteOffService.WriteOffApproval
             ? approve ? services.GetRequiredService<LndWriteOffService>().ApproveAsync(entityId, comment, true, cancellationToken)
                 : services.GetRequiredService<LndWriteOffService>().RejectAsync(entityId, comment, cancellationToken)
         : typeCode == LndParameterService.ParameterApproval

@@ -33,9 +33,19 @@ export const CLAIM_LABELS: Record<string, string> = { OPEN: 'Unpaid', PARTIALLY_
 export const claimTone = (s: string) => (s === 'PAID' ? 'fx-chip--ok' : s === 'CANCELLED' ? 'fx-chip--bad' : 'fx-chip--warn')
 
 /** One step of the finance for the steps strip: DONE (opens view only), OPEN (worked from the Inbox), LATER. */
+/** Where a finance's final clearance stands (22 Dec 2026). */
+export type Clearance = {
+  statusCode: 'PENDING' | 'CLEARED' | null; clearanceNo: string | null; requestedBy: string | null; requestedAt: string | null
+  clearedBy: string | null; clearedAt: string | null; rejectReason: string | null; waiting: string | null; canAsk: boolean; cannotAskReason: string | null
+  papersHeld: number
+}
+export type ClearancePrint = { clearanceNo: string; clearedAt: string; clearedBy: string; isCopy: boolean }
+
 export type CfStepView = {
   stepCode: string; stepName: string; role: string | null; status: 'DONE' | 'OPEN' | 'LATER'; outcome: string | null; doneBy: string | null
   doneAt: string | null; glTranSetIds: string[]
+  /** a supplier payment returned while it waits: its latest reason (22 Dec 2026) */
+  note?: string | null
 }
 
 export type CfStep = {
@@ -54,6 +64,8 @@ export type CfStep = {
   downPaymentProof?: boolean
   /** Schedule and contract waits until the claim is paid (setting, 15 Dec 2026). */
   waitForClaim?: boolean
+  /** Supplier payment: its latest return with the reason, while it waits (22 Dec 2026) */
+  lastReturn?: string | null
 }
 export type CfCheck = { code: string; label: string; ok: boolean; note: string | null }
 type Opt = { value: string; label: string }
@@ -326,7 +338,7 @@ export const loansApi = {
   /** decision: at Credit approval, Credit's decision on the charges and the rate margin. */
   cfFunding: (id: number) => http.get<CfFunding>(`${API}/${id}/cf-funding`),
   summary: (id: number) => http.get<FinanceSummary>(`${API}/${id}/summary`),
-  completeCfStep: (id: number, inboxId: number, action: 'ACCEPT' | 'REJECT', comment: string | null, decision?: CfCreditDecision, delivery?: CfDelivery,
+  completeCfStep: (id: number, inboxId: number, action: 'ACCEPT' | 'REJECT' | 'RETURN', comment: string | null, decision?: CfCreditDecision, delivery?: CfDelivery,
     supplierPayment?: CfSupplierPayment) =>
     http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/complete`, { action, comment, ...decision, delivery: delivery ?? null, supplierPayment: supplierPayment ?? null }),
   /** Rules and GL of New Finance (no loanId: all pages) or of a step of a finance. */
@@ -372,6 +384,10 @@ export const loansApi = {
   prepaymentQuote: (id: number, kind: 'PREPAY' | 'SETTLE', principal: number | null) =>
     http.get<PrepaymentQuote>(`${API}/${id}/receipts/prepayment-quote?kind=${kind}${principal ? `&principal=${principal}` : ''}`),
   papers: (id: number) => http.get<Papers>(`${API}/${id}/papers`),
+  /** final clearance (RFP 5.C.5; 22 Dec 2026): asked for here, approved in the Inbox, the letter numbered */
+  clearance: (id: number) => http.get<Clearance>(`${API}/${id}/clearance`),
+  askClearance: (id: number, pickedApprover: string | null) => http.post<Clearance>(`${API}/${id}/clearance`, { pickedApprover }),
+  printClearance: (id: number) => http.post<ClearancePrint>(`${API}/${id}/clearance/print`, {}),
   savePapers: (id: number, papers: { installmentNo: number | null; paperNo: string | null; bankName: string | null }[]) =>
     http.put<Papers>(`${API}/${id}/papers`, { papers }),
   returnPapers: (id: number, paperIds: number[]) => http.post<Papers>(`${API}/${id}/papers/return`, { paperIds }),

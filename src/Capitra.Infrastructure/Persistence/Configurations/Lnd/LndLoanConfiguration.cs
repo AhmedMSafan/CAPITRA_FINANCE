@@ -11,6 +11,12 @@ public sealed class LndLoanConfiguration : IEntityTypeConfiguration<LndLoan>
     public void Configure(EntityTypeBuilder<LndLoan> builder)
     {
         builder.ToTable("LND_LOANS");
+        builder.Property(x => x.ClearanceStatusCode).HasMaxLength(20);
+        builder.Property(x => x.ClearanceNo).HasMaxLength(30);
+        builder.Property(x => x.ClearanceRequestedBy).HasMaxLength(100);
+        builder.Property(x => x.ClearedBy).HasMaxLength(100);
+        builder.Property(x => x.ClearanceRejectReason).HasMaxLength(500);
+        builder.HasIndex(x => x.ClearanceNo).IsUnique().HasDatabaseName("UQ_LND_LOANS_CLEARANCE_NO");
         builder.HasKey(x => x.LoanId);
         builder.HasIndex(x => x.LoanNumber).IsUnique();
         builder.HasIndex(x => new { x.ClientId, x.StatusCode });

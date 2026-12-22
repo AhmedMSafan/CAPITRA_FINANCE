@@ -20,6 +20,7 @@
             <small>{{ s.doneBy ?? '' }}<template v-if="s.doneAt"> · {{ formatDateTime(s.doneAt) }}</template><template v-if="s.outcome === 'REJECT'"> · {{ tr('Rejected') }}</template></small>
           </template>
           <small v-else-if="s.status === 'OPEN'">{{ tr('Next: done from the Inbox') }}</small>
+          <small v-if="s.status === 'OPEN' && s.note" class="cst-note">{{ s.note }}</small>
           <small v-else>{{ tr('Not reached yet') }}</small>
         </div>
         </component>
@@ -73,4 +74,5 @@ watch(() => [props.loanId, props.version], async () => {
 .cst-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
 .cst-body small { color: #34495e; font-size: 12.5px; }
 .cst-step--later .cst-body small { color: #6b7b88; }
+.cst-note { color: #b4560c; }
 </style>

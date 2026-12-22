@@ -298,7 +298,7 @@ public sealed record LndCfStepDto(string StepCode, string StepName, long? InboxI
     IReadOnlyList<LndPayingAccountDto>? Accounts = null, decimal? ProductRatePct = null, decimal RateMarginPct = 0, LndCfTermsDto? Terms = null,
     LndCfSupplierDueDto? SupplierDue = null, bool ClaimAtCredit = false, bool ViewOnly = false, IReadOnlyList<string>? GlTranSetIds = null,
     LndCfFundingDto? Funding = null, IReadOnlyList<LndCfCheckDto>? Checklist = null, bool DownPaymentProof = false,
-    bool WaitForClaim = true);
+    bool WaitForClaim = true, string? LastReturn = null);
 
 /// <summary>
 /// The financial values of a finance, its own copy (Ahmed, 27 Nov 2026): Credit approval can change every one of them for this finance.
@@ -451,6 +451,9 @@ public sealed class LndCfFinanceWorkflowHandler(
 
         if (!string.Equals(context.Action, "ACCEPT", StringComparison.OrdinalIgnoreCase))
         {
+            // the goods are delivered: a supplier payment is returned with its reason, never rejected (22 Dec 2026)
+            if (step == LndCfFinanceRules.SupplierPayment)
+                throw new BusinessRuleException("The goods are delivered: return the payment with its reason from the finance's task instead.");
             // an unpaid claim is cancelled (its GL reversed); a paid one is to be refunded
             var claimNote = await claims.CancelAsync(loan, cancellationToken);
             Move(loan, LndLoanService.Statuses.Rejected, $"Rejected at {name} by {context.User}.{(claimNote is null ? "" : " " + claimNote)}");
@@ -640,6 +643,8 @@ public sealed class LndCfFinanceService(
 {
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
+    private static string Cut(string s, int n) => s.Length <= n ? s : s[..n];
+
     /// <summary>
     /// The step waiting now, or null when the finance is not in its workflow; IsMine when inboxId is the user's open task on it. With view,
     /// a completed step instead, view only (28 Nov 2026, the factoring standard): what it decided and the GL tran sets it posted.
@@ -694,8 +699,17 @@ public sealed class LndCfFinanceService(
             Funding: step == LndCfFinanceRules.SupplierPayment ? await funding.GetAsync(loan, ct) : null,
             Checklist: step == LndCfFinanceRules.SupplierPayment ? await controls.PaymentChecklistAsync(loan, ct) : null,
             DownPaymentProof: step == LndCfFinanceRules.Delivery && await controls.NeedsProofAsync(loan, ct),
-            WaitForClaim: await controls.WaitForClaimAsync(ct));
+            WaitForClaim: await controls.WaitForClaimAsync(ct),
+            LastReturn: step == LndCfFinanceRules.SupplierPayment ? await LastReturnAsync(loan.LoanId, ct) : null);
     }
+
+    /// <summary>The supplier payment's latest return while it waits, in words: "Returned by Hany on 22 Dec 2026: wrong IBAN".</summary>
+    public async Task<string?> LastReturnAsync(long loanId, CancellationToken ct) =>
+        await db.Set<LndLoanEvent>().AsNoTracking().Where(x => x.LoanId == loanId && x.EventCode == SupplierPaymentReturned)
+            .OrderByDescending(x => x.LoanEventId).Select(x => x.Notes).FirstOrDefaultAsync(ct);
+
+    /// <summary>A supplier payment sent back to be paid again, with its reason (RFP 4.G.6; 22 Dec 2026).</summary>
+    public const string SupplierPaymentReturned = "CF_SUPPLIER_PAYMENT_RETURNED";
 
     /// <summary>
     /// Completes the signed-in user's task: ACCEPT, or REJECT with the reason. Accepting Credit approval saves Credit's decision on the
@@ -704,13 +718,32 @@ public sealed class LndCfFinanceService(
     public async Task CompleteAsync(long loanId, long inboxId, LndCfCompleteRequest r, CancellationToken ct)
     {
         var action = (r.Action ?? "").Trim().ToUpperInvariant();
-        if (action is not ("ACCEPT" or "REJECT")) throw BusinessValidationException.For("action", "Accept or reject the finance.");
+        if (action is not ("ACCEPT" or "REJECT" or "RETURN")) throw BusinessValidationException.For("action", "Accept or reject the finance.");
         var comment = string.IsNullOrWhiteSpace(r.Comment) ? null : r.Comment.Trim();
         if (action == "REJECT" && comment is null) throw BusinessValidationException.For("comment", "Write why the finance is rejected.");
+        if (action == "RETURN" && comment is null) throw BusinessValidationException.For("comment", "Write why the payment is returned.");
         if (comment is { Length: > 2000 }) throw BusinessValidationException.For("comment", "The comment is longer than 2000 characters.");
 
         await using var tx = await db.BeginTransactionAsync(ct);
         var (loan, item) = await TaskAsync(loanId, inboxId, null, ct);
+        // Supplier payment (RFP 4.G.6; Ahmed, 22 Dec 2026): the goods are delivered, so the finance is not rejected here. The payment is returned
+        // with its reason: it stays ready to pay, back in the step's queue, and is paid once the reason is fixed.
+        var atPayment = string.Equals(item.StepCode, LndCfFinanceRules.SupplierPayment, StringComparison.OrdinalIgnoreCase);
+        if (action == "REJECT" && atPayment) throw new BusinessRuleException("The goods are delivered: return the payment with its reason instead.");
+        if (action == "RETURN" && !atPayment) throw new BusinessRuleException("Only a supplier payment is returned.");
+        if (action == "RETURN")
+        {
+            db.Set<LndLoanEvent>().Add(new LndLoanEvent
+            {
+                LoanId = loan.LoanId, EventCode = SupplierPaymentReturned, EventDate = LndLoanService.CairoToday(clock),
+                EventAmount = LndCfFinanceRules.SupplierDue(loan).PayableAmount,
+                Notes = Cut($"Returned by {User} on {LndLoanService.CairoToday(clock):dd MMM yyyy}: {comment}", 1000),
+            });
+            await db.SaveChangesAsync(ct);
+            if (item.IsClaimedByMe) await inbox.ReleaseAsync(inboxId, ct);
+            await tx.CommitAsync(ct);
+            return;
+        }
         if (action == "ACCEPT") await controls.CheckSegregationAsync(loan, (item.StepCode ?? "").ToUpperInvariant(), User, ct);
         var changes = new List<string>();
         if (action == "ACCEPT" && string.Equals(item.StepCode, LndCfFinanceRules.Credit, StringComparison.OrdinalIgnoreCase))

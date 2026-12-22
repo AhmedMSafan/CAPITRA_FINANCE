@@ -11,7 +11,7 @@ namespace Capitra.Application.Modules.Lnd;
 /// OPEN (the step waiting now, done from the Inbox by its role) or LATER (not reached).
 /// </summary>
 public sealed record LndCfStepViewDto(string StepCode, string StepName, string? Role, string Status, string? Outcome, string? DoneBy, DateTime? DoneAt,
-    IReadOnlyList<string> GlTranSetIds);
+    IReadOnlyList<string> GlTranSetIds, string? Note = null);
 
 /// <summary>
 /// The steps of a consumer finance in order (Ahmed, 28 Nov 2026), the factoring standard: completed steps open view only with their GL
@@ -56,8 +56,13 @@ public sealed class LndCfStepsService(ICapitraDbContext db, LndCfChargesPlanner 
             }
             var done = last.StepStatus == WfeRuntime.Completed;
             if (done && string.Equals(last.Outcome, "REJECT", StringComparison.OrdinalIgnoreCase)) stopped = true;
+            // a supplier payment returned while it waits shows its latest reason (22 Dec 2026)
+            var note = !done && code == LndCfFinanceRules.SupplierPayment
+                ? await db.Set<LndLoanEvent>().AsNoTracking().Where(x => x.LoanId == loan.LoanId && x.EventCode == LndCfFinanceService.SupplierPaymentReturned)
+                    .OrderByDescending(x => x.LoanEventId).Select(x => x.Notes).FirstOrDefaultAsync(ct)
+                : null;
             list.Add(new LndCfStepViewDto(code, LndCfFinanceRules.StepName(code), role, done ? Done : Open, done ? last.Outcome : null,
-                done ? last.CompletedBy : null, done ? last.CompletedAt : null, done ? GlOf(loan, code, claimStep) : []));
+                done ? last.CompletedBy : null, done ? last.CompletedAt : null, done ? GlOf(loan, code, claimStep) : [], note));
         }
         return list;
     }

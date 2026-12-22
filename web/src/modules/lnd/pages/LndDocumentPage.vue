@@ -97,8 +97,10 @@
         <p class="ld-sign">{{ tr('I agree to the new schedule of this finance.') }}<span>{{ tr('Customer signature') }}: ____________________</span></p>
       </template>
 
-      <!-- Clearance letter: only for a closed finance with nothing left due -->
+      <!-- Clearance letter: only once cleared by a second user (22 Dec 2026); its number; prints after the first say Copy -->
       <template v-if="kind === 'clearance'">
+        <p v-if="clr?.clearanceNo" class="ld-clr-no"><span>{{ tr('Clearance No.') }} <b dir="ltr">{{ clr.clearanceNo }}</b></span>
+          <span v-if="clr.clearedAt">{{ tr('Date') }}: <b>{{ clr.clearedAt.slice(0, 10) }}</b></span><span v-if="copy" class="ld-copy">{{ tr('Copy') }}</span></p>
         <p class="ld-lead">{{ tr('To whom it may concern,') }}</p>
         <p class="ld-lead">{{ tr('We confirm that') }} <b>{{ loan.clientName }}</b> {{ tr('has paid finance') }} <b dir="ltr">{{ loan.loanNumber }}</b>
           {{ tr('in full, and that nothing is due to us on it.') }}<template v-if="closedOn"> {{ tr('The finance was closed on') }} <b>{{ closedOn }}</b>.</template></p>
@@ -114,12 +116,12 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { SCHEDULE_TYPES } from '../frequency'
 import { showError } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import { todayIso } from '@/shared/format/datetime'
-import { loansApi, type Disclosure, type Installment, type Loan, type PrepaymentQuote } from '../api/loans.api'
+import { loansApi, type Clearance, type Disclosure, type Installment, type Loan, type PrepaymentQuote } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number; kind: string }>()
 const TITLES: Record<string, string> = { 'key-facts': 'Key facts', payoff: 'Early settlement quote', statement: 'Statement', clearance: 'Clearance letter', schedule: 'New schedule' }
@@ -150,13 +152,26 @@ const problem = computed(() => {
   if (!l) return null
   if (props.kind === 'clearance' && (l.statusCode !== 'CLOSED' || l.installments.some((i) => i.statusCode !== 'PAID' && i.statusCode !== 'RESCHEDULED')))
     return 'A clearance letter is issued only once the finance is fully paid and closed.'
+  if (props.kind === 'clearance' && clr.value?.statusCode !== 'CLEARED') return 'The clearance letter prints once the finance is cleared: Ask for clearance on the finance.'
   if (props.kind === 'payoff' && l.statusCode !== 'ACTIVE') return 'An early settlement quote is for an active finance.'
   if (props.kind === 'payoff' && quote.value?.problem) return quote.value.problem
   if (props.kind === 'statement' && !l.installments.length) return 'The finance has no schedule yet.'
   return null
 })
 
-function print() {
+// the clearance letter: the first print is the original, later ones say Copy (22 Dec 2026)
+const clr = ref<Clearance | null>(null)
+const copy = ref(false)
+async function print() {
+  if (props.kind === 'clearance') {
+    try {
+      copy.value = (await loansApi.printClearance(props.loanId)).isCopy
+    } catch (err) {
+      showError(err instanceof Error ? err.message : String(err))
+      return
+    }
+    await nextTick()
+  }
   window.print()
 }
 
@@ -166,6 +181,7 @@ async function load() {
   try {
     loan.value = await loansApi.get(props.loanId)
     if (props.kind === 'key-facts') facts.value = await loansApi.disclosure(props.loanId)
+    if (props.kind === 'clearance') clr.value = loan.value.statusCode === 'CLOSED' ? await loansApi.clearance(props.loanId) : null
     if (props.kind === 'payoff' && loan.value.statusCode === 'ACTIVE') quote.value = await loansApi.prepaymentQuote(props.loanId, 'SETTLE', null)
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
@@ -207,4 +223,6 @@ watch(() => [props.loanId, props.kind], load, { immediate: true })
   .ld-doc { box-shadow: none; border: 0; max-width: none; margin: 0; padding: 0; }
   .ld-meta div, .ld-big div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.ld-clr-no { display: flex; gap: 18px; align-items: center; font-size: 13px; color: #5b6b7b; }
+.ld-copy { margin-inline-start: auto; padding: 2px 10px; border: 1px solid #8ea4c2; border-radius: 6px; color: #2b4c7e; letter-spacing: 1px; }
 </style>

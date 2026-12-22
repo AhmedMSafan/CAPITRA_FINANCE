@@ -359,9 +359,13 @@
                       :loan-id="loan.loanId" :funding="step.funding" :net="step.supplierDue.payableAmount - commissionNow" :view="view"
                       :error="fe.sources?.[0] ?? null" />
 
+    <!-- Supplier payment (RFP 4.G.6; 22 Dec 2026): the goods are delivered, so it is returned with its reason, never rejected; it stays ready to pay -->
+    <div v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT' && step.lastReturn" class="cfs-returned"><span class="fa fa-undo" aria-hidden="true"></span>{{ step.lastReturn }}</div>
     <div v-if="step.isMine" class="cfs-actions">
-      <input v-model="comment" class="fx-search cfs-comment" maxlength="2000" :placeholder="tr('Comment (required to reject)')" :aria-label="tr('Comment')">
-        <button type="button" class="fx-btn fc-btn-reject" :disabled="busy" @click="complete('REJECT')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
+      <input v-model="comment" class="fx-search cfs-comment" maxlength="2000"
+             :placeholder="tr(step.stepCode === 'CF_SUPPLIER_PAYMENT' ? 'Reason (required to return)' : 'Comment (required to reject)')" :aria-label="tr('Comment')">
+        <button v-if="step.stepCode === 'CF_SUPPLIER_PAYMENT'" type="button" class="fx-btn" :disabled="busy" @click="complete('RETURN')"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Return with reason') }}</button>
+        <button v-else type="button" class="fx-btn fc-btn-reject" :disabled="busy" @click="complete('REJECT')"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Reject') }}</button>
         <button type="button" class="fx-btn fx-btn--primary" :disabled="busy || (step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk) || (step.stepCode === 'CF_SCHEDULE' && !loan.installments.length)"
                 :title="step.stepCode === 'CF_SUPPLIER_PAYMENT' && !checklistOk ? tr('Every line of the checklist must be met first.')
                   : step.stepCode === 'CF_SCHEDULE' && !loan.installments.length ? tr('Create the schedule first.') : undefined" @click="complete('ACCEPT')">
@@ -621,10 +625,10 @@ async function createClaim() {
   }
 }
 
-async function complete(action: 'ACCEPT' | 'REJECT') {
+async function complete(action: 'ACCEPT' | 'REJECT' | 'RETURN') {
   if (!step.value?.inboxId) return
-  if (action === 'REJECT' && !comment.value.trim()) {
-    showError(tr('Write why the finance is rejected.'))
+  if (action !== 'ACCEPT' && !comment.value.trim()) {
+    showError(tr(action === 'RETURN' ? 'Write why the payment is returned.' : 'Write why the finance is rejected.'))
     return
   }
   busy.value = true
@@ -640,7 +644,7 @@ async function complete(action: 'ACCEPT' | 'REJECT') {
           sources: fundingRef.value?.lines() ?? [] }
       : undefined
     await loansApi.completeCfStep(props.loan.loanId, step.value.inboxId, action, comment.value.trim() || null, decision, deliveryBody, paymentBody)
-    showSuccess(tr(action === 'ACCEPT' ? 'Step accepted.' : 'Finance rejected.'))
+    showSuccess(tr(action === 'ACCEPT' ? 'Step accepted.' : action === 'RETURN' ? 'Payment returned with its reason. It stays ready to pay.' : 'Finance rejected.'))
     comment.value = ''
     // the task is done: back to the user's Inbox, as after every workflow step (Ahmed, 10 Dec 2026)
     await router.push({ name: 'workflow-inbox' })
@@ -749,4 +753,5 @@ watch(() => [props.loan.loanId, props.version, route.query.inboxId, props.viewSt
 .cfs-mk { margin-inline-start: 10px; }
 .cfs-moved { color: #9a4a08; font-weight: 600; }
 .cfs-comment { flex: 1; min-width: 0; height: 36px; }
+.cfs-returned { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; padding: 8px 12px; border: 1px solid #f6c79f; border-radius: 8px; background: #fff1e6; color: #b4560c; font-size: 13px; }
 </style>

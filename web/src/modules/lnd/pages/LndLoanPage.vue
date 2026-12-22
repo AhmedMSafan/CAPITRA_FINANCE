@@ -21,7 +21,17 @@
           <RouterLink :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'key-facts' } }" class="fx-btn"><span class="fa fa-file-text-o" aria-hidden="true"></span>{{ tr('Key facts') }}</RouterLink>
           <RouterLink v-if="loan.installments.length" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'statement' } }" class="fx-btn"><span class="fa fa-list-alt" aria-hidden="true"></span>{{ tr('Statement') }}</RouterLink>
           <RouterLink v-if="loan.statusCode === 'ACTIVE' && loan.isPrepaymentAllowed" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'payoff' } }" class="fx-btn"><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Early settlement quote') }}</RouterLink>
-          <RouterLink v-if="loan.statusCode === 'CLOSED'" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'clearance' } }" class="fx-btn fx-btn--teal"><span class="fa fa-certificate" aria-hidden="true"></span>{{ tr('Clearance letter') }}</RouterLink>
+          <!-- final clearance (RFP 5.C.5; 22 Dec 2026): asked for, approved in the Inbox, then the numbered letter prints -->
+          <template v-if="loan.statusCode === 'CLOSED' && clearance">
+            <RouterLink v-if="clearance.statusCode === 'CLEARED'" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'clearance' } }" class="fx-btn fx-btn--teal">
+              <span class="fa fa-certificate" aria-hidden="true"></span>{{ tr('Clearance letter') }} · {{ clearance.clearanceNo }}</RouterLink>
+            <span v-else-if="clearance.statusCode === 'PENDING'" class="cf-clr-wait"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Clearance') }}: {{ tr(clearance.waiting ?? '') }}</span>
+            <template v-else-if="canEdit">
+              <span v-if="clearance.rejectReason" class="cf-clr-wait" :title="clearance.rejectReason">{{ tr('Clearance rejected') }}: {{ clearance.rejectReason }}</span>
+              <button type="button" class="fx-btn fx-btn--teal" :disabled="!clearance.canAsk" :title="clearance.cannotAskReason ? tr(clearance.cannotAskReason) : ''" @click="clearing = true">
+                <span class="fa fa-certificate" aria-hidden="true"></span>{{ tr('Ask for clearance') }}</button>
+            </template>
+          </template>
         </template>
         <button v-if="loan && canEdit && loan.statusCode === 'APPROVED' && !loan.goods?.supplierApplicationId" type="button" class="fx-btn" @click="cancelling = true"><span class="fa fa-ban" aria-hidden="true"></span>{{ tr('Cancel finance') }}</button>
         <RouterLink :to="loan ? { name: 'lnd-customer', params: { clientId: loan.clientId } } : { name: 'lnd-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to customer') }}</RouterLink>
@@ -437,6 +447,17 @@
       </template>
     </Crm360Dialog>
 
+    <Crm360Dialog v-model:visible="clearing" :title="tr('Ask for clearance')" :subtitle="loan?.loanNumber ?? ''" icon="fa-certificate" :busy="busy" :width="520">
+      <div class="cf-clr-dlg">
+        <p>{{ tr('A second user checks that nothing is due and the commercial papers are handed back, then approves it in the Inbox. The clearance letter is numbered and printed after that.') }}</p>
+        <ApproverPick v-model="clearApprover" type-code="LND_CLEARANCE" />
+      </div>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="clearing = false">{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn fx-btn--primary" :disabled="busy" @click="askClearance"><span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send for approval') }}</button>
+      </template>
+    </Crm360Dialog>
+
     <Crm360Dialog v-model:visible="cancelling" :title="tr('Cancel Finance')" :subtitle="loan?.loanNumber ?? ''" icon="fa-ban" :busy="busy" :width="520">
       <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('A finance can be cancelled until it is paid out. Its schedule is kept for the record.') }}</p>
       <label class="fc-field" :class="{ 'c3-bad': !!errors.reason }"><span>{{ tr('Reason') }}<b> *</b></span><input v-model="reason" class="fx-search" maxlength="1000"></label>
@@ -468,8 +489,9 @@ import CfStepsStrip from '../components/CfStepsStrip.vue'
 import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
+import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { getUser } from '@/shared/auth/session'
-import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote, type Papers } from '../api/loans.api'
+import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote, type Papers, type Clearance } from '../api/loans.api'
 
 const props = defineProps<{ loanId: number }>()
 const route = useRoute()
@@ -783,6 +805,21 @@ async function receive() {
 const sum = (k: keyof Installment) => (loan.value?.installments ?? []).reduce((a, i) => a + Number(i[k]), 0)
 
 const cancelling = ref(false)
+// final clearance (22 Dec 2026)
+const clearance = ref<Clearance | null>(null)
+const clearing = ref(false)
+const clearApprover = ref<string | null>(null)
+watch(() => loan.value?.statusCode, async (s) => {
+  clearance.value = s === 'CLOSED' ? await loansApi.clearance(props.loanId).catch(() => null) : null
+}, { immediate: true })
+async function askClearance() {
+  busy.value = true
+  try {
+    clearance.value = await loansApi.askClearance(props.loanId, clearApprover.value)
+    clearing.value = false
+    showSuccess(tr(clearance.value.statusCode === 'CLEARED' ? 'Finance cleared.' : 'Clearance sent to the Inbox for approval.'))
+  } catch (e) { showError(e instanceof Error ? e.message : String(e)) } finally { busy.value = false }
+}
 const busy = ref(false)
 const reason = ref('')
 const errors = ref<Record<string, string[]>>({})
@@ -861,4 +898,6 @@ h1 .fx-chip { vertical-align: middle; font-size: 12px; }
 .lp-sep { margin: 0 10px; color: #34495a; font-weight: 400; }
 .lp-idate { color: #9a4a08; font-size: 12px; }
 .ln-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.cf-clr-wait { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border: 1px solid #f6c79f; border-radius: 8px; background: #fff1e6; color: #b4560c; font-size: 13px; max-width: 360px; }
+.cf-clr-dlg { display: grid; gap: 10px; padding: 14px 18px; }
 </style>

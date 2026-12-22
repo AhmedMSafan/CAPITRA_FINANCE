@@ -2139,6 +2139,20 @@ export const AR: Record<string, string> = {
   'Compliance profile saved and verified.': 'حُفظ ملف الامتثال وتم التحقق منه.',
   'Waiting for verification': 'بانتظار التحقق',
   'Not verified. Save the profile again to ask for verification.': 'غير محقق. احفظ الملف مجدداً لطلب التحقق.',
+  // Supplier payment return, final clearance (22 Dec 2026)
+  'Return with reason': 'إرجاع مع السبب',
+  'Reason (required to return)': 'السبب (مطلوب للإرجاع)',
+  'Write why the payment is returned.': 'اكتب سبب إرجاع الدفعة.',
+  'Payment returned with its reason. It stays ready to pay.': 'أُرجعت الدفعة مع سببها. تبقى جاهزة للدفع.',
+  'Ask for clearance': 'طلب المخالصة',
+  'Clearance rejected': 'رُفضت المخالصة',
+  'Clearance': 'المخالصة',
+  'Finance cleared.': 'تمت مخالصة التمويل.',
+  'Clearance sent to the Inbox for approval.': 'أُرسلت المخالصة إلى صندوق المهام للموافقة.',
+  'A second user checks that nothing is due and the commercial papers are handed back, then approves it in the Inbox. The clearance letter is numbered and printed after that.': 'يتحقق مستخدم ثانٍ من عدم وجود مستحقات ومن إعادة الأوراق التجارية، ثم يوافق في صندوق المهام. بعدها يُرقَّم خطاب المخالصة ويُطبع.',
+  'Clearance No.': 'رقم المخالصة',
+  'Copy': 'نسخة',
+  'The clearance letter prints once the finance is cleared: Ask for clearance on the finance.': 'يُطبع خطاب المخالصة بعد مخالصة التمويل: اطلب المخالصة من صفحة التمويل.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
