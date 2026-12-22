@@ -131,7 +131,7 @@ import '@/modules/fct/pages/factoring.css'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import { formatDate } from '@/shared/format/datetime'
 import { loansApi, type CfSupplierOption, type IncomeCheck, type LoanOption, type LoanPreview, type LoanRequest } from '../api/loans.api'
@@ -246,7 +246,8 @@ async function call<T>(action: () => Promise<T>): Promise<T | null> {
   } catch (err) {
     if (err instanceof ApiError && err.problem?.errors) {
       errors.value = err.problem.errors
-      showError(Object.values(err.problem.errors).flat().map((m) => tr(m)).join('\n'))
+      // the banned goods warning is asked as a question, not shown as an error
+      if (!err.problem.errors.bannedConfirmed) showError(Object.values(err.problem.errors).flat().map((m) => tr(m)).join('\n'))
     } else showError(err instanceof Error ? err.message : String(err))
     return null
   } finally {
@@ -255,7 +256,12 @@ async function call<T>(action: () => Promise<T>): Promise<T | null> {
 }
 
 async function create() {
-  const loan = await call(() => loansApi.create(body()))
+  let loan = await call(() => loansApi.create(body()))
+  // the item mentions a banned good (22 Dec 2026): a warning; the user confirms to continue or goes back to change it
+  const warning = errors.value.bannedConfirmed?.[0]
+  if (!loan && warning && await askConfirm(tr(warning), { ok: tr('Continue'), cancel: tr('Go back') })) {
+    loan = await call(() => loansApi.create({ ...body(), bannedConfirmed: true }))
+  }
   if (!loan) return
   showSuccess(loan.statusCode === 'IN_APPROVAL' ? `${tr('Finance submitted for credit approval:')} ${loan.loanNumber}` : `${tr('Finance created:')} ${loan.loanNumber}`)
   // a finance in a workflow: New Finance is its first step, so back to the user's Inbox as after every step (Ahmed, 10 Dec 2026);

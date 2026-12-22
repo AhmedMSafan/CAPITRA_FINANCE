@@ -17,7 +17,7 @@ public sealed record LndLoanRequestDto(long? ClientId, long? ProductId, decimal?
     string? GoodsCategoryCode = null, string? GoodsDescription = null, string? GoodsBrandModel = null, string? MerchantName = null,
     decimal? GoodsPriceAmount = null, decimal? DownPaymentAmount = null, long? ScenarioId = null, decimal? RatePct = null,
     TlsScenarioRequest? Calculation = null, long? SupplierApplicationId = null, decimal? MonthlyIncomeAmount = null,
-    decimal? OtherLendersInstalmentsAmount = null);
+    decimal? OtherLendersInstalmentsAmount = null, bool BannedConfirmed = false);
 
 /// <summary>
 /// An active Consumer Finance supplier agreement, offered on New Finance with its terms (Ahmed, 26 Nov 2026): active application and
@@ -240,6 +240,10 @@ public sealed class LndLoanService(
         var workflow = t.Supplier is not null;
         // who may take a consumer finance: active, of age for the whole term, nothing overdue with us (9 Dec 2026)
         if (workflow) await eligibility.CheckAsync(dto.ClientId!.Value, Today, lines[^1].DueDate, cancellationToken);
+        // an item that mentions a banned good (22 Dec 2026): a warning the user confirms to continue; the confirmation goes in the history
+        var banned = LndProductTerms.Licences[product.BusinessLineCode] == "CF"
+            ? await legal.BannedWarningAsync(cancellationToken, dto.GoodsDescription, dto.GoodsBrandModel) : null;
+        if (banned is not null && !dto.BannedConfirmed) throw BusinessValidationException.For("bannedConfirmed", banned);
         // FRA income check (15 Dec 2026): the income and the other lenders' instalments are entered; Credit approval checks the limit
         if (workflow && CheckIncome(dto) is { Count: > 0 } incomeProblems) throw new BusinessValidationException(incomeProblems);
         // the DBR on the first step (16 Dec 2026): over the limit stops here, or warns and goes on (setting LND.DBR_OVER_LIMIT)
@@ -299,6 +303,12 @@ public sealed class LndLoanService(
         db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist { LoanId = loan.LoanId, ToStatusCode = loan.StatusCode, Reason = History(t) });
         if (dbrWarning is not null)
             db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist { LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = loan.StatusCode, Reason = dbrWarning });
+        if (banned is not null)
+            db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist
+            {
+                LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = loan.StatusCode,
+                Reason = $"Banned goods warning confirmed by {User}: the item is not a banned good. {banned}" is var note && note.Length > 500 ? note[..500] : note,
+            });
         await db.SaveChangesAsync(cancellationToken);
         if (workflow)
         {

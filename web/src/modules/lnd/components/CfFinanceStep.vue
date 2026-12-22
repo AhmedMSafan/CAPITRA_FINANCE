@@ -380,7 +380,7 @@ import { formatDate, todayIso as localToday } from '@/shared/format/datetime'
 import { computed, reactive, ref, watch } from 'vue'
 import { frequencyText, joinCode, splitCode, windowText } from '../frequency'
 import { useRoute, useRouter } from 'vue-router'
-import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import './cf-layout.css'
 import { ApiError } from '@/shared/api/http'
@@ -625,7 +625,7 @@ async function createClaim() {
   }
 }
 
-async function complete(action: 'ACCEPT' | 'REJECT' | 'RETURN') {
+async function complete(action: 'ACCEPT' | 'REJECT' | 'RETURN', bannedConfirmed = false) {
   if (!step.value?.inboxId) return
   if (action !== 'ACCEPT' && !comment.value.trim()) {
     showError(tr(action === 'RETURN' ? 'Write why the payment is returned.' : 'Write why the finance is rejected.'))
@@ -643,13 +643,20 @@ async function complete(action: 'ACCEPT' | 'REJECT' | 'RETURN') {
       ? { bankAccountId: null, reference: sp.reference.trim() || null, commissionAmount: commissionNow.value, commissionReason: sp.commissionReason.trim() || null,
           sources: fundingRef.value?.lines() ?? [] }
       : undefined
-    await loansApi.completeCfStep(props.loan.loanId, step.value.inboxId, action, comment.value.trim() || null, decision, deliveryBody, paymentBody)
+    await loansApi.completeCfStep(props.loan.loanId, step.value.inboxId, action, comment.value.trim() || null, decision, deliveryBody, paymentBody, bannedConfirmed)
     showSuccess(tr(action === 'ACCEPT' ? 'Step accepted.' : action === 'RETURN' ? 'Payment returned with its reason. It stays ready to pay.' : 'Finance rejected.'))
     comment.value = ''
     // the task is done: back to the user's Inbox, as after every workflow step (Ahmed, 10 Dec 2026)
     await router.push({ name: 'workflow-inbox' })
   } catch (err) {
     const errors = err instanceof ApiError ? err.problem?.errors : undefined
+    // the item mentions a banned good (22 Dec 2026): Credit confirms to continue
+    const warning = errors?.bannedConfirmed?.[0]
+    if (warning) {
+      busy.value = false
+      if (await askConfirm(tr(warning), { ok: tr('Continue'), cancel: tr('Go back') })) await complete(action, true)
+      return
+    }
     if (errors) {
       fe.value = errors
       const other = Object.entries(errors).filter(([k]) => !FIELDS.includes(k)).flatMap(([, m]) => m)

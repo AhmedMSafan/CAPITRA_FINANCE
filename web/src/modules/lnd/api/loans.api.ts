@@ -93,6 +93,8 @@ export type CfSupplierOption = {
 }
 
 export type LoanRequest = {
+  /** the user confirmed the banned goods warning (22 Dec 2026) */
+  bannedConfirmed?: boolean
   clientId: number | null
   productId: number | null
   principalAmount: number | null
@@ -339,8 +341,9 @@ export const loansApi = {
   cfFunding: (id: number) => http.get<CfFunding>(`${API}/${id}/cf-funding`),
   summary: (id: number) => http.get<FinanceSummary>(`${API}/${id}/summary`),
   completeCfStep: (id: number, inboxId: number, action: 'ACCEPT' | 'REJECT' | 'RETURN', comment: string | null, decision?: CfCreditDecision, delivery?: CfDelivery,
-    supplierPayment?: CfSupplierPayment) =>
-    http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/complete`, { action, comment, ...decision, delivery: delivery ?? null, supplierPayment: supplierPayment ?? null }),
+    supplierPayment?: CfSupplierPayment, bannedConfirmed?: boolean) =>
+    http.post<Loan>(`${API}/${id}/cf-step/${inboxId}/complete`, { action, comment, ...decision, delivery: delivery ?? null, supplierPayment: supplierPayment ?? null,
+      bannedConfirmed: bannedConfirmed ?? false }),
   /** Rules and GL of New Finance (no loanId: all pages) or of a step of a finance. */
   /** choices: Credit's charges still on the screen (code, timing, amount) and down payment, so the popup shows what Approve would post. */
   cfRules: (loanId: number | null, step: string | null, choices?: { charges: { code: string; timing: string; amount: number }[]; down: number | null; bank?: number | null; commission?: number | null } | null) => {

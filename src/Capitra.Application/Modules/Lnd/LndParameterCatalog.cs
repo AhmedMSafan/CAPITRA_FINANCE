@@ -65,6 +65,7 @@ public static class LndParameterCatalog
         public const string MinTermCheck = "LND.MIN_TERM_CHECK";
         public const string MinTermMonths = "LND.MIN_TERM_MONTHS";
         public const string BannedGoods = "LND.BANNED_GOODS";
+        public const string BannedGoodsWarning = "LND.BANNED_GOODS_WARNING";
     }
 
     public static readonly IReadOnlyList<LndScopeDefinition> Scopes =
@@ -160,8 +161,11 @@ public static class LndParameterCatalog
             ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: "Law 18/2020 Art 1.3."),
         new(Codes.MinTermMonths, "What can be financed", "Minimum term",
             "", ModuleSettingType.WholeNumber, CfOnly, true, 1, 120, "months", Cf("6"), "Law 18/2020 Art 1.3."),
+        new(Codes.BannedGoodsWarning, "What can be financed", "Warn when the item mentions a banned good",
+            "Yes: New Finance and Credit approval warn when the item's description or brand holds a word of the banned goods list; the user confirms to continue, and the confirmation is kept in the finance's history.",
+            ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: "Decree 83/2021; FRA circular of September 2026."),
         new(Codes.BannedGoods, "What can be financed", "Banned goods",
-            "For information (21 Dec 2026): what can be financed is the Consumer Finance Goods Categories list; a category whose name holds one of these words is flagged there.",
+            "What can be financed is the Consumer Finance Goods Categories list; a category whose name holds one of these words is flagged there, and an item that mentions one is warned about (22 Dec 2026).",
             ModuleSettingType.Text, CfOnly, true, Suggested: Cf(DefaultBannedGoods), Source: "Decree 83/2021; FRA circular of September 2026."),
     ];
 

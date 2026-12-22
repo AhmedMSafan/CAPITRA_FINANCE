@@ -325,7 +325,7 @@ public sealed record LndCfTermsRequest(
 /// </summary>
 public sealed record LndCfCompleteRequest(string? Action, string? Comment, IReadOnlyDictionary<string, string>? ChargeTimings = null,
     IReadOnlyDictionary<string, decimal>? ChargeAmounts = null, decimal? RateMarginPct = null, LndCfTermsRequest? Terms = null,
-    LndCfDeliveryRequest? Delivery = null, LndCfSupplierPaymentRequest? SupplierPayment = null);
+    LndCfDeliveryRequest? Delivery = null, LndCfSupplierPaymentRequest? SupplierPayment = null, bool BannedConfirmed = false);
 
 /// <summary>
 /// Supplier payment: our bank account it is paid from, the transfer reference, and the commission (the supplier's agreed %; another
@@ -755,6 +755,12 @@ public sealed class LndCfFinanceService(
             if (await legal.TermProblemAsync(loan.TermMonths, ct) is { } shortTerm) throw BusinessValidationException.For("termMonths", shortTerm);
             if (await legal.FeeProblemAsync(loan.PrepaymentFeePct, loan.EarlySettlementFeePct, ct) is { } fee) throw BusinessValidationException.For("prepaymentFeePct", fee);
             changes.AddRange(await planner.DecideAsync(loan, r.ChargeTimings, ct, r.ChargeAmounts));
+            // an item that mentions a banned good (22 Dec 2026): Credit confirms to continue, and it is kept with the step's note
+            if (await legal.BannedWarningAsync(ct, loan.GoodsDescription, loan.GoodsBrandModel) is { } banned)
+            {
+                if (!r.BannedConfirmed) throw BusinessValidationException.For("bannedConfirmed", banned);
+                changes.Add("banned goods warning confirmed: the item is not a banned good");
+            }
             await db.SaveChangesAsync(ct);
         }
         // the customer's commercial papers (Decree 869/2021 Cl 4.5; 21 Dec 2026): the step the product names waits for them
