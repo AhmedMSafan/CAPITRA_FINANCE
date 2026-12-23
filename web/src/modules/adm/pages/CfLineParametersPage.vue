@@ -38,6 +38,10 @@
           </div>
           <div class="lpx-val">
             <span v-if="r.list" class="lpx-chips"><span v-for="w in words(r.codes[0]!)" :key="w" class="lpx-chip">{{ w }}</span></span>
+            <span v-else-if="r.table" class="lpx-tbl">
+              <span class="lpx-scale"><span v-for="(b, i) in bucketsNow" :key="i" :class="`s${i}`">{{ b }}</span></span>
+              <span class="lpx-stg">{{ tr('Stage 2 after') }} {{ raw(STAGES[0]!) ?? '—' }} · {{ tr('Stage 3 after') }} {{ raw(STAGES[1]!) ?? '—' }} {{ tr('days late') }}</span>
+            </span>
             <template v-else-if="r.codes.length > 1">
               <span class="lpx-scale">
                 <span v-for="(c, i) in r.codes" :key="c" :class="`s${i}`">{{ short(c) }}</span>
@@ -64,9 +68,30 @@
     <!-- change / new value -->
     <Crm360Dialog v-model:visible="changing" :title="tr(current?.kind === 'S' ? 'Change' : 'New Value')" :subtitle="current ? tr(current.label) : ''" icon="fa-sliders" :busy="busy" :width="620">
       <template v-if="current">
-        <p v-if="current.kind === 'P'" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span><span>{{ tr('When Consumer finance settings › Approvals ask for it, the change goes to the Inbox for another user.') }}</span></p>
-        <div class="c3-grid c3-grid--2">
-          <label v-for="(c, i) in current.codes" :key="c" class="fc-field" :class="[bad('value'), { 'c3-wide': current.list }]">
+        <p v-if="current.kind === 'P'" class="lpx-help">{{ tr(current.table ? 'Goes to the Inbox for another user to approve, as one task. From fills itself from the row before.' : 'When Consumer finance settings › Approvals ask for it, the change goes to the Inbox for another user.') }}</p>
+        <div class="c3-grid c3-grid--2 lpx-form">
+          <!-- the provision table (Preview 77) -->
+          <div v-if="current.table" class="c3-wide lpx-pt">
+            <div class="lpx-bar">{{ tr('Provision by days late') }}</div>
+            <table>
+              <thead><tr><th>{{ tr('Bucket') }}</th><th>{{ tr('From (days late)') }}</th><th>{{ tr('To (days late)') }}</th><th>{{ tr('Rate') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="b in 5" :key="b">
+                  <td>{{ b }}</td>
+                  <td><span class="lpx-ro">{{ fromOf(b) }}</span></td>
+                  <td><input v-if="b < 5" v-model="form.values[b - 1]" class="fx-search lpx-num" inputmode="numeric" :aria-label="tr('To (days late)') + ' ' + b"><span v-else class="lpx-ro">{{ tr('and over') }}</span></td>
+                  <td><span class="lpx-pct"><input v-model="form.values[3 + b]" class="fx-search lpx-num" inputmode="decimal" :aria-label="tr('Rate') + ' ' + b"><span>%</span></span></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="lpx-bar teal">{{ tr('Stages') }}</div>
+            <div class="lpx-stages">
+              <label class="fc-field"><span>{{ tr('Stage 2 after (days late)') }}</span><input v-model="form.values[9]" class="fx-search lpx-num" inputmode="numeric"></label>
+              <label class="fc-field"><span>{{ tr('Stage 3 after (days late)') }}</span><input v-model="form.values[10]" class="fx-search lpx-num" inputmode="numeric"></label>
+            </div>
+            <p v-if="errors.values" class="lpx-err">{{ errors.values.map((m) => tr(m)).join(' ') }}</p>
+          </div>
+          <label v-for="(c, i) in current.table ? [] : current.codes" :key="c" class="fc-field" :class="[bad('value'), { 'c3-wide': current.list }]">
             <span>{{ current.codes.length > 1 ? `${tr(current.part ?? 'Value')} ${i + 1}` : tr('Value') }}<template v-if="unit(c)"> ({{ tr(unit(c)!) }})</template><b> *</b></span>
             <select v-if="type(c) === 'BOOL'" v-model="form.values[i]" class="fx-select"><option value="true">{{ tr('Yes') }}</option><option value="false">{{ tr('No') }}</option></select>
             <select v-else-if="type(c) === 'CHOICE'" v-model="form.values[i]" class="fx-select"><option v-for="o in set(c)?.choices ?? []" :key="o.value" :value="o.value">{{ tr(o.label) }}</option></select>
@@ -87,7 +112,7 @@
       </template>
       <template #footer>
         <button type="button" class="fx-btn" :disabled="busy" @click="changing = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
-        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="save"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : (current?.kind === 'S' ? 'fa-check' : 'fa-paper-plane')" aria-hidden="true"></span>{{ tr('Save') }}</button>
+        <button type="button" class="fx-btn fx-btn--primary" :disabled="busy" @click="save"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : (current?.kind === 'S' ? 'fa-check' : 'fa-paper-plane')" aria-hidden="true"></span>{{ tr(current?.kind === 'S' ? 'Save' : 'Send for approval') }}</button>
       </template>
     </Crm360Dialog>
 
@@ -122,8 +147,12 @@ import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { lndParametersApi, type LndParameter, type LndParametersPage } from '@/modules/lnd/api/lndParameters.api'
 import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '../api/moduleSettings.api'
 
+const ENDS = ['LND.BUCKET_1_MAX_DAYS', 'LND.BUCKET_2_MAX_DAYS', 'LND.BUCKET_3_MAX_DAYS', 'LND.BUCKET_4_MAX_DAYS']
+const RATES = ['LND.PROVISION_BUCKET_1_PCT', 'LND.PROVISION_BUCKET_2_PCT', 'LND.PROVISION_BUCKET_3_PCT', 'LND.PROVISION_BUCKET_4_PCT', 'LND.PROVISION_BUCKET_5_PCT']
+const STAGES = ['LND.STAGE_2_AFTER_DAYS', 'LND.STAGE_3_AFTER_DAYS']
+
 /** A row: one module setting (S), or one or more lending parameters of the CF licence (P) changed together. */
-type Row = { key: string; kind: 'S' | 'P'; codes: string[]; label: string; help: string; icon: string; legal?: boolean; part?: string; list?: boolean }
+type Row = { key: string; kind: 'S' | 'P'; codes: string[]; label: string; help: string; icon: string; legal?: boolean; part?: string; list?: boolean; table?: boolean }
 const S = (code: string, label: string, help: string, icon: string): Row => ({ key: code, kind: 'S', codes: [code], label, help, icon })
 const P = (codes: string[], label: string, help: string, icon: string, legal = false, part?: string): Row =>
   ({ key: codes.join('|'), kind: 'P', codes, label, help, icon, legal, part })
@@ -153,17 +182,35 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
   { title: 'What can be financed', sub: 'term and goods', icon: 'fa-ban', tone: 't-amber', rows: [
     P(['LND.MIN_TERM_CHECK'], 'Check the minimum term', 'Yes: New Finance and Credit approval stop a shorter term.', 'fa-toggle-on', true),
     P(['LND.MIN_TERM_MONTHS'], 'Minimum term', 'A consumer finance is at least this many months.', 'fa-calendar', true),
-    { ...P(['LND.BANNED_GOODS'], 'Banned goods', 'For information: what can be financed is the Consumer Finance Goods Categories list. A category whose name holds one of these words is flagged there.', 'fa-diamond', true), list: true }
+    { ...P(['LND.BANNED_GOODS'], 'Banned goods', 'What can be financed is the Consumer Finance Goods Categories list; a category whose name holds one of these words is flagged there, and an item that mentions one is warned about.', 'fa-diamond', true), list: true },
+    P(['LND.BANNED_GOODS_WARNING'], 'Warn when the item mentions a banned good', 'New Finance and Credit approval warn; the user confirms to continue and the confirmation is kept in the finance\'s history.', 'fa-exclamation-triangle', true)
   ] },
   { title: 'Delinquency', sub: 'days late', icon: 'fa-clock-o', tone: 't-amber', rows: [
     P(['LND.NON_ACCRUAL_DAYS'], 'Stop accruing interest after', 'Days late before interest goes to suspense (non-accrual).', 'fa-pause-circle'),
-    P(['LND.WRITE_OFF_DAYS'], 'Propose write-off after', 'Days late before the finance is proposed for write-off.', 'fa-eraser'),
-    P(['LND.BUCKET_1_MAX_DAYS', 'LND.BUCKET_2_MAX_DAYS', 'LND.BUCKET_3_MAX_DAYS', 'LND.BUCKET_4_MAX_DAYS'], 'Buckets end at',
-      'Used by the Finance summary and provisions; bucket 5 is everything later.', 'fa-bars', true, 'Bucket')
+    P(['LND.WRITE_OFF_DAYS'], 'Propose write-off after', 'Days late before the finance is proposed for write-off.', 'fa-eraser')
   ] },
-  { title: 'Provisions', sub: 'by bucket', icon: 'fa-percent', tone: 't-brown', rows: [
-    P(['LND.PROVISION_BUCKET_1_PCT', 'LND.PROVISION_BUCKET_2_PCT', 'LND.PROVISION_BUCKET_3_PCT', 'LND.PROVISION_BUCKET_4_PCT', 'LND.PROVISION_BUCKET_5_PCT'],
-      'Provision rate by bucket', 'Bucket 1 · 2 · 3 · 4 · 5.', 'fa-pie-chart', true, 'Bucket')
+  // the provision table (23 Dec 2026, Preview 77): each bucket's days late and rate together, and the stages, changed as one
+  { title: 'Provisions', sub: 'by days late', icon: 'fa-percent', tone: 't-brown', rows: [
+    { ...P([...ENDS, ...RATES, ...STAGES], 'Provision table', 'Each bucket\'s days late and its provision rate; bucket 5 is everything later. The stages follow EAS 47. Used by the Finance summary and the month-end provisions.', 'fa-th-list', true), table: true },
+    P(['LND.PROVISION_POST'], 'Post the provision to GL', 'Yes: the month-end provisioning posts the change (rule LND_PROVISION). No: it is worked out and shown on the Provisions page for the accountants to book.', 'fa-book')
+  ] },
+  // FRA Decree 137/2025 (22 Dec 2026)
+  { title: 'Write-off', sub: 'what it needs', icon: 'fa-eraser', tone: 't-brown', rows: [
+    P(['LND.WRITE_OFF_FULL_PROVISION'], 'Full provision before write-off', 'A finance is written off only once its provision covers its principal and unpaid income taken.', 'fa-shield', true),
+    P(['LND.WRITE_OFF_BOARD'], 'Board resolution required', 'The write-off request gives the board resolution\'s number, date and signed copy.', 'fa-gavel', true),
+    P(['LND.WRITE_OFF_MEMO'], 'Credit department memo required', 'The request carries the credit department\'s memo.', 'fa-file-text-o', true)
+  ] },
+  // hardship and the late fee waiver (22 Dec 2026)
+  { title: 'Hardship', sub: 'customers in difficulty', icon: 'fa-life-ring', tone: 't-navy', rows: [
+    P(['LND.HARDSHIP_ALLOWED'], 'Hardship cases allowed', 'An active finance\'s page offers Hardship; a case opens once approved in the Inbox.', 'fa-toggle-on', true),
+    P(['LND.HARDSHIP_MAX_DAYS'], 'Longest hardship case', 'From its start date to its end date, both counted.', 'fa-calendar', true),
+    P(['LND.HARDSHIP_STOP_LATE_FEES'], 'Stop late fees by default', 'The Stop late fees switch of a new case starts on or off.', 'fa-pause-circle', true),
+    P(['LND.HARDSHIP_STOP_COLLECTION'], 'Stop reminders and legal steps', 'While a case is open: no reminders, no new legal step, legal fee or repossession.', 'fa-bell-slash', true)
+  ] },
+  { title: 'Late fee waiver', sub: 'Pay Customer Dues', icon: 'fa-scissors', tone: 't-amber', rows: [
+    P(['LND.LATE_FEE_WAIVER_ALLOWED'], 'Late fee waiver allowed', 'Pay Customer Dues offers Waive late fees; it is done once approved in the Inbox.', 'fa-toggle-on', true),
+    P(['LND.LATE_FEE_WAIVER_MAX_PCT'], 'Most that can be waived', 'A share of the late fees due on the finance.', 'fa-percent', true),
+    P(['LND.LATE_FEE_WAIVER_REASON'], 'Reason required', 'A waiver is asked for only with its reason.', 'fa-comment-o', true)
   ] },
 ]
 
@@ -196,6 +243,21 @@ function fmt(c: string, v: string | null | undefined): string {
 const raw = (c: string) => (par(c)?.value ?? set(c)?.value ?? null)
 const label = (c: string) => fmt(c, raw(c))
 const short = (c: string) => (raw(c) == null ? '—' : unit(c) === '%' ? `${raw(c)}%` : String(raw(c)))
+/** The provision table as it is: "0–30 · 1%" for each bucket (23 Dec 2026). */
+const bucketsNow = computed(() => {
+  const e = ENDS.map((c) => raw(c))
+  return RATES.map((c, i) => {
+    const from = i === 0 ? '0' : e[i - 1] == null ? '—' : String(Number(e[i - 1]) + 1)
+    const to = i === 4 ? '+' : `–${e[i] ?? '—'}`
+    return `${from}${to} · ${raw(c) ?? '—'}%`
+  })
+})
+/** From of a bucket in the dialog: the day after the row before ends. */
+function fromOf(b: number): string {
+  if (b === 1) return '0'
+  const end = Number(String(form.values[b - 2] ?? '').trim())
+  return Number.isFinite(end) && String(form.values[b - 2] ?? '').trim() !== '' ? String(end + 1) : '—'
+}
 const yesNo = (r: Row) => (type(r.codes[0]!) === 'BOOL' ? (raw(r.codes[0]!) === 'true' ? 'yes' : 'no') : '')
 const since = (r: Row) => (r.kind === 'P' ? par(r.codes[0]!)?.effectiveFromDate ?? null : null)
 
@@ -280,6 +342,14 @@ async function run(action: () => Promise<void>, done: string | (() => string), c
 
 const save = () => run(async () => {
   const r = current.value!
+  // a row of several lending parameters goes as one request, one Inbox task (23 Dec 2026)
+  if (r.kind === 'P' && r.codes.length > 1) {
+    params.value = await lndParametersApi.requestGroup('CF', {
+      title: tr(r.label), values: r.codes.map((c, i) => ({ code: c, value: String(form.values[i] ?? '').trim() })),
+      effectiveFromDate: form.from || null, decisionReference: form.ref.trim() || null, reason: form.reason, pickedApprover: form.approver,
+    })
+    return
+  }
   for (const [i, c] of r.codes.entries()) {
     const v = r.list ? listItems.value.join(', ') : String(form.values[i] ?? '').trim()
     if (v === (raw(c) ?? '') && r.codes.length > 1) continue // a bucket left as it is
@@ -350,6 +420,30 @@ onMounted(load)
 .lpx-pend-t { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
 .lpx-pend-t small, .lpx-why { color: #2b3d4f; }
 .c3-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* the dialog's fields: clear boxes (Preview 45, 23 Dec 2026) */
+.lpx-help { margin: 0 0 12px; color: #5b6b7b; font-size: 13px; }
+.lpx-form .fc-field > span { font-size: 13px; font-weight: 400; color: #5b6b7b; }
+.lpx-form .fx-search, .lpx-form .fx-select { height: 40px; box-sizing: border-box; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 8px; font-size: 15px; color: #10223a; }
+.lpx-form .fx-search:focus, .lpx-form .fx-select:focus { outline: none; background: #fff; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, 0.12); }
+/* the provision table (Preview 77) */
+.lpx-tbl { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.lpx-stg { font-size: 12.5px; color: #2b3d4f; }
+.lpx-pt { display: grid; gap: 0; }
+.lpx-bar { padding: 9px 14px; border-radius: 8px 8px 0 0; background: #2b4c7e; color: #fff; font-size: 14px; font-weight: 600; }
+.lpx-bar.teal { margin-top: 14px; background: #0f6e6e; }
+.lpx-pt table { width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #d6dee6; border-top: 0; }
+.lpx-pt th:nth-child(1) { width: 64px; }
+.lpx-pt th:nth-child(2) { width: 130px; }
+.lpx-pt th { background: #f1f4f8; color: #5b6b7b; font-weight: 500; font-size: 13px; text-align: start; padding: 8px 12px; }
+.lpx-pt td { padding: 6px 12px; border-top: 1px solid #eef2f6; font-size: 15px; color: #10223a; }
+.lpx-ro { display: inline-block; padding: 3px 10px; border-radius: 12px; background: #fff1e6; border: 1px solid #f6c79f; color: #b4560c; font-size: 14px; }
+.lpx-num { width: 100%; text-align: end; }
+.lpx-pct { display: flex; align-items: center; gap: 6px; }
+.lpx-pct .fx-search { flex: 1; min-width: 0; }
+.lpx-pt .fx-search { min-width: 0; }
+.lpx-pct span { color: #5b6b7b; font-size: 13px; }
+.lpx-stages { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 12px; border: 1px solid #d6dee6; border-top: 0; }
+.lpx-err { margin: 8px 0 0; color: #c0392b; font-size: 13px; }
 @media (max-width: 1000px) {
   .lpx-grid { grid-template-columns: 1fr; }
 }
