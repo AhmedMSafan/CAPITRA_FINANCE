@@ -2310,6 +2310,7 @@ export const AR: Record<string, string> = {
   'On screen': 'المعروض',
   'Run End of Day': 'تشغيل نهاية اليوم',
   'Run the night batch for the business date and move to the next day.': 'تشغيل مهام الليل لتاريخ العمل والانتقال إلى اليوم التالي.',
+  "Can't do this yet": 'لا يمكن تنفيذ هذا الآن',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

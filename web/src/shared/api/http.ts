@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import router from '@/router'
 import { clearSession, getToken } from '@/shared/auth/session'
+import { noteRuleMessage } from '@/shared/feedback/feedback'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'https://localhost:7159').replace(/\/$/, '')
 
@@ -28,6 +29,8 @@ export class ApiError extends Error {
             problem?.title ?? `Request failed (${status}).`)
     )
     this.name = 'ApiError'
+    // a business rule that refused (not a fault): shown in amber as "Can't do this yet" (Ahmed, 23 Dec 2026)
+    if (problem?.title === 'Not allowed' || status === 409) noteRuleMessage(this.message)
   }
 }
 

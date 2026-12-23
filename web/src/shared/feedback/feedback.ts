@@ -19,6 +19,15 @@ const TITLES: Record<PopupKind, string> = { success: 'Done', warning: 'Please ch
 
 let nextId = 1
 
+/** Messages of business rules that refused (the API's "Not allowed"): an error pop-up with one of them shows in amber, titled
+ *  "Can't do this yet", since nothing broke (Ahmed, 23 Dec 2026: red is only for broken or overdue). */
+const ruleMessages = new Set<string>()
+export function noteRuleMessage(message: string): void {
+  ruleMessages.add(message)
+  ruleMessages.add(tr(message))
+  if (ruleMessages.size > 200) ruleMessages.delete(ruleMessages.values().next().value as string)
+}
+
 export const feedback = reactive({
   popups: [] as Popup[],
   busy: [] as BusyEntry[]
@@ -26,6 +35,7 @@ export const feedback = reactive({
 
 export function showPopup(kind: PopupKind, message: string, onClose?: () => void, title?: string): void {
   if (!message) return
+  if (kind === 'error' && [...ruleMessages].some((m) => m && message.includes(m))) { kind = 'warning'; title ??= tr("Can't do this yet") }
   // The same message already showing: do not stack a duplicate.
   if (feedback.popups.some(p => p.kind === kind && p.message === message)) return
   feedback.popups.push({ id: nextId++, kind, title: title ?? TITLES[kind], message, onClose })
