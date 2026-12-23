@@ -30,6 +30,13 @@ public sealed record LndWrittenOffRowDto(long LoanId, string LoanNumber, string 
     decimal PrincipalAmount, decimal ProvisionUsedAmount, string? BoardResolutionNo, DateOnly? BoardResolutionDate, decimal RecoveredAmount, string Reason,
     string RequestedBy, string? DecidedBy);
 
+/// <summary>A finance's provision in one run.</summary>
+public sealed record LndLoanProvisionRowDto(DateOnly RunDate, bool IsMonthEnd, int DaysLate, int StageNo, int BucketNo, decimal RatePct, decimal BaseAmount,
+    decimal RequiredAmount, decimal ChangeAmount);
+
+/// <summary>A finance's provision (23 Dec 2026): what is booked now, and its runs, newest first.</summary>
+public sealed record LndLoanProvisionDto(decimal ProvisionAmount, LndLoanProvisionRowDto? Last, IReadOnlyList<LndLoanProvisionRowDto> History);
+
 /// <summary>The Provisions page: the run shown (the last one by default), its totals by bucket and stage, its finances, the runs, and the written-off finances.</summary>
 public sealed record LndProvisionPageDto(LndProvisionRunDto? Run, IReadOnlyList<LndProvisionBucketDto> Buckets, IReadOnlyList<LndProvisionStageDto> Stages,
     IReadOnlyList<LndProvisionRowDto> Rows, IReadOnlyList<LndProvisionRunDto> Runs, IReadOnlyList<LndWrittenOffRowDto> WrittenOff, bool PostsToGl,
@@ -236,6 +243,20 @@ public sealed class LndProvisionService(ICapitraDbContext db, ICurrentUser curre
         var post = await parameters.ValueAsync(P.ProvisionPost, Cf, today, ct) == "true";
         var cannot = await db.Set<LndProvisionRun>().AnyAsync(x => x.RunDate == today, ct) ? $"Provisioning already ran for {today:dd MMM yyyy}." : null;
         return new(run is null ? null : ToDto(run), buckets, stages, rows, [.. runs.Select(ToDto)], await WrittenOffAsync(ct), post, today, cannot);
+    }
+
+    /// <summary>A finance's provision, for its page: booked now, and each run that included it.</summary>
+    public async Task<LndLoanProvisionDto> LoanAsync(long loanId, CancellationToken ct)
+    {
+        var booked = await db.Set<LndLoan>().AsNoTracking().Where(l => l.LoanId == loanId).Select(l => (decimal?)l.ProvisionAmount).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException($"Finance {loanId} was not found.");
+        var history = await (from p in db.Set<LndProvision>().AsNoTracking()
+                             join r in db.Set<LndProvisionRun>().AsNoTracking() on p.ProvisionRunId equals r.ProvisionRunId
+                             where p.LoanId == loanId
+                             orderby r.RunDate descending
+                             select new LndLoanProvisionRowDto(r.RunDate, r.IsMonthEnd, p.DaysLate, p.StageNo, p.BucketNo, p.RatePct, p.BaseAmount, p.RequiredAmount,
+                                 p.ChangeAmount)).Take(120).ToListAsync(ct);
+        return new(booked, history.FirstOrDefault(), history);
     }
 
     /// <summary>The written-off finances (FRA Decree 137/2025: the statement of written-off debts for the auditor), with what was recovered since.</summary>
