@@ -2307,7 +2307,7 @@ export const AR: Record<string, string> = {
   'Oldest unpaid due': 'أقدم استحقاق غير مسدد',
   'Open the GL entry': 'فتح قيد الأستاذ العام',
   'See its figures': 'عرض أرقامه',
-  'Shown': 'معروض',
+  'On screen': 'المعروض',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
