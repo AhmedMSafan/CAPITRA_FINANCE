@@ -80,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, provide, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime } from '@/shared/format/datetime'
@@ -105,7 +105,6 @@ const asking = ref(false)
 const reason = ref('')
 const approver = ref<string | null>(null)
 const errors = ref<Record<string, string[]>>({})
-provide('formStyle2', true) // the CAPITRA form style for the dialogs (Preview 45)
 const board = reactive({ no: '', date: '' })
 const boardFile = ref<File | null>(null)
 const memo = ref('')

@@ -402,7 +402,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref, provide } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { hasPermission } from '@/shared/auth/session'
@@ -425,7 +425,6 @@ import CancelChange from '@/modules/wfe/components/CancelChange.vue'
 import { label, money, save } from '../components/trs'
 import '@/shared/styles/form-style.css'
 
-provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const canEdit = hasPermission('TRS.EDIT')
 const banks = ref<TrsBankListItem[]>([])

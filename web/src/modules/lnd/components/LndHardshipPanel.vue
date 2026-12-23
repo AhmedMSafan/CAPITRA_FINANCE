@@ -76,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { provide, reactive, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
@@ -98,7 +98,6 @@ const CHANGE_HELP: Record<string, string> = {
   END: 'Once approved, the case ends that day: late fees and collections resume; nothing is charged back.',
 }
 const canEdit = hasPermission('LND.LOAN.EDIT')
-provide('formStyle2', true) // the CAPITRA form style for the dialogs (Preview 45)
 const page = ref<Hardship | null>(null)
 const busy = ref(false)
 const errors = ref<Record<string, string[]>>({})

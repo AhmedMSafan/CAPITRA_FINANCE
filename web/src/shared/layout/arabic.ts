@@ -2293,6 +2293,7 @@ export const AR: Record<string, string> = {
   'what it needs': 'ما يتطلبه',
   'customers in difficulty': 'العملاء المتعثرون',
   'by days late': 'حسب أيام التأخير',
+  'Confirm the account with the customer through a channel you already trust, never the contact details that came with the change.': 'أكّد الحساب مع العميل عبر وسيلة تثق بها مسبقًا، وليس بيانات الاتصال التي وصلت مع التغيير.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -295,7 +295,7 @@
           </span>
           <small v-if="!clientId" class="cd-foot-note">{{ tr('A new customer starts as a Client. Add its other roles in Customer 360.') }}</small>
           <button type="button" class="cd-btn" :disabled="saving" @click="close">{{ tr('Cancel') }}</button>
-          <button type="button" class="cd-btn cd-btn--teal" :disabled="saving || loading || reading" @click="save">
+          <button type="button" class="cd-btn cd-btn--save" :disabled="saving || loading || reading" @click="save">
             <span class="fa" :class="saving ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save customer') }}
           </button>
         </footer>
@@ -656,13 +656,13 @@ watch(visible, async (open) => {
 .cd-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .cd-span2 { grid-column: span 2; }
 .cd-span3 { grid-column: 1 / -1; }
-.cd-f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--cd-ink2); }
+.cd-f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 400; color: #5b6b7b; }
 .cd-f em { color: #b42318; font-style: normal; }
 .cd-grid--bottom .cd-f { justify-content: flex-end; }
-.cd-in { position: relative; height: 42px; border: 1px solid var(--cd-line); border-radius: 9px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #fff; }
-.cd-in:focus-within { border-color: var(--cd-teal); box-shadow: 0 0 0 3px rgba(15, 110, 110, .12); }
+.cd-in { position: relative; height: 42px; border: 1px solid var(--cd-line); border-radius: 9px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #f7f9fb; border-color: #9fb0c3; }
+.cd-in:focus-within { background: #fff; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, .12); }
 .cd-in > .fa { color: #5d6e7c; flex: none; }
-.cd-in input, .cd-in select { flex: 1; height: 100%; border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 15px; font-weight: 500; color: var(--cd-ink); width: 100%; }
+.cd-in input, .cd-in select { flex: 1; height: 100%; border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 15px; font-weight: 400; color: #10223a; width: 100%; }
 .cd-in input:disabled { color: var(--cd-ink2); }
 .cd-ar { font-family: Cairo, inherit; }
 .cd-read .cd-in { border-color: #9fd3c6; background: #f3fbf8; }
@@ -709,6 +709,8 @@ watch(visible, async (open) => {
 .cd-btn { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--cd-line); background: #fff; font-family: inherit; font-size: 14px; font-weight: 700; color: var(--cd-ink); cursor: pointer; white-space: nowrap; }
 .cd-btn:disabled { opacity: .55; cursor: default; }
 .cd-btn--teal { background: var(--cd-teal); border-color: var(--cd-teal); color: #fff; }
+.cd-btn--save { background: #e87722; border-color: #e87722; color: #fff; }
+.cd-btn--save:hover:not(:disabled) { background: #d0661a; border-color: #d0661a; }
 .cd-btn--sm { height: 32px; font-size: 12.5px; padding: 0 10px; }
 .cd-note { margin: 12px 0 0; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--cd-ink2); }
 

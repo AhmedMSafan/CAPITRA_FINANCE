@@ -150,7 +150,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref, watch, provide } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
@@ -168,7 +168,6 @@ import TrsTrancheDialog from '../components/TrsTrancheDialog.vue'
 import { label, money, openManual, pct, save, statusChip } from '../components/trs'
 import '@/shared/styles/form-style.css'
 
-provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const canEdit = hasPermission('TRS.EDIT')
 
