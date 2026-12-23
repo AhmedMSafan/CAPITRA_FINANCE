@@ -193,6 +193,11 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         // checked again: the provision may have changed while it waited
         if (ProvisionShort(await ConditionsAsync(loan, schedule, today, cancellationToken)) is { } shortOf) throw new BusinessRuleException(shortOf);
 
+        // the provision is first set to exactly what it covers in the write-off, so the write-off uses all of it (23 Dec 2026)
+        var covered = figures.PrincipalAmount + figures.InterestAmount + figures.LateFeeAmount;
+        var (provisionChange, provisionGl) = await services.GetRequiredService<LndProvisionService>()
+            .TrueUpAsync(loan, product, covered, today, $"PRV-WO-{loan.LoanNumber}", cancellationToken);
+
         string? glId = null;
         if (figures.TotalAmount > 0)
         {
@@ -218,8 +223,8 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
         loan.LateFeeSuspenseAmount = 0;
         loan.IsNonAccrual = false;
         loan.IsWriteOffProposed = false;
-        // the provision booked on the finance is used by the write-off (22 Dec 2026)
-        w.ProvisionAmount = loan.ProvisionAmount;
+        // the provision, set to what it covers, is used by the write-off (22-23 Dec 2026)
+        w.ProvisionAmount = provisionGl is not null ? covered : loan.ProvisionAmount;
         loan.ProvisionAmount = 0;
         loan.DaysLate = figures.DaysLate;
         Apply(w, figures);
@@ -235,6 +240,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
             SourceDocumentType = "LND_WRITE_OFF", SourceDocumentId = w.WriteOffId,
             Notes = Cut($"Written off: principal {figures.PrincipalAmount:#,0.00}, interest {figures.InterestAmount + figures.InterestSuspenseAmount:#,0.00}, "
                 + $"late fees {figures.LateFeeAmount + figures.LateFeeSuspenseAmount:#,0.00}; provision used {w.ProvisionAmount:#,0.00}"
+                + (provisionGl is null ? "" : $" ({(provisionChange > 0 ? "topped up" : "released")} {Math.Abs(provisionChange):#,0.00} first, {provisionGl})")
                 + (w.BoardResolutionNo is null ? "" : $"; board resolution {w.BoardResolutionNo} of {w.BoardResolutionDate:dd MMM yyyy}") + $". {w.Reason}", 1000),
         });
         await db.SaveChangesAsync(cancellationToken);

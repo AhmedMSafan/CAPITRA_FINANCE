@@ -198,6 +198,34 @@ public sealed class LndProvisionService(ICapitraDbContext db, ICurrentUser curre
         return ToDto(run);
     }
 
+    /// <summary>
+    /// At write-off (23 Dec 2026): the finance's provision is set to exactly what is written off with it (principal, interest and late fees
+    /// taken to income), the difference posted by LND_PROVISION (more, or released) when LND.PROVISION_POST is on, so the write-off then uses the
+    /// whole provision and the provision account ends at zero for the finance. Returns the change and its GL reference.
+    /// </summary>
+    public async Task<(decimal Change, string? GlTranSetId)> TrueUpAsync(LndLoan loan, AdmProduct product, decimal writtenOff, DateOnly day, string reference,
+        CancellationToken ct)
+    {
+        var change = Money.Round(writtenOff - loan.ProvisionAmount);
+        if (change == 0 || await parameters.ValueAsync(P.ProvisionPost, Cf, day, ct) != "true") return (change, null);
+        var plan = await rules.PlanByCodeAsync(product.ProductCode, RuleCode, day, ct)
+            ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {RuleCode}: the provision cannot be set to the amount written off. "
+                + "Run setup-provision-gl.sql, or switch off \"Post the provision to GL\".");
+        var amounts = new Dictionary<string, decimal> { ["PROVISION_CHARGED"] = Math.Max(0, change), ["PROVISION_RELEASED"] = Math.Max(0, -change) };
+        var lines = LndGl.Lines(plan, amounts, AmountCodes, "the provision at write-off");
+        var doc = new ProductActionDocument("LND_PROVISION", loan.LoanId.ToString(CultureInfo.InvariantCulture), reference, day, loan.CurrencyCode,
+            $"Provision of {loan.LoanNumber} set to the amount written off: {(change > 0 ? "more" : "released")} {N(Math.Abs(change))}");
+        try
+        {
+            return (change, await posting.PostLinesAsync(plan, lines, LndProductTerms.TranSetCodeOf(product), "Provision for doubtful finances", "3100",
+                product.BusinessLineCode, doc, ct));
+        }
+        catch (ApexProcessException ex)
+        {
+            throw new BusinessRuleException($"GL posting of the provision at write-off failed, nothing was written off: {GlPostingApi.CleanMessage(ex.Message)}");
+        }
+    }
+
     private static LndProvisionRunDto ToDto(LndProvisionRun r) => new(r.ProvisionRunId, r.RunDate, r.IsMonthEnd, r.LoansCount, r.ProvisionAmount,
         r.ChargedAmount, r.ReleasedAmount, r.IsGlPosted, r.GlTranSetIds, r.CreatedBy, r.CreatedAt);
 
