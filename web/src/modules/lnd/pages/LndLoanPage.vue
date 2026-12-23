@@ -130,12 +130,36 @@
               <tr v-if="loan.delivery.glTranSetId"><td class="cfl-l">GL</td><td class="cfl-v">{{ loan.delivery.glTranSetId }}</td></tr>
             </tbody></table>
           </div>
+          <!-- the provision for doubtful finances booked on the finance (Ahmed, 23 Dec 2026), read only -->
+          <div v-if="provision && (provision.last || provision.provisionAmount)" class="cfl-box t-brown">
+            <h3>{{ tr('Provision') }}<button v-if="provision.history.length" type="button" class="fx-btn fx-btn--sm" @click="provisionShown = true"><span class="fa fa-history" aria-hidden="true"></span>{{ tr('History') }}</button></h3>
+            <table class="cfl-rows"><tbody>
+              <tr><td class="cfl-l">{{ tr('Provision booked') }}</td><td class="cfl-v"><span class="fs-val">{{ money(provision.provisionAmount) }}</span></td></tr>
+              <template v-if="provision.last">
+                <tr><td class="cfl-l">{{ tr('Stage') }} · {{ tr('Bucket') }}</td><td class="cfl-v">{{ tr('Stage') }} {{ provision.last.stageNo }} · {{ tr('bucket') }} {{ provision.last.bucketNo }} · {{ provision.last.ratePct }}%</td></tr>
+                <tr><td class="cfl-l">{{ tr('Base') }}</td><td class="cfl-v">{{ money(provision.last.baseAmount) }}</td></tr>
+                <tr><td class="cfl-l">{{ tr('Last run') }}</td><td class="cfl-v">{{ formatDate(provision.last.runDate) }} · {{ provision.last.daysLate }} {{ tr('days late') }}</td></tr>
+              </template>
+            </tbody></table>
+          </div>
         </div>
         </div>
       </section>
       <!-- the finance's documents (e.g. the delivery note the customer signed) -->
       <LndLoanDocuments v-if="loan.goods?.supplierApplicationId && !route.query.inboxId" :loan-id="loan.loanId" :version="stepVersion" @changed="stepChanged" />
       <CfClaimDialog v-model:visible="claimShown" :loan-id="loan.loanId" :show-finance="false" />
+      <Crm360Dialog v-model:visible="provisionShown" :title="tr('Provision history')" :subtitle="loan.loanNumber" icon="fa-history" :width="880">
+        <table v-if="provision" class="fx-table lp-pv">
+          <thead><tr><th>{{ tr('Run of') }}</th><th class="fx-r">{{ tr('Days late') }}</th><th>{{ tr('Stage') }}</th><th>{{ tr('Bucket') }}</th><th class="fx-r">{{ tr('Rate') }}</th>
+            <th class="fx-r">{{ tr('Base') }}</th><th class="fx-r">{{ tr('Provision') }}</th><th class="fx-r">{{ tr('Change') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="h in provision.history" :key="h.runDate"><td>{{ formatDate(h.runDate) }}<small v-if="!h.isMonthEnd" class="c3-muted"> · {{ tr('Run now') }}</small></td>
+              <td class="fx-r">{{ h.daysLate }}</td><td>{{ h.stageNo }}</td><td>{{ h.bucketNo }}</td><td class="fx-r">{{ h.ratePct }}%</td><td class="fx-r">{{ money(h.baseAmount) }}</td>
+              <td class="fx-r">{{ money(h.requiredAmount) }}</td><td class="fx-r">{{ money(h.changeAmount) }}</td></tr>
+          </tbody>
+        </table>
+        <template #footer><button type="button" class="fx-btn" @click="provisionShown = false">{{ tr('Close') }}</button></template>
+      </Crm360Dialog>
 
       <section v-if="payouts && !loan.goods?.supplierApplicationId" class="fx-card">
         <header class="c3-panel-head lp-head">
@@ -496,6 +520,7 @@ import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
 import LndHardshipPanel from '../components/LndHardshipPanel.vue'
+import { provisionsApi, type LoanProvision } from '../api/provisions.api'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { getUser } from '@/shared/auth/session'
 import { CLAIM_LABELS, claimTone, loansApi, type Disbursement, type DisbursementPage, type Installment, type Loan, type PayoutRequest, type ReceiptPreview, type ReceiptSource, type ReceiptsPage, type ReversalPreview, type PrepaymentQuote, type Papers, type Clearance, type HardshipCase } from '../api/loans.api'
@@ -534,6 +559,14 @@ async function stepChanged() {
 const writeOffPanel = ref<{ load: () => Promise<void> } | null>(null)
 // hardship (22 Dec 2026): the panel tells the page whether a case is open and whether one can be asked for
 const hardshipPanel = ref<{ openAsk: () => void } | null>(null)
+// the provision booked on the finance and its runs (23 Dec 2026)
+const provision = ref<LoanProvision | null>(null)
+const provisionShown = ref(false)
+watch(() => [loan.value?.loanId, loan.value?.statusCode], async ([id]) => {
+  provision.value = null
+  if (typeof id !== 'number') return
+  try { provision.value = await provisionsApi.loan(id) } catch { provision.value = null }
+}, { immediate: true })
 const hardshipNow = ref<HardshipCase | null>(null)
 const hardshipCanOpen = ref(false)
 function hardshipState(current: HardshipCase | null, canOpen: boolean) {

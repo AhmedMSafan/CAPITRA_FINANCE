@@ -2277,6 +2277,10 @@ export const AR: Record<string, string> = {
   'What': 'العملية',
   'Written-off finances': 'التمويلات المعدومة',
   'Provisions': 'المخصصات',
+  'Provision history': 'سجل المخصص',
+  'Last run': 'آخر تشغيل',
+  'bucket': 'شريحة',
+  'days late': 'يوم تأخير',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

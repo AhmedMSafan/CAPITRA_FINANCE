@@ -14,6 +14,10 @@ public sealed class LndProvisionController(LndProvisionService provisions) : Con
     [HasPermission(Permissions.Lnd.LoanView)]
     public Task<LndProvisionPageDto> Get([FromQuery] long? runId, CancellationToken ct) => provisions.PageAsync(runId, ct);
 
+    [HttpGet("loan/{loanId:long}")]
+    [HasPermission(Permissions.Lnd.LoanView)]
+    public Task<LndLoanProvisionDto> Loan(long loanId, CancellationToken ct) => provisions.LoanAsync(loanId, ct);
+
     [HttpPost("run")]
     [HasPermission(Permissions.Lnd.LoanEdit)]
     public Task<LndProvisionRunDto> Run(CancellationToken ct) => provisions.RunNowAsync(ct);
