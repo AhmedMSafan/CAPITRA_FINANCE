@@ -208,8 +208,8 @@ public sealed class LndParameterService(ICapitraDbContext db, ICurrentUser curre
             if (Num(ends[i - 1]) is { } low && Num(ends[i]) is { } high && high <= low) fit.Add($"Bucket {i + 1} must end later than bucket {i}.");
         for (var i = 1; i < rates.Length; i++)
             if (Num(rates[i - 1]) is { } low && Num(rates[i]) is { } high && high < low) fit.Add($"The rate of bucket {i + 1} cannot be lower than bucket {i}.");
-        if (Num(LndParameterCatalog.Codes.Stage2AfterDays) is { } s2 && Num(LndParameterCatalog.Codes.Stage3AfterDays) is { } s3 && s3 <= s2)
-            fit.Add("Stage 3 must start later than stage 2.");
+        if (Num(LndParameterCatalog.Codes.Stage2FromBucket) is { } s2 && Num(LndParameterCatalog.Codes.Stage3FromBucket) is { } s3 && s3 <= s2)
+            fit.Add("Stage 3 must start at a later bucket than stage 2.");
         if (fit.Count > 0) throw new BusinessValidationException(new Dictionary<string, string[]> { ["values"] = [.. fit] });
 
         var needed = await Approvals.IsNeededAsync(ParameterApproval, cancellationToken);
