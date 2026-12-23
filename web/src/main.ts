@@ -1,4 +1,5 @@
 import './shared/styles/capitra-theme.css'
+import './shared/styles/form-style.css' // the CAPITRA form style, for every dialog
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'

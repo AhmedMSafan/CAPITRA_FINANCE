@@ -27,6 +27,8 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,4 +37,6 @@ jobs:
       - run: npm ci
       - run: npx oxlint .
       - run: npx eslint .
+      - name: CAPITRA screen standard
+        run: node scripts/ui-check.mjs origin/${{ github.base_ref || 'develop' }}
       - run: npm run build

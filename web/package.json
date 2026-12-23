@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "ui:check": "node scripts/ui-check.mjs",
     "predev": "node scripts/copy-ocr.mjs",
     "dev": "vite",
     "prebuild": "node scripts/copy-ocr.mjs",

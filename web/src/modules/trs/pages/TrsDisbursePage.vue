@@ -257,7 +257,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import { computed, onMounted, reactive, ref, provide } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
@@ -273,7 +273,6 @@ import { trsDisburseApi, type TrsDisburse, type TrsDisburseParty, type TrsDisbur
 import { label, openManual, pct, save } from '../components/trs'
 import '@/shared/styles/form-style.css'
 
-provide('formStyle2', true) // the CAPITRA form style for this page's dialogs (Preview 45)
 
 const route = useRoute()
 const id = computed(() => Number(route.params.disbursementId))

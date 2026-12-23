@@ -394,22 +394,22 @@ html.fnv-ar .rtl-cell { text-align: right; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin: 0; padding: 0; border: 0; }
 .field { min-width: 0; }
 .field--wide { grid-column: 1 / -1; }
-.field > label { display: block; margin-bottom: 6px; color: var(--cap-ink-soft); font-size: 11px; font-weight: 500; }
-.field input:not([type="checkbox"]), .field select, .field textarea { width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--cap-border); border-radius: 8px; outline: none; background: #fff; color: var(--cap-ink-soft); font: inherit; font-size: 13px; }
+.field > label { display: block; margin-bottom: 6px; color: #5b6b7b; font-size: 13px; font-weight: 400; }
+.field input:not([type="checkbox"]), .field select, .field textarea { width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid #9fb0c3; border-radius: 8px; outline: none; background: #f7f9fb; color: #10223a; font: inherit; font-size: 15px; }
 .field input:not([type="checkbox"]), .field select { height: 42px; }
 .field textarea { padding: 10px 12px; resize: vertical; }
-.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--cap-faint); box-shadow: 0 0 0 2px rgba(15, 118, 110, .08); }
-.field input:disabled, .field select:disabled, .field textarea:disabled { background: var(--cap-bg); color: var(--cap-muted); }
+.field input:focus, .field select:focus, .field textarea:focus { background: #fff; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, .12); }
+.field input:disabled, .field select:disabled, .field textarea:disabled { background: #eef1f4; color: #5b6b7b; }
 .field .upper { text-transform: uppercase; }
 .check { display: flex !important; align-items: center; gap: 8px; height: 42px; margin: 0 !important; color: var(--cap-ink-soft) !important; font-size: 13px !important; cursor: pointer; }
 .check input { width: 16px; height: 16px; accent-color: var(--cap-primary); }
-.field-error { display: block; margin-top: 5px; color: var(--cap-danger); font-size: 11px; }
+.field-error { display: block; margin-top: 5px; color: var(--cap-danger); font-size: 12px; }
 .edit-modal__footer { display: flex; align-items: center; gap: 9px; padding: 13px 20px 16px; border-top: 1px solid var(--cap-border-soft); }
 .spacer { flex: 1; }
 .cancel-button, .save-button, .delete-button { height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 15px; border-radius: 7px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .cancel-button { border: 1px solid var(--cap-border); background: #fff; color: var(--cap-muted); }
-.save-button { border: 1px solid var(--fin-teal-600); background: var(--fin-teal-600); color: #fff; }
-.save-button:hover { background: var(--fin-teal-800); }
+.save-button { border: 1px solid #e87722; background: #e87722; color: #fff; }
+.save-button:hover { background: #d0661a; border-color: #d0661a; }
 .delete-button { border: 1px solid var(--cap-danger-border); background: var(--cap-danger-bg); color: var(--cap-danger); }
 .delete-button:hover { background: var(--cap-danger-bg); }
 button:disabled { opacity: .55; cursor: default; }
