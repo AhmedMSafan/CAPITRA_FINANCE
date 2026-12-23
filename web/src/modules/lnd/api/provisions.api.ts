@@ -7,7 +7,7 @@ export type ProvisionRun = {
 export type ProvisionBucket = { bucketNo: number; daysLabel: string; ratePct: number; count: number; baseAmount: number; provisionAmount: number }
 export type ProvisionStage = { stageNo: number; daysLabel: string; count: number; baseAmount: number; provisionAmount: number }
 export type ProvisionRow = {
-  loanId: number; loanNumber: string; clientName: string; daysLate: number; stageNo: number; bucketNo: number; ratePct: number; baseAmount: number
+  loanId: number; loanNumber: string; clientName: string; daysLate: number; oldestDueDate: string | null; stageNo: number; bucketNo: number; ratePct: number; baseAmount: number
   requiredAmount: number; previousAmount: number; changeAmount: number
 }
 export type WrittenOffRow = {

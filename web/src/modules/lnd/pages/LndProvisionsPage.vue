@@ -34,7 +34,8 @@
           <table class="fx-table gs">
             <thead><tr><th>{{ tr('Bucket') }}</th><th>{{ tr('Days late') }}</th><th class="fx-r">{{ tr('Rate') }}</th><th class="fx-r">{{ tr('Finances') }}</th><th class="fx-r">{{ tr('Base') }}</th><th class="fx-r">{{ tr('Provision') }}</th></tr></thead>
             <tbody>
-              <tr v-for="b in page.buckets" :key="b.bucketNo"><td>{{ b.bucketNo }}</td><td>{{ b.daysLabel }}</td><td class="fx-r">{{ b.ratePct }}%</td><td class="fx-r">{{ b.count }}</td>
+              <tr v-for="b in page.buckets" :key="b.bucketNo" class="pv-click" :title="tr('Show the finances')" @click="openDrill('bucket', b.bucketNo)">
+                <td>{{ b.bucketNo }}</td><td>{{ b.daysLabel }}</td><td class="fx-r">{{ b.ratePct }}%</td><td class="fx-r"><span class="pv-link">{{ b.count }}</span></td>
                 <td class="fx-r">{{ formatAmount(b.baseAmount) }}</td><td class="fx-r">{{ formatAmount(b.provisionAmount) }}</td></tr>
               <tr class="pv-tot"><td colspan="3">{{ tr('Total') }}</td><td class="fx-r">{{ sum(page.buckets, 'count') }}</td><td class="fx-r">{{ formatAmount(sum(page.buckets, 'baseAmount')) }}</td>
                 <td class="fx-r">{{ formatAmount(sum(page.buckets, 'provisionAmount')) }}</td></tr>
@@ -44,7 +45,8 @@
           <table class="fx-table gs">
             <thead><tr><th>{{ tr('Stage') }}</th><th>{{ tr('Days late') }}</th><th class="fx-r">{{ tr('Finances') }}</th><th class="fx-r">{{ tr('Base') }}</th><th class="fx-r">{{ tr('Provision') }}</th></tr></thead>
             <tbody>
-              <tr v-for="s in page.stages" :key="s.stageNo"><td>{{ tr(STAGES[s.stageNo] ?? '') }}</td><td>{{ s.daysLabel }}</td><td class="fx-r">{{ s.count }}</td>
+              <tr v-for="s in page.stages" :key="s.stageNo" class="pv-click" :title="tr('Show the finances')" @click="openDrill('stage', s.stageNo)">
+                <td>{{ tr(STAGES[s.stageNo] ?? '') }}</td><td>{{ s.daysLabel }}</td><td class="fx-r"><span class="pv-link">{{ s.count }}</span></td>
                 <td class="fx-r">{{ formatAmount(s.baseAmount) }}</td><td class="fx-r">{{ formatAmount(s.provisionAmount) }}</td></tr>
             </tbody>
           </table>
@@ -54,16 +56,16 @@
         <div class="gs-tools"><input v-model="find" class="fx-search" :placeholder="tr('Find a finance or customer')">
           <button type="button" class="fx-btn" :disabled="!page.rows.length" @click="exportFinances"><span class="fa fa-file-excel-o" aria-hidden="true"></span>{{ tr('Excel') }}</button></div>
         <table class="fx-table gs">
-          <thead><tr><th>{{ tr('Finance') }}</th><th>{{ tr('Customer') }}</th><th class="fx-r">{{ tr('Days late') }}</th><th>{{ tr('Stage') }}</th><th>{{ tr('Bucket') }}</th>
+          <thead><tr><th>{{ tr('Finance') }}</th><th>{{ tr('Customer') }}</th><th class="fx-r">{{ tr('Days late') }}</th><th>{{ tr('Oldest unpaid due') }}</th><th>{{ tr('Stage') }}</th><th>{{ tr('Bucket') }}</th>
             <th class="fx-r">{{ tr('Rate') }}</th><th class="fx-r">{{ tr('Base') }}</th><th class="fx-r">{{ tr('Provision') }}</th><th class="fx-r">{{ tr('Before') }}</th><th class="fx-r">{{ tr('Change') }}</th></tr></thead>
           <tbody>
             <tr v-for="r in shown" :key="r.loanId">
               <td><RouterLink :to="{ name: 'lnd-loan', params: { loanId: r.loanId } }">{{ r.loanNumber }}</RouterLink></td><td>{{ r.clientName }}</td>
-              <td class="fx-r">{{ r.daysLate }}</td><td>{{ r.stageNo }}</td><td>{{ r.bucketNo }}</td><td class="fx-r">{{ r.ratePct }}%</td>
+              <td class="fx-r">{{ r.daysLate }}</td><td>{{ r.oldestDueDate ? formatDate(r.oldestDueDate) : '—' }}</td><td>{{ r.stageNo }}</td><td>{{ r.bucketNo }}</td><td class="fx-r">{{ r.ratePct }}%</td>
               <td class="fx-r">{{ formatAmount(r.baseAmount) }}</td><td class="fx-r">{{ formatAmount(r.requiredAmount) }}</td><td class="fx-r">{{ formatAmount(r.previousAmount) }}</td>
               <td class="fx-r">{{ formatAmount(r.changeAmount) }}</td>
             </tr>
-            <tr v-if="!shown.length"><td colspan="10" class="fx-empty">{{ tr('No finances.') }}</td></tr>
+            <tr v-if="!shown.length"><td colspan="11" class="fx-empty">{{ tr('No finances.') }}</td></tr>
           </tbody>
         </table>
       </template>
@@ -100,6 +102,30 @@
         </table>
       </template>
     </section>
+
+    <!-- a bucket's or a stage's finances, with their exact days late (Ahmed, 23 Dec 2026) -->
+    <Crm360Dialog v-if="drill" :visible="true" :title="drillTitle" :subtitle="drillSub" icon="fa-th-list" :width="1080" @update:visible="drill = null">
+      <div class="fx fc std pv-drill">
+        <table class="fx-table gs">
+          <thead><tr><th>{{ tr('Finance') }}</th><th>{{ tr('Customer') }}</th><th class="fx-r">{{ tr('Days late') }}</th><th>{{ tr('Oldest unpaid due') }}</th>
+            <th>{{ tr('Stage') }}</th><th class="fx-r">{{ tr('Base') }}</th><th class="fx-r">{{ tr('Rate') }}</th><th class="fx-r">{{ tr('Provision') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="r in drillRows" :key="r.loanId">
+              <td><RouterLink :to="{ name: 'lnd-loan', params: { loanId: r.loanId } }">{{ r.loanNumber }}</RouterLink></td><td>{{ r.clientName }}</td>
+              <td class="fx-r">{{ r.daysLate }}</td><td>{{ r.oldestDueDate ? formatDate(r.oldestDueDate) : '—' }}</td><td>{{ r.stageNo }}</td>
+              <td class="fx-r">{{ formatAmount(r.baseAmount) }}</td><td class="fx-r">{{ r.ratePct }}%</td><td class="fx-r">{{ formatAmount(r.requiredAmount) }}</td>
+            </tr>
+            <tr v-if="!drillRows.length"><td colspan="8" class="fx-empty">{{ tr('No finances.') }}</td></tr>
+            <tr v-else class="pv-tot"><td colspan="5">{{ tr('Total') }} · {{ drillRows.length }}</td><td class="fx-r">{{ formatAmount(sum(drillRows, 'baseAmount')) }}</td><td></td>
+              <td class="fx-r">{{ formatAmount(sum(drillRows, 'requiredAmount')) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="!drillRows.length" @click="exportDrill"><span class="fa fa-file-excel-o" aria-hidden="true"></span>{{ tr('Excel') }}</button>
+        <button type="button" class="fx-btn" @click="drill = null"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Close') }}</button>
+      </template>
+    </Crm360Dialog>
   </div>
 </template>
 
@@ -115,6 +141,7 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
 import { downloadExcel } from '@/shared/export/excel'
+import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { provisionsApi, type ProvisionPage } from '../api/provisions.api'
 
 type Tab = 'summary' | 'finances' | 'runs' | 'written'
@@ -135,6 +162,30 @@ const shown = computed(() => {
 })
 const sum = <T,>(list: T[], key: keyof T) => list.reduce((t, x) => t + Number(x[key]), 0)
 
+// ---- drill-down: the finances of one bucket or stage, most days late first
+const drill = ref<{ kind: 'bucket' | 'stage'; no: number } | null>(null)
+const openDrill = (kind: 'bucket' | 'stage', no: number) => { drill.value = { kind, no } }
+const drillRows = computed(() => {
+  const d = drill.value
+  if (!d) return []
+  return (page.value?.rows ?? []).filter((r) => r.baseAmount > 0 && (d.kind === 'bucket' ? r.bucketNo : r.stageNo) === d.no)
+    .sort((a, b) => b.daysLate - a.daysLate || a.loanNumber.localeCompare(b.loanNumber))
+})
+const drillTitle = computed(() => {
+  const d = drill.value
+  if (!d) return ''
+  if (d.kind === 'stage') return tr(STAGES[d.no] ?? '')
+  const b = page.value?.buckets.find((x) => x.bucketNo === d.no)
+  return `${tr('Bucket')} ${d.no} · ${b?.daysLabel ?? ''} ${tr('days late')} · ${b?.ratePct ?? 0}%`
+})
+const drillSub = computed(() => (page.value?.run ? `${tr('Run of')} ${formatDate(page.value.run.runDate)}` : ''))
+function exportDrill() {
+  void downloadExcel(drillTitle.value, tr('Provisions'), [
+    { header: tr('Finance') }, { header: tr('Customer'), width: 30 }, { header: tr('Days late') }, { header: tr('Oldest unpaid due') }, { header: tr('Stage') },
+    { header: tr('Base'), amount: true }, { header: tr('Rate') }, { header: tr('Provision'), amount: true },
+  ], drillRows.value.map((r) => [r.loanNumber, r.clientName, r.daysLate, r.oldestDueDate, r.stageNo, r.baseAmount, r.ratePct, r.requiredAmount]))
+}
+
 async function load(runId?: number | null) {
   try { page.value = await provisionsApi.get(runId) } catch (e) { showError(e instanceof Error ? e.message : String(e)) }
 }
@@ -154,10 +205,11 @@ function exportFinances() {
   const p = page.value
   if (!p) return
   void downloadExcel(`Provisions ${p.run?.runDate ?? ''}`, tr('Provisions'), [
-    { header: tr('Finance') }, { header: tr('Customer'), width: 30 }, { header: tr('Days late') }, { header: tr('Stage') }, { header: tr('Bucket') },
-    { header: tr('Rate') }, { header: tr('Base'), amount: true }, { header: tr('Provision'), amount: true }, { header: tr('Before'), amount: true },
+    { header: tr('Finance') }, { header: tr('Customer'), width: 30 }, { header: tr('Days late') }, { header: tr('Oldest unpaid due') }, { header: tr('Stage') },
+    { header: tr('Bucket') }, { header: tr('Rate') }, { header: tr('Base'), amount: true }, { header: tr('Provision'), amount: true }, { header: tr('Before'), amount: true },
     { header: tr('Change'), amount: true },
-  ], p.rows.map((r) => [r.loanNumber, r.clientName, r.daysLate, r.stageNo, r.bucketNo, r.ratePct, r.baseAmount, r.requiredAmount, r.previousAmount, r.changeAmount]))
+  ], p.rows.map((r) => [r.loanNumber, r.clientName, r.daysLate, r.oldestDueDate, r.stageNo, r.bucketNo, r.ratePct, r.baseAmount, r.requiredAmount, r.previousAmount,
+    r.changeAmount]))
 }
 function exportWrittenOff() {
   const p = page.value
@@ -178,6 +230,9 @@ onMounted(() => load())
 .pv-note { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; padding: 8px 12px; border: 1px solid #f6c79f; border-radius: 8px; background: #fff1e6; color: #b4560c; font-size: 13px; }
 .pv-h { margin: 16px 14px 8px; padding-left: 8px; border-left: 3px solid #2b4c7e; font-size: 14px; font-weight: 500; color: #2b4c7e; }
 .pv-tot td { font-weight: 600; }
+.pv-click { cursor: pointer; }
+.pv-link { color: #2b4c7e; text-decoration: underline; text-underline-offset: 3px; }
+.pv-drill { margin: 0; }
 .pv-sub { align-self: center; color: #5b6b7b; font-size: 13px; }
 .gs-tools .fx-search { max-width: 360px; }
 .gs-tools .fx-btn { margin-inline-start: auto; }

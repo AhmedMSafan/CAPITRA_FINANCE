@@ -23,8 +23,9 @@ public sealed record LndProvisionBucketDto(int BucketNo, string DaysLabel, decim
 
 public sealed record LndProvisionStageDto(int StageNo, string DaysLabel, int Count, decimal BaseAmount, decimal ProvisionAmount);
 
-public sealed record LndProvisionRowDto(long LoanId, string LoanNumber, string ClientName, int DaysLate, int StageNo, int BucketNo, decimal RatePct,
-    decimal BaseAmount, decimal RequiredAmount, decimal PreviousAmount, decimal ChangeAmount);
+/// <summary>A finance in a run; OldestDueDate is the due date of its oldest instalment not paid in full on the run date (run date − days late).</summary>
+public sealed record LndProvisionRowDto(long LoanId, string LoanNumber, string ClientName, int DaysLate, DateOnly? OldestDueDate, int StageNo, int BucketNo,
+    decimal RatePct, decimal BaseAmount, decimal RequiredAmount, decimal PreviousAmount, decimal ChangeAmount);
 
 public sealed record LndWrittenOffRowDto(long LoanId, string LoanNumber, string ClientName, DateOnly? WriteOffDate, decimal TotalAmount,
     decimal PrincipalAmount, decimal ProvisionUsedAmount, string? BoardResolutionNo, DateOnly? BoardResolutionDate, decimal RecoveredAmount, string Reason,
@@ -139,7 +140,8 @@ public sealed class LndProvisionService(ICapitraDbContext db, ICurrentUser curre
         foreach (var loan in loans)
         {
             var active = loan.StatusCode == St.Active;
-            var days = active ? Math.Max(0, loan.DaysLate) : 0;
+            // days late worked out from the schedule on the run date, not taken from the last End of Day (Ahmed, 23 Dec 2026)
+            var days = active ? LndEod.DaysLate(schedules[loan.LoanId].Where(i => i.StatusCode != LndEod.Rescheduled), day) : 0;
             var bucket = BucketOf(days, setup.Ends);
             var rate = active ? setup.Rates[bucket - 1] : 0;
             var baseAmount = active ? BaseOf(loan, [.. schedules[loan.LoanId]]) : 0;
@@ -252,9 +254,10 @@ public sealed class LndProvisionService(ICapitraDbContext db, ICurrentUser curre
                               join c in db.Set<CrmClient>().AsNoTracking() on l.ClientId equals c.ClientId
                               where p.ProvisionRunId == run.ProvisionRunId
                               orderby p.BucketNo descending, p.DaysLate descending, l.LoanNumber
-                              select new LndProvisionRowDto(l.LoanId, l.LoanNumber, c.ClientName, p.DaysLate, p.StageNo, p.BucketNo, p.RatePct, p.BaseAmount,
+                              select new LndProvisionRowDto(l.LoanId, l.LoanNumber, c.ClientName, p.DaysLate, null, p.StageNo, p.BucketNo, p.RatePct, p.BaseAmount,
                                   p.RequiredAmount, p.PreviousAmount, p.ChangeAmount)).ToListAsync(ct);
-            rows = data;
+            var runDate = run.RunDate;
+            rows = [.. data.Select(x => x with { OldestDueDate = x.DaysLate > 0 ? runDate.AddDays(-x.DaysLate) : null })];
             Setup? setup = null;
             try { setup = await SetupAsync(run.RunDate, ct); } catch (BusinessRuleException) { setup = null; }
             var ends = setup?.Ends ?? [30, 90, 120, 180];
