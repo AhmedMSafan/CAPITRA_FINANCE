@@ -2302,6 +2302,7 @@ export const AR: Record<string, string> = {
   'Stage 2 starts at bucket': 'المرحلة 2 تبدأ من الشريحة',
   'Stage 3 starts at bucket': 'المرحلة 3 تبدأ من الشريحة',
   'Stage 3 must start at a later bucket than stage 2.': 'يجب أن تبدأ المرحلة 3 من شريحة بعد المرحلة 2.',
+  'Actions done without a second user while their approval was off.': 'إجراءات تمت دون مستخدم ثانٍ أثناء إيقاف موافقتها.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

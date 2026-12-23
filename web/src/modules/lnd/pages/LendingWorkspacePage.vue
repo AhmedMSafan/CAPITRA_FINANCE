@@ -12,6 +12,8 @@
       </div>
       <div class="lw-top">
         <RouterLink :to="{ name: 'lnd-loans' }" class="fx-btn"><span class="fa fa-list" aria-hidden="true"></span>{{ tr('All finances') }}</RouterLink>
+        <!-- opened from this screen, not the menu (Ahmed, 23 Dec 2026) -->
+        <RouterLink v-if="canProvisions" :to="{ name: 'lnd-provisions' }" class="fx-btn"><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Provisions') }}</RouterLink>
       </div>
     </div>
 
@@ -88,6 +90,7 @@ import '@/shared/styles/apex-fx-inbox.css'
 import { computed, onMounted, ref } from 'vue'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
+import { hasPermission } from '@/shared/auth/session'
 import '@/modules/fct/pages/factoring.css'
 import { lendingWsApi, type LwCustomer } from '../api/workspace.api'
 
@@ -123,6 +126,7 @@ const from = computed(() => (filtered.value.length ? (page.value - 1) * PAGE_SIZ
 const to = computed(() => Math.min(page.value * PAGE_SIZE, filtered.value.length))
 
 const workspace = (clientId: number) => ({ name: 'lnd-customer', params: { clientId } })
+const canProvisions = hasPermission('LND.LOAN.VIEW')
 
 function search() {
   applied.value = { name: customerName.value, number: customerNumber.value }
