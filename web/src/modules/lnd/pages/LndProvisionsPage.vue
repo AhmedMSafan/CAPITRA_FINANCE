@@ -72,18 +72,17 @@
       <template v-else-if="tab === 'runs'">
         <table class="fx-table gs">
           <thead><tr><th>{{ tr('Run of') }}</th><th>{{ tr('Kind') }}</th><th class="fx-r">{{ tr('Finances') }}</th><th class="fx-r">{{ tr('Provision') }}</th><th class="fx-r">{{ tr('More provision') }}</th>
-            <th class="fx-r">{{ tr('Released') }}</th><th>{{ tr('GL') }}</th><th>{{ tr('By') }}</th><th></th></tr></thead>
+            <th class="fx-r">{{ tr('Released') }}</th><th>{{ tr('GL') }}</th><th>{{ tr('By') }}</th></tr></thead>
           <tbody>
             <tr v-for="r in page.runs" :key="r.runId">
-              <td>{{ formatDate(r.runDate) }}</td><td><span class="gs-st" :class="r.isMonthEnd ? 'navy' : 'grey'">{{ tr(r.isMonthEnd ? 'Month-end' : 'Run now') }}</span></td>
+              <td><span v-if="page.run?.runId === r.runId" class="fs-val pv-on">{{ formatDate(r.runDate) }} · {{ tr('On screen') }}</span>
+                <button v-else type="button" class="pv-date-btn" :title="tr('See its figures')" @click="load(r.runId); tab = 'summary'">{{ formatDate(r.runDate) }}</button></td><td><span class="gs-st" :class="r.isMonthEnd ? 'navy' : 'grey'">{{ tr(r.isMonthEnd ? 'Month-end' : 'Run now') }}</span></td>
               <td class="fx-r">{{ r.loansCount }}</td><td class="fx-r">{{ formatAmount(r.provisionAmount) }}</td><td class="fx-r">{{ formatAmount(r.chargedAmount) }}</td>
               <td class="fx-r">{{ formatAmount(r.releasedAmount) }}</td><td><template v-if="r.isGlPosted && r.glTranSetIds">
                 <RouterLink v-for="t in r.glTranSetIds.split(',').map((x) => x.trim())" :key="t" class="pv-gl" :to="{ name: 'gl-account-ledger', hash: '#tran=' + encodeURIComponent(t) }"
                   :title="tr('Open the GL entry')">{{ t }}</RouterLink></template><span v-else>{{ tr('Not posted') }}</span></td><td>{{ r.runBy }}</td>
-              <td><span v-if="page.run?.runId === r.runId" class="pv-shown">{{ tr('Shown') }}</span>
-                <button v-else type="button" class="fx-btn fx-btn--sm" @click="load(r.runId); tab = 'summary'">{{ tr('See its figures') }}</button></td>
             </tr>
-            <tr v-if="!page.runs.length"><td colspan="9" class="fx-empty">{{ tr('No provisioning run yet.') }}</td></tr>
+            <tr v-if="!page.runs.length"><td colspan="8" class="fx-empty">{{ tr('No provisioning run yet.') }}</td></tr>
           </tbody>
         </table>
       </template>
@@ -237,7 +236,8 @@ onMounted(() => load())
 .pv-link { color: #2b4c7e; text-decoration: underline; text-underline-offset: 3px; }
 .pv-drill { margin: 0; }
 .pv-gl { display: block; color: #2b4c7e; text-decoration: underline; text-underline-offset: 3px; }
-.pv-shown { color: #5b6b7b; font-size: 13px; }
+.pv-date-btn { border: 0; background: none; padding: 0; font: inherit; color: #2b4c7e; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pv-on { min-height: 0; padding: 3px 10px; font-size: 13px; }
 .pv-sub { align-self: center; color: #5b6b7b; font-size: 13px; }
 .gs-tools .fx-search { max-width: 360px; }
 .gs-tools .fx-btn { margin-inline-start: auto; }
