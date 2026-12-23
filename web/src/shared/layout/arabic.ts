@@ -2294,6 +2294,14 @@ export const AR: Record<string, string> = {
   'customers in difficulty': 'العملاء المتعثرون',
   'by days late': 'حسب أيام التأخير',
   'Confirm the account with the customer through a channel you already trust, never the contact details that came with the change.': 'أكّد الحساب مع العميل عبر وسيلة تثق بها مسبقًا، وليس بيانات الاتصال التي وصلت مع التغيير.',
+  'Each bucket\'s days late and its provision rate; bucket 5 is everything later. Each bucket also has its EAS 47 stage, for reports only. Used by the Finance summary and the month-end provisions.': 'أيام التأخير لكل شريحة ونسبة مخصصها؛ الشريحة 5 هي كل ما بعد ذلك. لكل شريحة أيضًا مرحلتها وفق معيار المحاسبة المصري 47، للتقارير فقط. تُستخدم في ملخص التمويل وفي مخصصات نهاية الشهر.',
+  'Stage 2 from bucket': 'المرحلة 2 من الشريحة',
+  'Stage 3 from bucket': 'المرحلة 3 من الشريحة',
+  'Stage 2 starts at': 'المرحلة 2 تبدأ من',
+  'Stage 3 starts at': 'المرحلة 3 تبدأ من',
+  'Stage 2 starts at bucket': 'المرحلة 2 تبدأ من الشريحة',
+  'Stage 3 starts at bucket': 'المرحلة 3 تبدأ من الشريحة',
+  'Stage 3 must start at a later bucket than stage 2.': 'يجب أن تبدأ المرحلة 3 من شريحة بعد المرحلة 2.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

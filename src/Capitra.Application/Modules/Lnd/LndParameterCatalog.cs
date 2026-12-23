@@ -74,8 +74,8 @@ public static class LndParameterCatalog
         public const string LateFeeWaiverMaxPct = "LND.LATE_FEE_WAIVER_MAX_PCT";
         public const string LateFeeWaiverReason = "LND.LATE_FEE_WAIVER_REASON";
         public const string ProvisionPost = "LND.PROVISION_POST";
-        public const string Stage2AfterDays = "LND.STAGE_2_AFTER_DAYS";
-        public const string Stage3AfterDays = "LND.STAGE_3_AFTER_DAYS";
+        public const string Stage2FromBucket = "LND.STAGE_2_FROM_BUCKET";
+        public const string Stage3FromBucket = "LND.STAGE_3_FROM_BUCKET";
         public const string WriteOffFullProvision = "LND.WRITE_OFF_FULL_PROVISION";
         public const string WriteOffBoard = "LND.WRITE_OFF_BOARD";
         public const string WriteOffMemo = "LND.WRITE_OFF_MEMO";
@@ -191,12 +191,13 @@ public static class LndParameterCatalog
         new(Codes.ProvisionPost, "Provisions", "Post the provision to GL",
             "Yes: the month-end provisioning posts the change of each finance's provision (rule LND_PROVISION). No: it is worked out and shown on the Provisions report only, for the accountants to book.",
             ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: StageSource),
-        new(Codes.Stage2AfterDays, "Provisions", "Stage 2 after",
-            "A finance more than this many days late is in stage 2 (credit risk risen a lot).",
-            ModuleSettingType.WholeNumber, CfOnly, true, 1, 3650, "days late", Cf("30"), StageSource),
-        new(Codes.Stage3AfterDays, "Provisions", "Stage 3 after",
-            "A finance more than this many days late is in stage 3 (credit-impaired).",
-            ModuleSettingType.WholeNumber, CfOnly, true, 1, 3650, "days late", Cf("90"), StageSource),
+        // the stages come from the provision table: the bucket each stage starts at (Ahmed, 23 Dec 2026)
+        new(Codes.Stage2FromBucket, "Provisions", "Stage 2 starts at bucket",
+            "A finance in this bucket or a later one is in stage 2 (credit risk risen a lot), up to stage 3. For reports only; the rate comes from its bucket.",
+            ModuleSettingType.WholeNumber, CfOnly, true, 2, 5, "bucket", Cf("2"), StageSource),
+        new(Codes.Stage3FromBucket, "Provisions", "Stage 3 starts at bucket",
+            "A finance in this bucket or a later one is in stage 3 (credit-impaired). For reports only; the rate comes from its bucket.",
+            ModuleSettingType.WholeNumber, CfOnly, true, 2, 5, "bucket", Cf("3"), StageSource),
         new(Codes.WriteOffFullProvision, "Write-off", "Full provision before write-off",
             "Yes: a finance is written off only once its provision covers all of its principal and unpaid income taken.",
             ModuleSettingType.YesNo, CfOnly, true, Suggested: Cf("true"), Source: WriteOffSource),

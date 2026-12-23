@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
@@ -93,8 +93,13 @@ public sealed class LndProvisionService(ICapitraDbContext db, ICurrentUser curre
         var rates = new List<decimal>();
         foreach (var code in new[] { P.Provision1Pct, P.Provision2Pct, P.Provision3Pct, P.Provision4Pct, P.Provision5Pct })
             rates.Add(await parameters.NumberAsync(code, Cf, day, ct) ?? throw new BusinessRuleException($"Set {code} in Consumer Finance Parameters › Provisions first."));
-        var s2 = (int)(await parameters.NumberAsync(P.Stage2AfterDays, Cf, day, ct) ?? 30);
-        var s3 = (int)(await parameters.NumberAsync(P.Stage3AfterDays, Cf, day, ct) ?? 90);
+        // a stage starts where its bucket starts: stage 2 after the end of the bucket before it (Ahmed, 23 Dec 2026)
+        var b2 = (int)(await parameters.NumberAsync(P.Stage2FromBucket, Cf, day, ct) ?? 2);
+        var b3 = (int)(await parameters.NumberAsync(P.Stage3FromBucket, Cf, day, ct) ?? 3);
+        if (b2 is < 2 or > 5 || b3 is < 2 or > 5 || b3 <= b2)
+            throw new BusinessRuleException("Stage 3 must start at a later bucket than stage 2, both from bucket 2 to 5 (Consumer Finance Parameters › Provisions).");
+        var s2 = ends[b2 - 2];
+        var s3 = ends[b3 - 2];
         return new(ends, rates, s2, s3, await parameters.ValueAsync(P.ProvisionPost, Cf, day, ct) == "true");
     }
 
@@ -263,7 +268,7 @@ public sealed class LndProvisionService(ICapitraDbContext db, ICurrentUser curre
             var s3 = setup?.Stage3 ?? 90;
             for (var s = 1; s <= 3; s++)
             {
-                var label = s == 1 ? $"0–{s2}" : s == 2 ? $"{s2 + 1}–{s3}" : $"{s3}+";
+                var label = s == 1 ? $"0–{s2}" : s == 2 ? $"{s2 + 1}–{s3}" : $"{s3 + 1}+";
                 var inS = rows.Where(x => x.StageNo == s && x.BaseAmount > 0).ToList();
                 stages.Add(new(s, label, inS.Count, inS.Sum(x => x.BaseAmount), inS.Sum(x => x.RequiredAmount)));
             }

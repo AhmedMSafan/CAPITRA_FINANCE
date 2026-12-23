@@ -40,7 +40,7 @@
             <span v-if="r.list" class="lpx-chips"><span v-for="w in words(r.codes[0]!)" :key="w" class="lpx-chip">{{ w }}</span></span>
             <span v-else-if="r.table" class="lpx-tbl">
               <span class="lpx-scale"><span v-for="(b, i) in bucketsNow" :key="i" :class="`s${i}`">{{ b }}</span></span>
-              <span class="lpx-stg">{{ tr('Stage 2 after') }} {{ raw(STAGES[0]!) ?? '—' }} · {{ tr('Stage 3 after') }} {{ raw(STAGES[1]!) ?? '—' }} {{ tr('days late') }}</span>
+              <span class="lpx-stg">{{ tr('Stage 2 from bucket') }} {{ raw(STAGES[0]!) ?? '—' }} · {{ tr('Stage 3 from bucket') }} {{ raw(STAGES[1]!) ?? '—' }}</span>
             </span>
             <template v-else-if="r.codes.length > 1">
               <span class="lpx-scale">
@@ -74,20 +74,23 @@
           <div v-if="current.table" class="c3-wide lpx-pt">
             <div class="lpx-bar">{{ tr('Provision by days late') }}</div>
             <table>
-              <thead><tr><th>{{ tr('Bucket') }}</th><th>{{ tr('From (days late)') }}</th><th>{{ tr('To (days late)') }}</th><th>{{ tr('Rate') }}</th></tr></thead>
+              <thead><tr><th>{{ tr('Bucket') }}</th><th>{{ tr('From (days late)') }}</th><th>{{ tr('To (days late)') }}</th><th>{{ tr('Rate') }}</th><th>{{ tr('Stage') }}</th></tr></thead>
               <tbody>
                 <tr v-for="b in 5" :key="b">
                   <td>{{ b }}</td>
                   <td><span class="lpx-ro">{{ fromOf(b) }}</span></td>
                   <td><input v-if="b < 5" v-model="form.values[b - 1]" class="fx-search lpx-num" inputmode="numeric" :aria-label="tr('To (days late)') + ' ' + b"><span v-else class="lpx-ro">{{ tr('and over') }}</span></td>
                   <td><span class="lpx-pct"><input v-model="form.values[3 + b]" class="fx-search lpx-num" inputmode="decimal" :aria-label="tr('Rate') + ' ' + b"><span>%</span></span></td>
+                  <td><span class="lpx-ro">{{ stageOf(b) }}</span></td>
                 </tr>
               </tbody>
             </table>
             <div class="lpx-bar teal">{{ tr('Stages') }}</div>
             <div class="lpx-stages">
-              <label class="fc-field"><span>{{ tr('Stage 2 after (days late)') }}</span><input v-model="form.values[9]" class="fx-search lpx-num" inputmode="numeric"></label>
-              <label class="fc-field"><span>{{ tr('Stage 3 after (days late)') }}</span><input v-model="form.values[10]" class="fx-search lpx-num" inputmode="numeric"></label>
+              <label v-for="(t, k) in ['Stage 2 starts at', 'Stage 3 starts at']" :key="t" class="fc-field"><span>{{ tr(t) }}</span>
+                <select v-model="form.values[9 + k]" class="fx-select">
+                  <option v-for="b in [2, 3, 4, 5]" :key="b" :value="String(b)">{{ tr('Bucket') }} {{ b }} · {{ tr('from') }} {{ fromOf(b) }} {{ tr('days late') }}</option>
+                </select></label>
             </div>
             <p v-if="errors.values" class="lpx-err">{{ errors.values.map((m) => tr(m)).join(' ') }}</p>
           </div>
@@ -149,7 +152,7 @@ import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '
 
 const ENDS = ['LND.BUCKET_1_MAX_DAYS', 'LND.BUCKET_2_MAX_DAYS', 'LND.BUCKET_3_MAX_DAYS', 'LND.BUCKET_4_MAX_DAYS']
 const RATES = ['LND.PROVISION_BUCKET_1_PCT', 'LND.PROVISION_BUCKET_2_PCT', 'LND.PROVISION_BUCKET_3_PCT', 'LND.PROVISION_BUCKET_4_PCT', 'LND.PROVISION_BUCKET_5_PCT']
-const STAGES = ['LND.STAGE_2_AFTER_DAYS', 'LND.STAGE_3_AFTER_DAYS']
+const STAGES = ['LND.STAGE_2_FROM_BUCKET', 'LND.STAGE_3_FROM_BUCKET']
 
 /** A row: one module setting (S), or one or more lending parameters of the CF licence (P) changed together. */
 type Row = { key: string; kind: 'S' | 'P'; codes: string[]; label: string; help: string; icon: string; legal?: boolean; part?: string; list?: boolean; table?: boolean }
@@ -191,7 +194,7 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
   ] },
   // the provision table (23 Dec 2026, Preview 77): each bucket's days late and rate together, and the stages, changed as one
   { title: 'Provisions', sub: 'by days late', icon: 'fa-percent', tone: 't-brown', rows: [
-    { ...P([...ENDS, ...RATES, ...STAGES], 'Provision table', 'Each bucket\'s days late and its provision rate; bucket 5 is everything later. The stages follow EAS 47. Used by the Finance summary and the month-end provisions.', 'fa-th-list', true), table: true },
+    { ...P([...ENDS, ...RATES, ...STAGES], 'Provision table', 'Each bucket\'s days late and its provision rate; bucket 5 is everything later. Each bucket also has its EAS 47 stage, for reports only. Used by the Finance summary and the month-end provisions.', 'fa-th-list', true), table: true },
     P(['LND.PROVISION_POST'], 'Post the provision to GL', 'Yes: the month-end provisioning posts the change (rule LND_PROVISION). No: it is worked out and shown on the Provisions page for the accountants to book.', 'fa-book')
   ] },
   // FRA Decree 137/2025 (22 Dec 2026)
@@ -252,6 +255,11 @@ const bucketsNow = computed(() => {
     return `${from}${to} · ${raw(c) ?? '—'}%`
   })
 })
+/** The stage of a bucket in the dialog, from the buckets stage 2 and stage 3 start at (Ahmed, 23 Dec 2026: stages come from the table). */
+function stageOf(b: number): string {
+  const s2 = Number(form.values[9]), s3 = Number(form.values[10])
+  return `${tr('Stage')} ${b >= s3 ? 3 : b >= s2 ? 2 : 1}`
+}
 /** From of a bucket in the dialog: the day after the row before ends. */
 function fromOf(b: number): string {
   if (b === 1) return '0'
@@ -434,6 +442,7 @@ onMounted(load)
 .lpx-pt table { width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #d6dee6; border-top: 0; }
 .lpx-pt th:nth-child(1) { width: 64px; }
 .lpx-pt th:nth-child(2) { width: 130px; }
+.lpx-pt th:nth-child(5) { width: 100px; }
 .lpx-pt th { background: #f1f4f8; color: #5b6b7b; font-weight: 500; font-size: 13px; text-align: start; padding: 8px 12px; }
 .lpx-pt td { padding: 6px 12px; border-top: 1px solid #eef2f6; font-size: 15px; color: #10223a; }
 .lpx-ro { display: inline-block; padding: 3px 10px; border-radius: 12px; background: #fff1e6; border: 1px solid #f6c79f; color: #b4560c; font-size: 14px; }
