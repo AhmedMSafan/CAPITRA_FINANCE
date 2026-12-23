@@ -3,9 +3,9 @@
 -- Run in pgAdmin > Query Tool on CAPITRA_DB after the app has started once. Press F5. Safe to run again: what exists is kept.
 -- Needs: setup-lending-gl.sql (product CONSUMER_GOODS_FINANCE, journal source CONSUMER_FINANCE) and accounts 510102 and 120801.
 --
--- Part 1: accounts, each copied from a sibling (same parent and type):
---   510106 Provision Expense                   (from 510102, an expense)
---   120809 Provision for Doubtful Finances     (from 120801, deducted from the finances: its normal balance is a credit)
+-- Part 1: accounts, each copied from a sibling (same parent and type), at the first free code (shown in Messages):
+--   Provision Expense                   from 510106 up (copied from 510102, an expense)
+--   Provision for Doubtful Finances     from 120809 up (copied from 120801, deducted from the finances: its normal balance is a credit)
 -- Part 2: journal category LND_PROVISION and rule LND_PROVISION "Consumer Finance Provision" of product CONSUMER_GOODS_FINANCE, journal 1:
 --   PROVISION_CHARGED   DR 510106 Provision Expense                 / CR 120809 Provision for Doubtful Finances   (more provision)
 --   PROVISION_RELEASED  DR 120809 Provision for Doubtful Finances   / CR 510106 Provision Expense                 (provision no longer needed)
@@ -55,6 +55,31 @@ BEGIN
   RETURN v_id;
 END $f$;
 
+-- The code to use: the account of that name under the sibling's parent if there is one, else the first free code from p_start up.
+CREATE OR REPLACE FUNCTION pg_temp.cap_free_code(p_from text, p_en text, p_start int) RETURNS text LANGUAGE plpgsql AS $f$
+DECLARE
+  t   "GL_ACCOUNTS"%ROWTYPE;
+  v_c text;
+  n   int := p_start;
+BEGIN
+  SELECT * INTO t FROM "GL_ACCOUNTS" WHERE "ACCOUNT_CODE" = p_from ORDER BY "ACCOUNT_ID" LIMIT 1;
+  IF t."ACCOUNT_ID" IS NULL THEN
+    RAISE EXCEPTION 'GL account % was not found. Nothing changed.', p_from;
+  END IF;
+  SELECT "ACCOUNT_CODE" INTO v_c FROM "GL_ACCOUNTS"
+   WHERE "COA_ID" = t."COA_ID" AND "PARENT_ACCOUNT_ID" IS NOT DISTINCT FROM t."PARENT_ACCOUNT_ID" AND "ACCOUNT_NAME_EN" = p_en LIMIT 1;
+  IF v_c IS NOT NULL THEN RETURN v_c; END IF;
+  LOOP
+    v_c := n::text;
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM "GL_ACCOUNTS" WHERE "COA_ID" = t."COA_ID" AND "ACCOUNT_CODE" = v_c)
+          AND NOT EXISTS (SELECT 1 FROM "GL_COA_SEGMENT_VALUES" sv JOIN "GL_COA_SEGMENT_VALUES" fv ON fv."SEGMENT_VALUE_ID" = t."ACCOUNT_SEGMENT_VALUE_ID"
+                           WHERE sv."COA_SEGMENT_ID" = fv."COA_SEGMENT_ID" AND sv."VALUE_CODE" = v_c);
+    n := n + 1;
+    IF n % 100 = 0 THEN RAISE EXCEPTION 'No free code after % under the parent of %. Nothing changed.', p_start, p_from; END IF;
+  END LOOP;
+  RETURN v_c;
+END $f$;
+
 DO $$
 DECLARE
   v_by      text := 'SETUP';
@@ -65,10 +90,16 @@ DECLARE
   v_cat     bigint;
   v_product bigint;
   v_rule    bigint;
+  v_exp_code  text;
+  v_prov_code text;
 BEGIN
   -- Part 1 -------------------------------------------------------------------------------------------------------------
-  v_expense := pg_temp.cap_account('510102', '510106', 'Provision Expense', 'مصروف المخصصات', 'Provision for doubtful finances charged to the P&L', 106);
-  v_prov    := pg_temp.cap_account('120801', '120809', 'Provision for Doubtful Finances', 'مخصص التمويلات المشكوك في تحصيلها',
+  -- the first free code under each parent (or the account already made by an earlier run)
+  v_exp_code  := pg_temp.cap_free_code('510102', 'Provision Expense', 510106);
+  v_prov_code := pg_temp.cap_free_code('120801', 'Provision for Doubtful Finances', 120809);
+  RAISE NOTICE 'Provision Expense: %, Provision for Doubtful Finances: %', v_exp_code, v_prov_code;
+  v_expense := pg_temp.cap_account('510102', v_exp_code, 'Provision Expense', 'مصروف المخصصات', 'Provision for doubtful finances charged to the P&L', 106);
+  v_prov    := pg_temp.cap_account('120801', v_prov_code, 'Provision for Doubtful Finances', 'مخصص التمويلات المشكوك في تحصيلها',
                                    'Deducted from the finances: the expected losses booked by the month-end provisioning', 109);
   UPDATE "GL_ACCOUNTS" SET "NORMAL_BALANCE" = (SELECT "NORMAL_BALANCE" FROM "GL_ACCOUNTS" WHERE "ACCOUNT_CODE" = '230104' ORDER BY "ACCOUNT_ID" LIMIT 1)
    WHERE "ACCOUNT_ID" = v_prov AND EXISTS (SELECT 1 FROM "GL_ACCOUNTS" WHERE "ACCOUNT_CODE" = '230104');
@@ -105,5 +136,5 @@ BEGIN
            (v_rule, NULL, 1, 40, 'C', 'PROVISION_RELEASED', 'ACCOUNT', v_expense, 'Provision released', true, v_by, now(), 1);
     RAISE NOTICE 'rule LND_PROVISION created (id %)', v_rule;
   END IF;
-  RAISE NOTICE 'Done. Point the debit of PRINCIPAL_WRITTEN_OFF in LND_WRITE_OFF to 120809 so a write-off uses the provision.';
+  RAISE NOTICE 'Done. Point the debit of PRINCIPAL_WRITTEN_OFF in LND_WRITE_OFF to % so a write-off uses the provision.', v_prov_code;
 END $$;
