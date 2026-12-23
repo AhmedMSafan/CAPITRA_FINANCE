@@ -195,7 +195,7 @@ defineExpose({ load })
 .wo-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
 .wo-prov { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #5b6b7b; }
 .wo-short { display: inline-flex; gap: 6px; align-items: center; color: #b4560c; font-size: 13px; }
-.wo-memo { min-height: 160px; padding: 9px 12px; line-height: 1.5; }
+.fc-modal .wo-memo { min-height: 220px; }
 .wo-dlg .fc-field .fx-search { border-color: #9fb0c3; }
 .wo-pre { margin: 0; padding: 12px 14px; border: 1px solid #9fb0c3; border-radius: 8px; background: #f7f9fb; white-space: pre-wrap; font: 15px/1.6 inherit; color: #10223a; }
 .wo-board { margin: 0; color: #5b6b7b; font-size: 13px; }

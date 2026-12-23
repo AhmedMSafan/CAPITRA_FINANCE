@@ -8,6 +8,9 @@
 .fx.fs2 .fx-search, .fx.fs2 .fx-select, .fx.fs2 .fc-textarea, .fc-modal .fx-search, .fc-modal .fx-select, .fc-modal .fc-textarea {
   min-height: 40px; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 8px; font-size: 15px; font-weight: 400; color: #10223a; }
 .fx.fs2 .fc-textarea, .fc-modal .fc-textarea { padding: 9px 12px; }
+/* a text box written in several lines keeps its rows: never squeezed to one line (Ahmed, 23 Dec 2026) */
+.fx.fs2 textarea.fx-search, .fc-modal textarea.fx-search, .fx.fs2 textarea.fc-textarea, .fc-modal textarea.fc-textarea {
+  height: auto; min-height: 84px; flex: none; padding: 9px 12px; line-height: 1.5; resize: vertical; }
 .fx.fs2 .fx-search:focus, .fx.fs2 .fx-select:focus, .fx.fs2 .fc-textarea:focus, .fc-modal .fx-search:focus, .fc-modal .fx-select:focus, .fc-modal .fc-textarea:focus {
   outline: none; background: #fff; border-color: #2b4c7e; box-shadow: 0 0 0 3px rgba(43, 76, 126, 0.12); }
 .fx.fs2 .fx-search:disabled, .fx.fs2 .fx-select:disabled, .fx.fs2 .fx-search[readonly], .fc-modal .fx-search:disabled, .fc-modal .fx-select:disabled, .fc-modal .fx-search[readonly] { background: #eef1f4; color: #5b6b7b; }
