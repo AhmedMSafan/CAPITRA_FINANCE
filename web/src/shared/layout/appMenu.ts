@@ -67,8 +67,7 @@ export const appMenu: MenuGroup[] = [
     icon: 'pi pi-shopping-cart',
     links: [
       { label: 'Consumer Finance Workspace', to: { name: 'lnd-workspace' } },
-      { label: 'Finance Calculator', to: { name: 'tls-loan-calculator' } },
-      { label: 'Provisions', to: { name: 'lnd-provisions' } }
+      { label: 'Finance Calculator', to: { name: 'tls-loan-calculator' } }
     ]
   },
   {
