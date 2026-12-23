@@ -64,6 +64,9 @@ const API = '/api/lnd/parameters'
 
 export const lndParametersApi = {
   get: () => http.get<LndParametersPage>(API),
+  /** several values changed together, approved as one Inbox task (23 Dec 2026) */
+  requestGroup: (scope: string, body: { title: string; values: { code: string; value: string }[]; effectiveFromDate: string | null; decisionReference: string | null; reason: string; pickedApprover: string | null }) =>
+    http.post<LndParametersPage>(`${API}/${encodeURIComponent(scope)}/group`, body),
   request: (code: string, scope: string, body: LndValueRequest) =>
     http.post<LndParametersPage>(`${API}/${encodeURIComponent(code)}/${encodeURIComponent(scope)}/request`, body),
   // a value that needs a second user is approved in the Inbox (21 Dec 2026)

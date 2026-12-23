@@ -17,6 +17,15 @@ public sealed class LndParameterController(LndParameterService parameters) : Con
     [HasPermission(Permissions.Lnd.ParametersView)]
     public Task<LndParametersPageDto> Get(CancellationToken cancellationToken) => Page(cancellationToken);
 
+    /// <summary>Several values changed together, approved as one Inbox task (23 Dec 2026).</summary>
+    [HttpPost("{scope}/group")]
+    [HasPermission(Permissions.Lnd.ParametersEdit)]
+    public async Task<LndParametersPageDto> RequestGroup(string scope, LndParameterGroupRequestDto dto, CancellationToken cancellationToken)
+    {
+        await parameters.RequestGroupAsync(scope, dto, cancellationToken);
+        return await Page(cancellationToken);
+    }
+
     [HttpPost("{code}/{scope}/request")]
     [HasPermission(Permissions.Lnd.ParametersEdit)]
     public async Task<LndParametersPageDto> RequestValue(string code, string scope, LndParameterRequestDto dto, CancellationToken cancellationToken)

@@ -33,6 +33,16 @@ public sealed record LndParameterRequestDto(string? Value, DateOnly? EffectiveFr
 
 public sealed record LndParameterDecisionDto(string? Notes);
 
+/// <summary>One parameter of a request that changes several together.</summary>
+public sealed record LndParameterGroupItemDto(string? Code, string? Value);
+
+/// <summary>
+/// Several parameters of one licence changed together, from one date, for one reason, approved as one Inbox task (23 Dec 2026): the
+/// provision table (bucket ends, rates and stages), and any row of the CF line parameters that holds more than one parameter.
+/// </summary>
+public sealed record LndParameterGroupRequestDto(string? Title, IReadOnlyList<LndParameterGroupItemDto>? Values, DateOnly? EffectiveFromDate,
+    string? DecisionReference, string? Reason, string? PickedApprover = null);
+
 /// <summary>The value of a Retail Lending parameter on a business day, for the lending engine (decision gates, end of day).</summary>
 public interface ILndParameters
 {
@@ -151,26 +161,116 @@ public sealed class LndParameterService(ICapitraDbContext db, ICurrentUser curre
     }
 
     /// <summary>
+    /// Asks for several values together (23 Dec 2026): each is checked as on its own, the values left as they are skipped, and the result must
+    /// fit together (bucket ends growing, rates not falling from one bucket to the next, stage 3 after stage 2). The rows share the request's
+    /// user and time, which is how the group is found again; one Inbox task, on the first row, approves or rejects them all.
+    /// </summary>
+    public async Task<string> RequestGroupAsync(string scope, LndParameterGroupRequestDto dto, CancellationToken cancellationToken)
+    {
+        var s = LndParameterCatalog.FindScope(scope) ?? throw new NotFoundException($"Licence {scope} was not found.");
+        var errors = new Dictionary<string, string[]>();
+        var today = Today;
+        if (dto.EffectiveFromDate is not { } from) { errors["effectiveFromDate"] = ["Enter the date the values start."]; from = today; }
+        else if (from < today) errors["effectiveFromDate"] = ["A value cannot start before today."];
+        var reference = Blank(dto.DecisionReference);
+        var reason = Blank(dto.Reason);
+        if (reason is null) errors["reason"] = ["Give the reason for the change."];
+
+        var codes = (dto.Values ?? []).Select(v => v.Code ?? "").ToList();
+        if (codes.Count == 0) throw new BusinessRuleException("Nothing to change.");
+        if (codes.Distinct(StringComparer.Ordinal).Count() != codes.Count) throw new BusinessRuleException("A parameter is given twice.");
+        var rows = await db.Set<LndParameterValue>().Where(x => codes.Contains(x.ParameterCode) && x.ScopeCode == s.Code).ToListAsync(cancellationToken);
+        var changes = new List<(LndParameterDefinition D, string Value)>();
+        foreach (var item in dto.Values!)
+        {
+            var d = LndParameterCatalog.Find(item.Code ?? "") ?? throw new NotFoundException($"Parameter {item.Code} was not found.");
+            if (!d.Scopes.Contains(s.Code)) throw new BusinessRuleException($"{d.Label} does not apply to {s.Title}.");
+            var (value, error) = LndParameterCatalog.Normalize(d, item.Value);
+            if (error is not null) { errors[d.Code] = [$"{d.Label}: {error}"]; continue; }
+            if (LndParameterCatalog.InForce(rows, d.Code, s.Code, from)?.ValueText == value) continue; // left as it is
+            if (d.IsLegal && reference is null) errors["decisionReference"] = ["Enter the FRA decision or policy these values come from."];
+            if (rows.FirstOrDefault(x => x.ParameterCode == d.Code && x.StatusCode == S.Pending) is { } pending)
+                throw new BusinessRuleException($"{d.Label}: {pending.RequestedBy} has already asked for a new value; it waits in the Inbox.");
+            changes.Add((d, value!));
+        }
+        if (errors.Count > 0) throw new BusinessValidationException(errors);
+        if (changes.Count == 0) throw new BusinessRuleException("Nothing changed: every value is the one in force.");
+
+        // the values together, the new ones over those in force on the date, must fit
+        var all = await db.Set<LndParameterValue>().AsNoTracking().Where(x => x.ScopeCode == s.Code && x.StatusCode == S.Approved).ToListAsync(cancellationToken);
+        decimal? Num(string code) => changes.FirstOrDefault(c => c.D.Code == code).Value is { } v ? decimal.Parse(v, NumberStyles.Number, CultureInfo.InvariantCulture)
+            : LndParameterCatalog.InForce(all, code, s.Code, from)?.ValueText is { } t ? decimal.Parse(t, NumberStyles.Number, CultureInfo.InvariantCulture) : null;
+        string[] ends = [LndParameterCatalog.Codes.Bucket1MaxDays, LndParameterCatalog.Codes.Bucket2MaxDays, LndParameterCatalog.Codes.Bucket3MaxDays, LndParameterCatalog.Codes.Bucket4MaxDays];
+        string[] rates = [LndParameterCatalog.Codes.Provision1Pct, LndParameterCatalog.Codes.Provision2Pct, LndParameterCatalog.Codes.Provision3Pct,
+            LndParameterCatalog.Codes.Provision4Pct, LndParameterCatalog.Codes.Provision5Pct];
+        var fit = new List<string>();
+        for (var i = 1; i < ends.Length; i++)
+            if (Num(ends[i - 1]) is { } low && Num(ends[i]) is { } high && high <= low) fit.Add($"Bucket {i + 1} must end later than bucket {i}.");
+        for (var i = 1; i < rates.Length; i++)
+            if (Num(rates[i - 1]) is { } low && Num(rates[i]) is { } high && high < low) fit.Add($"The rate of bucket {i + 1} cannot be lower than bucket {i}.");
+        if (Num(LndParameterCatalog.Codes.Stage2AfterDays) is { } s2 && Num(LndParameterCatalog.Codes.Stage3AfterDays) is { } s3 && s3 <= s2)
+            fit.Add("Stage 3 must start later than stage 2.");
+        if (fit.Count > 0) throw new BusinessValidationException(new Dictionary<string, string[]> { ["values"] = [.. fit] });
+
+        var needed = await Approvals.IsNeededAsync(ParameterApproval, cancellationToken);
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(cancellationToken) : null;
+        var at = clock.UtcNow;
+        var made = changes.Select(c => new LndParameterValue
+        {
+            ParameterCode = c.D.Code, ScopeCode = s.Code, ValueText = c.Value, EffectiveFromDate = from, DecisionReference = reference, RequestReason = reason!,
+            StatusCode = needed ? S.Pending : S.Approved, RequestedBy = User, RequestedAt = at,
+        }).ToList();
+        foreach (var r in made)
+        {
+            if (!needed) Decide(r, S.Approved, "No approval needed (Consumer finance settings).");
+            db.Set<LndParameterValue>().Add(r);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        if (needed)
+        {
+            var title = Blank(dto.Title) ?? string.Join(", ", changes.Select(c => c.D.Label));
+            await Approvals.RequestAsync(new WfeApprovalRequest(ParameterApproval, made[0].ParameterValueId, made[0].ParameterCode,
+                $"{(title.Length > 150 ? title[..150] : title)} from {from:d MMM yyyy}", PickedUser: dto.PickedApprover), cancellationToken);
+        }
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
+        return needed ? "Sent for approval as one task: it waits in the Inbox." : "Saved: the values are in force from their date.";
+    }
+
+    /// <summary>The rows asked for together with a row: same licence, user and time (a single request is a group of one).</summary>
+    private async Task<List<LndParameterValue>> GroupAsync(LndParameterValue r, bool tracked, CancellationToken cancellationToken)
+    {
+        var q = db.Set<LndParameterValue>().Where(x => x.ScopeCode == r.ScopeCode && x.RequestedBy == r.RequestedBy && x.RequestedAt == r.RequestedAt
+            && x.EffectiveFromDate == r.EffectiveFromDate && x.StatusCode == r.StatusCode);
+        var list = await (tracked ? q : q.AsNoTracking()).OrderBy(x => x.ParameterValueId).ToListAsync(cancellationToken);
+        return list.Count == 0 ? [r] : list;
+    }
+
+    /// <summary>
     /// Carries out the Inbox decision on a requested value (the approval type LND_PARAMETER_CHANGE). The approval engine has already checked
     /// that the approver is not the user who asked.
     /// </summary>
     public async Task DecideAsync(long id, bool approve, string approver, string? notes, CancellationToken cancellationToken)
     {
         var r = await PendingAsync(id, cancellationToken);
+        // a request of several values (23 Dec 2026) is decided as one
+        var group = await GroupAsync(r, true, cancellationToken);
         var recall = services.GetRequiredService<WfeRecall>().Active;
         if (recall)
         {
-            // the maker recalls the request (21 Dec 2026): the value in force stays
-            Decide(r, S.Withdrawn, "Cancelled by the user who asked.");
+            // the maker recalls the request (21 Dec 2026): the values in force stay
+            foreach (var g in group) Decide(g, S.Withdrawn, "Cancelled by the user who asked.");
             await db.SaveChangesAsync(cancellationToken);
             return;
         }
         if (SameUser(r.RequestedBy, approver)) throw new BusinessRuleException("You asked for this value. Another user must approve it.");
         if (approve && r.EffectiveFromDate < Today) throw new BusinessRuleException("The value's start date has passed. Reject it and ask again with a new date.");
-        r.StatusCode = approve ? S.Approved : S.Rejected;
-        r.DecidedBy = approver;
-        r.DecidedAt = clock.UtcNow;
-        r.DecisionNotes = Blank(notes);
+        foreach (var g in group)
+        {
+            g.StatusCode = approve ? S.Approved : S.Rejected;
+            g.DecidedBy = approver;
+            g.DecidedAt = clock.UtcNow;
+            g.DecisionNotes = Blank(notes);
+        }
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -179,16 +279,29 @@ public sealed class LndParameterService(ICapitraDbContext db, ICurrentUser curre
     {
         var r = await db.Set<LndParameterValue>().AsNoTracking().SingleOrDefaultAsync(x => x.ParameterValueId == id, cancellationToken)
             ?? throw new NotFoundException($"Parameter value {id} was not found.");
-        var d = LndParameterCatalog.Find(r.ParameterCode);
-        string Show(string? v) => v is null ? "—" : d is null ? v : LndParameterCatalog.Display(d, v);
-        var rows = await db.Set<LndParameterValue>().AsNoTracking().Where(x => x.ParameterCode == r.ParameterCode && x.ScopeCode == r.ScopeCode).ToListAsync(cancellationToken);
-        var now = LndParameterCatalog.InForce(rows, r.ParameterCode, r.ScopeCode, Today);
-        return new WfeApprovalDetailDto(
-            [new("Parameter", d?.Label ?? r.ParameterCode), new("Licence", LndParameterCatalog.FindScope(r.ScopeCode)?.Title ?? r.ScopeCode),
-             new("In force now", Show(now?.ValueText)), new("New value", Show(r.ValueText)),
-             new("From", r.EffectiveFromDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)), new("FRA decision or policy", r.DecisionReference ?? "—"),
-             new("Reason", r.RequestReason)],
-            [$"{d?.Label ?? r.ParameterCode}: {Show(now?.ValueText)} → {Show(r.ValueText)}"], "Open the CF line parameters", "adm-cf-line-parameters", null);
+        var group = await GroupAsync(r, false, cancellationToken);
+        var codes = group.Select(x => x.ParameterCode).ToList();
+        var rows = await db.Set<LndParameterValue>().AsNoTracking().Where(x => codes.Contains(x.ParameterCode) && x.ScopeCode == r.ScopeCode).ToListAsync(cancellationToken);
+        // each value: in force now → new (23 Dec 2026: a request of several values shows them all)
+        var lines = group.Select(g =>
+        {
+            var d = LndParameterCatalog.Find(g.ParameterCode);
+            string Show(string? v) => v is null ? "—" : d is null ? v : LndParameterCatalog.Display(d, v);
+            var now = LndParameterCatalog.InForce(rows, g.ParameterCode, g.ScopeCode, Today);
+            return (Label: d?.Label ?? g.ParameterCode, Now: Show(now?.ValueText), New: Show(g.ValueText));
+        }).ToList();
+        var facts = new List<WfeApprovalFactDto> { new("Licence", LndParameterCatalog.FindScope(r.ScopeCode)?.Title ?? r.ScopeCode) };
+        if (lines.Count == 1)
+        {
+            facts.Insert(0, new("Parameter", lines[0].Label));
+            facts.Add(new("In force now", lines[0].Now));
+            facts.Add(new("New value", lines[0].New));
+        }
+        else facts.AddRange(lines.Select(l => new WfeApprovalFactDto(l.Label, $"{l.Now} → {l.New}")));
+        facts.Add(new("From", r.EffectiveFromDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)));
+        facts.Add(new("FRA decision or policy", r.DecisionReference ?? "—"));
+        facts.Add(new("Reason", r.RequestReason));
+        return new WfeApprovalDetailDto(facts, [.. lines.Select(l => $"{l.Label}: {l.Now} → {l.New}")], "Open the CF line parameters", "adm-cf-line-parameters", null);
     }
 
     public async Task<string?> ValueAsync(string code, string scope, DateOnly day, CancellationToken cancellationToken)

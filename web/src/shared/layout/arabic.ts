@@ -2281,6 +2281,18 @@ export const AR: Record<string, string> = {
   'Last run': 'آخر تشغيل',
   'bucket': 'شريحة',
   'days late': 'يوم تأخير',
+  'Provision table': 'جدول المخصصات',
+  'Provision by days late': 'المخصص حسب أيام التأخير',
+  'From (days late)': 'من (أيام التأخير)',
+  'To (days late)': 'إلى (أيام التأخير)',
+  'and over': 'فأكثر',
+  'Stages': 'المراحل',
+  'Stage 2 after (days late)': 'المرحلة 2 بعد (أيام التأخير)',
+  'Stage 3 after (days late)': 'المرحلة 3 بعد (أيام التأخير)',
+  'Goes to the Inbox for another user to approve, as one task. From fills itself from the row before.': 'يُرسل إلى صندوق الوارد لموافقة مستخدم آخر كمهمة واحدة. "من" تُملأ تلقائيًا من الصف السابق.',
+  'what it needs': 'ما يتطلبه',
+  'customers in difficulty': 'العملاء المتعثرون',
+  'by days late': 'حسب أيام التأخير',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
