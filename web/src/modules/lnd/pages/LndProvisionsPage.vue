@@ -78,7 +78,7 @@
               <td>{{ formatDate(r.runDate) }}</td><td><span class="gs-st" :class="r.isMonthEnd ? 'navy' : 'grey'">{{ tr(r.isMonthEnd ? 'Month-end' : 'Run now') }}</span></td>
               <td class="fx-r">{{ r.loansCount }}</td><td class="fx-r">{{ formatAmount(r.provisionAmount) }}</td><td class="fx-r">{{ formatAmount(r.chargedAmount) }}</td>
               <td class="fx-r">{{ formatAmount(r.releasedAmount) }}</td><td><template v-if="r.isGlPosted && r.glTranSetIds">
-                <RouterLink v-for="t in r.glTranSetIds.split(',').map((x) => x.trim())" :key="t" class="pv-gl" :to="{ name: 'gl-account-ledger', query: { q: t } }"
+                <RouterLink v-for="t in r.glTranSetIds.split(',').map((x) => x.trim())" :key="t" class="pv-gl" :to="{ name: 'gl-account-ledger', hash: '#tran=' + encodeURIComponent(t) }"
                   :title="tr('Open the GL entry')">{{ t }}</RouterLink></template><span v-else>{{ tr('Not posted') }}</span></td><td>{{ r.runBy }}</td>
               <td><span v-if="page.run?.runId === r.runId" class="pv-shown">{{ tr('Shown') }}</span>
                 <button v-else type="button" class="fx-btn fx-btn--sm" @click="load(r.runId); tab = 'summary'">{{ tr('See its figures') }}</button></td>
