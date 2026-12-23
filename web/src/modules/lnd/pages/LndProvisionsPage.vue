@@ -77,8 +77,11 @@
             <tr v-for="r in page.runs" :key="r.runId">
               <td>{{ formatDate(r.runDate) }}</td><td><span class="gs-st" :class="r.isMonthEnd ? 'navy' : 'grey'">{{ tr(r.isMonthEnd ? 'Month-end' : 'Run now') }}</span></td>
               <td class="fx-r">{{ r.loansCount }}</td><td class="fx-r">{{ formatAmount(r.provisionAmount) }}</td><td class="fx-r">{{ formatAmount(r.chargedAmount) }}</td>
-              <td class="fx-r">{{ formatAmount(r.releasedAmount) }}</td><td>{{ r.isGlPosted ? r.glTranSetIds : tr('Not posted') }}</td><td>{{ r.runBy }}</td>
-              <td><button type="button" class="fx-btn fx-btn--sm" :disabled="page.run?.runId === r.runId" @click="load(r.runId)">{{ tr('Show') }}</button></td>
+              <td class="fx-r">{{ formatAmount(r.releasedAmount) }}</td><td><template v-if="r.isGlPosted && r.glTranSetIds">
+                <RouterLink v-for="t in r.glTranSetIds.split(',').map((x) => x.trim())" :key="t" class="pv-gl" :to="{ name: 'gl-account-ledger', query: { q: t } }"
+                  :title="tr('Open the GL entry')">{{ t }}</RouterLink></template><span v-else>{{ tr('Not posted') }}</span></td><td>{{ r.runBy }}</td>
+              <td><span v-if="page.run?.runId === r.runId" class="pv-shown">{{ tr('Shown') }}</span>
+                <button v-else type="button" class="fx-btn fx-btn--sm" @click="load(r.runId); tab = 'summary'">{{ tr('See its figures') }}</button></td>
             </tr>
             <tr v-if="!page.runs.length"><td colspan="9" class="fx-empty">{{ tr('No provisioning run yet.') }}</td></tr>
           </tbody>
@@ -233,6 +236,8 @@ onMounted(() => load())
 .pv-click { cursor: pointer; }
 .pv-link { color: #2b4c7e; text-decoration: underline; text-underline-offset: 3px; }
 .pv-drill { margin: 0; }
+.pv-gl { display: block; color: #2b4c7e; text-decoration: underline; text-underline-offset: 3px; }
+.pv-shown { color: #5b6b7b; font-size: 13px; }
 .pv-sub { align-self: center; color: #5b6b7b; font-size: 13px; }
 .gs-tools .fx-search { max-width: 360px; }
 .gs-tools .fx-btn { margin-inline-start: auto; }
