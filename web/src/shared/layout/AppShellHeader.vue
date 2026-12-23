@@ -279,25 +279,25 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
 .fx-logo { width: 38px; height: 38px; border-radius: 10px; display: block; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
 .fx-co-sep { width: 1px; height: 30px; background: rgba(255, 255, 255, .28); }
 .fx-co { display: inline-flex; align-items: center; gap: 9px; color: #fff; min-width: 0; }
-.fx-co-logo { width: 34px; height: 34px; border-radius: 8px; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none;
+.fx-co-logo { width: auto; min-width: 40px; max-width: 132px; height: 44px; padding: 3px 6px; box-sizing: border-box; border-radius: 8px; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none;
   color: #b4560c; font: 600 13px/1 Inter, Arial, sans-serif; }
-.fx-co-logo img { width: 100%; height: 100%; object-fit: contain; }
+.fx-co-logo img { width: auto; height: 100%; max-width: 120px; object-fit: contain; }
 .fx-co-tx { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .fx-co-tx small { font-size: 11px; color: #cfe3e6; }
 .fx-co-tx b { font-size: 14.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
 @media (max-width: 900px) { .fx-co-tx { display: none; } }
 .fx-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 700 16px/1 Inter, Arial, sans-serif; letter-spacing: .01em; }
 /* the two dates (Ahmed, 11 Dec 2026): white while up to date, orange while the night batch is behind */
-.fxh-dates { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, .08);
+.fxh-dates { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, .08);
   border: 1px solid rgba(255, 255, 255, .22); color: #fff; font-family: Inter, Arial, sans-serif; white-space: nowrap; }
 .fxh-dates .ic { width: 26px; height: 26px; border-radius: 7px; background: #fff; display: grid; place-items: center; font-size: 14px; }
-.fxh-dates .tx { display: flex; flex-direction: column; line-height: 1.15; }
-.fxh-dates .tx b { font-size: 14px; font-weight: 700; }
-.fxh-dates .tx small { font-size: 11.5px; color: #cfe3e6; }
+.fxh-dates .tx { display: flex; flex-direction: column; gap: 3px; line-height: 1.3; }
+.fxh-dates .tx b { font-size: 14px; font-weight: 600; }
+.fxh-dates .tx small { font-size: 12px; color: #cfe3e6; }
 .fxh-dates.behind { border-color: #f3b37a; }
 .fxh-dates.behind .ic { background: #fff1e6; }
 .fxh-dates.behind .tx small { color: #ffd2ab; }
-.fxh-dates--link { color: inherit; text-decoration: none; cursor: pointer; }
+.fxh-dates--link, .fxh-dates--link:visited, .fxh-dates--link b { color: #fff; text-decoration: none; cursor: pointer; }
 .fxh-dates--link:hover { background: rgba(255, 255, 255, .16); }
 [dir=rtl] .fxh-dates { font-family: Cairo, 'Segoe UI', Arial, sans-serif; }
 @media (max-width: 1100px) { .fxh-dates .tx small { display: none; } }
