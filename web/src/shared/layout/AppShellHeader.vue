@@ -4,7 +4,7 @@
 // and the signed-in user (employee no., department, roles, sign out) on the other.
 import capitraLogo from '@/assets/capitra-mark.svg'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { getUser, hasPermission, type SessionUser, isCompanyUser } from '@/shared/auth/session'
 import { logout as endSession, refreshCurrentUser } from '@/modules/sec/api/auth.api'
 import { alertService, workflowService, type WorkflowAlert } from '@/modules/wfe/services/workflowService'
@@ -138,6 +138,7 @@ function shortDate(iso: string) {
   const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(ar.value ? 'ar-EG' : 'en-GB', o)
   return `${part({ weekday: 'short' })} ${part({ day: 'numeric' })} ${part({ month: 'short' })} ${part({ year: 'numeric' })}`
 }
+const canEod = computed(() => !!user.value && hasPermission('EOD.VIEW'))
 const behind = computed(() => !!dates.value && dates.value.businessDate < dates.value.calendarDate)
 watch(() => route.fullPath, () => {
   closeAll()
@@ -191,13 +192,15 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
       </template>
       <div class="fx-right">
         <!-- the two dates (Ahmed, 11 Dec 2026, dates-preview option A): one box, the business date big, the calendar date under it -->
-        <div v-if="dates" class="fxh-dates" :class="{ behind }">
+        <!-- the business date opens End of Day (Ahmed, 23 Dec 2026) -->
+        <component :is="canEod ? RouterLink : 'div'" v-if="dates" class="fxh-dates" :class="{ behind, 'fxh-dates--link': canEod }"
+          v-bind="canEod ? { to: { name: 'eod-home' }, title: t('Run End of Day', 'تشغيل نهاية اليوم') } : {}">
           <span class="ic" aria-hidden="true">📅</span>
           <span class="tx">
             <b>{{ t('Business date', 'تاريخ العمل') }}: {{ shortDate(dates.businessDate) }}</b>
             <small>{{ t('Calendar', 'التقويم') }}: {{ shortDate(dates.calendarDate) }}<template v-if="behind"> · {{ dates.daysBehind || 1 }} {{ t('day behind', 'يوم تأخير') }}</template></small>
           </span>
-        </div>
+        </component>
         <RouterLink :to="{ name: 'home' }" class="fx-btn fx-home"><span v-html="ICON.home"></span>{{ t('Home', 'الرئيسية') }}</RouterLink>
         <button type="button" class="fx-btn" aria-haspopup="true" :aria-expanded="menuOpen ? 'true' : 'false'" @click.stop="menuOpen = !menuOpen; userOpen = false">
           {{ t('Menu', 'القائمة') }}
@@ -294,6 +297,8 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
 .fxh-dates.behind { border-color: #f3b37a; }
 .fxh-dates.behind .ic { background: #fff1e6; }
 .fxh-dates.behind .tx small { color: #ffd2ab; }
+.fxh-dates--link { color: inherit; text-decoration: none; cursor: pointer; }
+.fxh-dates--link:hover { background: rgba(255, 255, 255, .16); }
 [dir=rtl] .fxh-dates { font-family: Cairo, 'Segoe UI', Arial, sans-serif; }
 @media (max-width: 1100px) { .fxh-dates .tx small { display: none; } }
 @media (max-width: 760px) { .fxh-dates { display: none; } }

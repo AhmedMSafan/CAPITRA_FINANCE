@@ -67,6 +67,8 @@ export const MODULE_HUBS: ModuleHub[] = [
   {
     kind: 'CORE', code: 'EOD', title: 'End of Day', icon: 'pi pi-moon', description: 'The night batch tasks, weekends and holidays.',
     links: [
+      // run it from this screen, not only from the menu (Ahmed, 23 Dec 2026)
+      { title: 'Run End of Day', text: 'Run the night batch for the business date and move to the next day.', icon: 'fa-moon-o', to: { name: 'eod-home' }, perm: 'EOD.VIEW' },
       { title: 'Tasks', text: 'The night batch tasks: switched on or off, their order and their settings.', icon: 'fa-tasks', to: { name: 'eod-jobs' }, perm: 'EOD.VIEW' },
       settings('EOD', 'Settings', 'When the interest of weekends and holidays is accrued.'),
       { title: 'Business Calendar', text: 'Weekend days and holidays for all of CAPITRA.', icon: 'fa-calendar', to: { name: 'adm-calendar' }, perm: 'ADM.SETTINGS.VIEW' }
