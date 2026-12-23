@@ -2308,6 +2308,8 @@ export const AR: Record<string, string> = {
   'Open the GL entry': 'فتح قيد الأستاذ العام',
   'See its figures': 'عرض أرقامه',
   'On screen': 'المعروض',
+  'Run End of Day': 'تشغيل نهاية اليوم',
+  'Run the night batch for the business date and move to the next day.': 'تشغيل مهام الليل لتاريخ العمل والانتقال إلى اليوم التالي.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
