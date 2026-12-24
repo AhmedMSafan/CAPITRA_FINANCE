@@ -279,9 +279,10 @@ const canAdminUsers = hasPermission('SEC.USER.ADMIN')
 .fx-logo { width: 38px; height: 38px; border-radius: 10px; display: block; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
 .fx-co-sep { width: 1px; height: 30px; background: rgba(255, 255, 255, .28); }
 .fx-co { display: inline-flex; align-items: center; gap: 9px; color: #fff; min-width: 0; }
-.fx-co-logo { width: auto; min-width: 40px; max-width: 132px; height: 44px; padding: 3px 6px; box-sizing: border-box; border-radius: 8px; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none;
+.fx-co-logo { display: flex; align-items: center; justify-content: center; flex: none; width: auto; min-width: 40px; max-width: 132px; height: 44px; padding: 3px 6px; box-sizing: border-box; border-radius: 8px; background: #fff; overflow: hidden;
   color: #b4560c; font: 600 13px/1 Inter, Arial, sans-serif; }
-.fx-co-logo img { width: auto; height: 100%; max-width: 120px; object-fit: contain; }
+/* the whole logo inside the box, never cut: a fixed height, the width from its shape (Ahmed, 24 Dec 2026) */
+.fx-co-logo img { display: block; height: 38px; width: auto; max-width: 120px; object-fit: contain; }
 .fx-co-tx { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .fx-co-tx small { font-size: 11px; color: #cfe3e6; }
 .fx-co-tx b { font-size: 14.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
