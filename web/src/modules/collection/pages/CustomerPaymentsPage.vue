@@ -115,7 +115,7 @@
           <button v-if="canEdit" type="button" class="fx-btn cp-auto" :disabled="busy || !due || !data.sources.length" @click="allocateFull">
             <span class="fa fa-bolt" aria-hidden="true"></span>{{ tr('Allocate full amount') }}</button>
         </div>
-        <div v-if="!waiving" class="fx-table-wrap">
+        <div v-if="!waiving && !writingOff" class="fx-table-wrap">
           <table class="fx-table">
             <thead><tr><th>{{ tr('Source') }}</th><th class="fx-r">{{ tr('Available') }}</th><th class="fx-r">{{ tr('Use') }}</th></tr></thead>
             <tbody>
@@ -182,7 +182,12 @@
             </template>
           </template>
         </div>
-        <div v-if="canEdit && due && isFinance && !waiving" class="cp-pay">
+        <!-- Write off (24 Dec 2026): a transaction of its own, approved in the Inbox; the finance page only shows it -->
+        <div v-if="due && writingOff" class="cp-wv">
+          <div v-if="!writeOff" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+          <LndWriteOffForm v-else :loan-id="due.loanId!" :page="writeOff" @sent="(p) => { writeOff = p }" />
+        </div>
+        <div v-if="canEdit && due && isFinance && !waiving && !writingOff" class="cp-pay">
           <div v-if="planBusy" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Working out...') }}</div>
           <template v-else-if="plan">
             <p v-if="plan.problem" class="cp-late">{{ tr(plan.problem) }}</p>
@@ -223,7 +228,7 @@
               <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}{{ mode === 'PAYOFF' ? ' ' + tr('and close the finance') : '' }}</button>
           </template>
         </div>
-        <div v-else-if="canEdit && due && !waiving" class="cp-pay">
+        <div v-else-if="canEdit && due && !waiving && !writingOff" class="cp-pay">
           <div class="cp-row"><span>{{ tr('Due') }} {{ due.reference }} {{ tr('outstanding') }}</span><b>{{ formatAmount(due.outstandingAmount) }}</b></div>
           <div class="cp-row"><span>{{ tr('Allocated from') }} {{ parts.length }} {{ tr(parts.length === 1 ? 'source' : 'sources') }}</span><b :class="{ 'cp-late': tooMuch }">{{ formatAmount(allocated) }}</b></div>
           <div class="cp-row cp-sub"><span>{{ tr('Left on the due after') }}</span><b>{{ formatAmount(round(due.outstandingAmount - allocated)) }}</b></div>
@@ -356,6 +361,8 @@ import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import FileDrop from '@/shared/components/FileDrop.vue'
+import LndWriteOffForm from '@/modules/lnd/components/LndWriteOffForm.vue'
+import { writeOffsApi, type WriteOffsPage } from '@/modules/lnd/api/writeOffs.api'
 import { loansApi, WAIVER_REASONS, type LateFeeWaiver, type LateFeeWaiverView } from '@/modules/lnd/api/loans.api'
 
 // the approver, when paying dues needs approval and the maker picks (Collection Settings > Approvals, 20 Dec 2026)
@@ -368,7 +375,7 @@ const fromLending = route.query.cfLoanId != null || route.query.finLoanId != nul
 const fromWorkspace = route.query.clientId != null && !fromLending
 
 const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
-type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF' | 'WAIVE'
+type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF' | 'WAIVE' | 'WRITEOFF'
 type Tx = { key: Mode; label: string; hint: string; icon: string; tone: string; approval?: boolean }
 const MODES: Tx[] = [
   { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the schedule does not change.', icon: 'fa-list-alt', tone: 'i-navy' },
@@ -499,10 +506,24 @@ const txList = computed<Tx[]>(() => {
   if (w && (w.lateFeesDue > 0 || w.waiting || w.done.some((x) => x.statusCode === 'APPROVED' || x.statusCode === 'REVERSE_PENDING')))
     list.push({ key: 'WAIVE', label: 'Waive late fees', icon: 'fa-scissors', tone: 'i-brown', approval: true,
       hint: `${tr('Late fees due')} ${formatAmount(w.lateFeesDue)} ${tr('on')} ${w.bills.length} ${tr(w.bills.length === 1 ? 'bill' : 'bills')}; ${tr('taken off once approved.')}` })
-  return list.map((m) => (m.key === 'WAIVE' ? m : { ...m, hint: tr(m.hint) }))
+  // Write off (24 Dec 2026): an active finance, for a user who may ask, or while one waits for approval
+  const o = writeOff.value
+  if (o && o.loanStatusCode === 'ACTIVE' && (canAskWriteOff || o.requests.some((r) => r.statusCode === 'PENDING')))
+    list.push({ key: 'WRITEOFF', label: 'Write off', icon: 'fa-ban', tone: 'i-navy', approval: true,
+      hint: `${formatAmount(o.figures.totalAmount)} ${tr('today')} · ${o.figures.daysLate} ${tr('days late')}; ${tr('written off once approved.')}` })
+  return list.map((m) => (m.key === 'WAIVE' || m.key === 'WRITEOFF' ? m : { ...m, hint: tr(m.hint) }))
 })
 const txNow = computed<Tx>(() => txList.value.find((m) => m.key === mode.value) ?? txList.value[0]!)
 const waiving = computed(() => isFinance.value && mode.value === 'WAIVE')
+const writingOff = computed(() => isFinance.value && mode.value === 'WRITEOFF')
+const canAskWriteOff = hasPermission('LND.WRITE_OFF.REQUEST')
+const writeOff = ref<WriteOffsPage | null>(null)
+async function loadWriteOff(loanId: number | null | undefined) {
+  writeOff.value = null
+  if (loanId == null || !hasPermission('LND.LOAN.VIEW')) return
+  try { writeOff.value = await writeOffsApi.get(loanId) } catch { writeOff.value = null }
+}
+watch(() => (isFinance.value ? due.value?.loanId : null), (id) => { void loadWriteOff(id) })
 const WAIVER_STATUS: Record<string, string> = {
   PENDING: 'Waiting for approval', APPROVED: 'Waived', REJECTED: 'Rejected', REVERSE_PENDING: 'Reversal waiting for approval', REVERSED: 'Reversed'
 }
@@ -696,6 +717,8 @@ onMounted(async () => {
   const want = route.query.finLoanId ? `FIN:${route.query.finLoanId}` : route.query.cfLoanId ? `CF:${route.query.cfLoanId}` : route.query.claimId ? `FCT:${route.query.claimId}` : null
   const d = data.value?.dues.find((x) => key(x) === want)
   if (d) choose(d)
+  // opened for one transaction (the finance page's write-off box): it is chosen
+  if (route.query.tx === 'WRITEOFF') mode.value = 'WRITEOFF'
 })
 </script>
 

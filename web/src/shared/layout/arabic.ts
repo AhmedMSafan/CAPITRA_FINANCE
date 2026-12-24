@@ -2311,6 +2311,11 @@ export const AR: Record<string, string> = {
   'Run End of Day': 'تشغيل نهاية اليوم',
   'Run the night batch for the business date and move to the next day.': 'تشغيل مهام الليل لتاريخ العمل والانتقال إلى اليوم التالي.',
   "Can't do this yet": 'لا يمكن تنفيذ هذا الآن',
+  'Write off': 'شطب',
+  'Ask in Pay Customer Dues': 'اطلبه من سداد مستحقات العميل',
+  'written off once approved.': 'يُشطب بعد الموافقة.',
+  'Written off today': 'المشطوب اليوم',
+  'A write-off is already waiting for approval.': 'يوجد شطب ينتظر الموافقة بالفعل.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
