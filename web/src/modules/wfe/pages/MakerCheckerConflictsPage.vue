@@ -5,7 +5,7 @@
     <div class="fx-head">
       <div class="fc-title">
         <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-user-secret"></span></span>
-        <div><h1>{{ tr('Maker-checker conflicts') }}</h1></div>
+        <div><h1>{{ tr('Segregation of duties') }}</h1></div>
       </div>
       <div class="fx-actions">
         <button type="button" class="fx-btn" :disabled="!data" @click="exportTab"><span class="fa fa-file-excel-o" aria-hidden="true"></span>{{ tr('Excel') }}</button>
@@ -104,7 +104,7 @@ async function load() {
   }
 }
 function exportTab() {
-  const name = `Maker-checker conflicts ${from.value} to ${to.value}`
+  const name = `Segregation of duties ${from.value} to ${to.value}`
   if (tab.value === 'same')
     void downloadExcel(name, tr('Same user, both sides'), [{ header: tr('What'), width: 30 }, { header: tr('Reference'), width: 20 }, { header: tr('Customer or title'), width: 34 },
       { header: tr('User') }, { header: tr('First'), width: 22 }, { header: tr('At') , width: 20 }, { header: tr('Then'), width: 24 }, { header: tr('At'), width: 20 }],

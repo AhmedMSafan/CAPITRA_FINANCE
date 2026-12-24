@@ -2320,6 +2320,9 @@ export const AR: Record<string, string> = {
   'Principal written off': 'الأصل المشطوب',
   'Interest, late fees and charges written off': 'العائد وغرامات التأخير والمصاريف المشطوبة',
   'Delinquency at write-off': 'التأخر عند الشطب',
+  'Segregation of duties': 'الفصل بين المهام',
+  'Users who asked and decided the same thing, conflicting roles, and approvals switched off.': 'مستخدمون طلبوا وقرروا نفس الأمر، وأدوار متعارضة، وموافقات موقوفة.',
+  'Decided it': 'قرّر فيه',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -79,9 +79,7 @@ export const MODULE_HUBS: ModuleHub[] = [
     links: [
       { title: 'Workflow definitions', text: 'The workflows and their steps.', icon: 'fa-sitemap', to: '/workflowengine/registry' },
       { title: 'Document designer', text: 'The forms the steps show.', icon: 'fa-file-text-o', to: '/workflowengine/forms' },
-      { title: 'Data sources', text: 'Where the forms read their data.', icon: 'fa-database', to: '/workflowengine/data-sources' },
-      // actions done alone while their approval was switched off, and users who made and approved the same thing (23 Dec 2026)
-      { title: 'Maker-checker conflicts', text: 'Actions done without a second user while their approval was off.', icon: 'fa-user-secret', to: { name: 'admin-conflicts' }, perm: 'ADM.SETTINGS.VIEW' }
+      { title: 'Data sources', text: 'Where the forms read their data.', icon: 'fa-database', to: '/workflowengine/data-sources' }
     ]
   },
   {
