@@ -27,6 +27,7 @@ public static class ProductActions
     public const string ReturnedChequeChargePayment = "CHQ_RETURN_CHARGE_PAYMENT";
     public const string LegalFee = "COL_LEGAL_FEE";
     public const string LegalFeePayment = "COL_LEGAL_FEE_PAYMENT";
+    public const string CustomerRefund = "COL_CUSTOMER_REFUND";
 
     /// <summary>The consumer finance product (goods bought from a supplier on finance).</summary>
     public const string ConsumerFinanceProduct = "CONSUMER_GOODS_FINANCE";
@@ -66,6 +67,12 @@ public static class ProductActions
             + "receipts (230104) and recovers our legal expense.",
             "COL", ["PAYMENT_AMOUNT"], "3100", "COLLECTION",
             "Collection › Pay Customer Dues › Pay (a legal fee)"),
+        // the customer's money paid back (Ahmed, 25 Dec 2026)
+        new(CustomerRefund, "COLLECTION", "Customer refund", "رد مبالغ للعميل",
+            "Collection › Pay Customer Dues: Refund to the customer (and its approval). REFUND_AMOUNT is paid from the customer's unallocated receipts "
+            + "(230104) to their bank account, out of our current account (the rule's bank-account line is that account's GL).",
+            "COL", ["REFUND_AMOUNT"], "3100", "COLLECTION",
+            "Collection › Pay Customer Dues › Refund to the customer, or the approval's Approve"),
         new(BankTransferReceipt, "COLLECTION", "Bank transfer receipt", "استلام تحويل بنكي",
             "Collection and Repayments, New Bank Transfer: Save, or Approve when Collection Settings ask for a second user. The customer's money is in our "
             + "current account at the bank (TRANSFER_AMOUNT; the rule's bank-account line is that account's GL).",

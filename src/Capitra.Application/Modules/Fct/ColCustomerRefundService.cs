@@ -1,0 +1,141 @@
+using System.Globalization;
+using Capitra.Application.Abstractions;
+using Capitra.Application.Common;
+using Capitra.Application.Common.Exceptions;
+using Capitra.Application.Modules.Adm.Calendar;
+using Capitra.Application.Modules.Adm.Products;
+using Capitra.Application.Modules.Adm.Settings;
+using Capitra.Application.Modules.Apex;
+using Capitra.Application.Modules.Gl.Journals;
+using Capitra.Domain.Modules.Col;
+using Capitra.Domain.Modules.Crm;
+using Capitra.Domain.Modules.Trs;
+using Microsoft.EntityFrameworkCore;
+
+namespace Capitra.Application.Modules.Fct;
+
+/// <summary>One of our bank accounts the refund can be paid from.</summary>
+public sealed record ColRefundPayFromDto(long AccountId, string Label);
+
+/// <summary>A bank account of the customer: whether it can be paid now, and why not.</summary>
+public sealed record ColRefundCustomerAccountDto(long BankAccountId, string Label, bool CanPay, string? WhyNot);
+
+/// <summary>What a refund needs: our accounts, the customer's accounts, and whether another user approves it.</summary>
+public sealed record ColRefundOptionsDto(IReadOnlyList<ColRefundPayFromDto> PayFrom, IReadOnlyList<ColRefundCustomerAccountDto> CustomerAccounts, bool ApprovalNeeded);
+
+/// <summary>Refund the customer: the payment sources and amounts, our account it is paid from, the customer's account, why, and the approver.</summary>
+public sealed record ColRefundDto(long ClientId, IReadOnlyList<ColSourcePartDto>? Sources, long? PayFromAccountId, long? CustomerBankAccountId, string? Reason,
+    string? PickedApprover = null);
+
+/// <summary>
+/// Refund the customer's credit balance (Ahmed, 25 Dec 2026): a transaction of Pay Customer Dues. The customer's money not used yet (their payment
+/// sources, held in 230104 Customer Unallocated Receipts, a liability) is paid back to one of their verified bank accounts, from one of our accounts.
+/// It waits for another user in the Inbox (COL_CUSTOMER_REFUND, Collection settings › Approvals, default Yes), the money held on the sources until
+/// then. On approval the GL posts the action COL_CUSTOMER_REFUND (DR 230104 / CR our bank account; see setup-customer-refund-gl.sql), the sources'
+/// money is used and the customer's account with us comes down. A rejection releases the hold.
+/// </summary>
+public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay businessDay, ProductActionPosting posting, IModuleSettings moduleSettings,
+    IClock clock, ColPendingActions pending)
+{
+    public const string Approval = "COL_CUSTOMER_REFUND";
+
+    private static string N(decimal v) => v.ToString("#,0.00", CultureInfo.InvariantCulture);
+
+    private static string Cut(string s, int n) => s.Length <= n ? s : s[..n];
+
+    public async Task<ColRefundOptionsDto> OptionsAsync(long clientId, CancellationToken ct)
+    {
+        var payFrom = await (from a in db.Set<TrsBankAccount>().AsNoTracking()
+                             join b in db.Set<TrsBank>().AsNoTracking() on a.BankId equals b.BankId
+                             where a.IsActive && a.CurrencyCode == FctCollectionRepaymentService.CurrencyCode && a.AccountTypeCode != "ESCROW"
+                                   && a.ErpAccountCode != null && a.ErpAccountCode != ""
+                             orderby b.BankNameEn, a.AccountRef
+                             select new ColRefundPayFromDto(a.AccountId, b.BankNameEn + " · " + a.AccountRef + " · " + a.AccountNo)).ToListAsync(ct);
+        var waiting = await moduleSettings.BankAccountWaitingDaysAsync(ct);
+        var now = clock.UtcNow;
+        var accounts = (await db.Set<CrmClientBankAccount>().AsNoTracking().Where(x => x.ClientId == clientId && x.StatusCode != CrmClientBankAccount.Suspended)
+                .OrderByDescending(x => x.IsPrimary).ThenBy(x => x.BankName).ToListAsync(ct))
+            .Select(a =>
+            {
+                var label = $"{a.BankName} · {a.Iban ?? a.AccountNumber ?? "—"} · {a.AccountHolderName}";
+                string? why = a.StatusCode != CrmClientBankAccount.Verified ? "Not verified yet"
+                    : a.ChangedAt.AddDays(waiting) > now ? $"Can be paid from {a.ChangedAt.AddDays(waiting).ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : null;
+                return new ColRefundCustomerAccountDto(a.BankAccountId, label, why is null, why);
+            }).ToList();
+        return new(payFrom, accounts, await pending.IsNeededAsync(Approval, ct));
+    }
+
+    /// <summary>Checks the request; returns the sources' parts, our account's GL and the customer's account label.</summary>
+    private async Task<(List<ColSourcePartDto> Parts, TrsBankAccount From, string To)> CheckAsync(ColRefundDto dto, CancellationToken ct)
+    {
+        var parts = (dto.Sources ?? []).Where(x => x.Amount is not null and not 0).ToList();
+        if (parts.Count == 0) throw BusinessValidationException.For("sources", "Enter the amount to refund from at least one payment source.");
+        if (parts.Any(x => x.Amount < 0)) throw BusinessValidationException.For("sources", "An amount cannot be negative.");
+        if (parts.Select(x => x.RepaymentSourceId).Distinct().Count() != parts.Count) throw BusinessValidationException.For("sources", "A payment source is used twice.");
+        if (string.IsNullOrWhiteSpace(dto.Reason)) throw BusinessValidationException.For("reason", "Write why the money is refunded.");
+        var options = await OptionsAsync(dto.ClientId, ct);
+        if (dto.PayFromAccountId is not long fromId || options.PayFrom.All(x => x.AccountId != fromId))
+            throw BusinessValidationException.For("payFromAccountId", "Choose our bank account it is paid from.");
+        var to = options.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == dto.CustomerBankAccountId)
+            ?? throw BusinessValidationException.For("customerBankAccountId", "Choose the customer's bank account it is paid to.");
+        if (!to.CanPay) throw BusinessValidationException.For("customerBankAccountId", $"This bank account cannot be paid: {to.WhyNot}.");
+        var from = await db.Set<TrsBankAccount>().AsNoTracking().SingleAsync(x => x.AccountId == fromId, ct);
+        return (parts, from, to.Label);
+    }
+
+    /// <summary>Ask for the refund: it waits in the Inbox with the money held, or is paid at once when no approval is asked for.</summary>
+    public async Task<string> RequestAsync(ColRefundDto dto, CancellationToken ct)
+    {
+        var (parts, from, to) = await CheckAsync(dto, ct);
+        var total = parts.Sum(x => x.Amount!.Value);
+        if (await pending.IsNeededAsync(Approval, ct))
+            return await pending.WaitRefundAsync(dto, total, $"Refund {N(total)} to {to}", dto.PickedApprover, ct);
+        return await PayAsync(dto, ct);
+    }
+
+    /// <summary>Pays the refund (approved, or no approval asked for): GL, the sources' money used, the customer's account with us down.</summary>
+    public async Task<string> PayAsync(ColRefundDto dto, CancellationToken ct)
+    {
+        var (parts, from, to) = await CheckAsync(dto, ct);
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
+        var used = new List<(ColRepaymentSource Source, ColRepaymentTransaction Txn, decimal Amount)>();
+        foreach (var p in parts)
+        {
+            var source = await db.Set<ColRepaymentSource>().FirstOrDefaultAsync(x => x.RepaymentSourceId == p.RepaymentSourceId, ct)
+                ?? throw new NotFoundException($"Payment source {p.RepaymentSourceId} was not found.");
+            var txn = await db.Set<ColRepaymentTransaction>().FirstAsync(x => x.RepaymentTxnId == source.RepaymentTxnId, ct);
+            if (txn.ClientId != dto.ClientId) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} belongs to another customer.");
+            if (source.StatusCode != "ACTIVE" || txn.StatusCode is "REVERSED" or "CANCELLED")
+                throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} is not active.");
+            var available = source.SourceAmount - source.AllocatedAmount - source.HeldAmount;
+            if (p.Amount > available) throw new BusinessRuleException($"Payment source {txn.RepaymentNumber} has only {N(available)} available.");
+            used.Add((source, txn, Money.Round(p.Amount!.Value)));
+        }
+        var total = used.Sum(x => x.Amount);
+        var day = await businessDay.PostingDateAsync(ct);
+        var client = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == dto.ClientId).Select(x => x.ClientName).FirstAsync(ct);
+        var sources = string.Join(", ", used.Select(u => u.Txn.RepaymentNumber));
+        string ts;
+        try
+        {
+            ts = await posting.PostAsync(ProductActions.CustomerRefund,
+                new ProductActionDocument(Approval, dto.ClientId.ToString(CultureInfo.InvariantCulture), Cut($"RFD-{dto.ClientId}-{day:yyyyMMdd}", 50), day,
+                    FctCollectionRepaymentService.CurrencyCode, Cut($"Refund to {client}: {N(total)} from {sources}, paid to {to}", 240)),
+                [(from.ErpAccountCode!.Trim(), code => code == "REFUND_AMOUNT" ? total : null)], ct);
+        }
+        catch (ApexProcessException ex)
+        {
+            throw new BusinessRuleException($"GL posting failed, nothing was refunded: {GlPostingApi.CleanMessage(ex.Message)}");
+        }
+        foreach (var (source, txn, amount) in used)
+        {
+            source.AllocatedAmount += amount;
+            txn.AllocatedAmount += amount;
+            await ColCustomerAccountBook.MoveAsync(db, dto.ClientId, day, -amount, ColCustomerAccountBook.CustomerRefund, txn.RepaymentTxnId, txn.RepaymentNumber,
+                Cut($"Refunded to {to} · {dto.Reason!.Trim()}", 240), ts, ct);
+        }
+        await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return $"{N(total)} refunded to {to}. GL Tran Set ID {ts}.";
+    }
+}

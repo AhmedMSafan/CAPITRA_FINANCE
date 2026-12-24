@@ -10,7 +10,7 @@ namespace Capitra.Api.Controllers.Collection;
 [ApiController]
 [Route("api/collection/claims")]
 public sealed class CollectionClaimController(FctCustomerClaimService claims, LndCfClaimService cfClaims, ColCustomerDuesService dues,
-    LndDuesPaymentService finances, ColPaymentReversalService reversals, ColPendingActions pending) : ControllerBase
+    LndDuesPaymentService finances, ColPaymentReversalService reversals, ColPendingActions pending, ColCustomerRefundService refunds) : ControllerBase
 {
     /// <summary>What reversing a payment would undo (Customer Payments History, 15 Dec 2026), and why it cannot when it cannot.</summary>
     [HttpGet("payments/reversal-preview")]
@@ -59,6 +59,17 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
         await pending.IsNeededAsync(ColPendingActions.PayDue, cancellationToken)
             ? new(await pending.WaitDueAsync(dto, cancellationToken), await dues.GetAsync(dto.ClientId, cancellationToken))
             : await dues.PayAsync(dto, cancellationToken);
+
+    /// <summary>Refund to the customer (25 Dec 2026): our accounts, the customer's bank accounts, and whether another user approves it.</summary>
+    [HttpGet("dues/refund-options/{clientId:long}")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<ColRefundOptionsDto> RefundOptions(long clientId, CancellationToken cancellationToken) => refunds.OptionsAsync(clientId, cancellationToken);
+
+    /// <summary>Refund the customer's money from their payment sources: through the Inbox when its approval is on (the money held until then).</summary>
+    [HttpPost("dues/refund")]
+    [HasPermission(Permissions.Collection.Edit)]
+    public async Task<ColDuesPaidDto> Refund(ColRefundDto dto, CancellationToken cancellationToken) =>
+        new(await refunds.RequestAsync(dto, cancellationToken), await dues.GetAsync(dto.ClientId, cancellationToken));
 
     /// <summary>Customer Payments History: every payment of a due between the dates, newest first.</summary>
     [HttpGet("payments")]

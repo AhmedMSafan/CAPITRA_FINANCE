@@ -215,6 +215,12 @@ export const collectionApi = {
 }
 
 /** A payment source of the customer with balance left */
+export type RefundOptions = {
+  payFrom: { accountId: number; label: string }[]
+  customerAccounts: { bankAccountId: number; label: string; canPay: boolean; whyNot: string | null }[]
+  approvalNeeded: boolean
+}
+
 export type ClaimSource = {
   repaymentSourceId: number
   repaymentNumber: string
@@ -287,6 +293,10 @@ export const claimPaymentApi = {
     http.post<{ message: string }>(`${base}/claims/payments/reversals`, { kind, glTranSetId, reason, pickedApprover }),
   payments: (from: string | null, to: string | null) =>
     http.get<PaymentHistory[]>(`${base}/claims/payments?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
+  /** refund to the customer (25 Dec 2026): our accounts, the customer's bank accounts, and whether another user approves it */
+  refundOptions: (clientId: number) => http.get<RefundOptions>(`${base}/claims/dues/refund-options/${clientId}`),
+  refund: (dto: { clientId: number; sources: { repaymentSourceId: number; amount: number }[]; payFromAccountId: number | null; customerBankAccountId: number | null;
+    reason: string; pickedApprover: string | null }) => http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/refund`, dto),
   /** one due from one or more sources, an amount from each; one GL entry */
   payDue: (clientId: number, kind: string, id: number, sources: { repaymentSourceId: number; amount: number }[], pickedApprover: string | null = null) =>
     http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, kind, id, sources, pickedApprover }),
