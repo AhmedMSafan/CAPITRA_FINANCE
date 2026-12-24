@@ -403,7 +403,7 @@ const router = createRouter({
           path: 'admin/maker-checker-conflicts',
           name: 'admin-conflicts',
           component: () => import('@/modules/wfe/pages/MakerCheckerConflictsPage.vue'),
-          meta: { moduleName: 'ADMINISTRATION', functionName: 'Maker-checker conflicts' }
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Segregation of duties' }
         },
         {
           path: 'admin/roles',

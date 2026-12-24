@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Domain.Modules.Crm;
@@ -53,6 +53,8 @@ public sealed class WfeConflictsService(ICapitraDbContext db, IUserDirectory use
                                join s in db.Set<WfeStepInstance>().AsNoTracking() on i.WorkflowInstanceId equals s.WorkflowInstanceId
                                where d.WorkflowCode == WfeApprovals.WorkflowCode && s.CompletedBy != null && s.CompletedAt >= start && s.CompletedAt < end
                                      && s.CompletedBy == i.StartedBy && (s.ElementType == "userTask" || s.ElementType == "manualTask")
+                                     // a request its maker cancelled closes under the maker's name: not a decision (Ahmed, 24 Dec 2026)
+                                     && (s.Outcome == null || s.Outcome != "RECALLED")
                                select new { i.WorkflowInstanceId, i.BusinessReference, i.StartedBy, i.StartedAt, s.StepName, s.CompletedAt }).ToListAsync(ct);
         var ids = approvals.Select(x => x.WorkflowInstanceId).ToList();
         var vars = (await db.Set<WfeInstanceVariable>().AsNoTracking()
@@ -64,7 +66,7 @@ public sealed class WfeConflictsService(ICapitraDbContext db, IUserDirectory use
             var title = vars[a.WorkflowInstanceId].FirstOrDefault(v => v.VariableName == "title")?.VariableValue ?? "";
             var type = vars[a.WorkflowInstanceId].FirstOrDefault(v => v.VariableName == "approval_type")?.VariableValue;
             var name = types.FirstOrDefault(t => t.TypeCode == type)?.TypeName ?? type ?? "Approval";
-            rows.Add(new($"Approval · {name}", a.BusinessReference ?? "—", title, a.StartedBy, "Asked for it", a.StartedAt, "Approved or rejected it", a.CompletedAt,
+            rows.Add(new($"Approval · {name}", a.BusinessReference ?? "—", title, a.StartedBy, "Asked for it", a.StartedAt, "Decided it", a.CompletedAt,
                 null, null));
         }
 
