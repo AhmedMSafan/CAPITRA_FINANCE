@@ -2332,6 +2332,16 @@ export const AR: Record<string, string> = {
   'No approver role': 'لا يوجد دور موافِق',
   'No user holds this role: nobody can approve it': 'لا يحمل أي مستخدم هذا الدور: لا أحد يستطيع الموافقة',
   'One user only: their own requests cannot be approved': 'مستخدم واحد فقط: لا يمكن الموافقة على طلباته هو',
+  'Refund to the customer': 'رد مبالغ للعميل',
+  'Not used yet': 'غير مستخدم بعد',
+  'To refund, from': 'المبلغ المردود، من',
+  'Paid from our account': 'يُدفع من حسابنا',
+  'To the customer\'s bank account': 'إلى الحساب البنكي للعميل',
+  'The customer has no verified bank account that can be paid. Add or verify one in the customer\'s page.': 'ليس للعميل حساب بنكي معتمد يمكن الدفع إليه. أضف حسابًا أو اعتمده من صفحة العميل.',
+  'Dr 230104 Customer receipts / Cr our bank account': 'مدين 230104 مقبوضات العملاء / دائن حسابنا البنكي',
+  'Refund': 'رد المبلغ',
+  'not used yet; paid back to their bank account': 'غير مستخدم بعد؛ يُرد إلى حسابه البنكي',
+  'Not verified yet': 'غير معتمد بعد',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -21,6 +21,8 @@ public static class ColCustomerAccountBook
     public const string LegalFeePayment = "COL_LEGAL_FEE_PAYMENT";
     /// <summary>A Pay Customer Dues payment reversed (15 Dec 2026): the money is the customer's again.</summary>
     public const string PaymentReversed = "COL_PAYMENT_REVERSE";
+    /// <summary>The customer's money paid back to their bank account (25 Dec 2026).</summary>
+    public const string CustomerRefund = "COL_CUSTOMER_REFUND";
 
     /// <summary>The GL account where the customers' money received sits until it is used (230104 Customer Unallocated Receipts).</summary>
     public const string ReceiptsGlAccount = "230104";

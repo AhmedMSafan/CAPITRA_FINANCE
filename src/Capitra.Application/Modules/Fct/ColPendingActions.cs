@@ -31,6 +31,7 @@ public sealed class ColPendingActions(ICapitraDbContext db, IClock clock, IServi
     public const string KindFinance = "FINANCE";
     public const string KindCheques = "CHEQUES";
     public const string KindLegalFee = "LEGAL_FEE";
+    public const string KindRefund = "REFUND";
     public const string Pending = "PENDING";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -79,6 +80,13 @@ public sealed class ColPendingActions(ICapitraDbContext db, IClock clock, IServi
         var total = rows.Sum(r => r.ChequeAmount ?? 0);
         var reference = $"{rows.Count} cheque{(rows.Count == 1 ? "" : "s")}";
         return await WaitAsync(ChequeResults, KindCheques, null, reference, $"Cheque results: {reference}", total, rows, [], pickedApprover, ct);
+    }
+
+    /// <summary>A refund of the customer's money waits for approval (25 Dec 2026): the amounts are held on the payment sources.</summary>
+    public async Task<string> WaitRefundAsync(ColRefundDto dto, decimal total, string title, string? pickedApprover, CancellationToken ct)
+    {
+        var parts = Parts(dto.Sources);
+        return await WaitAsync(ColCustomerRefundService.Approval, KindRefund, dto.ClientId, $"Refund {N(total)}", title, total, dto, parts, pickedApprover, ct);
     }
 
     /// <summary>A legal fee waits for approval.</summary>
@@ -164,6 +172,15 @@ public sealed class ColPendingActions(ICapitraDbContext db, IClock clock, IServi
                 changes.AddRange(rows.Select(r => $"Cheque {(r.ChequeId is long c && numbers.TryGetValue(c, out var no) ? no : "—")}: "
                     + $"{(r.NewStatusCode ?? "").ToLowerInvariant()}{(r.ChequeAmount is decimal ca ? " · " + N(ca) : "")}{(r.ReasonCode is null ? "" : " · " + r.ReasonCode)}"));
                 return new(facts, changes, "Open Cheques Collection", "collection-cheques", null);
+            case KindRefund:
+                var rf = JsonSerializer.Deserialize<ColRefundDto>(a.PayloadJson, Json)!;
+                var opts = await services.GetRequiredService<ColCustomerRefundService>().OptionsAsync(rf.ClientId, ct);
+                facts.Add(new("Paid from", opts.PayFrom.FirstOrDefault(x => x.AccountId == rf.PayFromAccountId)?.Label ?? "—"));
+                var toAcc = opts.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == rf.CustomerBankAccountId);
+                facts.Add(new("Paid to the customer's account", toAcc is null ? "—" : toAcc.Label + (toAcc.CanPay ? "" : $" ({toAcc.WhyNot})")));
+                facts.Add(new("Reason", rf.Reason ?? "—"));
+                changes.Add("GL: DR 230104 Customer Unallocated Receipts / CR our bank account");
+                return new(facts, changes, "Open Pay Customer Dues", "collection-customer-payments", null, $"clientId={a.ClientId}");
             case KindLegalFee:
                 var l = JsonSerializer.Deserialize<ColLegalFeeRequest>(a.PayloadJson, Json)!;
                 facts.Add(new("Fee", l.Fee.FeeName ?? "—"));
@@ -195,6 +212,7 @@ public sealed class ColPendingActions(ICapitraDbContext db, IClock clock, IServi
                 KindFinance => await services.GetRequiredService<LndDuesPaymentService>().PayAsync(JsonSerializer.Deserialize<LndPayFinanceDto>(a.PayloadJson, Json)!, ct),
                 KindCheques => (await services.GetRequiredService<FctCollectionRepaymentService>()
                     .ApplyChequeResultsAsync(JsonSerializer.Deserialize<List<FctChequeResultDto>>(a.PayloadJson, Json) ?? [], ct)).Message,
+                KindRefund => await services.GetRequiredService<ColCustomerRefundService>().PayAsync(JsonSerializer.Deserialize<ColRefundDto>(a.PayloadJson, Json)!, ct),
                 _ => await LegalFeeAsync(a, ct),
             };
         a.StatusCode = approve ? "APPROVED" : "REJECTED";

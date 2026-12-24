@@ -111,7 +111,13 @@
             </button>
           </div>
         </div>
+        <div v-else-if="refunding" class="cp-h"><h2>{{ tr('Refund to the customer') }}</h2>
+          <button type="button" class="fx-btn cp-auto" :disabled="busy" @click="mode = 'BILLS'"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Close') }}</button>
+        </div>
         <div v-else class="cp-h"><h2>{{ tr('Payment sources') }}</h2>
+          <!-- refund to the customer (25 Dec 2026): their money not used yet, paid back to their bank account -->
+          <button v-if="canEdit && totalAvailable > 0" type="button" class="fx-btn cp-auto" :disabled="busy" @click="mode = 'REFUND'">
+            <span class="fa fa-reply" aria-hidden="true"></span>{{ tr('Refund to the customer') }}</button>
           <button v-if="canEdit" type="button" class="fx-btn cp-auto" :disabled="busy || !due || !data.sources.length" @click="allocateFull">
             <span class="fa fa-bolt" aria-hidden="true"></span>{{ tr('Allocate full amount') }}</button>
         </div>
@@ -187,7 +193,28 @@
           <div v-if="!writeOff" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
           <LndWriteOffForm v-else :loan-id="due.loanId!" :page="writeOff" @sent="(p) => { writeOff = p }" />
         </div>
-        <div v-if="canEdit && due && isFinance && !waiving && !writingOff" class="cp-pay">
+        <!-- Refund to the customer (25 Dec 2026): the amounts entered on the payment sources above, paid to the customer's verified bank account -->
+        <div v-if="canEdit && refunding" class="cp-pay cp-rf">
+          <div v-if="!refundOpts" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Loading...') }}</div>
+          <template v-else>
+            <div class="cp-row"><span>{{ tr('Not used yet') }}</span><b>{{ formatAmount(totalAvailable) }}</b></div>
+            <div class="cp-row"><span>{{ tr('To refund, from') }} {{ parts.length }} {{ tr(parts.length === 1 ? 'source' : 'sources') }}</span><b>{{ formatAmount(allocated) }}</b></div>
+            <label class="cp-rf-f"><span>{{ tr('Paid from our account') }}<b> *</b></span>
+              <select v-model="refundFrom" class="fx-select" :disabled="busy"><option :value="null">{{ tr('Choose...') }}</option>
+                <option v-for="a in refundOpts.payFrom" :key="a.accountId" :value="a.accountId">{{ a.label }}</option></select></label>
+            <label class="cp-rf-f"><span>{{ tr("To the customer's bank account") }}<b> *</b></span>
+              <select v-model="refundTo" class="fx-select" :disabled="busy"><option :value="null">{{ tr('Choose...') }}</option>
+                <option v-for="a in refundOpts.customerAccounts" :key="a.bankAccountId" :value="a.bankAccountId" :disabled="!a.canPay">{{ a.label }}{{ a.canPay ? '' : ` (${tr(a.whyNot ?? '')})` }}</option></select></label>
+            <p v-if="!refundOpts.customerAccounts.some((a) => a.canPay)" class="cp-rf-no"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The customer has no verified bank account that can be paid. Add or verify one in the customer\'s page.') }}</p>
+            <label class="cp-rf-f"><span>{{ tr('Reason') }}<b> *</b></span>
+              <textarea v-model="refundReason" class="fx-search cp-rf-area" rows="3" maxlength="500" :disabled="busy"></textarea></label>
+            <div class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr('Dr 230104 Customer receipts / Cr our bank account') }}</span></div>
+            <ApproverPick v-if="refundOpts.approvalNeeded" v-model="approver" type-code="COL_CUSTOMER_REFUND" />
+            <button type="button" class="fx-btn fx-btn--primary cp-go" :disabled="!canRefund" @click="refund">
+              <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-reply'" aria-hidden="true"></span>{{ tr(refundOpts.approvalNeeded ? 'Send for approval' : 'Refund') }} {{ formatAmount(allocated) }}</button>
+          </template>
+        </div>
+        <div v-if="canEdit && due && isFinance && !waiving && !writingOff && !refunding" class="cp-pay">
           <div v-if="planBusy" class="cp-sub"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span> {{ tr('Working out...') }}</div>
           <template v-else-if="plan">
             <p v-if="plan.problem" class="cp-late">{{ tr(plan.problem) }}</p>
@@ -228,7 +255,7 @@
               <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }}{{ mode === 'PAYOFF' ? ' ' + tr('and close the finance') : '' }}</button>
           </template>
         </div>
-        <div v-else-if="canEdit && due && !waiving && !writingOff" class="cp-pay">
+        <div v-else-if="canEdit && due && !waiving && !writingOff && !refunding" class="cp-pay">
           <div class="cp-row"><span>{{ tr('Due') }} {{ due.reference }} {{ tr('outstanding') }}</span><b>{{ formatAmount(due.outstandingAmount) }}</b></div>
           <div class="cp-row"><span>{{ tr('Allocated from') }} {{ parts.length }} {{ tr(parts.length === 1 ? 'source' : 'sources') }}</span><b :class="{ 'cp-late': tooMuch }">{{ formatAmount(allocated) }}</b></div>
           <div class="cp-row cp-sub"><span>{{ tr('Left on the due after') }}</span><b>{{ formatAmount(round(due.outstandingAmount - allocated)) }}</b></div>
@@ -355,7 +382,7 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { eodApi } from '@/modules/eod/api/eod.api'
 import { SCHEDULE_TYPES, joinCode, splitCode } from '@/modules/lnd/frequency'
-import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinanceBill, type FinancePlan, type NewShape, type Option } from '../api/collection.api'
+import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinanceBill, type FinancePlan, type NewShape, type Option, type RefundOptions } from '../api/collection.api'
 import FinanceBillsTable from './FinanceBillsTable.vue'
 import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
@@ -375,7 +402,7 @@ const fromLending = route.query.cfLoanId != null || route.query.finLoanId != nul
 const fromWorkspace = route.query.clientId != null && !fromLending
 
 const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
-type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF' | 'WAIVE' | 'WRITEOFF'
+type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF' | 'WAIVE' | 'WRITEOFF' | 'REFUND'
 type Tx = { key: Mode; label: string; hint: string; icon: string; tone: string; approval?: boolean }
 const MODES: Tx[] = [
   { key: 'BILLS', label: 'Pay bills', hint: 'Bills in date order, exact amounts; the schedule does not change.', icon: 'fa-list-alt', tone: 'i-navy' },
@@ -511,11 +538,45 @@ const txList = computed<Tx[]>(() => {
   if (o && o.loanStatusCode === 'ACTIVE' && (canAskWriteOff || o.requests.some((r) => r.statusCode === 'PENDING')))
     list.push({ key: 'WRITEOFF', label: 'Write off', icon: 'fa-ban', tone: 'i-navy', approval: true,
       hint: `${formatAmount(o.figures.totalAmount)} ${tr('today')} · ${o.figures.daysLate} ${tr('days late')}; ${tr('written off once approved.')}` })
-  return list.map((m) => (m.key === 'WAIVE' || m.key === 'WRITEOFF' ? m : { ...m, hint: tr(m.hint) }))
+  // Refund to the customer (25 Dec 2026): their money not used yet
+  if (canEdit && totalAvailable.value > 0)
+    list.push({ key: 'REFUND', label: 'Refund to the customer', icon: 'fa-reply', tone: 'i-navy', approval: refundOpts.value?.approvalNeeded ?? true,
+      hint: `${formatAmount(totalAvailable.value)} ${tr('not used yet; paid back to their bank account')}` })
+  return list.map((m) => (m.key === 'WAIVE' || m.key === 'WRITEOFF' || m.key === 'REFUND' ? m : { ...m, hint: tr(m.hint) }))
 })
 const txNow = computed<Tx>(() => txList.value.find((m) => m.key === mode.value) ?? txList.value[0]!)
 const waiving = computed(() => isFinance.value && mode.value === 'WAIVE')
 const writingOff = computed(() => isFinance.value && mode.value === 'WRITEOFF')
+// ---- refund to the customer (25 Dec 2026)
+const refunding = computed(() => mode.value === 'REFUND')
+const refundOpts = ref<RefundOptions | null>(null)
+const refundFrom = ref<number | null>(null)
+const refundTo = ref<number | null>(null)
+const refundReason = ref('')
+watch([refunding, clientId], async ([on, id]) => {
+  if (!on || id == null) return
+  refundOpts.value = null
+  try { refundOpts.value = await claimPaymentApi.refundOptions(id) } catch (e) { showError(messageOf(e)) }
+})
+const canRefund = computed(() => !busy.value && allocated.value > 0 && !(data.value?.sources ?? []).some(over) && refundFrom.value != null
+  && refundTo.value != null && refundReason.value.trim().length > 0)
+async function refund() {
+  if (clientId.value == null || !canRefund.value) return
+  busy.value = true
+  try {
+    const r = await claimPaymentApi.refund({ clientId: clientId.value, sources: parts.value, payFromAccountId: refundFrom.value, customerBankAccountId: refundTo.value,
+      reason: refundReason.value.trim(), pickedApprover: approver.value })
+    showSuccess(r.message)
+    use.value = {}
+    refundReason.value = ''
+    mode.value = 'BILLS'
+    await load()
+  } catch (e) {
+    showError(messageOf(e))
+  } finally {
+    busy.value = false
+  }
+}
 const canAskWriteOff = hasPermission('LND.WRITE_OFF.REQUEST')
 const writeOff = ref<WriteOffsPage | null>(null)
 async function loadWriteOff(loanId: number | null | undefined) {
@@ -853,6 +914,12 @@ tr.cp-inst td { font-size: 13.5px; color: #10223a; cursor: default; }
 tr.cp-nohand { cursor: default; }
 .cp-amt { flex: none; width: 130px; height: 34px; text-align: right; }
 .cp-amt.is-bad { border-color: #b4231a; }
+.cp-rf { gap: 10px; }
+.cp-rf-f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 400; color: #5b6b7b; }
+.cp-rf-f > span b { color: #b4560c; font-weight: 500; }
+.cp-rf-f .fx-select, .cp-rf-f .fx-search { flex: none; height: 40px; min-height: 40px; box-sizing: border-box; border: 1px solid #9fb0c3; border-radius: 8px; background: #f7f9fb; color: #10223a; font-size: 15px; }
+.cp-rf-f textarea.cp-rf-area { height: auto; min-height: 84px; padding: 9px 12px; line-height: 1.5; resize: vertical; }
+.cp-rf-no { display: flex; gap: 8px; align-items: center; margin: 0; padding: 8px 12px; border-radius: 8px; background: #fff1e6; color: #b4560c; font-size: 13px; }
 .cp-pay { padding: 12px 16px; background: #fafbfc; border-top: 1px solid var(--fin-line, #e3e8ec); border-radius: 0 0 12px 12px; display: flex; flex-direction: column; gap: 6px; }
 .cp-row { display: flex; justify-content: space-between; gap: 12px; }
 .cp-go { justify-content: center; margin-top: 6px; width: 100%; }
