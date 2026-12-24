@@ -280,7 +280,7 @@
 
       <LndHardshipPanel v-if="['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(loan.statusCode)" ref="hardshipPanel" :loan-id="loanId" :loan-number="loan.loanNumber"
                         :status-code="loan.statusCode" @state="hardshipState" @changed="reloadLoan" />
-      <LndWriteOffPanel v-if="loan.statusCode === 'ACTIVE' || loan.statusCode === 'WRITTEN_OFF'" ref="writeOffPanel" :loan-id="loanId" @changed="reloadLoan" />
+      <LndWriteOffPanel v-if="loan.statusCode === 'ACTIVE' || loan.statusCode === 'WRITTEN_OFF'" ref="writeOffPanel" :loan-id="loanId" :client-id="loan.clientId" />
 
       <!-- shown once the schedule is built (a consumer finance builds it at Schedule and contract) -->
       <section v-if="loan.installments.length" class="fx-card">
