@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Products;
@@ -210,7 +210,7 @@ public sealed class LndWriteOffService(ICapitraDbContext db, IClock clock, ICurr
             try
             {
                 glId = await posting.PostLinesAsync(plan, lines, LndProductTerms.TranSetCodeOf(product),
-                    "Loan write-off", "3100", product.BusinessLineCode, doc, cancellationToken);
+                    "Finance write-off", "3100", product.BusinessLineCode, doc, cancellationToken);
             }
             catch (ApexProcessException ex)
             {

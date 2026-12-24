@@ -28,7 +28,13 @@
           </div>
 
           <div v-if="tab === 'o'" class="fs-body">
-            <div class="fs-big">
+            <!-- a written-off finance (24 Dec 2026): nothing is due in the books any more; the cards show what was written off -->
+            <div v-if="s.statusCode === 'WRITTEN_OFF'" class="fs-big">
+              <div class="fs-k o"><i class="fa fa-ban k3" aria-hidden="true"></i><span><small>{{ tr('Written off on') }} {{ wo?.decidedAt ? formatDate(wo.decidedAt.slice(0, 10)) : '—' }}</small><b>{{ wo ? m(wo.figures.totalAmount) : '—' }}</b></span></div>
+              <div class="fs-k"><i class="fa fa-balance-scale k1" aria-hidden="true"></i><span><small>{{ tr('Principal written off') }}</small><b>{{ wo ? m(wo.figures.principalAmount) : '—' }}</b></span></div>
+              <div class="fs-k"><i class="fa fa-percent k2" aria-hidden="true"></i><span><small>{{ tr('Interest, late fees and charges written off') }}</small><b>{{ wo ? m(wo.figures.totalAmount - wo.figures.principalAmount) : '—' }}</b></span></div>
+            </div>
+            <div v-else class="fs-big">
               <div class="fs-k"><i class="fa fa-balance-scale k1" aria-hidden="true"></i><span><small :title="help('Current balance (principal due)')">{{ tr('Current balance (principal due)') }}</small><b>{{ m(s.currentBalance) }}</b></span></div>
               <div class="fs-k"><i class="fa fa-line-chart k2" aria-hidden="true"></i><span><small :title="help('Amortized balance (as of today)')">{{ tr('Amortized balance (as of today)') }}</small><b>{{ m(s.amortizedBalance) }}</b></span></div>
               <div class="fs-k o"><i class="fa fa-exclamation-circle k3" aria-hidden="true"></i><span><small :title="help('Overdue now')">{{ tr('Overdue now') }}</small><b>{{ m(s.overdueNow) }}</b></span></div>
@@ -66,7 +72,7 @@
               <div class="fs-row"><span :title="help('Last payment date')">{{ tr('Last payment date') }}</span><b>{{ s.lastPaymentDate ? formatDate(s.lastPaymentDate) : '—' }}</b></div>
               <div class="fs-row"><span :title="help('Last payment amount')">{{ tr('Last payment amount') }}</span><b>{{ s.lastPaymentAmount == null ? '—' : m(s.lastPaymentAmount) }}</b></div>
             </section>
-            <section class="fs-card"><h3><span class="fa fa-clock-o" aria-hidden="true"></span>{{ tr('Delinquency') }}</h3>
+            <section class="fs-card"><h3><span class="fa fa-clock-o" aria-hidden="true"></span>{{ tr(s.statusCode === 'WRITTEN_OFF' ? 'Delinquency at write-off' : 'Delinquency') }}</h3>
               <div class="fs-row"><span :title="help('Days late')">{{ tr('Days late') }}</span><b>{{ s.daysLate }}</b></div>
               <div class="fs-row"><span :title="help('Bucket')">{{ tr('Bucket') }}</span><b>{{ tr(s.bucket) }}</b></div>
               <div class="fs-row"><span :title="help('Delinquent amount')">{{ tr('Delinquent amount') }}</span><b>{{ m(s.overdueAmount) }}</b></div>
@@ -137,6 +143,7 @@ import { onMounted, ref } from 'vue'
 import { SCHEDULE_TYPES } from '../frequency'
 import { useRouter } from 'vue-router'
 import { showError } from '@/shared/feedback/feedback'
+import { writeOffsApi, type WriteOff } from '../api/writeOffs.api'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
@@ -219,9 +226,13 @@ const n = (v: number | null) => (v == null ? '—' : m(v))
 const days = (d: number | null) => (d == null ? '—' : d < 0 ? `${-d} ${tr('early')}` : d > 0 ? `${d} ${tr('late')}` : '0')
 const sum = (k: 'principal' | 'interest' | 'lateFee' | 'paid') => (s.value?.installments ?? []).reduce((t, i) => t + i[k], 0)
 
+// the approved write-off of a written-off finance: its date and amounts
+const wo = ref<WriteOff | null>(null)
 onMounted(async () => {
   try {
     s.value = await loansApi.summary(props.loanId)
+    if (s.value.statusCode === 'WRITTEN_OFF')
+      wo.value = (await writeOffsApi.get(props.loanId)).requests.find((r) => r.statusCode === 'APPROVED') ?? null
   } catch (e) {
     showError(e instanceof Error ? e.message : String(e))
   }
@@ -234,12 +245,12 @@ onMounted(async () => {
 .fs-crumbs a { color: #0f6e6e; text-decoration: none; }
 .fs-sub { color: #2b3d4f; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fs h1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.fs-chip { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; background: #d9f2e6; color: #146b43; }
+.fs-chip { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: #e8eef6; color: #2b4c7e; }
 .fs-chip.st-delinquent { background: #fff1e6; color: #9a4a08; }
 .fs-chip.st-non_accrual, .fs-chip.st-written_off { background: #fdeceb; color: #b42318; }
 .fs-chip.st-closed { background: #eef1f3; color: #34495a; }
 .fs-tabs { display: flex; gap: 6px; padding: 12px 20px 0; }
-.fs-tab { padding: 8px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: #e9eef1; color: #2b3d4f; font: 700 14px inherit; cursor: pointer; }
+.fs-tab { padding: 8px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: #e9eef1; color: #2b3d4f; font: 500 14px inherit; cursor: pointer; }
 .fs-tab.on { background: #fff; color: #0f6e6e; border-color: #e3e8ec; }
 .fs-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 16px 20px; }
 @media (max-width: 900px) { .fs-body { grid-template-columns: 1fr; } .fs-big { grid-template-columns: 1fr 1fr !important; } .fs-wide { grid-column: auto !important; } }
@@ -249,25 +260,25 @@ onMounted(async () => {
 .fs-k .k1 { background: #e6f3f3; color: #0f6e6e; }
 .fs-k .k2 { background: #eef1f4; color: #2b3d4f; }
 .fs-k .k3 { background: #fff1e6; color: #b4570e; }
-.fs-batch { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: 10px; background: #fff; border: 1px solid #d5dde3; border-radius: 999px; padding: 2px 12px; font-size: 13px; font-weight: 600; color: #10223a; }
+.fs-batch { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: 10px; background: #fff; border: 1px solid #d5dde3; border-radius: 999px; padding: 2px 12px; font-size: 13px; font-weight: 500; color: #10223a; }
 .fs-batch .fa { color: #0f6e6e; }
 .fs-card.fs-hl { border: 2px solid #0f6e6e; }
 .fs-neg { color: #b42318; }
-.fs-pay { display: flex; justify-content: space-between; border-top: 2px solid #10223a; margin-top: 6px; padding-top: 8px; font-size: 18px; font-weight: 800; color: #0f6e6e; }
+.fs-pay { display: flex; justify-content: space-between; border-top: 2px solid #10223a; margin-top: 6px; padding-top: 8px; font-size: 18px; font-weight: 600; color: #2b4c7e; }
 .fs-k small { display: block; color: #2b3d4f; font-size: 12.5px; }
-.fs-k b { font-size: 22px; }
+.fs-k b { font-size: 22px; font-weight: 600; }
 .fs-k.t b { color: #0f6e6e; }
 .fs-k.o b { color: #b4570e; }
 .fs-card { background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 12px 14px; }
-.fs-card h3 { margin: 0 0 8px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: #0b5c5c; display: flex; gap: 8px; align-items: center; }
-.fs-claim-st { margin-inline-start: auto; font-size: 12px; letter-spacing: 0; text-transform: none; color: #10223a; font-weight: 700; }
+.fs-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #2b4c7e; display: flex; gap: 8px; align-items: center; }
+.fs-claim-st { margin-inline-start: auto; font-size: 12px; letter-spacing: 0; text-transform: none; color: #10223a; font-weight: 600; }
 .fs-wide { grid-column: 1 / 3; }
 .fs-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #eef1f3; }
 .fs-row:last-child { border: 0; }
 .fs-row span { color: #2b3d4f; cursor: help; }
 .fs-row.fs-subrow span { padding-inline-start: 16px; }
 .fs-row.fs-subrow b { font-weight: 600; }
-.fs-row b { text-align: end; }
+.fs-row b { text-align: end; font-weight: 500; }
 .fs-dpd { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .fs-dpd div { border: 1px solid #e3e8ec; border-radius: 8px; padding: 6px; text-align: center; }
 .fs-dpd small { display: block; font-size: 11.5px; color: #2b3d4f; }
@@ -277,14 +288,17 @@ onMounted(async () => {
 .fs-bar i { display: block; height: 100%; background: #0f6e6e; }
 .fs-sched { padding: 0 20px 16px; overflow-x: auto; }
 .fs-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; overflow: hidden; }
-.fs-table th { text-align: start; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: #2b3d4f; background: #fafbfc; padding: 8px 10px; border-bottom: 1px solid #e3e8ec; white-space: nowrap; }
+/* the agreed list: navy header, white titles, no capitals, zebra rows, amber hover */
+.fs-table th { text-align: start; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #fff; background: #2b4c7e; padding: 10px; white-space: nowrap; }
+.fs-table tbody tr:nth-child(even) td { background: #f7f9fb; }
+.fs-table tbody tr:hover td { background: #fff7ec; }
 .fs-table td { padding: 8px 10px; border-bottom: 1px solid #eef1f3; font-size: 13.5px; white-space: nowrap; }
 .fs-table .fx-r { text-align: end; }
 .fs-table tfoot td { color: #2b3d4f; border-bottom: 0; }
-.fs-e { color: #146b43; font-weight: 700; }
-.fs-l { color: #b42318; font-weight: 700; }
-.fs-st { border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; background: #eef1f3; color: #34495a; }
-.fs-st.s-paid_early, .fs-st.s-paid_on_time { background: #e7f5ee; color: #146b43; }
+.fs-e { color: #2b4c7e; font-weight: 600; }
+.fs-l { color: #b42318; font-weight: 600; }
+.fs-st { border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; background: #eef1f3; color: #34495a; }
+.fs-st.s-paid_early, .fs-st.s-paid_on_time { background: #e8eef6; color: #2b4c7e; }
 .fs-st.s-paid_late, .fs-st.s-part_paid { background: #fff1e6; color: #9a4a08; }
 .fs-st.s-overdue { background: #fdeceb; color: #b42318; }
 </style>

@@ -2316,6 +2316,10 @@ export const AR: Record<string, string> = {
   'written off once approved.': 'يُشطب بعد الموافقة.',
   'Written off today': 'المشطوب اليوم',
   'A write-off is already waiting for approval.': 'يوجد شطب ينتظر الموافقة بالفعل.',
+  'Written off on': 'شُطب في',
+  'Principal written off': 'الأصل المشطوب',
+  'Interest, late fees and charges written off': 'العائد وغرامات التأخير والمصاريف المشطوبة',
+  'Delinquency at write-off': 'التأخر عند الشطب',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
