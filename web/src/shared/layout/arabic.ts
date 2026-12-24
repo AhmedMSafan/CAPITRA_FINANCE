@@ -2323,6 +2323,15 @@ export const AR: Record<string, string> = {
   'Segregation of duties': 'الفصل بين المهام',
   'Users who asked and decided the same thing, conflicting roles, and approvals switched off.': 'مستخدمون طلبوا وقرروا نفس الأمر، وأدوار متعارضة، وموافقات موقوفة.',
   'Decided it': 'قرّر فيه',
+  'Who approves what': 'من يوافق على ماذا',
+  'Users holding it': 'المستخدمون الحاملون له',
+  'Document needed': 'مستند مطلوب',
+  'All modules': 'كل الوحدات',
+  'Approval or role': 'الموافقة أو الدور',
+  'No approval matches.': 'لا توجد موافقة مطابقة.',
+  'No approver role': 'لا يوجد دور موافِق',
+  'No user holds this role: nobody can approve it': 'لا يحمل أي مستخدم هذا الدور: لا أحد يستطيع الموافقة',
+  'One user only: their own requests cannot be approved': 'مستخدم واحد فقط: لا يمكن الموافقة على طلباته هو',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -19,8 +19,12 @@ public sealed record WfeRoleConflictDto(string? UserName, string? FullName, stri
 public sealed record WfeApprovalOffDto(string ModuleCode, string TypeCode, string TypeName, string ApproverRole, string? ChangedBy, DateTime? ChangedAt,
     int DoneAlone, string? DoneBy);
 
+/// <summary>An approval type switched on: the role that approves it and the active users holding that role (never the maker of a request).</summary>
+public sealed record WfeApprovalRoleDto(string ModuleCode, string TypeCode, string TypeName, string? Description, string ApproverRole, IReadOnlyList<string> Users,
+    bool IsMakerPicks, bool IsDocumentNeeded, string? Warning);
+
 public sealed record WfeConflictsDto(DateOnly From, DateOnly To, IReadOnlyList<WfeConflictRowDto> SameUser, IReadOnlyList<WfeRoleConflictDto> Roles,
-    IReadOnlyList<WfeApprovalOffDto> Off);
+    IReadOnlyList<WfeApprovalOffDto> Off, IReadOnlyList<WfeApprovalRoleDto> Approvers);
 
 /// <summary>
 /// The maker-checker conflicts report (Ahmed, 22 Dec 2026), read only. Same user, both sides: an approval decided by the user who asked for it,
@@ -39,8 +43,24 @@ public sealed class WfeConflictsService(ICapitraDbContext db, IUserDirectory use
         var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-2);
         var types = await db.Set<WfeApprovalType>().AsNoTracking().OrderBy(x => x.ModuleCode).ThenBy(x => x.SortOrder).ToListAsync(ct);
         var people = await users.ActiveUsersAsync(ct);
-        return new(from, to, await SameUserAsync(start, end, types, ct), await RolesAsync(types, people, ct), await OffAsync(start, end, types, ct));
+        return new(from, to, await SameUserAsync(start, end, types, ct), await RolesAsync(types, people, ct), await OffAsync(start, end, types, ct),
+            Approvers(types, people));
     }
+
+    // ---------------------------------------------------------------- who approves what (Ahmed, 25 Dec 2026)
+
+    /// <summary>Each approval type switched on: its approver role and who holds it today, with a warning when nobody, or one user only, can approve.</summary>
+    private static List<WfeApprovalRoleDto> Approvers(List<WfeApprovalType> types, IReadOnlyList<DirectoryUser> people) =>
+    [.. types.Where(t => t.IsRequired || t.IsAlways).Select(t =>
+    {
+        var role = t.ApproverRole;
+        var holders = string.IsNullOrWhiteSpace(role) ? [] : people.Where(u => u.Roles.Contains(role, StringComparer.OrdinalIgnoreCase))
+            .Select(u => u.UserName).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        var warning = string.IsNullOrWhiteSpace(role) ? "No approver role"
+            : holders.Count == 0 ? "No user holds this role: nobody can approve it"
+            : holders.Count == 1 ? "One user only: their own requests cannot be approved" : null;
+        return new WfeApprovalRoleDto(t.ModuleCode, t.TypeCode, t.TypeName, t.Description, role, holders, t.IsMakerPicks, t.IsDocumentNeeded, warning);
+    })];
 
     // ---------------------------------------------------------------- same user, both sides
 
