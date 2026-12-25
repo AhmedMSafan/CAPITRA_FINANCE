@@ -65,6 +65,11 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     [HasPermission(Permissions.Collection.View)]
     public Task<ColRefundOptionsDto> RefundOptions(long clientId, CancellationToken cancellationToken) => refunds.OptionsAsync(clientId, cancellationToken);
 
+    /// <summary>The customer's refunds, newest first, with their status.</summary>
+    [HttpGet("dues/refunds/{clientId:long}")]
+    [HasPermission(Permissions.Collection.View)]
+    public Task<List<ColRefundRowDto>> Refunds(long clientId, CancellationToken cancellationToken) => refunds.RefundsAsync(clientId, cancellationToken);
+
     /// <summary>Refund the customer's money from their payment sources: through the Inbox when its approval is on (the money held until then).</summary>
     [HttpPost("dues/refund")]
     [HasPermission(Permissions.Collection.Edit)]

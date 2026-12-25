@@ -309,6 +309,25 @@
             <span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Pay') }} {{ formatAmount(allocated) }} {{ tr('and reschedule') }}</button>
         </div>
       </section>
+      <!-- the customer's refunds (25 Dec 2026): waiting in the Inbox, refunded, rejected or recalled -->
+      <section v-if="refunds.length" class="fx-card cp-refunds">
+        <div class="cp-h"><h2>{{ tr('Refunds') }} <small>{{ refunds.length }}</small></h2>
+          <button type="button" class="fx-btn cp-auto" @click="exportRefunds"><span class="fa fa-file-excel-o" aria-hidden="true"></span>{{ tr('Excel') }}</button></div>
+        <div class="fx-table-wrap">
+          <table class="fx-table gs">
+            <thead><tr><th>{{ tr('Date') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>{{ tr('Payment sources') }}</th><th>{{ tr('Paid from') }}</th><th>{{ tr('Paid to') }}</th>
+              <th>{{ tr('Reason') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Asked by') }}</th><th>{{ tr('Decided by') }}</th><th>{{ tr('GL') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="r in refunds" :key="r.actionId">
+                <td>{{ formatDate(r.askedAt.slice(0, 10)) }}</td><td class="fx-r">{{ formatAmount(r.amount) }}</td><td>{{ r.sources }}</td><td>{{ r.paidFrom }}</td><td>{{ r.paidTo }}</td>
+                <td>{{ r.reason ?? '—' }}</td><td><span class="gs-st" :class="REFUND_TONE[r.statusCode]">{{ tr(REFUND_LABEL[r.statusCode]) }}</span></td><td>{{ r.askedBy }}</td>
+                <td>{{ r.decidedBy ?? '—' }}<div v-if="r.decidedAt" class="cp-sub">{{ formatDate(r.decidedAt.slice(0, 10)) }}</div></td>
+                <td><RouterLink v-if="r.glTranSetId" :to="{ name: 'gl-account-ledger', hash: '#tran=' + encodeURIComponent(r.glTranSetId) }">{{ r.glTranSetId }}</RouterLink><template v-else>—</template></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
     <div v-else-if="loading" class="fx-card fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
     <Crm360Dialog :visible="!!reversing" :title="tr('Reverse the waiver')" :subtitle="reversing ? formatAmount(reversing.amount) : ''" icon="fa-undo" :busy="busy" :width="520"
@@ -382,7 +401,8 @@ import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { eodApi } from '@/modules/eod/api/eod.api'
 import { SCHEDULE_TYPES, joinCode, splitCode } from '@/modules/lnd/frequency'
-import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinanceBill, type FinancePlan, type NewShape, type Option, type RefundOptions } from '../api/collection.api'
+import { claimPaymentApi, type ClaimSource, type Due, type Dues, type FinanceBill, type FinancePlan, type NewShape, type Option, type RefundOptions, type RefundRow } from '../api/collection.api'
+import { downloadExcel } from '@/shared/export/excel'
 import FinanceBillsTable from './FinanceBillsTable.vue'
 import { messageOf } from './collection'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
@@ -720,7 +740,25 @@ function fill(amount: number) {
   use.value = next
 }
 
+// ---- the customer's refunds
+const refunds = ref<RefundRow[]>([])
+const REFUND_LABEL: Record<RefundRow['statusCode'], string> = { WAITING: 'Waiting for approval', REFUNDED: 'Refunded', REJECTED: 'Rejected', RECALLED: 'Recalled' }
+const REFUND_TONE: Record<RefundRow['statusCode'], string> = { WAITING: 'amber', REFUNDED: 'navy', REJECTED: 'grey', RECALLED: 'grey' }
+async function loadRefunds() {
+  refunds.value = []
+  if (clientId.value == null) return
+  try { refunds.value = await claimPaymentApi.refunds(clientId.value) } catch { refunds.value = [] }
+}
+function exportRefunds() {
+  void downloadExcel(`Refunds ${clientId.value ?? ''}`.trim(), tr('Refunds'), [{ header: tr('Date') }, { header: tr('Amount'), amount: true },
+    { header: tr('Payment sources'), width: 34 }, { header: tr('Paid from'), width: 40 }, { header: tr('Paid to'), width: 44 }, { header: tr('Reason'), width: 34 },
+    { header: tr('Status') }, { header: tr('Asked by') }, { header: tr('Decided by') }, { header: tr('Decided on') }, { header: tr('GL'), width: 26 }],
+  refunds.value.map((r) => [r.askedAt.slice(0, 10), r.amount, r.sources, r.paidFrom, r.paidTo, r.reason, tr(REFUND_LABEL[r.statusCode]), r.askedBy, r.decidedBy,
+    r.decidedAt?.slice(0, 10) ?? null, r.glTranSetId]))
+}
+
 async function load() {
+  void loadRefunds()
   data.value = null
   billsOf.value = {}
   dueKey.value = null
@@ -915,6 +953,10 @@ tr.cp-nohand { cursor: default; }
 .cp-amt { flex: none; width: 130px; height: 34px; text-align: right; }
 .cp-amt.is-bad { border-color: #b4231a; }
 .cp-rf { gap: 10px; }
+.cp-refunds { grid-column: 1 / -1; }
+.cp-refunds h2 small { margin-inline-start: 6px; font-size: 13px; font-weight: 500; color: #5b6b7b; }
+.cp-refunds .gs-st.navy { background: #e8eef6; color: #2b4c7e; }
+.cp-refunds .gs-st.grey { background: #eef1f4; color: #5b6b7b; }
 .cp-rf-f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 400; color: #5b6b7b; }
 .cp-rf-f > span b { color: #b4560c; font-weight: 500; }
 .cp-rf-f .fx-select, .cp-rf-f .fx-search { flex: none; height: 40px; min-height: 40px; box-sizing: border-box; border: 1px solid #9fb0c3; border-radius: 8px; background: #f7f9fb; color: #10223a; font-size: 15px; }
