@@ -94,6 +94,8 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
         (await claims.CustomersWithOpenClaimsAsync(cancellationToken)).Concat(await cfClaims.CustomersWithOpenClaimsAsync(cancellationToken))
             .Concat(await dues.CustomersWithInstalmentsAsync(cancellationToken)).Concat(await dues.CustomersWithChequeChargesAsync(cancellationToken))
             .Concat(await dues.CustomersWithLegalFeesAsync(cancellationToken))
+            // with money not used and nothing due: reached for a refund (25 Dec 2026)
+            .Concat(await dues.CustomersWithMoneyAsync(cancellationToken))
             .DistinctBy(x => x.Value).OrderBy(x => x.Label, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>A customer's open consumer finance claims (Ahmed, 27 Nov 2026: paid here like the factoring claims).</summary>

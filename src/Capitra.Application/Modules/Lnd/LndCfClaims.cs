@@ -308,7 +308,7 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
     {
         if (loan.ClaimStatusCode is not (LndCfFinanceRules.Claim.Open or LndCfFinanceRules.Claim.PartiallyPaid or LndCfFinanceRules.Claim.Paid)) return null;
         if (Paid(loan) is > 0 and var paid)
-            return $"The customer paid {paid:#,0.00} of the claim; refund it.";
+            return $"The customer paid {paid:#,0.00} of the claim: reverse the claim payment in Collection › Customer Payments History (the claim is then cancelled), then refund it in Pay Customer Dues › Refund to the customer.";
         var today = await businessDay.PostingDateAsync(ct);
         if (loan.ClaimGlTranSetId is not null && (loan.ClaimChargesAmount ?? 0) > 0)
         {

@@ -176,7 +176,9 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
         }
         if (t.Kind == Cf)
         {
-            steps.Add(new("CLAIM", "Claim put back", $"Finance {t.Loan.LoanNumber}: the claim owes {t.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} again"));
+            steps.Add(ClaimEnds(t)
+                ? new("CLAIM", "Claim cancelled", $"Finance {t.Loan.LoanNumber} is {t.Loan.StatusCode.ToLowerInvariant()}: its claim is cancelled and the charges' GL reversed; the money can then be refunded in Pay Customer Dues")
+                : new("CLAIM", "Claim put back", $"Finance {t.Loan.LoanNumber}: the claim owes {t.Amount.ToString("#,0.00", CultureInfo.InvariantCulture)} again"));
             return steps;
         }
         if (t.Undo is { Mode: LndDuesPaymentService.Reschedule } u)
@@ -334,7 +336,15 @@ public sealed class ColPaymentReversalService(ICapitraDbContext db, IClock clock
         loan.ClaimStatusCode = loan.ClaimPaidAmount > 0 ? LndCfFinanceRules.Claim.PartiallyPaid : LndCfFinanceRules.Claim.Open;
         loan.ClaimPaidAt = null;
         loan.ClaimPaidBy = null;
+        // a rejected or cancelled finance (25 Dec 2026): nothing is left paid, so its claim is cancelled too (the charges' GL reversed); the customer's
+        // money is back on the payment sources, to be refunded in Pay Customer Dues › Refund to the customer
+        if (loan.StatusCode is St.Rejected or St.Cancelled && loan.ClaimPaidAmount == 0)
+            await services.GetRequiredService<LndCfClaimService>().CancelAsync(loan, ct);
     }
+
+    /// <summary>The claim of a rejected or cancelled finance ends with this reversal: nothing is left paid on it.</summary>
+    private static bool ClaimEnds(Target t) =>
+        t.Loan.StatusCode is St.Rejected or St.Cancelled && (t.Loan.ClaimPaidAmount ?? 0) - t.ClaimPayments.Where(x => !x.IsReversed).Sum(x => x.PaymentAmount) <= 0;
 
     private async Task UndoFinanceAsync(Target t, DateOnly today, CancellationToken ct)
     {
