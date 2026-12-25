@@ -2342,6 +2342,11 @@ export const AR: Record<string, string> = {
   'Refund': 'رد المبلغ',
   'not used yet; paid back to their bank account': 'غير مستخدم بعد؛ يُرد إلى حسابه البنكي',
   'Not verified yet': 'غير معتمد بعد',
+  'Refunds': 'المبالغ المردودة',
+  'Decided by': 'قرّر',
+  'Decided on': 'تاريخ القرار',
+  'Refunded': 'تم الرد',
+  'Recalled': 'مسحوب',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

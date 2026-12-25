@@ -1,4 +1,5 @@
-using System.Globalization;
+﻿using System.Globalization;
+using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
@@ -22,6 +23,10 @@ public sealed record ColRefundCustomerAccountDto(long BankAccountId, string Labe
 
 /// <summary>What a refund needs: our accounts, the customer's accounts, and whether another user approves it.</summary>
 public sealed record ColRefundOptionsDto(IReadOnlyList<ColRefundPayFromDto> PayFrom, IReadOnlyList<ColRefundCustomerAccountDto> CustomerAccounts, bool ApprovalNeeded);
+
+/// <summary>A refund of the customer, waiting, refunded, rejected or recalled (25 Dec 2026).</summary>
+public sealed record ColRefundRowDto(long ActionId, DateTime AskedAt, decimal Amount, string Sources, string PaidFrom, string PaidTo, string? Reason, string StatusCode,
+    string AskedBy, string? DecidedBy, DateTime? DecidedAt, string? GlTranSetId);
 
 /// <summary>Refund the customer: the payment sources and amounts, our account it is paid from, the customer's account, why, and the approver.</summary>
 public sealed record ColRefundDto(long ClientId, IReadOnlyList<ColSourcePartDto>? Sources, long? PayFromAccountId, long? CustomerBankAccountId, string? Reason,
@@ -90,7 +95,52 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
         var total = parts.Sum(x => x.Amount!.Value);
         if (await pending.IsNeededAsync(Approval, ct))
             return await pending.WaitRefundAsync(dto, total, $"Refund {N(total)} to {to}", dto.PickedApprover, ct);
-        return await PayAsync(dto, ct);
+        // no approval asked for: paid at once, and kept in the refunds list as done by its maker
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
+        var message = await PayAsync(dto, ct);
+        db.Set<ColPendingAction>().Add(new ColPendingAction
+        {
+            TypeCode = Approval, KindCode = ColPendingActions.KindRefund, ClientId = dto.ClientId, Reference = $"Refund {N(total)}", Title = Cut($"Refund {N(total)} to {to}", 300),
+            Amount = total, PayloadJson = JsonSerializer.Serialize(dto, Json), StatusCode = "DONE", DecidedAt = clock.UtcNow, ResultText = Cut(message, 1000),
+        });
+        await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return message;
+    }
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The customer's refunds, newest first: waiting in the Inbox, refunded (with or without approval), rejected or recalled.</summary>
+    public async Task<List<ColRefundRowDto>> RefundsAsync(long clientId, CancellationToken ct)
+    {
+        var actions = await db.Set<ColPendingAction>().AsNoTracking().Where(x => x.TypeCode == Approval && x.ClientId == clientId)
+            .OrderByDescending(x => x.ActionId).Take(200).ToListAsync(ct);
+        if (actions.Count == 0) return [];
+        var options = await OptionsAsync(clientId, ct);
+        var ids = new HashSet<long>();
+        var dtos = actions.Select(a => JsonSerializer.Deserialize<ColRefundDto>(a.PayloadJson, Json)!).ToList();
+        foreach (var d in dtos) foreach (var p in d.Sources ?? []) ids.Add(p.RepaymentSourceId);
+        var numbers = await (from src in db.Set<ColRepaymentSource>().AsNoTracking()
+                             join t in db.Set<ColRepaymentTransaction>().AsNoTracking() on src.RepaymentTxnId equals t.RepaymentTxnId
+                             where ids.Contains(src.RepaymentSourceId)
+                             select new { src.RepaymentSourceId, t.RepaymentNumber }).ToDictionaryAsync(x => x.RepaymentSourceId, x => x.RepaymentNumber, ct);
+        return [.. actions.Select((a, i) =>
+        {
+            var d = dtos[i];
+            var srcs = string.Join(", ", (d.Sources ?? []).Where(p => p.Amount is > 0)
+                .Select(p => $"{numbers.GetValueOrDefault(p.RepaymentSourceId, p.RepaymentSourceId.ToString(CultureInfo.InvariantCulture))} {N(p.Amount!.Value)}"));
+            var status = a.StatusCode switch
+            {
+                "PENDING" => "WAITING", "APPROVED" or "DONE" => "REFUNDED",
+                _ => a.DecidedBy != null && string.Equals(a.DecidedBy, a.CreatedBy, StringComparison.OrdinalIgnoreCase) ? "RECALLED" : "REJECTED",
+            };
+            var at = a.ResultText?.IndexOf("GL Tran Set ID ", StringComparison.Ordinal) ?? -1;
+            var gl = at < 0 ? null : a.ResultText![(at + 15)..].Split(' ')[0].TrimEnd('.');
+            return new ColRefundRowDto(a.ActionId, a.CreatedAt, a.Amount ?? 0, srcs,
+                options.PayFrom.FirstOrDefault(x => x.AccountId == d.PayFromAccountId)?.Label ?? "—",
+                options.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == d.CustomerBankAccountId)?.Label ?? "—",
+                d.Reason, status, a.CreatedBy, a.StatusCode == "DONE" ? a.CreatedBy : a.DecidedBy, a.DecidedAt, gl);
+        })];
     }
 
     /// <summary>Pays the refund (approved, or no approval asked for): GL, the sources' money used, the customer's account with us down.</summary>
