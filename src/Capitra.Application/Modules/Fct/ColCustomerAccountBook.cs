@@ -16,6 +16,8 @@ public static class ColCustomerAccountBook
     public const string ChequesCollected = "COL_CHEQUES";
     public const string FactoringClaimPayment = "FCT_CLAIM_PAYMENT";
     public const string CfClaimPayment = "CF_CLAIM_PAYMENT";
+    /// <summary>A rejected finance's insurance and down payment, back with the customer (25 Dec 2026).</summary>
+    public const string CfClaimGivenBack = "CF_CLAIM_GIVEN_BACK";
     public const string FinancePayment = "LND_INSTALMENT_PAYMENT";
     public const string ReturnedChequeChargePayment = "CHQ_RETURN_CHARGE_PAYMENT";
     public const string LegalFeePayment = "COL_LEGAL_FEE_PAYMENT";
