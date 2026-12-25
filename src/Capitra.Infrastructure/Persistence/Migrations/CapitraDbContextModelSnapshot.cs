@@ -45578,6 +45578,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("IS_ACTIVE");
 
+                    b.Property<bool>("IsWorkingWith")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_WORKING_WITH");
+
                     b.Property<DateOnly?>("KycExpiryDate")
                         .HasColumnType("date")
                         .HasColumnName("KYC_EXPIRY_DATE");

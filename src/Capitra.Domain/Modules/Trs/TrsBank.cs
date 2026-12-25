@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Trs;
 
@@ -37,6 +37,12 @@ public class TrsBank : AuditableEntity
     public DateOnly? KycExpiryDate { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// One list of banks (Ahmed, 25 Dec 2026): true for a bank we work with (our accounts, facilities, rates, GL); false for any other bank in
+    /// Egypt, kept for cheques and the customer's bank on a refund. Treasury screens show only the banks we work with.
+    /// </summary>
+    public bool IsWorkingWith { get; set; } = true;
 
     // ---- the bank's default rate (agreed with Ahmed, 10 Dec 2026): a new facility uses it unless the facility overrides it
 

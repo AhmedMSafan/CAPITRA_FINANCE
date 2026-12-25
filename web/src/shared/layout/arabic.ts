@@ -2350,6 +2350,12 @@ export const AR: Record<string, string> = {
   "Customer's bank": 'بنك العميل',
   "Customer's account number or IBAN": 'رقم حساب العميل أو IBAN',
   'Check the account with the customer before approving: it was typed with this refund, not verified in Customer 360.': 'تحقق من الحساب مع العميل قبل الموافقة: تم إدخاله مع هذا الاسترداد ولم يتم التحقق منه في ملف العميل 360.',
+  'We work with': 'نتعامل معها',
+  'All banks': 'كل البنوك',
+  'Not working with': 'لا نتعامل معها',
+  'We work with this bank': 'نتعامل مع هذا البنك',
+  'Choose a bank we work with.': 'اختر بنكا نتعامل معه.',
+  'This bank has our active accounts or open facilities: we work with it.': 'لدينا حسابات نشطة أو تسهيلات مفتوحة لدى هذا البنك: نحن نتعامل معه.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

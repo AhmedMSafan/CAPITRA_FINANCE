@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Apex;
@@ -21,7 +21,7 @@ public sealed record TrsGlOptionDto(string Code, string Name);
 public sealed record TrsBanksOptionsDto(IReadOnlyList<TrsRateIndexOptionDto> RateIndexes, IReadOnlyList<TrsGlOptionDto> GlAccounts,
     IReadOnlyList<string> AccountTypes);
 
-public sealed record TrsBankListItemDto(long BankId, string BankCode, string BankName, bool IsActive, int Facilities, decimal TotalDue);
+public sealed record TrsBankListItemDto(long BankId, string BankCode, string BankName, bool IsActive, int Facilities, decimal TotalDue, bool IsWorkingWith);
 
 /// <summary>One of the bank's GL accounts and its balance on the primary ledger (for interest expense: this year only).</summary>
 public sealed record TrsGlBalanceDto(string? Code, string? Name, decimal Balance);
@@ -59,13 +59,13 @@ public sealed record TrsBankDetailDto(
     DateOnly? KycExpiryDate, bool IsActive, string RateTypeCode, long? RateIndexId, decimal? MarginPct, decimal? FixedRatePct, string InterestDayBasisCode,
     string? InterestPaymentCode, string RateText, decimal? AllInTodayPct, TrsGlBalanceDto Principal, TrsGlBalanceDto InterestPayable,
     TrsGlBalanceDto InterestExpenseYtd, decimal TotalDue, IReadOnlyList<TrsBankCurrentAccountDto> Accounts, IReadOnlyList<TrsBankFacilityRowDto> Facilities,
-    TrsGlBalanceDto FeesPayable);
+    TrsGlBalanceDto FeesPayable, bool IsWorkingWith = true);
 
 public sealed record TrsBankFormDto(
     string BankCode, string BankNameEn, string BankNameAr, string? CbeCode, string? SwiftBic, string? FraRegistrationNo, string? RelationshipManagerName,
     string? RelationshipManagerEmail, string? RelationshipManagerPhone, string KycStatus, DateOnly? KycReviewDate, DateOnly? KycExpiryDate, bool IsActive,
     string RateTypeCode, long? RateIndexId, decimal? MarginPct, decimal? FixedRatePct, string InterestDayBasisCode, string? InterestPaymentCode,
-    string? PrincipalGlCode, string? InterestPayableGlCode, string? InterestExpenseGlCode, string? FeesPayableGlCode = null);
+    string? PrincipalGlCode, string? InterestPayableGlCode, string? InterestExpenseGlCode, string? FeesPayableGlCode = null, bool IsWorkingWith = true);
 
 public sealed record TrsBankAccountFormDto(string AccountNo, string? Iban, string CurrencyCode, string AccountTypeCode, string? ErpAccountCode,
     string? PurposeEn, DateOnly? OpeningDate, bool IsActive);
@@ -123,7 +123,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         var codes = banks.SelectMany(b => new[] { b.PrincipalGlCode, b.InterestPayableGlCode }).OfType<string>().ToHashSet();
         var balances = await GlBalancesAsync(codes, null, cancellationToken);
         return [.. banks.Select(b => new TrsBankListItemDto(b.BankId, b.BankCode, b.BankNameEn, b.IsActive, facilities.GetValueOrDefault(b.BankId),
-            Credit(balances, b.PrincipalGlCode) + Credit(balances, b.InterestPayableGlCode)))];
+            Credit(balances, b.PrincipalGlCode) + Credit(balances, b.InterestPayableGlCode), b.IsWorkingWith))];
     }
 
     public async Task<TrsBankDetailDto> GetAsync(long bankId, CancellationToken cancellationToken)
@@ -215,7 +215,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
                     payAccount is null ? null : (payAccount.ErpAccountCode is { } pc && names.TryGetValue(pc, out var pn) ? pn + " · No. " : "No. ") + payAccount.AccountNo,
                     fUsed > 0, fUsed, fAvailable, lines, f.ApprovalStatusCode, PendingChanges(f, accounts, names, indexes.ToDictionary(x => x.Key, x => x.Value.Name)),
                     f.PendingBy, false, limitWith.GetValueOrDefault(f.FacilityId));
-            })], Gl(b.FeesPayableGlCode, Credit(all, b.FeesPayableGlCode)));
+            })], Gl(b.FeesPayableGlCode, Credit(all, b.FeesPayableGlCode)), b.IsWorkingWith);
     }
 
     /// <summary>A change to a limit waiting for approval, in words: "Approved limit: 100,000,000.00 → 120,000,000.00".</summary>
@@ -521,10 +521,11 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         if (!KycStatuses.Contains(dto.KycStatus)) Err("kycStatus", "Choose the KYC status.");
         if (dto.KycExpiryDate is DateOnly x && dto.KycReviewDate is DateOnly r && x <= r) Err("kycExpiryDate", "The KYC expiry must be after the review date.");
         if (!RateTypes.Contains(dto.RateTypeCode)) Err("rateTypeCode", "Choose floating or fixed.");
-        if (dto.RateTypeCode == "FLOATING" && dto.RateIndexId is null) Err("rateIndexId", "Choose the base rate.");
-        if (dto.RateTypeCode == "FLOATING" && dto.RateIndexId is long ix && !await db.Set<AdmRateIndex>().AnyAsync(i => i.RateIndexId == ix && i.IsActive, cancellationToken))
+        // a bank we don't work with (25 Dec 2026) is only a name for cheques and refunds: it needs no rate
+        if (dto.IsWorkingWith && dto.RateTypeCode == "FLOATING" && dto.RateIndexId is null) Err("rateIndexId", "Choose the base rate.");
+        if (dto.IsWorkingWith && dto.RateTypeCode == "FLOATING" && dto.RateIndexId is long ix && !await db.Set<AdmRateIndex>().AnyAsync(i => i.RateIndexId == ix && i.IsActive, cancellationToken))
             Err("rateIndexId", "Choose an active base rate.");
-        if (dto.RateTypeCode == "FIXED" && dto.FixedRatePct is not > 0m) Err("fixedRatePct", "Enter the fixed rate.");
+        if (dto.IsWorkingWith && dto.RateTypeCode == "FIXED" && dto.FixedRatePct is not > 0m) Err("fixedRatePct", "Enter the fixed rate.");
         if (dto.MarginPct is < -100m or > 100m) Err("marginPct", "Enter the margin in percent, for example 2.5 or -0.5.");
         if (!DayBases.Contains(dto.InterestDayBasisCode)) Err("interestDayBasisCode", "Choose the day basis.");
         if (dto.InterestPaymentCode is not null && !InterestPayments.Contains(dto.InterestPaymentCode)) Err("interestPaymentCode", "Choose how interest is paid.");
@@ -536,6 +537,9 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
             Err("bankCode", "Another bank has this code.");
         if (swift is not null && await db.Set<TrsBank>().AnyAsync(b => b.SwiftBic == swift && b.BankId != bankId, cancellationToken))
             Err("swiftBic", "Another bank has this SWIFT code.");
+        if (!dto.IsWorkingWith && bankId is long bid && (await db.Set<TrsBankAccount>().AnyAsync(a => a.BankId == bid && a.IsActive, cancellationToken)
+                || await db.Set<TrsCreditFacility>().AnyAsync(f => f.BankId == bid && f.FacilityStatus != "CLOSED", cancellationToken)))
+            Err("isWorkingWith", "This bank has our active accounts or open facilities: we work with it.");
         if (errors.Count > 0) throw new BusinessValidationException(errors);
 
         TrsBank bank;
@@ -559,6 +563,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
         bank.KycReviewDate = dto.KycReviewDate;
         bank.KycExpiryDate = dto.KycExpiryDate;
         bank.IsActive = dto.IsActive;
+        bank.IsWorkingWith = dto.IsWorkingWith;
         bank.RateTypeCode = dto.RateTypeCode;
         bank.RateIndexId = dto.RateTypeCode == "FLOATING" ? dto.RateIndexId : null;
         bank.MarginPct = dto.RateTypeCode == "FLOATING" ? dto.MarginPct : null;
@@ -579,6 +584,7 @@ public sealed class TrsBanksService(ICapitraDbContext db, IClock clock, GlCoaSet
     {
         var bank = await db.Set<TrsBank>().AsNoTracking().SingleOrDefaultAsync(b => b.BankId == bankId, cancellationToken)
             ?? throw new NotFoundException($"Bank {bankId} was not found.");
+        if (!bank.IsWorkingWith && accountId is null) throw new BusinessRuleException("We don't work with this bank yet: switch on We work with this bank in Edit Bank first.");
         var errors = new Dictionary<string, string[]>();
         void Err(string field, string message) => errors[field] = [message];
         var no = dto.AccountNo?.Trim() ?? "";

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
@@ -195,7 +195,9 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     public async Task<TrsLimitsDto> GetAsync(CancellationToken cancellationToken)
     {
         await LoadSettingsAsync(cancellationToken);
-        var banks = await db.Set<TrsBank>().AsNoTracking().OrderBy(x => x.BankNameEn).ToListAsync(cancellationToken);
+        // the banks we work with (25 Dec 2026), and any bank that still has an open facility
+        var open = db.Set<TrsCreditFacility>().Where(f => f.FacilityStatus != "CLOSED").Select(f => f.BankId);
+        var banks = await db.Set<TrsBank>().AsNoTracking().Where(x => x.IsWorkingWith || open.Contains(x.BankId)).OrderBy(x => x.BankNameEn).ToListAsync(cancellationToken);
         var facilities = await db.Set<TrsCreditFacility>().AsNoTracking().Where(x => x.FacilityStatus != "CLOSED")
             .OrderBy(x => x.FacilityRef).ToListAsync(cancellationToken);
         var tranches = await db.Set<TrsFacilityTranche>().AsNoTracking().OrderBy(x => x.TrancheName).ToListAsync(cancellationToken);
@@ -386,7 +388,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
         void Err(string field, string message) => errors[field] = [message];
         var reference = dto.FacilityRef?.Trim() ?? "";
         if (reference.Length == 0) Err("facilityRef", "Enter the facility reference.");
-        if (!await db.Set<TrsBank>().AnyAsync(x => x.BankId == dto.BankId, cancellationToken)) Err("bankId", "Choose the bank.");
+        if (!await db.Set<TrsBank>().AnyAsync(x => x.BankId == dto.BankId && x.IsWorkingWith, cancellationToken)) Err("bankId", "Choose a bank we work with.");
         if (FacilityTypes.All(x => x.Value != dto.FacilityTypeCode)) Err("facilityTypeCode", "Choose the facility type.");
         if (string.IsNullOrWhiteSpace(dto.CurrencyCode) || dto.CurrencyCode.Trim().Length != 3) Err("currencyCode", "Enter the 3-letter currency code.");
         if (dto.ApprovedLimit <= 0) Err("approvedLimit", "Enter the approved limit.");
@@ -757,7 +759,7 @@ public sealed class TrsLimitsService(ICapitraDbContext db, ICurrentUser currentU
     {
         var errors = new Dictionary<string, string[]>();
         void Err(string field, string message) => errors[field] = [message];
-        if (!await db.Set<TrsBank>().AnyAsync(x => x.BankId == dto.BankId, cancellationToken)) Err("bankId", "Choose the bank.");
+        if (!await db.Set<TrsBank>().AnyAsync(x => x.BankId == dto.BankId && x.IsWorkingWith, cancellationToken)) Err("bankId", "Choose a bank we work with.");
         // a rule is on one limit (Ahmed, 19 Dec 2026)
         if (dto.FacilityId is not long fid) Err("facilityId", "Choose the limit the rule is on.");
         else if (!await db.Set<TrsCreditFacility>().AnyAsync(x => x.FacilityId == fid && x.BankId == dto.BankId, cancellationToken))

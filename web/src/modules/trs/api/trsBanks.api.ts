@@ -6,7 +6,7 @@ export type TrsRateIndexOption = { rateIndexId: number; code: string; name: stri
 export type TrsGlOption = { code: string; name: string }
 export type TrsBanksOptions = { rateIndexes: TrsRateIndexOption[]; glAccounts: TrsGlOption[]; accountTypes: string[] }
 
-export type TrsBankListItem = { bankId: number; bankCode: string; bankName: string; isActive: boolean; facilities: number; totalDue: number }
+export type TrsBankListItem = { bankId: number; bankCode: string; bankName: string; isActive: boolean; facilities: number; totalDue: number; isWorkingWith: boolean }
 
 export type TrsGlBalance = { code: string | null; name: string | null; balance: number }
 
@@ -50,6 +50,8 @@ export type TrsBankDetail = {
   rateTypeCode: string; rateIndexId: number | null; marginPct: number | null; fixedRatePct: number | null; interestDayBasisCode: string
   interestPaymentCode: string | null; rateText: string; allInTodayPct: number | null
   principal: TrsGlBalance; interestPayable: TrsGlBalance; interestExpenseYtd: TrsGlBalance; totalDue: number; feesPayable: TrsGlBalance
+  /** one list of banks (25 Dec 2026): false for a bank kept only for cheques and refunds */
+  isWorkingWith: boolean
   accounts: TrsBankCurrentAccount[]; facilities: TrsBankFacilityRow[]
 }
 
@@ -59,6 +61,7 @@ export type TrsBankForm = {
   kycReviewDate: string | null; kycExpiryDate: string | null; isActive: boolean; rateTypeCode: string; rateIndexId: number | null
   marginPct: number | null; fixedRatePct: number | null; interestDayBasisCode: string; interestPaymentCode: string | null
   principalGlCode: string | null; interestPayableGlCode: string | null; interestExpenseGlCode: string | null; feesPayableGlCode: string | null
+  isWorkingWith: boolean
 }
 
 export type TrsBankAccountForm = {

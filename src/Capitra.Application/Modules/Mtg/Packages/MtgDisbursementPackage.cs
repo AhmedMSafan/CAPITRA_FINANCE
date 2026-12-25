@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Capitra.Application.Abstractions;
@@ -296,7 +296,7 @@ public sealed class MtgDisbursementPackage(
             return null;
         var n = name.Trim().ToUpper();
 #pragma warning disable CA1862 // EF Core translates ToUpper to SQL upper(), as the PL/SQL compared.
-        return await db.Set<ChqLkpIssuerBank>().Where(b => b.BankNameEn.Trim().ToUpper() == n && b.IsActive).MinAsync(b => (string?)b.BankCode, ct);
+        return await db.Set<TrsBank>().Where(b => b.BankNameEn.Trim().ToUpper() == n && b.IsActive).MinAsync(b => (string?)b.BankCode, ct);
 #pragma warning restore CA1862
     }
 
