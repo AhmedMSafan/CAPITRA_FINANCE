@@ -130,7 +130,7 @@
                   <div class="cp-sub">{{ tr(SOURCES[s.sourceType] ?? s.sourceType) }} · {{ formatDate(s.valueDate) }}</div></td>
                 <td class="fx-r">{{ formatAmount(s.availableAmount) }}</td>
                 <td class="fx-r"><input v-model.number="use[s.repaymentSourceId]" class="fx-search cp-amt" :class="{ 'is-bad': over(s) }" type="number" min="0" step="0.01"
-                  inputmode="decimal" :max="s.availableAmount" :disabled="!canEdit || !due || busy" :aria-label="tr('Use') + ' ' + s.repaymentNumber"></td>
+                  inputmode="decimal" :max="s.availableAmount" :disabled="!canEdit || (!due && !refunding) || busy" :aria-label="tr('Use') + ' ' + s.repaymentNumber"></td>
               </tr>
               <tr v-if="!data.sources.length"><td colspan="3" class="fx-empty">{{ tr('This customer has no payment source with balance.') }}</td></tr>
             </tbody>
