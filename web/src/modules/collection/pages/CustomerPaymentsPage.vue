@@ -202,10 +202,20 @@
             <label class="cp-rf-f"><span>{{ tr('Paid from our account') }}<b> *</b></span>
               <select v-model="refundFrom" class="fx-select" :disabled="busy"><option :value="null">{{ tr('Choose...') }}</option>
                 <option v-for="a in refundOpts.payFrom" :key="a.accountId" :value="a.accountId">{{ a.label }}</option></select></label>
+            <!-- an individual (25 Dec 2026): no bank accounts kept in CRM; the customer's bank and account are typed and kept with the refund -->
+            <template v-if="refundOpts.isIndividual">
+              <label class="cp-rf-f"><span>{{ tr("Customer's bank") }}<b> *</b></span>
+                <select v-model="refundBank" class="fx-select" :disabled="busy"><option :value="null">{{ tr('Choose...') }}</option>
+                  <option v-for="b in refundOpts.banks" :key="b" :value="b">{{ b }}</option></select></label>
+              <label class="cp-rf-f"><span>{{ tr("Customer's account number or IBAN") }}<b> *</b></span>
+                <input v-model="refundAccountNo" class="fx-search" dir="ltr" maxlength="60" :disabled="busy" /></label>
+            </template>
+            <template v-else>
             <label class="cp-rf-f"><span>{{ tr("To the customer's bank account") }}<b> *</b></span>
               <select v-model="refundTo" class="fx-select" :disabled="busy"><option :value="null">{{ tr('Choose...') }}</option>
                 <option v-for="a in refundOpts.customerAccounts" :key="a.bankAccountId" :value="a.bankAccountId" :disabled="!a.canPay">{{ a.label }}{{ a.canPay ? '' : ` (${tr(a.whyNot ?? '')})` }}</option></select></label>
             <p v-if="!refundOpts.customerAccounts.some((a) => a.canPay)" class="cp-rf-no"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The customer has no verified bank account that can be paid. Add or verify one in the customer\'s page.') }}</p>
+            </template>
             <label class="cp-rf-f"><span>{{ tr('Reason') }}<b> *</b></span>
               <textarea v-model="refundReason" class="fx-search cp-rf-area" rows="3" maxlength="500" :disabled="busy"></textarea></label>
             <div class="cp-row cp-sub"><span>{{ tr('GL') }}</span><span>{{ tr('Dr 230104 Customer receipts / Cr our bank account') }}</span></div>
@@ -573,22 +583,27 @@ const refundOpts = ref<RefundOptions | null>(null)
 const refundFrom = ref<number | null>(null)
 const refundTo = ref<number | null>(null)
 const refundReason = ref('')
+const refundBank = ref<string | null>(null)
+const refundAccountNo = ref('')
 watch([refunding, clientId], async ([on, id]) => {
   if (!on || id == null) return
   refundOpts.value = null
   try { refundOpts.value = await claimPaymentApi.refundOptions(id) } catch (e) { showError(messageOf(e)) }
 })
 const canRefund = computed(() => !busy.value && allocated.value > 0 && !(data.value?.sources ?? []).some(over) && refundFrom.value != null
-  && refundTo.value != null && refundReason.value.trim().length > 0)
+  && (refundOpts.value?.isIndividual ? refundBank.value != null && refundAccountNo.value.trim().length > 0 : refundTo.value != null)
+  && refundReason.value.trim().length > 0)
 async function refund() {
   if (clientId.value == null || !canRefund.value) return
   busy.value = true
   try {
     const r = await claimPaymentApi.refund({ clientId: clientId.value, sources: parts.value, payFromAccountId: refundFrom.value, customerBankAccountId: refundTo.value,
-      reason: refundReason.value.trim(), pickedApprover: approver.value })
+      reason: refundReason.value.trim(), pickedApprover: approver.value,
+      toBankName: refundOpts.value?.isIndividual ? refundBank.value : null, toAccountNo: refundOpts.value?.isIndividual ? refundAccountNo.value.trim() : null })
     showSuccess(r.message)
     use.value = {}
     refundReason.value = ''
+    refundAccountNo.value = ''
     mode.value = 'BILLS'
     await load()
   } catch (e) {

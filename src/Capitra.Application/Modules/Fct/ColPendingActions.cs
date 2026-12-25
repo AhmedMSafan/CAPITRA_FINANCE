@@ -176,8 +176,17 @@ public sealed class ColPendingActions(ICapitraDbContext db, IClock clock, IServi
                 var rf = JsonSerializer.Deserialize<ColRefundDto>(a.PayloadJson, Json)!;
                 var opts = await services.GetRequiredService<ColCustomerRefundService>().OptionsAsync(rf.ClientId, ct);
                 facts.Add(new("Paid from", opts.PayFrom.FirstOrDefault(x => x.AccountId == rf.PayFromAccountId)?.Label ?? "—"));
-                var toAcc = opts.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == rf.CustomerBankAccountId);
-                facts.Add(new("Paid to the customer's account", toAcc is null ? "—" : toAcc.Label + (toAcc.CanPay ? "" : $" ({toAcc.WhyNot})")));
+                if (ColCustomerRefundService.TypedTo(rf) is string typed)
+                {
+                    // an individual: the account was typed by the maker, not verified in CRM, so the approver checks it with the customer
+                    facts.Add(new("Paid to the customer's account", typed));
+                    changes.Add("Check the account with the customer before approving: it was typed with this refund, not verified in Customer 360.");
+                }
+                else
+                {
+                    var toAcc = opts.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == rf.CustomerBankAccountId);
+                    facts.Add(new("Paid to the customer's account", toAcc is null ? "—" : toAcc.Label + (toAcc.CanPay ? "" : $" ({toAcc.WhyNot})")));
+                }
                 facts.Add(new("Reason", rf.Reason ?? "—"));
                 changes.Add("GL: DR 230104 Customer Unallocated Receipts / CR our bank account");
                 return new(facts, changes, "Open Pay Customer Dues", "collection-customer-payments", null, $"clientId={a.ClientId}");

@@ -224,6 +224,9 @@ export type RefundOptions = {
   payFrom: { accountId: number; label: string }[]
   customerAccounts: { bankAccountId: number; label: string; canPay: boolean; whyNot: string | null }[]
   approvalNeeded: boolean
+  /** an individual: the customer's bank (from this list) and account number are typed with the refund (25 Dec 2026) */
+  isIndividual: boolean
+  banks: string[]
 }
 
 export type ClaimSource = {
@@ -302,7 +305,7 @@ export const claimPaymentApi = {
   refunds: (clientId: number) => http.get<RefundRow[]>(`${base}/claims/dues/refunds/${clientId}`),
   refundOptions: (clientId: number) => http.get<RefundOptions>(`${base}/claims/dues/refund-options/${clientId}`),
   refund: (dto: { clientId: number; sources: { repaymentSourceId: number; amount: number }[]; payFromAccountId: number | null; customerBankAccountId: number | null;
-    reason: string; pickedApprover: string | null }) => http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/refund`, dto),
+    reason: string; pickedApprover: string | null; toBankName?: string | null; toAccountNo?: string | null }) => http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/refund`, dto),
   /** one due from one or more sources, an amount from each; one GL entry */
   payDue: (clientId: number, kind: string, id: number, sources: { repaymentSourceId: number; amount: number }[], pickedApprover: string | null = null) =>
     http.post<{ message: string; dues: Dues }>(`${base}/claims/dues/pay`, { clientId, kind, id, sources, pickedApprover }),
