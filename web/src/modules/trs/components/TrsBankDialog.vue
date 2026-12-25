@@ -11,8 +11,11 @@
       <label class="fc-field"><span>{{ tr('CBE code') }}</span><input v-model="form.cbeCode" class="fx-search" maxlength="30"></label>
       <label class="fc-field"><span>{{ tr('SWIFT') }}</span><input v-model="form.swiftBic" class="fx-search" maxlength="20"></label>
       <label class="fc-field"><span>{{ tr('FRA registration no.') }}</span><input v-model="form.fraRegistrationNo" class="fx-search" maxlength="80"></label>
-      <label class="tb-check c3-wide"><input v-model="form.isActive" type="checkbox">{{ tr('Active') }}</label>
+      <label class="tb-check"><input v-model="form.isActive" type="checkbox">{{ tr('Active') }}</label>
+      <label class="tb-check"><input v-model="form.isWorkingWith" type="checkbox">{{ tr('We work with this bank') }}</label>
     </div>
+    <!-- a bank we don't work with (25 Dec 2026) is only a name for cheques and refunds: no rate, GL or relationship -->
+    <template v-if="form.isWorkingWith">
 
     <h3 class="tb-h">{{ tr('Default rate') }} <small>· {{ tr('new facilities start from it and can override it') }}</small></h3>
     <div class="c3-grid">
@@ -60,6 +63,7 @@
       <label class="fc-field"><span>{{ tr('KYC reviewed') }}</span><input v-model="form.kycReviewDate" type="date" class="fx-search"></label>
       <label class="fc-field"><span>{{ tr('KYC expires') }}</span><input v-model="form.kycExpiryDate" type="date" class="fx-search"></label>
     </div>
+    </template>
     <template #footer>
       <button type="button" class="fx-btn" :disabled="busy" @click="visible = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Cancel') }}</button>
       <button type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="submit"><span class="fa" :class="busy ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save') }}</button>
@@ -89,7 +93,7 @@ const blank = (): TrsBankForm => ({
   bankCode: '', bankNameEn: '', bankNameAr: '', cbeCode: null, swiftBic: null, fraRegistrationNo: null, relationshipManagerName: null,
   relationshipManagerEmail: null, relationshipManagerPhone: null, kycStatus: 'CURRENT', kycReviewDate: null, kycExpiryDate: null, isActive: true,
   rateTypeCode: 'FLOATING', rateIndexId: null, marginPct: null, fixedRatePct: null, interestDayBasisCode: 'ACTUAL_365', interestPaymentCode: 'MONTHLY',
-  principalGlCode: null, interestPayableGlCode: null, interestExpenseGlCode: null, feesPayableGlCode: null
+  principalGlCode: null, interestPayableGlCode: null, interestExpenseGlCode: null, feesPayableGlCode: null, isWorkingWith: true
 })
 const form = ref<TrsBankForm>(blank())
 
@@ -102,7 +106,7 @@ watch(visible, (v) => {
         kycStatus: b.kycStatus, kycReviewDate: b.kycReviewDate, kycExpiryDate: b.kycExpiryDate, isActive: b.isActive, rateTypeCode: b.rateTypeCode,
         rateIndexId: b.rateIndexId, marginPct: b.marginPct, fixedRatePct: b.fixedRatePct, interestDayBasisCode: b.interestDayBasisCode,
         interestPaymentCode: b.interestPaymentCode, principalGlCode: b.principal.code, interestPayableGlCode: b.interestPayable.code,
-        interestExpenseGlCode: b.interestExpenseYtd.code, feesPayableGlCode: b.feesPayable.code }
+        interestExpenseGlCode: b.interestExpenseYtd.code, feesPayableGlCode: b.feesPayable.code, isWorkingWith: b.isWorkingWith }
     : blank()
 })
 

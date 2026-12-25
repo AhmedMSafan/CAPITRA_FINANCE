@@ -100,11 +100,11 @@ public sealed partial class ChqUploadPackage(
         }
     }
 
-    /// <summary>get_bank_name: the English name of an active issuer bank, null when it is not one.</summary>
+    /// <summary>get_bank_name: the English name of an active bank in the banks list (TRS_BANKS, 25 Dec 2026), null when it is not one.</summary>
     public async Task<string?> GetBankNameAsync(string? bankCode, CancellationToken ct)
     {
         var code = bankCode?.Trim(' ').ToUpperInvariant();
-        return await db.Set<ChqLkpIssuerBank>().Where(b => b.BankCode == code && b.IsActive).Select(b => b.BankNameEn).FirstOrDefaultAsync(ct);
+        return await db.Set<Capitra.Domain.Modules.Trs.TrsBank>().Where(b => b.BankCode == code && b.IsActive).Select(b => b.BankNameEn).FirstOrDefaultAsync(ct);
     }
 
     /// <summary>make_cheque_ref: FCT-CHQ-&lt;year&gt;-&lt;id in 10 digits&gt;.</summary>

@@ -20,11 +20,16 @@
     <div class="tb-layout">
       <aside class="fx-card tb-list" :aria-label="tr('Banks')">
         <button v-if="canEdit && options" type="button" class="fx-btn fx-btn--teal tb-add" @click="openBank(false)"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New bank') }}</button>
-        <button v-for="b in banks" :key="b.bankId" type="button" class="tb-bank" :class="{ on: b.bankId === bankId, off: !b.isActive }" :aria-pressed="b.bankId === bankId" @click="pick(b.bankId)">
+        <!-- one list of banks (25 Dec 2026): the banks we work with first; all banks in Egypt (for cheques and refunds) on the second choice -->
+        <div class="tb-show" role="tablist">
+          <button type="button" role="tab" :aria-selected="!showAll" @click="showAll = false">{{ tr('We work with') }} <em>{{ banks.filter((b) => b.isWorkingWith).length }}</em></button>
+          <button type="button" role="tab" :aria-selected="showAll" @click="showAll = true">{{ tr('All banks') }} <em>{{ banks.length }}</em></button>
+        </div>
+        <button v-for="b in shownBanks" :key="b.bankId" type="button" class="tb-bank" :class="{ on: b.bankId === bankId, off: !b.isActive }" :aria-pressed="b.bankId === bankId" @click="pick(b.bankId)">
           <b>{{ b.bankName }}</b>
-          <small>{{ b.bankCode }} · {{ b.facilities }} {{ b.facilities === 1 ? tr('facility') : tr('facilities') }} · {{ tr('due') }} {{ money(b.totalDue) }}<template v-if="!b.isActive"> · {{ tr('Inactive') }}</template></small>
+          <small>{{ b.bankCode }} · {{ b.facilities }} {{ b.facilities === 1 ? tr('facility') : tr('facilities') }} · {{ tr('due') }} {{ money(b.totalDue) }}<template v-if="!b.isActive"> · {{ tr('Inactive') }}</template><template v-if="!b.isWorkingWith"> · {{ tr('Not working with') }}</template></small>
         </button>
-        <div v-if="!banks.length && !loading" class="fx-empty">{{ tr('No banks yet.') }}</div>
+        <div v-if="!shownBanks.length && !loading" class="fx-empty">{{ tr('No banks yet.') }}</div>
       </aside>
 
       <section v-if="bank" class="fx-card tb-main">
@@ -428,6 +433,8 @@ import '@/shared/styles/form-style.css'
 
 const canEdit = hasPermission('TRS.EDIT')
 const banks = ref<TrsBankListItem[]>([])
+const showAll = ref(false)
+const shownBanks = computed(() => showAll.value ? banks.value : banks.value.filter((b) => b.isWorkingWith || b.bankId === bankId.value))
 const bank = ref<TrsBankDetail | null>(null)
 const options = ref<TrsBanksOptions | null>(null)
 const bankId = ref<number | null>(null)
@@ -449,7 +456,7 @@ async function loadAll() {
     // a link from an approval opens that bank (?bank=)
     const asked = Number(route.query.bank)
     if (asked && list.some((b) => b.bankId === asked)) { bankId.value = asked; tab.value = 'facilities' }
-    if (!list.some((b) => b.bankId === bankId.value)) bankId.value = list[0]?.bankId ?? null
+    if (!list.some((b) => b.bankId === bankId.value)) bankId.value = (list.find((b) => b.isWorkingWith) ?? list[0])?.bankId ?? null
     await loadBank()
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
@@ -475,7 +482,7 @@ async function loadLimits() {
 }
 onMounted(loadLimits)
 const nodeOf = (facilityId: number) => limitNodes.value.find((x) => x.facilityId === facilityId) ?? null
-const bankChoices = computed(() => banks.value.map((b) => ({ bankId: b.bankId, bankName: b.bankName })))
+const bankChoices = computed(() => banks.value.filter((b) => b.isWorkingWith).map((b) => ({ bankId: b.bankId, bankName: b.bankName })))
 // the facility and tranche windows take the facility fresh from the server each time they open (22 Dec 2026)
 async function openFacility(facilityId: number | null) {
   if (facilityId !== null) await loadLimits()
@@ -767,6 +774,10 @@ const kycChip = computed(() => ({ CURRENT: 'fx-chip--ok', EXPIRING: 'fx-chip--wa
 .tb-bank small { color: var(--tb-ink2); }
 .tb-bank.on { border-color: var(--fin-teal-600); background: var(--fin-teal-50); box-shadow: inset 4px 0 0 var(--fin-teal-600); }
 .tb-bank.off b { text-decoration: line-through; }
+.tb-show { display: flex; gap: 6px; margin-bottom: 10px; }
+.tb-show button { flex: 1; appearance: none; border: 1px solid #9fb0c3; background: #fff; border-radius: 8px; padding: 7px 8px; font: inherit; font-size: 13.5px; color: #10223a; cursor: pointer; }
+.tb-show button[aria-selected=true] { background: #2b4c7e; border-color: #2b4c7e; color: #fff; }
+.tb-show em { font-style: normal; font-weight: 600; margin-inline-start: 4px; }
 .tb-main { padding: 0; overflow: hidden; }
 .tb-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--fin-line); }
 .tb-head h2 { margin: 0; font-size: 20px; color: var(--tb-ink); }

@@ -74,7 +74,7 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
         var individual = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == clientId).Select(x => x.ClientType).FirstOrDefaultAsync(ct) is string t
             && string.Equals(t, "INDIVIDUAL", StringComparison.OrdinalIgnoreCase);
         var banks = individual
-            ? await db.Set<Capitra.Domain.Modules.Chq.ChqLkpIssuerBank>().AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.DisplaySeq).ThenBy(x => x.BankNameEn)
+            ? await db.Set<TrsBank>().AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.BankNameEn)
                 .Select(x => x.BankNameEn).ToListAsync(ct)
             : new List<string>();
         return new(payFrom, individual ? [] : accounts, await pending.IsNeededAsync(Approval, ct), individual, banks);

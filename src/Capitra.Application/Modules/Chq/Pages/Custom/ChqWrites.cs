@@ -170,7 +170,7 @@ public sealed class P0131ChequeAction(ICapitraDbContext db) : IApexProcess
                         value ?? throw new ApexProcessException($"ORA-01407: cannot update (\"FND_CHEQUE\".\"{column}\") to NULL");
 
                     var bankCode = G("bank");
-                    var bankName = await db.Set<ChqLkpIssuerBank>().Where(b => b.BankCode == bankCode).Select(b => b.BankNameEn).FirstOrDefaultAsync(ct);
+                    var bankName = await db.Set<Capitra.Domain.Modules.Trs.TrsBank>().Where(b => b.BankCode == bankCode).Select(b => b.BankNameEn).FirstOrDefaultAsync(ct);
                     var c = await db.Set<ChqCheque>().FirstOrDefaultAsync(x => x.ChequeId == id, ct);
                     if (c is null)
                         break;
