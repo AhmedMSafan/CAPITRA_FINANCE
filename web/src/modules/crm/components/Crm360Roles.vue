@@ -10,7 +10,7 @@
         </div>
       </header>
       <div class="fx-table-wrap">
-        <table class="fx-table">
+        <table class="fx-table gs">
           <thead><tr><th>{{ tr('Role') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Active Since') }}</th><th>{{ tr('Checks Still Open') }}</th><th>{{ tr('Notes') }}</th><th v-if="canEdit"></th></tr></thead>
           <tbody>
             <tr v-for="r in roles" :key="r.clientRoleId">
@@ -47,7 +47,7 @@
     <section class="c3-panel">
       <header class="c3-panel-head"><h3><span class="fa fa-briefcase" aria-hidden="true"></span>{{ tr('Programs') }}</h3></header>
       <div class="fx-table-wrap">
-        <table class="fx-table">
+        <table class="fx-table gs">
           <thead><tr><th>{{ tr('Agreement') }}</th><th>{{ tr('Role in Program') }}</th><th>{{ tr('Factoring Type') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Currency') }}</th><th class="num">{{ tr('Approved Limit') }}</th><th class="num">{{ tr('Utilized') }}</th><th class="num">{{ tr('Available') }}</th></tr></thead>
           <tbody>
             <tr v-for="p in programs" :key="p.agreementId">

@@ -53,7 +53,7 @@
 
 .fc .fc-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px 0;border-block-end:1px solid var(--fin-line)}
 .fc .fc-tab{appearance:none;display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:0;border-block-end:3px solid transparent;background:none;font:inherit;font-weight:600;font-size:var(--fs-sm);color:var(--fin-muted);cursor:pointer}
-.fc .fc-tab em{font-style:normal;padding:0 7px;border-radius:999px;background:var(--fin-neutral-50);font-size:11px}
+.fc .fc-tab em{font-style:normal;padding:1px 8px;border-radius:999px;background:#e8eef6;color:#2b4c7e;font-size:12px;font-weight:600}
 .fc .fc-tab[aria-selected=true]{color:var(--fin-teal-700);border-block-end-color:var(--fin-teal-600)}
 .fc .fc-tab[aria-selected=true] em{background:var(--fin-teal-600);color:#fff}
 

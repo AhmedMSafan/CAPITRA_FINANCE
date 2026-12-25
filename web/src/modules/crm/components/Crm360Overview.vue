@@ -93,7 +93,7 @@ watch(() => [props.clientId, props.version], load, { immediate: true })
 .ov { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
 .ov-wide { grid-column: 1 / -1; }
 .ov-box { padding: 12px 14px; border: 1px solid var(--fin-line); border-radius: 10px; background: #fff; }
-.ov-box h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--fin-muted); }
+.ov-box h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #2b4c7e; }
 .ov-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #f0f2f4; font-size: 13.5px; }
 .ov-box h3 + .ov-row { border-top: 0; }
 .ov-grow { flex: 1; min-width: 0; }
