@@ -12,7 +12,7 @@
       </header>
       <p class="c3-note"><span class="fa fa-lock" aria-hidden="true"></span>{{ ruleNote }}</p>
       <div class="fx-table-wrap">
-        <table class="fx-table">
+        <table class="fx-table gs">
           <thead>
             <tr>
               <th>{{ tr('Bank') }}</th><th>{{ tr('Account No. / IBAN') }}</th><th>{{ tr('Holder') }}</th><th>{{ tr('Currency') }}</th>
@@ -53,7 +53,7 @@
     <section class="c3-panel">
       <header class="c3-panel-head"><h3><span class="fa fa-history" aria-hidden="true"></span>{{ tr('History') }}</h3></header>
       <div class="fx-table-wrap">
-        <table class="fx-table">
+        <table class="fx-table gs">
           <thead><tr><th>{{ tr('When') }}</th><th>{{ tr('By') }}</th><th>{{ tr('Action') }}</th><th>{{ tr('Bank') }}</th><th>{{ tr('Account No. / IBAN') }}</th><th>{{ tr('Currency') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Notes') }}</th></tr></thead>
           <tbody>
             <tr v-for="h in history" :key="h.bankAccountHistoryId">

@@ -17,7 +17,7 @@
       <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || !form.fullName.trim()" @click="add"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('Add') }}</button>
     </div>
     <div class="fx-table-wrap">
-      <table class="fx-table">
+      <table class="fx-table gs">
         <thead><tr><th>{{ tr('Type') }}</th><th>{{ tr('Name') }}</th><th>{{ tr('National ID / passport') }}</th><th>{{ tr('Nationality') }}</th><th class="pt-num">{{ tr('Share %') }}</th><th>{{ tr('Screening') }}</th><th v-if="canEdit"></th></tr></thead>
         <tbody>
           <tr v-for="p in parties" :key="p.partyId">

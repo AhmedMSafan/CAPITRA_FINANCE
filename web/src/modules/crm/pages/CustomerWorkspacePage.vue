@@ -2,7 +2,7 @@
   <!-- Customer 360 (Ahmed, 4 Nov 2026): one page for everything we know about a customer, whatever role it plays. The header shows the
        three answers that matter first (is compliance clear, is there a bank account we can pay, can we pay today); the tabs hold the
        business-line workspaces, the profile, compliance, bank accounts, and roles and programs. -->
-  <div class="fx fc">
+  <div class="fx fc c3-root">
     <div class="fx-head">
       <div>
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
@@ -107,6 +107,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
+import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
@@ -145,7 +146,7 @@ const canEdit = hasPermission('CRM.EDIT')
 const canVerify = hasPermission('CRM.VERIFY')
 const p = computed(() => data.value?.profile)
 
-// the role's status as a small dot: Active green, Onboarding amber, Suspended red
+// the role's status as a small dot: Active navy, Onboarding amber, Suspended red (no green, 25 Dec 2026)
 const roleTone = (code: string) => ({ ACTIVE: 'ok', ONBOARDING: 'warn', SUSPENDED: 'bad' } as Record<string, string>)[code] ?? 'none'
 const tone = (code: string) => ({ CLEAR: 'ok', VERIFIED: 'ok', YES: 'ok', DUE: 'warn', PENDING: 'warn', EDD: 'warn', WAITING: 'warn' } as Record<string, string>)[code] ?? 'bad'
 const badges = computed(() => data.value ? [
@@ -163,6 +164,8 @@ const tabs = computed(() => individual.value ? [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
   { key: 'profile', label: 'Profile', icon: 'fa-id-card-o', count: undefined },
   { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
+  // an individual has bank accounts too (25 Dec 2026): a Consumer Finance customer is refunded to one
+  { key: 'bank', label: 'Bank Accounts', icon: 'fa-university', count: data.value?.bankAccounts.length },
   ...collectionTabs.value
 ] : [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
@@ -178,7 +181,7 @@ const tabs = computed(() => individual.value ? [
 
 // a tab an individual does not have (an old link, the overview's shortcuts) opens the Overview
 watch([individual, tab], () => {
-  if (individual.value && !['overview', 'profile', 'compliance', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
+  if (individual.value && !['overview', 'profile', 'compliance', 'bank', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
 })
 
 const clientForm = ref<CrmClientForm | null>(null)
@@ -246,14 +249,14 @@ onMounted(() => {
 .c3-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #fdf1e6; color: #c46a1c; font-size: 18px; }
 .c3-who-txt { min-width: 0; }
 .c3-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.c3-no { font-size: 12px; font-weight: 700; color: var(--fin-orange-700, #b5651d); }
+.c3-no { font-size: 12px; font-weight: 600; color: var(--fin-orange-700, #b5651d); }
 .c3-name { font-size: 18px; color: var(--fin-ink); }
 .c3-ar { font-size: 13px; color: var(--fin-muted); }
 .c3-sub { align-items: center; margin-block-start: 3px; font-size: 12.5px; color: var(--fin-muted); }
 .c3-sub b { color: var(--fin-ink); }
 .c3-role { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: #f2f4f6; color: #34495a; font-size: 11.5px; font-weight: 600; }
 .c3-dot { width: 6px; height: 6px; border-radius: 50%; background: #8a98a3; }
-.c3-dot--ok { background: #2e9e6a; } .c3-dot--warn { background: #d39b2a; } .c3-dot--bad { background: #c0392b; }
+.c3-dot--ok { background: #2b4c7e; } .c3-dot--warn { background: #d39b2a; } .c3-dot--bad { background: #c0392b; }
 .c3-badges { flex: none; display: flex; gap: 8px; }
 .c3-badge { appearance: none; display: flex; flex-direction: column; gap: 1px; min-width: 150px; max-width: 210px; text-align: start; font: inherit; padding: 7px 12px;
   cursor: pointer; border: 1px solid var(--fin-line); border-inline-start: 3px solid var(--c3-c); border-radius: 10px; background: #fff; }
@@ -261,7 +264,7 @@ onMounted(() => {
 .c3-badge-k { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--fin-muted); }
 .c3-badge b { font-size: 13.5px; color: var(--c3-c); }
 .c3-badge small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--fin-muted); font-size: 11px; }
-.c3-badge--ok { --c3-c: var(--fin-ok); }
+.c3-badge--ok { --c3-c: #2b4c7e; }
 .c3-badge--warn { --c3-c: var(--fin-warn); }
 .c3-badge--bad { --c3-c: var(--fin-bad); }
 .c3-badge--acc { --c3-c: var(--fin-teal-600, #0f6e6e); }

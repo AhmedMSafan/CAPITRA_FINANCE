@@ -3,7 +3,7 @@
        customer's account with us and what made it, from Collection. Display only. -->
   <div class="c3-tab">
     <div v-if="view === 'sources'" class="fx-table-wrap">
-      <table class="fx-table">
+      <table class="fx-table gs">
         <thead><tr>
           <th>{{ tr('Repayment No.') }}</th><th>{{ tr('Type') }}</th><th>{{ tr('Reference') }}</th><th>{{ tr('Value Date') }}</th>
           <th class="fx-r">{{ tr('Amount') }}</th><th class="fx-r">{{ tr('Used') }}</th><th class="fx-r">{{ tr('Remaining') }}</th><th>{{ tr('Status') }}</th>
@@ -25,7 +25,7 @@
     </div>
 
     <div v-else-if="view === 'payments'" class="fx-table-wrap">
-      <table class="fx-table">
+      <table class="fx-table gs">
         <thead><tr>
           <th>{{ tr('Date') }}</th><th>{{ tr('Paid for') }}</th><th>{{ tr('From source') }}</th><th class="fx-r">{{ tr('Amount') }}</th>
           <th>{{ tr('GL tran set') }}</th><th>{{ tr('Status') }}</th>
@@ -48,7 +48,7 @@
         <span>{{ tr('Balance') }} <b>{{ formatAmount(data.balance) }} {{ data.currencyCode }}</b></span>
       </div>
       <div class="fx-table-wrap">
-        <table class="fx-table">
+        <table class="fx-table gs">
           <thead><tr>
             <th>{{ tr('Date') }}</th><th>{{ tr('Movement') }}</th><th>{{ tr('Reference') }}</th><th class="fx-r">{{ tr('In') }}</th><th class="fx-r">{{ tr('Out') }}</th>
             <th class="fx-r">{{ tr('Balance') }}</th><th>{{ tr('GL tran set') }}</th>
@@ -86,6 +86,6 @@ const chip = (code: string) => ({ ALLOCATED: 'fx-chip--ok', PARTIALLY_ALLOCATED:
 <style scoped>
 .c3c-sum { display: flex; gap: 28px; margin-block-end: 12px; font-size: 14px; color: #2b3d4f; }
 .c3c-sum b { font-size: 16px; color: #10223a; }
-.c3c-in, .c3c-sum b.c3c-in { color: #146b43; font-weight: 700; }
-.c3c-out, .c3c-sum b.c3c-out { color: #b4231a; font-weight: 700; }
+.c3c-in, .c3c-sum b.c3c-in { color: #2b4c7e; font-weight: 600; }
+.c3c-out, .c3c-sum b.c3c-out { color: #b4560c; font-weight: 600; }
 </style>

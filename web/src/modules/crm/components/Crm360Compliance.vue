@@ -32,7 +32,7 @@
     <section class="c3-panel">
       <header class="c3-panel-head"><h3><span class="fa fa-history" aria-hidden="true"></span>{{ tr('History') }}</h3></header>
       <div class="fx-table-wrap">
-        <table class="fx-table">
+        <table class="fx-table gs">
           <thead><tr><th>{{ tr('When') }}</th><th>{{ tr('By') }}</th><th>{{ tr('Action') }}</th><th>{{ tr('KYC') }}</th><th>{{ tr('KYC Expiry') }}</th><th>{{ tr('AML') }}</th><th>{{ tr('Sanctions') }}</th><th>{{ tr('PEP') }}</th><th>{{ tr('Blacklisted') }}</th><th>{{ tr('Notes') }}</th></tr></thead>
           <tbody>
             <tr v-for="h in history" :key="h.complianceHistoryId">
