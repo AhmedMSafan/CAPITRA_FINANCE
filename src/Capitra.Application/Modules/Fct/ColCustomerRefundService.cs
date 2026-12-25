@@ -21,8 +21,12 @@ public sealed record ColRefundPayFromDto(long AccountId, string Label);
 /// <summary>A bank account of the customer: whether it can be paid now, and why not.</summary>
 public sealed record ColRefundCustomerAccountDto(long BankAccountId, string Label, bool CanPay, string? WhyNot);
 
-/// <summary>What a refund needs: our accounts, the customer's accounts, and whether another user approves it.</summary>
-public sealed record ColRefundOptionsDto(IReadOnlyList<ColRefundPayFromDto> PayFrom, IReadOnlyList<ColRefundCustomerAccountDto> CustomerAccounts, bool ApprovalNeeded);
+/// <summary>
+/// What a refund needs: our accounts, the customer's accounts, and whether another user approves it. An individual (Ahmed, 25 Dec 2026) has no bank
+/// accounts kept in CRM: the user types the customer's bank (from the banks list) and account number, kept with the refund as a record.
+/// </summary>
+public sealed record ColRefundOptionsDto(IReadOnlyList<ColRefundPayFromDto> PayFrom, IReadOnlyList<ColRefundCustomerAccountDto> CustomerAccounts, bool ApprovalNeeded,
+    bool IsIndividual, IReadOnlyList<string> Banks);
 
 /// <summary>A refund of the customer, waiting, refunded, rejected or recalled (25 Dec 2026).</summary>
 public sealed record ColRefundRowDto(long ActionId, DateTime AskedAt, decimal Amount, string Sources, string PaidFrom, string PaidTo, string? Reason, string StatusCode,
@@ -30,7 +34,7 @@ public sealed record ColRefundRowDto(long ActionId, DateTime AskedAt, decimal Am
 
 /// <summary>Refund the customer: the payment sources and amounts, our account it is paid from, the customer's account, why, and the approver.</summary>
 public sealed record ColRefundDto(long ClientId, IReadOnlyList<ColSourcePartDto>? Sources, long? PayFromAccountId, long? CustomerBankAccountId, string? Reason,
-    string? PickedApprover = null);
+    string? PickedApprover = null, string? ToBankName = null, string? ToAccountNo = null);
 
 /// <summary>
 /// Refund the customer's credit balance (Ahmed, 25 Dec 2026): a transaction of Pay Customer Dues. The customer's money not used yet (their payment
@@ -67,8 +71,18 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
                     : a.ChangedAt.AddDays(waiting) > now ? $"Can be paid from {a.ChangedAt.AddDays(waiting).ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : null;
                 return new ColRefundCustomerAccountDto(a.BankAccountId, label, why is null, why);
             }).ToList();
-        return new(payFrom, accounts, await pending.IsNeededAsync(Approval, ct));
+        var individual = await db.Set<CrmClient>().AsNoTracking().Where(x => x.ClientId == clientId).Select(x => x.ClientType).FirstOrDefaultAsync(ct) is string t
+            && string.Equals(t, "INDIVIDUAL", StringComparison.OrdinalIgnoreCase);
+        var banks = individual
+            ? await db.Set<Capitra.Domain.Modules.Chq.ChqLkpIssuerBank>().AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.DisplaySeq).ThenBy(x => x.BankNameEn)
+                .Select(x => x.BankNameEn).ToListAsync(ct)
+            : new List<string>();
+        return new(payFrom, individual ? [] : accounts, await pending.IsNeededAsync(Approval, ct), individual, banks);
     }
+
+    /// <summary>Where the money goes, as text: the customer's bank and account typed (an individual) or their CRM bank account's label.</summary>
+    public static string? TypedTo(ColRefundDto d) =>
+        string.IsNullOrWhiteSpace(d.ToBankName) ? null : $"{d.ToBankName.Trim()} · {d.ToAccountNo?.Trim()}";
 
     /// <summary>Checks the request; returns the sources' parts, our account's GL and the customer's account label.</summary>
     private async Task<(List<ColSourcePartDto> Parts, TrsBankAccount From, string To)> CheckAsync(ColRefundDto dto, CancellationToken ct)
@@ -81,11 +95,24 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
         var options = await OptionsAsync(dto.ClientId, ct);
         if (dto.PayFromAccountId is not long fromId || options.PayFrom.All(x => x.AccountId != fromId))
             throw BusinessValidationException.For("payFromAccountId", "Choose our bank account it is paid from.");
-        var to = options.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == dto.CustomerBankAccountId)
-            ?? throw BusinessValidationException.For("customerBankAccountId", "Choose the customer's bank account it is paid to.");
-        if (!to.CanPay) throw BusinessValidationException.For("customerBankAccountId", $"This bank account cannot be paid: {to.WhyNot}.");
+        string toLabel;
+        if (options.IsIndividual)
+        {
+            if (string.IsNullOrWhiteSpace(dto.ToBankName) || !options.Banks.Contains(dto.ToBankName.Trim()))
+                throw BusinessValidationException.For("toBankName", "Choose the customer's bank.");
+            if (string.IsNullOrWhiteSpace(dto.ToAccountNo)) throw BusinessValidationException.For("toAccountNo", "Enter the customer's account number or IBAN.");
+            if (dto.ToAccountNo.Trim().Length > 60) throw BusinessValidationException.For("toAccountNo", "The account number is too long.");
+            toLabel = TypedTo(dto)!;
+        }
+        else
+        {
+            var to = options.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == dto.CustomerBankAccountId)
+                ?? throw BusinessValidationException.For("customerBankAccountId", "Choose the customer's bank account it is paid to.");
+            if (!to.CanPay) throw BusinessValidationException.For("customerBankAccountId", $"This bank account cannot be paid: {to.WhyNot}.");
+            toLabel = to.Label;
+        }
         var from = await db.Set<TrsBankAccount>().AsNoTracking().SingleAsync(x => x.AccountId == fromId, ct);
-        return (parts, from, to.Label);
+        return (parts, from, toLabel);
     }
 
     /// <summary>Ask for the refund: it waits in the Inbox with the money held, or is paid at once when no approval is asked for.</summary>
@@ -138,7 +165,7 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
             var gl = at < 0 ? null : a.ResultText![(at + 15)..].Split(' ')[0].TrimEnd('.');
             return new ColRefundRowDto(a.ActionId, a.CreatedAt, a.Amount ?? 0, srcs,
                 options.PayFrom.FirstOrDefault(x => x.AccountId == d.PayFromAccountId)?.Label ?? "—",
-                options.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == d.CustomerBankAccountId)?.Label ?? "—",
+                TypedTo(d) ?? options.CustomerAccounts.FirstOrDefault(x => x.BankAccountId == d.CustomerBankAccountId)?.Label ?? "—",
                 d.Reason, status, a.CreatedBy, a.StatusCode == "DONE" ? a.CreatedBy : a.DecidedBy, a.DecidedAt, gl);
         })];
     }

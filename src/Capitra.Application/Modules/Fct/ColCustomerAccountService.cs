@@ -34,7 +34,7 @@ public sealed class ColCustomerAccountService(ICapitraDbContext db)
 
         // the payment sources: Collection's bank transfers and collected cheques
         var txns = await db.Set<ColRepaymentTransaction>().AsNoTracking()
-            .Where(x => x.ClientId == clientId && x.BusinessLineCode == BusinessLines.Factoring && (x.RepaymentMethod == "BANK_TRANSFER" || x.RepaymentMethod == "CHEQUE"))
+            .Where(x => x.ClientId == clientId && (x.RepaymentMethod == "BANK_TRANSFER" || x.RepaymentMethod == "CHEQUE"))
             .OrderByDescending(x => x.ValueDate).ThenByDescending(x => x.RepaymentTxnId).ToListAsync(ct);
         var ids = txns.Select(x => x.RepaymentTxnId).ToList();
         var sources = await (from s in db.Set<ColRepaymentSource>().AsNoTracking()

@@ -164,8 +164,6 @@ const tabs = computed(() => individual.value ? [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
   { key: 'profile', label: 'Profile', icon: 'fa-id-card-o', count: undefined },
   { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
-  // an individual has bank accounts too (25 Dec 2026): a Consumer Finance customer is refunded to one
-  { key: 'bank', label: 'Bank Accounts', icon: 'fa-university', count: data.value?.bankAccounts.length },
   ...collectionTabs.value
 ] : [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
@@ -181,7 +179,7 @@ const tabs = computed(() => individual.value ? [
 
 // a tab an individual does not have (an old link, the overview's shortcuts) opens the Overview
 watch([individual, tab], () => {
-  if (individual.value && !['overview', 'profile', 'compliance', 'bank', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
+  if (individual.value && !['overview', 'profile', 'compliance', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
 })
 
 const clientForm = ref<CrmClientForm | null>(null)

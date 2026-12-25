@@ -2347,6 +2347,9 @@ export const AR: Record<string, string> = {
   'Decided on': 'تاريخ القرار',
   'Refunded': 'تم الرد',
   'Recalled': 'مسحوب',
+  "Customer's bank": 'بنك العميل',
+  "Customer's account number or IBAN": 'رقم حساب العميل أو IBAN',
+  'Check the account with the customer before approving: it was typed with this refund, not verified in Customer 360.': 'تحقق من الحساب مع العميل قبل الموافقة: تم إدخاله مع هذا الاسترداد ولم يتم التحقق منه في ملف العميل 360.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
