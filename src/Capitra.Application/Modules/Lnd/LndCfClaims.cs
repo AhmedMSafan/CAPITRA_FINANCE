@@ -301,15 +301,15 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
     }
 
     /// <summary>
-    /// The finance is rejected: an unpaid claim is cancelled and its charge GL reversed. A claim with payments stays as it is; the status
-    /// history says what the customer paid, to be refunded. Not saved here.
+    /// The finance is rejected: an unpaid claim is cancelled and its charge GL reversed. A paid one (Ahmed, 25 Dec 2026): its insurance and down payment go
+    /// back to the customer's payment sources (the claim payment's GL for them reversed: CR 230104), to be refunded in Pay Customer Dues › Refund to the
+    /// customer; its fees are kept, earned for work already done (e.g. the investigation). Not saved here.
     /// </summary>
     public async Task<string?> CancelAsync(LndLoan loan, CancellationToken ct)
     {
         if (loan.ClaimStatusCode is not (LndCfFinanceRules.Claim.Open or LndCfFinanceRules.Claim.PartiallyPaid or LndCfFinanceRules.Claim.Paid)) return null;
-        if (Paid(loan) is > 0 and var paid)
-            return $"The customer paid {paid:#,0.00} of the claim: reverse the claim payment in Collection › Customer Payments History (the claim is then cancelled), then refund it in Pay Customer Dues › Refund to the customer.";
         var today = await businessDay.PostingDateAsync(ct);
+        if (Paid(loan) > 0) return await GiveBackAsync(loan, today, ct);
         if (loan.ClaimGlTranSetId is not null && (loan.ClaimChargesAmount ?? 0) > 0)
         {
             var (_, businessLine, module, plan, ruleCode) = await planner.PlanAsync(loan, ct);
@@ -335,6 +335,58 @@ public sealed class LndCfClaimService(ICapitraDbContext db, LndCfChargesPlanner 
         }
         loan.ClaimStatusCode = LndCfFinanceRules.Claim.Cancelled;
         return "The unpaid claim was cancelled.";
+    }
+
+    /// <summary>A paid claim of a rejected finance: insurance and down payment back on the payment sources they came from, fees kept; the claim ends.</summary>
+    private async Task<string> GiveBackAsync(LndLoan loan, DateOnly today, CancellationToken ct)
+    {
+        var payments = await db.Set<LndCfClaimPayment>().Where(x => x.LoanId == loan.LoanId && !x.IsReversed && x.RepaymentSourceId != null).ToListAsync(ct);
+        var insurance = payments.Sum(x => x.InsuranceAmount);
+        var down = payments.Sum(x => x.DownPaymentAmount);
+        var fees = payments.Sum(x => x.ChargesAmount);
+        var back = insurance + down;
+        string? gl = null;
+        if (back > 0)
+        {
+            var doc = new ProductActionDocument("LND_CF_CLAIM", loan.LoanId.ToString(CultureInfo.InvariantCulture), loan.LoanNumber, today, loan.CurrencyCode,
+                $"Finance {loan.LoanNumber} rejected: insurance {insurance:#,0.00} and down payment {down:#,0.00} back to the customer; fees {fees:#,0.00} kept");
+            try
+            {
+                // the claim payment's entries for insurance and down payment only, debit and credit swapped: CR 230104 Customer Unallocated Receipts
+                var (def, plan) = await posting.PlanAsync(ProductActions.CfClaimPayment, today, ct);
+                var lines = ProductActionPosting.Lines(def, plan, [(null, code => code switch
+                    {
+                        "PAYMENT_AMOUNT" => back, "INSURANCE_PAID_AMOUNT" => insurance, "DOWN_PAYMENT_AMOUNT" => down, _ => 0,
+                    })]).Select(l => l with { Dr = l.Cr, Cr = l.Dr }).ToList();
+                gl = await posting.PostLinesAsync(plan, lines, ColCustomerAccountBook.TranSetCode, "Consumer finance claim given back", def.CostCenter, def.BusinessLine,
+                    doc, ct, ColCustomerAccountBook.Source);
+            }
+            catch (ApexProcessException ex)
+            {
+                throw new BusinessRuleException($"GL posting failed, the finance was not rejected: {GlPostingApi.CleanMessage(ex.Message)}");
+            }
+            foreach (var p in payments.Where(x => x.InsuranceAmount + x.DownPaymentAmount > 0))
+            {
+                var amount = p.InsuranceAmount + p.DownPaymentAmount;
+                var source = await db.Set<ColRepaymentSource>().FirstAsync(x => x.RepaymentSourceId == p.RepaymentSourceId, ct);
+                var txn = await db.Set<ColRepaymentTransaction>().FirstAsync(x => x.RepaymentTxnId == source.RepaymentTxnId, ct);
+                source.AllocatedAmount -= amount;
+                txn.AllocatedAmount -= amount;
+                txn.StatusCode = txn.AllocatedAmount <= 0 ? "UNALLOCATED" : "PARTIALLY_ALLOCATED";
+                await ColCustomerAccountBook.MoveAsync(db, loan.ClientId, today, amount, ColCustomerAccountBook.CfClaimGivenBack, txn.RepaymentTxnId, txn.RepaymentNumber,
+                    $"Finance {loan.LoanNumber} rejected: insurance and down payment back", gl, ct);
+            }
+        }
+        loan.ClaimStatusCode = LndCfFinanceRules.Claim.Cancelled;
+        db.Set<LndLoanEvent>().Add(new LndLoanEvent
+        {
+            LoanId = loan.LoanId, EventCode = "CF_CLAIM_GIVEN_BACK", EventDate = today, EventAmount = back, GlTranSetId = gl,
+            SourceDocumentType = "LND_CF_CLAIM", SourceDocumentId = loan.LoanId,
+            Notes = $"Claim closed: insurance {insurance:#,0.00} and down payment {down:#,0.00} back with the customer; fees {fees:#,0.00} kept.",
+        });
+        return back > 0
+            ? $"Insurance {insurance:#,0.00} and down payment {down:#,0.00} are back with the customer: refund them in Pay Customer Dues › Refund to the customer. Fees {fees:#,0.00} are kept."
+            : $"Fees {fees:#,0.00} are kept; nothing else was paid.";
     }
 
     /// <summary>The claim of a finance for its popup; null when the finance has no claim (none created, or nothing upfront).</summary>
