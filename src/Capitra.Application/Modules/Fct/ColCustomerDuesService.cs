@@ -127,6 +127,18 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
                select new { c.ClientId, c.ClientName }).Distinct().ToListAsync(ct))
             .Select(x => new FctOptionDto(x.ClientId.ToString(System.Globalization.CultureInfo.InvariantCulture), x.ClientName)).ToList();
 
+    /// <summary>The customers with money not used yet on their payment sources (25 Dec 2026): reached for a refund even with nothing due.</summary>
+    public async Task<IReadOnlyList<FctOptionDto>> CustomersWithMoneyAsync(CancellationToken ct) =>
+        (await (from s in db.Set<ColRepaymentSource>()
+                join t in db.Set<ColRepaymentTransaction>() on s.RepaymentTxnId equals t.RepaymentTxnId
+                join c in db.Set<CrmClient>() on t.ClientId equals c.ClientId
+                where s.StatusCode == "ACTIVE" && t.StatusCode != "REVERSED" && t.StatusCode != "CANCELLED"
+                      && s.SourceAmount - s.AllocatedAmount - s.HeldAmount > 0
+                group s by new { c.ClientId, c.ClientName } into g
+                select new { g.Key.ClientId, g.Key.ClientName, Left = g.Sum(x => x.SourceAmount - x.AllocatedAmount - x.HeldAmount) }).ToListAsync(ct))
+            .Select(x => new FctOptionDto(x.ClientId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                $"{x.ClientName} · {x.Left.ToString("#,0.00", System.Globalization.CultureInfo.InvariantCulture)} not used")).ToList();
+
     /// <summary>The customers with a returned cheque charge to pay back (15 Dec 2026).</summary>
     public Task<IReadOnlyList<FctOptionDto>> CustomersWithChequeChargesAsync(CancellationToken ct) => returnedCharges.CustomersAsync(ct);
 
