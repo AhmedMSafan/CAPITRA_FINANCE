@@ -36,6 +36,7 @@ public static class ModuleSettingCatalog
     public static class Codes
     {
         public const string CrmBankAccountWaiting = "CRM.BANK_ACCOUNT_WAITING";
+        public const string CrmConsentsBeforeCredit = "CRM.CONSENTS_BEFORE_CREDIT";
         public const string CrmBankAccountWaitingDays = "CRM.BANK_ACCOUNT_WAITING_DAYS";
         public const string CrmKycExpiryWarningDays = "CRM.KYC_EXPIRY_WARNING_DAYS";
         public const string CrmReviewMonthsLow = "CRM.REVIEW_MONTHS_LOW";
@@ -171,6 +172,10 @@ public static class ModuleSettingCatalog
             ModuleSettingType.WholeNumber, "24", 1, 120, "months"),
         new("CRM", Codes.CrmReviewMonthsHigh, "Compliance", "Review cycle, high risk", "",
             ModuleSettingType.WholeNumber, "12", 1, 120, "months"),
+        // customer consents (26 Dec 2026, RFP 4.B.2): Credit of a consumer finance waits for the consents required for a finance
+        new("CRM", Codes.CrmConsentsBeforeCredit, "Consents", "Consents before Credit",
+            "Yes: Credit of a consumer finance cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.",
+            ModuleSettingType.YesNo, "true"),
         new("CRM", Codes.CrmBankAccountWaiting, "Bank accounts", "Wait after a bank account change",
             "Yes: a new or changed bank account cannot be paid until the waiting days have passed, even once verified.",
             ModuleSettingType.YesNo, "true"),

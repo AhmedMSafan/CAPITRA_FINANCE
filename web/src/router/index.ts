@@ -399,6 +399,13 @@ const router = createRouter({
           meta: { moduleName: 'ADMINISTRATION', functionName: 'User Management' }
         },
         {
+          // the consents a customer gives (26 Dec 2026, RFP 4.B.2)
+          path: 'admin/consent-types',
+          name: 'admin-consent-types',
+          component: () => import('@/modules/adm/pages/ConsentTypesPage.vue'),
+          meta: { moduleName: 'ADMINISTRATION', functionName: 'Consent types' }
+        },
+        {
           // the maker-checker conflicts report (23 Dec 2026)
           path: 'admin/maker-checker-conflicts',
           name: 'admin-conflicts',

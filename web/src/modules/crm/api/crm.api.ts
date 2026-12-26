@@ -191,6 +191,37 @@ export type CrmCustomerPayment = { paymentDate: string; paidFor: string; fromSou
 export type CrmCustomerCollection = { balance: number; currencyCode: string; lastMovementDate: string | null; totalIn: number; totalOut: number
   movements: CrmCustomerMovement[]; sources: CrmCustomerSource[]; payments: CrmCustomerPayment[] }
 
+/** Customer consents (26 Dec 2026, RFP 4.B.2). */
+export type CrmConsentType = { consentTypeId: number; consentCode: string; nameEn: string; nameAr: string; wordingEn: string; wordingAr: string
+  versionNo: number; effectiveDate: string; isRequiredForFinance: boolean; isActive: boolean; sortOrder: number; customersOnOldVersion: number
+  rowVersion: number }
+export type CrmConsentTypeForm = { consentCode: string | null; nameEn: string; nameAr: string; wordingEn: string; wordingAr: string
+  isRequiredForFinance: boolean; isActive: boolean; sortOrder: number }
+export type CrmClientConsentRow = { clientConsentId: number; actionCode: string; actionDate: string; versionNo: number; methodCode: string
+  notes: string | null; fileName: string | null; createdBy: string; createdAt: string; mimeType: string | null }
+/** state: GIVEN (current version), GIVEN_OLD_VERSION, WITHDRAWN or NONE */
+export type CrmClientConsent = { consentTypeId: number; nameEn: string; nameAr: string; wordingAr: string; versionNo: number
+  isRequiredForFinance: boolean; state: string; latest: CrmClientConsentRow | null; history: CrmClientConsentRow[] }
+export type CrmConsentRecord = { consentTypeId: number; actionCode: string; actionDate: string; methodCode: string; notes: string | null }
+
+export const crmConsentsApi = {
+  types: () => http.get<CrmConsentType[]>('/api/crm/consent-types'),
+  addType: (body: CrmConsentTypeForm) => http.post<void>('/api/crm/consent-types', body),
+  saveType: (id: number, body: CrmConsentTypeForm) => http.put<void>(`/api/crm/consent-types/${id}`, body),
+  client: (clientId: number) => http.get<CrmClientConsent[]>(`/api/crm/clients/${clientId}/consents`),
+  record: (clientId: number, body: CrmConsentRecord, file: File | null) => {
+    const form = new FormData()
+    form.append('consentTypeId', String(body.consentTypeId))
+    form.append('actionCode', body.actionCode)
+    form.append('actionDate', body.actionDate)
+    form.append('methodCode', body.methodCode)
+    if (body.notes) form.append('notes', body.notes)
+    if (file) form.append('file', file)
+    return http.upload<void>(`/api/crm/clients/${clientId}/consents`, form)
+  },
+  file: (clientConsentId: number) => http.blob(`/api/crm/consents/${clientConsentId}/file`),
+}
+
 export const crm360Api = {
   get: (id: number) => http.get<CrmCustomer360>(`${c360(id)}/360`),
   collection: (id: number) => http.get<CrmCustomerCollection>(`${c360(id)}/360/collection`),
