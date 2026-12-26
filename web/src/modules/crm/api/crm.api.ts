@@ -185,7 +185,9 @@ export type CrmCustomerMovement = { movementId: number; movementDate: string; so
   amount: number; balanceAfterAmount: number; glTranSetId: string | null }
 export type CrmCustomerSource = { repaymentTxnId: number; repaymentNumber: string; repaymentMethod: string; reference: string | null; valueDate: string
   amount: number; usedAmount: number; remainingAmount: number | null; statusCode: string; refundedAmount: number }
-export type CrmCustomerPayment = { paymentDate: string; paidFor: string; fromSource: string | null; amount: number; glTranSetId: string | null; kind: string }
+export type CrmCustomerPayment = { paymentDate: string; paidFor: string; fromSource: string | null; amount: number; glTranSetId: string | null; kind: string
+  /** a consumer finance claim's split (26 Dec 2026) */
+  feesAmount?: number | null; insuranceAmount?: number | null; downPaymentAmount?: number | null }
 export type CrmCustomerCollection = { balance: number; currencyCode: string; lastMovementDate: string | null; totalIn: number; totalOut: number
   movements: CrmCustomerMovement[]; sources: CrmCustomerSource[]; payments: CrmCustomerPayment[] }
 

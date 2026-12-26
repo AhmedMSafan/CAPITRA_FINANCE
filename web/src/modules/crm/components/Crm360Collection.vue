@@ -33,9 +33,9 @@
         </tr></thead>
         <tbody>
           <tr v-for="(x, i) in data.payments" :key="i">
-            <td>{{ formatDate(x.paymentDate) }}</td><td>{{ x.paidFor }}</td><td>{{ x.fromSource ?? '—' }}</td>
+            <td>{{ formatDate(x.paymentDate) }}</td><td>{{ x.paidFor }}<div v-if="claimSplit(x)" class="c3c-split">{{ claimSplit(x) }}</div></td><td>{{ x.fromSource ?? '—' }}</td>
             <td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
-            <td><span class="fx-chip fx-chip--ok">{{ tr('Paid') }}</span></td>
+            <td><span class="fx-chip c3c-paid">{{ tr('Paid') }}</span></td>
           </tr>
         </tbody>
       </table>
@@ -74,6 +74,7 @@
 import { tr } from '@/shared/layout/language'
 import { formatDate } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
+import { claimSplit } from '@/shared/format/claimSplit'
 import type { CrmCustomerCollection } from '../api/crm.api'
 
 defineProps<{ data: CrmCustomerCollection; view: 'sources' | 'payments' | 'account' }>()
@@ -85,6 +86,8 @@ const chip = (code: string) => ({ ALLOCATED: 'fx-chip--ok', PARTIALLY_ALLOCATED:
 </script>
 
 <style scoped>
+.c3c-split { margin-top: 2px; font-size: 13px; color: #5b6b7b; }
+.c3c-paid { background: #e6edf7; color: #2b4c7e; }
 .c3c-sum { display: flex; gap: 28px; margin-block-end: 12px; font-size: 14px; color: #2b3d4f; }
 .c3c-sum b { font-size: 16px; color: #10223a; }
 .c3c-in, .c3c-sum b.c3c-in { color: #2b4c7e; font-weight: 600; }
