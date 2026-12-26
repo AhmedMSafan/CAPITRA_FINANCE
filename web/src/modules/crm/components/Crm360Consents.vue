@@ -20,7 +20,7 @@
               <td><b>{{ c.nameEn }}</b><div class="c3-muted" dir="rtl">{{ c.nameAr }}</div></td>
               <td>{{ c.isRequiredForFinance ? tr('Yes') : tr('No') }}</td>
               <td><span class="fx-chip" :class="stateChip(c)">{{ tr(stateLabel(c)) }}</span></td>
-              <td>{{ c.latest ? c.latest.versionNo : '—' }}<span v-if="c.latest && c.latest.versionNo !== c.versionNo" class="c3-muted"> · {{ tr('now') }} {{ c.versionNo }}</span></td>
+              <td>{{ c.latest ? c.latest.versionNo : '—' }}<span v-if="c.latest && c.latest.versionNo !== c.versionNo" class="c3-muted"> · {{ tr('current version') }} {{ c.versionNo }}</span></td>
               <td>
                 <template v-if="c.latest">{{ formatDate(c.latest.actionDate) }}<div class="c3-muted">{{ tr(METHOD[c.latest.methodCode] ?? c.latest.methodCode) }} · {{ c.latest.createdBy }}</div></template>
                 <span v-else class="c3-muted">—</span>
