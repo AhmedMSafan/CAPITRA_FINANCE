@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
@@ -11,7 +11,7 @@ namespace Capitra.Application.Modules.Crm;
 
 /// <summary>A consent type as Consent types lists it.</summary>
 public sealed record CrmConsentTypeDto(long ConsentTypeId, string ConsentCode, string NameEn, string NameAr, string WordingEn, string WordingAr,
-    int VersionNo, DateOnly EffectiveDate, bool IsRequiredForFinance, bool IsActive, int SortOrder, int CustomersOnOldVersion);
+    int VersionNo, DateOnly EffectiveDate, bool IsRequiredForFinance, bool IsActive, int SortOrder, int CustomersOnOldVersion, int RowVersion);
 
 /// <summary>A consent type as it is saved. A new wording makes a new version.</summary>
 public sealed record CrmConsentTypeFormDto(string? ConsentCode, string? NameEn, string? NameAr, string? WordingEn, string? WordingAr,
@@ -19,7 +19,7 @@ public sealed record CrmConsentTypeFormDto(string? ConsentCode, string? NameEn, 
 
 /// <summary>One consent given or withdrawn, as the customer's history lists it.</summary>
 public sealed record CrmClientConsentRowDto(long ClientConsentId, string ActionCode, DateOnly ActionDate, int VersionNo, string MethodCode, string? Notes,
-    string? FileName, string CreatedBy, DateTime CreatedAt);
+    string? FileName, string CreatedBy, DateTime CreatedAt, string? MimeType = null);
 
 /// <summary>
 /// One consent type for a customer: where it stands (GIVEN on the current version, GIVEN_OLD_VERSION, WITHDRAWN or NONE) and its history.
@@ -51,7 +51,7 @@ public sealed class CrmConsentService(ICapitraDbContext db, IClock clock)
         var latest = await LatestAsync(null, ct);
         return [.. types.Select(t => new CrmConsentTypeDto(t.ConsentTypeId, t.ConsentCode, t.NameEn, t.NameAr, t.WordingEn, t.WordingAr, t.VersionNo,
             t.EffectiveDate, t.IsRequiredForFinance, t.IsActive, t.SortOrder,
-            latest.Count(l => l.ConsentTypeId == t.ConsentTypeId && l.ActionCode == Given && l.VersionNo < t.VersionNo)))];
+            latest.Count(l => l.ConsentTypeId == t.ConsentTypeId && l.ActionCode == Given && l.VersionNo < t.VersionNo), t.RowVersion))];
     }
 
     /// <summary>Adds a type, or changes one: a new wording (English or Arabic) makes version + 1, in force from today.</summary>
@@ -100,7 +100,7 @@ public sealed class CrmConsentService(ICapitraDbContext db, IClock clock)
         var types = await db.Set<CrmConsentType>().AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.NameEn).ToListAsync(ct);
         var rows = await db.Set<CrmClientConsent>().AsNoTracking().Where(x => x.ClientId == clientId).OrderByDescending(x => x.ClientConsentId)
             .Select(x => new { x.ConsentTypeId, Row = new CrmClientConsentRowDto(x.ClientConsentId, x.ActionCode, x.ActionDate, x.VersionNo, x.MethodCode,
-                x.Notes, x.FileName, x.CreatedBy, x.CreatedAt) })
+                x.Notes, x.FileName, x.CreatedBy, x.CreatedAt, x.MimeType) })
             .ToListAsync(ct);
         return [.. types.Select(t =>
         {

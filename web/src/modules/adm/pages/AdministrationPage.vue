@@ -110,6 +110,8 @@ const sections: SetupSection[] = [
       { title: 'Role Management', description: 'Configure roles and application permissions.', icon: 'pi pi-shield', route: '/admin/roles', perm: 'SEC.USER.ADMIN' },
       // who can do what (24 Dec 2026): same user on both sides, conflicting roles, approvals switched off
       { title: 'Segregation of duties', description: 'Users who asked and decided the same thing, conflicting roles, and approvals switched off.', icon: 'pi pi-user-minus', route: '/admin/maker-checker-conflicts', perm: 'ADM.SETTINGS.VIEW' },
+      // the consents a customer gives (26 Dec 2026, RFP 4.B.2)
+      { title: 'Consent types', description: 'The consents a customer gives, their wording and which ones a finance needs.', icon: 'pi pi-check-square', route: '/admin/consent-types', perm: 'ADM.SETTINGS.VIEW' },
       { title: 'Business Calendar', description: 'Weekend days and holidays for all of CAPITRA.', icon: 'pi pi-calendar', route: '/admin/business-calendar', perm: 'ADM.SETTINGS.VIEW' },
       { title: 'System Parameters', description: 'Maintain application parameters.', icon: 'pi pi-cog' }
     ]

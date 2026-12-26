@@ -94,6 +94,8 @@
 
           <Crm360Collection v-else-if="money && (tab === 'sources' || tab === 'payments' || tab === 'account')" :data="money" :view="tab" />
 
+          <Crm360Consents v-else-if="tab === 'consents'" :client-id="clientId" :can-edit="canEdit" />
+
           <CfSupplierPanel v-else-if="tab === 'cf-supplier'" :client-id="clientId" :inbox-id="inboxId" @changed="load" @open-tab="tab = $event" />
         </template>
       </div>
@@ -116,6 +118,7 @@ import { tr } from '@/shared/layout/language'
 import { crm360Api, crmApi, type CrmBadge, type CrmClientForm, type CrmCustomer360, type CrmCustomerCollection, type CrmOption } from '../api/crm.api'
 import Crm360BankAccounts from '../components/Crm360BankAccounts.vue'
 import Crm360Compliance from '../components/Crm360Compliance.vue'
+import Crm360Consents from '../components/Crm360Consents.vue'
 import Crm360Overview from '../components/Crm360Overview.vue'
 import Crm360Roles from '../components/Crm360Roles.vue'
 import CfSupplierPanel from '../components/CfSupplierPanel.vue'
@@ -164,11 +167,14 @@ const tabs = computed(() => individual.value ? [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
   { key: 'profile', label: 'Profile', icon: 'fa-id-card-o', count: undefined },
   { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
+  // the customer's consents (26 Dec 2026, RFP 4.B.2)
+  { key: 'consents', label: 'Consents', icon: 'fa-check-square-o', count: undefined },
   ...collectionTabs.value
 ] : [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
   { key: 'profile', label: 'Profile', icon: 'fa-id-card-o', count: undefined },
   { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
+  { key: 'consents', label: 'Consents', icon: 'fa-check-square-o', count: undefined },
   { key: 'bank', label: 'Bank Accounts', icon: 'fa-university', count: data.value?.bankAccounts.length },
   { key: 'roles', label: 'Roles and Programs', icon: 'fa-tags', count: data.value?.roles.length },
   ...collectionTabs.value,
@@ -179,7 +185,7 @@ const tabs = computed(() => individual.value ? [
 
 // a tab an individual does not have (an old link, the overview's shortcuts) opens the Overview
 watch([individual, tab], () => {
-  if (individual.value && !['overview', 'profile', 'compliance', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
+  if (individual.value && !['overview', 'profile', 'compliance', 'consents', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
 })
 
 const clientForm = ref<CrmClientForm | null>(null)
