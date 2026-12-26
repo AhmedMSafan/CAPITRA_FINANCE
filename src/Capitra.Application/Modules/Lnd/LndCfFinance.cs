@@ -435,7 +435,8 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
 /// </summary>
 public sealed class LndCfFinanceWorkflowHandler(
     ICapitraDbContext db, IClock clock, CrmCustomer360Service customers, LndCfChargesPlanner planner,
-    ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls, LndIncomeCheck income)
+    ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls, LndIncomeCheck income,
+    Capitra.Application.Modules.Adm.Settings.IModuleSettings settings)
     : IWfeTaskCompletionHandler
 {
     public bool CanHandle(WfeTaskContext context) =>
@@ -486,6 +487,8 @@ public sealed class LndCfFinanceWorkflowHandler(
                         Reason = $"{incomeProblem} Continued at {name} by {context.User} (setting: warn and continue).",
                     });
                 }
+                // the customer's consents (26 Dec 2026, RFP 4.B.2): the ones required for a finance, on their current version
+                if (await CrmConsentService.CreditProblemAsync(db, settings, loan.ClientId, cancellationToken) is { } consents) problems.Add(consents);
                 if (problems.Count > 0) throw new BusinessRuleException($"{name} cannot be accepted: {string.Join(" ", problems)}");
                 // accepted from the inbox, without the finance page: the rule's defaults are Credit's decision
                 if (!await db.Set<LndLoanCharge>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))
