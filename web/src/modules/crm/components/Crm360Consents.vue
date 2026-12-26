@@ -71,8 +71,8 @@
           <input v-model="form.actionDate" type="date" class="fx-search" :max="today"></label>
         <label class="fc-field" :class="bad('methodCode')"><span>{{ tr('How') }}<b> *</b></span>
           <select v-model="form.methodCode" class="fx-select"><option value="SIGNED_PAPER">{{ tr('Signed on paper') }}</option><option value="VERBAL">{{ tr('Confirmed verbally') }}</option></select></label>
-        <label v-if="form.methodCode === 'SIGNED_PAPER'" class="fc-field c3-wide" :class="bad('file')"><span>{{ tr('Signed copy (PDF or image)') }}<b> *</b></span>
-          <input type="file" class="fx-search" accept="application/pdf,image/png,image/jpeg,image/tiff" @change="pick"></label>
+        <div v-if="form.methodCode === 'SIGNED_PAPER'" class="fc-field c3-wide" :class="bad('file')"><span>{{ tr('Signed copy') }}<b> *</b></span>
+          <FileDrop v-model="file" :disabled="busy" /></div>
         <label class="fc-field c3-wide" :class="bad('notes')"><span>{{ tr('Notes') }}<b v-if="form.methodCode === 'VERBAL'"> *</b></span>
           <input v-model="form.notes" class="fx-search" maxlength="500"></label>
       </div>
@@ -96,6 +96,7 @@ import { tr } from '@/shared/layout/language'
 import { crmConsentsApi, type CrmClientConsent, type CrmClientConsentRow } from '../api/crm.api'
 import Crm360Dialog from './Crm360Dialog.vue'
 import ScrDocViewer from '@/modules/scr/components/ScrDocViewer.vue'
+import FileDrop from '@/shared/components/FileDrop.vue'
 
 const props = defineProps<{ clientId: number; canEdit: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -145,9 +146,6 @@ function open(c: CrmClientConsent, action: string) {
   file.value = null
   Object.assign(form, { actionCode: action, actionDate: today, methodCode: 'SIGNED_PAPER', notes: '' })
   editing.value = true
-}
-function pick(e: Event) {
-  file.value = (e.target as HTMLInputElement).files?.[0] ?? null
 }
 async function save() {
   if (!current.value) return

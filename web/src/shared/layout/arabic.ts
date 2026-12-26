@@ -2398,6 +2398,11 @@ export const AR: Record<string, string> = {
   'Consents before Credit': 'الموافقات قبل الائتمان',
   'Yes: Credit of a consumer finance cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.': 'نعم: لا يمكن قبول موافقة الائتمان على التمويل الاستهلاكي حتى يعطي العميل كل موافقة مطلوبة للتمويل على نسختها الحالية.',
   'current version': 'النسخة الحالية',
+  'Add consent type': 'إضافة نوع موافقة',
+  'Edit consent type': 'تعديل نوع الموافقة',
+  'a new wording makes the next one': 'النص الجديد ينشئ النسخة التالية',
+  'Consent type saved.': 'تم حفظ نوع الموافقة.',
+  'Rules': 'القواعد',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

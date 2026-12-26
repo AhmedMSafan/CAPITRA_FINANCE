@@ -43,7 +43,12 @@ public sealed class CrmConsentService(ICapitraDbContext db, IClock clock)
     public const string SignedPaper = "SIGNED_PAPER";
     public const string Verbal = "VERBAL";
 
-    private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase) { "application/pdf", "image/png", "image/jpeg", "image/tiff" };
+    private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "application/pdf", "image/png", "image/jpeg", "image/tiff",
+        "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/plain",
+    };
 
     public async Task<IReadOnlyList<CrmConsentTypeDto>> TypesAsync(CancellationToken ct)
     {
@@ -127,7 +132,7 @@ public sealed class CrmConsentService(ICapitraDbContext db, IClock clock)
         if (method == SignedPaper && !hasFile) Err("file", "Attach the signed copy.");
         if (method == Verbal && string.IsNullOrWhiteSpace(dto.Notes)) Err("notes", "Note how and when the customer confirmed it.");
         if (hasFile && content!.Length > MaxFileBytes) Err("file", "The file is larger than 20 MB.");
-        if (hasFile && !Mimes.Contains((mimeType ?? "").Trim())) Err("file", "Attach a PDF or an image.");
+        if (hasFile && !Mimes.Contains((mimeType ?? "").Trim())) Err("file", "Attach a PDF, image, Word, Excel or text file.");
         var latest = await db.Set<CrmClientConsent>().AsNoTracking().Where(x => x.ClientId == clientId && x.ConsentTypeId == t.ConsentTypeId)
             .OrderByDescending(x => x.ClientConsentId).Select(x => x.ActionCode).FirstOrDefaultAsync(ct);
         if (action == Withdrawn && latest != Given) Err("actionCode", "There is no consent given to withdraw.");
