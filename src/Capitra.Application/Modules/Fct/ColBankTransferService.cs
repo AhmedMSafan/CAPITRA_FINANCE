@@ -177,7 +177,8 @@ public sealed class ColBankTransferService(
         var cf = await (from p in db.Set<LndCfClaimPayment>().AsNoTracking()
                         join l in db.Set<LndLoan>() on p.LoanId equals l.LoanId
                         where p.RepaymentTxnId == repaymentTxnId
-                        select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", null, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
+                        select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", null, p.PaymentAmount, p.GlTranSetId, "CLAIM",
+                            p.ChargesAmount, p.InsuranceAmount, p.DownPaymentAmount)).ToListAsync(ct);
         var inst = await ColCustomerAccountService.InstalmentPaymentsAsync(db, null, repaymentTxnId, ct);
         // a refund is not a use (26 Dec 2026): its own lines, and Used without it
         var refunds = await db.Set<ColCustomerAccountMovement>().AsNoTracking()

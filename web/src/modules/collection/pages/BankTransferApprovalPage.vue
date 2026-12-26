@@ -94,7 +94,7 @@
             <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Paid for') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>GL</th></tr></thead>
             <tbody>
               <tr v-for="(x, i) in view.payments" :key="i">
-                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="gs-st" :class="x.kind === 'INSTALMENT' || x.kind === 'REFUND' ? 'navy' : 'amber'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : x.kind === 'REFUND' ? 'Refund' : 'Claim') }}</span> {{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
+                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="gs-st" :class="x.kind === 'INSTALMENT' || x.kind === 'REFUND' ? 'navy' : 'amber'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : x.kind === 'REFUND' ? 'Refund' : 'Claim') }}</span> {{ x.paidFor }}<div v-if="claimSplit(x)" class="bta-split">{{ claimSplit(x) }}</div></td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
               </tr>
               <tr v-if="!view.payments.length"><td colspan="4" class="bta-none">{{ tr('No payments yet') }}</td></tr>
             </tbody>
@@ -124,6 +124,7 @@
 
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
+import { claimSplit } from '@/shared/format/claimSplit'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import './collection.css'
@@ -204,6 +205,7 @@ onMounted(load)
 .bta-wait { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 14px; border: 1px solid #f6c79f; border-left: 6px solid #c27a12;
   border-radius: 8px; background: #fff8ec; color: #8a5a0c; font-size: 14.5px; }
 .bta-wait b { color: #10223a; font-weight: 500; }
+.bta-split { margin-top: 2px; font-size: 13px; color: #5b6b7b; }
 .bta-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .bta-bar { height: 6px; width: min(220px, 100%); background: #eef1f4; border-radius: 3px; overflow: hidden; margin-top: 5px; }
 .bta-bar i { display: block; height: 100%; background: #c27a12; }

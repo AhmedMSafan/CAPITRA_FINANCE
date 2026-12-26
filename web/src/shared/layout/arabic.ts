@@ -2357,6 +2357,8 @@ export const AR: Record<string, string> = {
   'Choose a bank we work with.': 'اختر بنكا نتعامل معه.',
   'This bank has our active accounts or open facilities: we work with it.': 'لدينا حسابات نشطة أو تسهيلات مفتوحة لدى هذا البنك: نحن نتعامل معه.',
   'Refunded to the customer': 'تم رده للعميل',
+  'fees': 'رسوم',
+  'down payment': 'دفعة مقدمة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -15,7 +15,9 @@ public sealed record ColCustomerSourceDto(long RepaymentTxnId, string RepaymentN
     decimal Amount, decimal UsedAmount, decimal? RemainingAmount, string StatusCode, decimal RefundedAmount = 0);
 
 /// <summary>A payment from a source: Kind CLAIM (a factoring or consumer finance claim) or INSTALMENT (a finance's instalments).</summary>
-public sealed record ColCustomerPaymentDto(DateOnly PaymentDate, string PaidFor, string? FromSource, decimal Amount, string? GlTranSetId, string Kind = "CLAIM");
+/// <summary>A payment from a source. A consumer finance claim (26 Dec 2026) carries its split: fees, insurance and down payment.</summary>
+public sealed record ColCustomerPaymentDto(DateOnly PaymentDate, string PaidFor, string? FromSource, decimal Amount, string? GlTranSetId, string Kind = "CLAIM",
+    decimal? FeesAmount = null, decimal? InsuranceAmount = null, decimal? DownPaymentAmount = null);
 
 /// <summary>Customer 360's Customer account box and its Payment Sources, Payments and Account history tabs (display only).</summary>
 public sealed record ColCustomerCollectionDto(decimal Balance, string CurrencyCode, DateOnly? LastMovementDate, decimal TotalIn, decimal TotalOut,
@@ -73,7 +75,8 @@ public sealed class ColCustomerAccountService(ICapitraDbContext db)
                         join l in db.Set<LndLoan>() on p.LoanId equals l.LoanId
                         join t in db.Set<ColRepaymentTransaction>() on p.RepaymentTxnId equals (long?)t.RepaymentTxnId
                         where l.ClientId == clientId
-                        select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", t.RepaymentNumber, p.PaymentAmount, p.GlTranSetId))
+                        select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", t.RepaymentNumber, p.PaymentAmount, p.GlTranSetId, "CLAIM",
+                            p.ChargesAmount, p.InsuranceAmount, p.DownPaymentAmount))
             .ToListAsync(ct);
         var inst = await InstalmentPaymentsAsync(db, clientId, null, ct);
         var payments = fct.Concat(cf).Concat(inst).OrderByDescending(x => x.PaymentDate).ToList();
