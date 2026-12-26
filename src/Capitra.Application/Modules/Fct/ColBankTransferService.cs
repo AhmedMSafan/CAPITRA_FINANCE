@@ -41,7 +41,7 @@ public sealed record ColBankTransferViewDto(
     string? BankName, string? AccountNo, string? AccountName, decimal UsedAmount, IReadOnlyList<ColCustomerPaymentDto> Payments,
     bool IsApprovalRequired, string? ReversalRequestedBy, DateTime? ReversalRequestedAt, string? ReversalReason, string? ReversedBy, DateTime? ReversedAt,
     string? ReversalGlTranSetId, IReadOnlyList<ColGlLineDto> ReversalGlLines, decimal? AccountBalance, decimal? CustomerBalance,
-    string? WaitingWith = null);
+    string? WaitingWith = null, decimal RefundedAmount = 0);
 
 /// <summary>Reverse a posted bank transfer: its reason, and the approver the maker picked when the approval type lets them.</summary>
 public sealed record ColBankTransferReverseDto(string? Reason, string? PickedApprover = null);
@@ -179,6 +179,12 @@ public sealed class ColBankTransferService(
                         where p.RepaymentTxnId == repaymentTxnId
                         select new ColCustomerPaymentDto(p.PaymentDate, "Consumer finance " + l.LoanNumber + " · claim", null, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
         var inst = await ColCustomerAccountService.InstalmentPaymentsAsync(db, null, repaymentTxnId, ct);
+        // a refund is not a use (26 Dec 2026): its own lines, and Used without it
+        var refunds = await db.Set<ColCustomerAccountMovement>().AsNoTracking()
+            .Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceCode == ColCustomerAccountBook.CustomerRefund)
+            .Select(x => new ColCustomerPaymentDto(x.MovementDate, "Refunded to the customer", null, -x.Amount, x.GlTranSetId, "REFUND")).ToListAsync(ct);
+        var refunded = await db.Set<ColRepaymentSource>().AsNoTracking().Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceType == "BANK_TRANSFER")
+            .SumAsync(x => (decimal?)x.RefundedAmount, ct) ?? 0;
         var accountBalance = t.DepositAccountId is long dep
             ? await db.Set<TrsBankAccount>().AsNoTracking().Where(x => x.AccountId == dep).Select(x => (decimal?)x.CurrentBalance).FirstOrDefaultAsync(ct)
             : null;
@@ -195,10 +201,10 @@ public sealed class ColBankTransferService(
             t.DepositAccountId, account is null ? null : $"{account.BankCode} · No. {account.AccountNo}", t.TransactionDate, t.ValueDate,
             t.BankStatementReference, t.ExternalReference, t.Notes, t.CreatedBy, t.CreatedAt, proof?.FileName, proof?.FileSizeBytes, t.GlTranSetId,
             t.ApprovedBy, t.ApprovedAt, t.StatusCode == "CANCELLED" ? t.ReversedBy : null, t.StatusCode == "CANCELLED" ? t.ReversalReason : null,
-            lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used, [.. fct.Concat(cf).Concat(inst).OrderBy(x => x.PaymentDate)],
+            lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used - refunded, [.. fct.Concat(cf).Concat(inst).Concat(refunds).OrderBy(x => x.PaymentDate)],
             approval, t.ReversalRequestedBy, t.ReversalRequestedAt, t.ReversalRequestedBy is null ? null : t.ReversalReason,
             t.StatusCode == Reversed ? t.ReversedBy : null, t.StatusCode == Reversed ? t.ReversedAt : null, t.ReversalGlTranSetId, reversalLines,
-            accountBalance, customerBalance, with?.With);
+            accountBalance, customerBalance, with?.With, refunded);
     }
 
     private async Task<(List<ColGlLineDto> Lines, string? Problem)> PlanAsync(string action, string? accountGl, decimal amount, DateOnly date, CancellationToken ct)

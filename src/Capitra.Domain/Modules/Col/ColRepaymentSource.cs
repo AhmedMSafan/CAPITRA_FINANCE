@@ -26,6 +26,12 @@ public class ColRepaymentSource : AuditableEntity
 
     public decimal AllocatedAmount { get; set; }
 
+    /// <summary>
+    /// The part of AllocatedAmount sent back to the customer by a refund (Ahmed, 26 Dec 2026): a refund is not a use, so screens show
+    /// Used = AllocatedAmount − RefundedAmount and Refunded on its own. AllocatedAmount still counts it, so what is left to use is unchanged.
+    /// </summary>
+    public decimal RefundedAmount { get; set; }
+
     /// <summary>Held by a payment waiting for approval in the Inbox (20 Dec 2026): not free to use until it is approved or rejected.</summary>
     public decimal HeldAmount { get; set; }
 

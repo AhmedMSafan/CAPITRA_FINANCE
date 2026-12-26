@@ -29,6 +29,8 @@
 .fx .gs-tile.amber b { color: #9a5b13; }
 .fx .gs-tile.teal { border-inline-start-color: #0f6e6e; }
 .fx .gs-tile.teal b { color: #0f6e6e; }
+.fx .gs-tile.brown { border-inline-start-color: #7a4a2a; }
+.fx .gs-tile.brown b { color: #7a4a2a; }
 /* the main button of a list page, and the page buttons */
 .fx .gs-main { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; font-weight: 500; }
 .fx .gs-main:hover { background: #d0661a !important; border-color: #d0661a !important; }

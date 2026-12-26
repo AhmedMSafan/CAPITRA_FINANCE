@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Col;
 
@@ -36,6 +36,12 @@ public class ColRepaymentTransaction : AuditableEntity
     public decimal ReceiptAmount { get; set; }
 
     public decimal AllocatedAmount { get; set; }
+
+    /// <summary>
+    /// The part of AllocatedAmount sent back to the customer by a refund (Ahmed, 26 Dec 2026): a refund is not a use, so screens show
+    /// Used = AllocatedAmount − RefundedAmount and Refunded on its own. AllocatedAmount still counts it, so what is left to use is unchanged.
+    /// </summary>
+    public decimal RefundedAmount { get; set; }
 
     public long? SourceGlAccountId { get; set; }
 

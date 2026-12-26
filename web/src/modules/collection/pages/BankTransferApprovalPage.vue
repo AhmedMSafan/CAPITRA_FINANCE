@@ -29,7 +29,8 @@
         <template v-if="!['REVERSED', 'CANCELLED'].includes(view.statusCode)">
           <div class="gs-tile amber"><small>{{ tr('Used') }}</small><b>{{ formatAmount(view.usedAmount) }}</b>
             <div class="bta-bar"><i :style="{ width: usedPct + '%' }"></i></div></div>
-          <div class="gs-tile teal"><small>{{ tr('Left to use') }}</small><b>{{ formatAmount(view.amount - view.usedAmount) }}</b></div>
+          <div class="gs-tile brown"><small>{{ tr('Refunded') }}</small><b>{{ formatAmount(view.refundedAmount ?? 0) }}</b></div>
+          <div class="gs-tile teal"><small>{{ tr('Left to use') }}</small><b>{{ formatAmount(view.amount - view.usedAmount - (view.refundedAmount ?? 0)) }}</b></div>
         </template>
       </div>
       <!-- the page in the CAPITRA style, on one screen (Ahmed, 20 Dec 2026) -->
@@ -93,7 +94,7 @@
             <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Paid for') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>GL</th></tr></thead>
             <tbody>
               <tr v-for="(x, i) in view.payments" :key="i">
-                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="gs-st" :class="x.kind === 'INSTALMENT' ? 'navy' : 'amber'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : 'Claim') }}</span> {{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
+                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="gs-st" :class="x.kind === 'INSTALMENT' || x.kind === 'REFUND' ? 'navy' : 'amber'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : x.kind === 'REFUND' ? 'Refund' : 'Claim') }}</span> {{ x.paidFor }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
               </tr>
               <tr v-if="!view.payments.length"><td colspan="4" class="bta-none">{{ tr('No payments yet') }}</td></tr>
             </tbody>
@@ -203,7 +204,7 @@ onMounted(load)
 .bta-wait { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 14px; border: 1px solid #f6c79f; border-left: 6px solid #c27a12;
   border-radius: 8px; background: #fff8ec; color: #8a5a0c; font-size: 14.5px; }
 .bta-wait b { color: #10223a; font-weight: 500; }
-.bta-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.bta-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .bta-bar { height: 6px; width: min(220px, 100%); background: #eef1f4; border-radius: 3px; overflow: hidden; margin-top: 5px; }
 .bta-bar i { display: block; height: 100%; background: #c27a12; }
 /* a card with a coloured title bar */
