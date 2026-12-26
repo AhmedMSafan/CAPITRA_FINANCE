@@ -16,6 +16,8 @@ export type RepaymentRow = {
   currencyCode: string | null
   receiptAmount: number
   allocatedAmount: number
+  /** the part of allocatedAmount sent back to the customer (26 Dec 2026): a refund is not a use */
+  refundedAmount: number
   statusCode: string
   // the collection's GL transaction set (CAP-COL-...), none before posting
   glTranSetId?: string | null
@@ -95,6 +97,8 @@ export type BankTransferView = {
   accountBalance: number | null; customerBalance: number | null
   /** who has its approval in the Inbox (the user, or the role) */
   waitingWith?: string | null
+  /** sent back to the customer (26 Dec 2026); usedAmount does not include it */
+  refundedAmount: number
 }
 
 export type RepaymentSaved = { repaymentTxnId: number; repaymentNumber: string; message: string }

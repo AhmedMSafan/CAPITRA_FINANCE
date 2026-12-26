@@ -171,6 +171,12 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
     }
 
     /// <summary>Pays the refund (approved, or no approval asked for): GL, the sources' money used, the customer's account with us down.</summary>
+    /// <summary>A payment source's status after a refund: Refunded when all of it went back to the customer, else Partly or Fully used.</summary>
+    public static string StatusAfter(decimal allocated, decimal refunded, decimal amount) =>
+        allocated <= 0 ? "UNALLOCATED"
+        : allocated < amount ? "PARTIALLY_ALLOCATED"
+        : refunded >= allocated ? "REFUNDED" : "ALLOCATED";
+
     public async Task<string> PayAsync(ColRefundDto dto, CancellationToken ct)
     {
         var (parts, from, to) = await CheckAsync(dto, ct);
@@ -208,8 +214,18 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
         {
             source.AllocatedAmount += amount;
             txn.AllocatedAmount += amount;
+            // a refund is not a use (26 Dec 2026): kept apart, so screens show Used and Refunded separately
+            source.RefundedAmount += amount;
+            txn.RefundedAmount += amount;
             await ColCustomerAccountBook.MoveAsync(db, dto.ClientId, day, -amount, ColCustomerAccountBook.CustomerRefund, txn.RepaymentTxnId, txn.RepaymentNumber,
                 Cut($"Refunded to {to} · {dto.Reason!.Trim()}", 240), ts, ct);
+        }
+        await db.SaveChangesAsync(ct);
+        foreach (var txn in used.Select(u => u.Txn).Distinct())
+        {
+            var held = await db.Set<ColRepaymentSource>().Where(x => x.RepaymentTxnId == txn.RepaymentTxnId && x.StatusCode == "ACTIVE")
+                .SumAsync(x => (decimal?)x.SourceAmount, ct) ?? 0;
+            txn.StatusCode = StatusAfter(txn.AllocatedAmount, txn.RefundedAmount, held);
         }
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);

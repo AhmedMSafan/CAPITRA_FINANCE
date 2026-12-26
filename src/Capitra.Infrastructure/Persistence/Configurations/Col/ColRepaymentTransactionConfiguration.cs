@@ -22,6 +22,7 @@ public sealed class ColRepaymentTransactionConfiguration : IEntityTypeConfigurat
         builder.Property(x => x.CurrencyCode).HasMaxLength(3);
         builder.Property(x => x.ReceiptAmount).HasPrecision(18, 2);
         builder.Property(x => x.AllocatedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.RefundedAmount).HasPrecision(18, 2);
         builder.Property(x => x.BankStatementReference).HasMaxLength(100);
         builder.Property(x => x.ExternalReference).HasMaxLength(100);
         builder.Property(x => x.StatusCode).HasMaxLength(30);

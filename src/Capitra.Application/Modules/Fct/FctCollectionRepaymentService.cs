@@ -19,7 +19,7 @@ namespace Capitra.Application.Modules.Fct;
 /// <summary>App 136 page 5: one row of FNV_REPAYMENT_TRANSACTIONS with the client's name.</summary>
 public sealed record FctRepaymentListDto(
     long RepaymentTxnId, string RepaymentNumber, long ClientId, string? ClientName, string RepaymentMethod, DateOnly TransactionDate,
-    DateOnly ValueDate, string? CurrencyCode, decimal ReceiptAmount, decimal AllocatedAmount, string StatusCode, string? GlTranSetId = null);
+    DateOnly ValueDate, string? CurrencyCode, decimal ReceiptAmount, decimal AllocatedAmount, string StatusCode, string? GlTranSetId = null, decimal RefundedAmount = 0);
 
 /// <summary>App 136 page 6 "RepaymentSources" grid.</summary>
 public sealed record FctRepaymentSourceDto(
@@ -110,7 +110,7 @@ public sealed class FctCollectionRepaymentService(ICapitraDbContext db, ICurrent
                orderby r.RepaymentTxnId descending
                select new FctRepaymentListDto(r.RepaymentTxnId, r.RepaymentNumber, r.ClientId, c == null ? null : c.ClientName,
                    r.RepaymentMethod, r.TransactionDate, r.ValueDate, cur == null ? r.CurrencyCode : cur.CurrencyCode, r.ReceiptAmount,
-                   r.AllocatedAmount, r.StatusCode, r.GlTranSetId))
+                   r.AllocatedAmount, r.StatusCode, r.GlTranSetId, r.RefundedAmount))
             .ToListAsync(cancellationToken);
 
     // ---- page 6 ----

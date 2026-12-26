@@ -18,7 +18,9 @@
     <div class="ps-tiles">
       <div class="gs-tile"><small>{{ tr('Received') }}</small><b>{{ formatAmount(received) }}</b></div>
       <div class="gs-tile amber"><small>{{ tr('Used') }}</small><b>{{ formatAmount(used) }}</b></div>
-      <div class="gs-tile teal"><small>{{ tr('Left to use') }}</small><b>{{ formatAmount(received - used) }}</b></div>
+      <!-- a refund is not a use (26 Dec 2026): what went back to the customer on its own -->
+      <div class="gs-tile brown"><small>{{ tr('Refunded') }}</small><b>{{ formatAmount(refunded) }}</b></div>
+      <div class="gs-tile teal"><small>{{ tr('Left to use') }}</small><b>{{ formatAmount(received - used - refunded) }}</b></div>
     </div>
 
     <div class="gs-card">
@@ -43,6 +45,7 @@
               <th>{{ tr('Value date') }}</th>
               <th class="fx-r">{{ tr('Amount') }}</th>
               <th class="fx-r">{{ tr('Used') }}</th>
+              <th class="fx-r">{{ tr('Refunded') }}</th>
               <th class="fx-r">{{ tr('Left') }}</th>
               <th>{{ tr('Status') }}</th>
               <th class="ps-go"><span class="fx-sr">{{ tr('Open') }}</span></th>
@@ -56,7 +59,8 @@
               <td><span class="ps-m"><span class="fa" :class="METHOD[r.repaymentMethod]?.[0] ?? 'fa-money'" aria-hidden="true"></span>{{ tr(METHOD[r.repaymentMethod]?.[1] ?? r.repaymentMethod) }}</span></td>
               <td>{{ formatDate(r.valueDate) }}<div v-if="r.transactionDate !== r.valueDate" class="ps-sub">{{ tr('entered') }} {{ formatDate(r.transactionDate) }}</div></td>
               <td class="fx-r"><b>{{ formatAmount(r.receiptAmount) }}</b></td>
-              <td class="fx-r">{{ formatAmount(r.allocatedAmount) }}<div class="ps-bar"><i :style="{ width: pct(r) + '%' }"></i></div></td>
+              <td class="fx-r">{{ formatAmount(r.allocatedAmount - (r.refundedAmount ?? 0)) }}<div class="ps-bar"><i :style="{ width: pct(r) + '%' }"></i></div></td>
+              <td class="fx-r">{{ formatAmount(r.refundedAmount ?? 0) }}</td>
               <td class="fx-r">{{ formatAmount(Math.max(0, r.receiptAmount - r.allocatedAmount)) }}</td>
               <td><span class="gs-st" :class="TONE[r.statusCode] ?? 'grey'">{{ tr(STATUS[r.statusCode] ?? r.statusCode) }}</span></td>
               <td class="ps-go"><span class="fa fa-chevron-right" aria-hidden="true"></span></td>
@@ -101,13 +105,13 @@ const router = useRouter()
 const to = (r: RepaymentRow) => ({ name: openName(r), params: { repaymentTxnId: r.repaymentTxnId } })
 const open = (r: RepaymentRow) => void router.push(to(r))
 const STATUS: Record<string, string> = { PENDING_APPROVAL: 'Waiting for approval', UNALLOCATED: 'Not used', PARTIALLY_ALLOCATED: 'Partly used',
-  ALLOCATED: 'Fully used', CANCELLED: 'Rejected', REVERSAL_PENDING: 'Reversal pending', REVERSED: 'Reversed' }
+  ALLOCATED: 'Fully used', REFUNDED: 'Refunded', CANCELLED: 'Rejected', REVERSAL_PENDING: 'Reversal pending', REVERSED: 'Reversed' }
 // the status badge's colour (no green)
-const TONE: Record<string, string> = { PENDING_APPROVAL: 'navy', REVERSAL_PENDING: 'navy', UNALLOCATED: 'teal', PARTIALLY_ALLOCATED: 'amber', ALLOCATED: 'grey',
+const TONE: Record<string, string> = { PENDING_APPROVAL: 'navy', REVERSAL_PENDING: 'navy', UNALLOCATED: 'teal', PARTIALLY_ALLOCATED: 'amber', ALLOCATED: 'grey', REFUNDED: 'grey',
   CANCELLED: 'grey', REVERSED: 'grey' }
 const METHOD: Record<string, [string, string]> = { BANK_TRANSFER: ['fa-exchange', 'Bank transfer'], CHEQUE: ['fa-file-text-o', 'Collected cheque'],
   CREDIT_BALANCE: ['fa-user', 'Credit balance'], MIXED: ['fa-random', 'Mixed'] }
-const pct = (r: RepaymentRow) => (r.receiptAmount > 0 ? Math.min(100, Math.round(r.allocatedAmount / r.receiptAmount * 100)) : 0)
+const pct = (r: RepaymentRow) => (r.receiptAmount > 0 ? Math.min(100, Math.round((r.allocatedAmount - (r.refundedAmount ?? 0)) / r.receiptAmount * 100)) : 0)
 const status = ref('')
 
 const rows = ref<RepaymentRow[]>([])
@@ -134,7 +138,8 @@ const filtered = computed(() => {
 const counted = computed(() => rows.value.filter((r) => (!customer.value || r.clientId === customer.value)
   && !['PENDING_APPROVAL', 'CANCELLED', 'REVERSED'].includes(r.statusCode)))
 const received = computed(() => counted.value.reduce((t, r) => t + r.receiptAmount, 0))
-const used = computed(() => counted.value.reduce((t, r) => t + r.allocatedAmount, 0))
+const refunded = computed(() => counted.value.reduce((t, r) => t + (r.refundedAmount ?? 0), 0))
+const used = computed(() => counted.value.reduce((t, r) => t + r.allocatedAmount, 0) - refunded.value)
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)))
 const pages = computed(() => Array.from({ length: pageCount.value }, (_, i) => i + 1))
 const paged = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
@@ -154,7 +159,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.ps-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.ps-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .ps-sel { flex: none; width: min(240px, 100%); }
 .ps-search { flex: 1; min-width: 200px; }
 .ps-row { cursor: pointer; }

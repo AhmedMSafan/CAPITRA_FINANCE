@@ -6184,6 +6184,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentSource", b =>
                 {
+                    b.Property<decimal>("RefundedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("REFUNDED_AMOUNT");
+
                     b.Property<long>("RepaymentSourceId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
@@ -6384,6 +6389,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                 });
             modelBuilder.Entity("Capitra.Domain.Modules.Col.ColRepaymentTransaction", b =>
                 {
+                    b.Property<decimal>("RefundedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("REFUNDED_AMOUNT");
+
                     b.Property<long>("RepaymentTxnId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")

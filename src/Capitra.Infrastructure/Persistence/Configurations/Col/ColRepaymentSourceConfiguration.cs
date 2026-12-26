@@ -20,6 +20,7 @@ public sealed class ColRepaymentSourceConfiguration : IEntityTypeConfiguration<C
         builder.Property(x => x.SourceReference).HasMaxLength(100);
         builder.Property(x => x.SourceAmount).HasPrecision(18, 2);
         builder.Property(x => x.AllocatedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.RefundedAmount).HasPrecision(18, 2);
         builder.Property(x => x.HeldAmount).HasPrecision(18, 2);
         builder.Property(x => x.StatusCode).HasMaxLength(20);
 

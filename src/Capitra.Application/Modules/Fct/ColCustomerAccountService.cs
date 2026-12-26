@@ -12,7 +12,7 @@ public sealed record ColCustomerMovementDto(long MovementId, DateOnly MovementDa
 
 /// <summary>A payment source of the customer: a bank transfer or the cheques collected in one batch.</summary>
 public sealed record ColCustomerSourceDto(long RepaymentTxnId, string RepaymentNumber, string RepaymentMethod, string? Reference, DateOnly ValueDate,
-    decimal Amount, decimal UsedAmount, decimal? RemainingAmount, string StatusCode);
+    decimal Amount, decimal UsedAmount, decimal? RemainingAmount, string StatusCode, decimal RefundedAmount = 0);
 
 /// <summary>A payment from a source: Kind CLAIM (a factoring or consumer finance claim) or INSTALMENT (a finance's instalments).</summary>
 public sealed record ColCustomerPaymentDto(DateOnly PaymentDate, string PaidFor, string? FromSource, decimal Amount, string? GlTranSetId, string Kind = "CLAIM");
@@ -41,7 +41,7 @@ public sealed class ColCustomerAccountService(ICapitraDbContext db)
                              join c in db.Set<ChqCheque>() on s.ChequeId equals (long?)c.ChequeId into cs
                              from c in cs.DefaultIfEmpty()
                              where ids.Contains(s.RepaymentTxnId) && s.SourceType != "CREDIT_BALANCE"
-                             select new { s.RepaymentTxnId, s.SourceAmount, s.AllocatedAmount, s.StatusCode, ChequeNo = c == null ? null : c.ChequeNo }).ToListAsync(ct);
+                             select new { s.RepaymentTxnId, s.SourceAmount, s.AllocatedAmount, s.RefundedAmount, s.StatusCode, ChequeNo = c == null ? null : c.ChequeNo }).ToListAsync(ct);
         var accountIds = txns.Select(x => x.DepositAccountId).OfType<long>().Distinct().ToList();
         var accounts = await (from a in db.Set<Capitra.Domain.Modules.Trs.TrsBankAccount>().AsNoTracking()
                               join b in db.Set<Capitra.Domain.Modules.Trs.TrsBank>() on a.BankId equals b.BankId
@@ -51,14 +51,15 @@ public sealed class ColCustomerAccountService(ICapitraDbContext db)
         {
             var mine = sources.Where(s => s.RepaymentTxnId == t.RepaymentTxnId && s.StatusCode is "ACTIVE" or "PENDING").ToList();
             var amount = mine.Sum(x => x.SourceAmount);
-            var used = mine.Sum(x => x.AllocatedAmount);
+            var allocated = mine.Sum(x => x.AllocatedAmount);
+            var refunded = mine.Sum(x => x.RefundedAmount);
             var cheques = mine.Select(x => x.ChequeNo).OfType<string>().ToList();
             var reference = t.RepaymentMethod == "CHEQUE"
                 ? (cheques.Count == 1 ? $"Cheque {cheques[0]}" : $"{cheques.Count} cheques")
                 : (t.DepositAccountId is long aid && accounts.TryGetValue(aid, out var label) ? label : t.BankStatementReference ?? t.ExternalReference);
             var counts = t.StatusCode is not ("PENDING_APPROVAL" or "CANCELLED" or "REVERSED");
             return new ColCustomerSourceDto(t.RepaymentTxnId, t.RepaymentNumber, t.RepaymentMethod, reference, t.ValueDate,
-                counts ? amount : t.ReceiptAmount, used, counts ? amount - used : null, t.StatusCode);
+                counts ? amount : t.ReceiptAmount, allocated - refunded, counts ? amount - allocated : null, t.StatusCode, refunded);
         }).ToList();
 
         // the payments made from those sources: factoring claims and consumer finance claims
