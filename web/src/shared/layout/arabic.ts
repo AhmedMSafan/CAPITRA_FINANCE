@@ -2367,7 +2367,6 @@ export const AR: Record<string, string> = {
   'Required for a finance': 'مطلوبة للتمويل',
   'Given on': 'تاريخ الموافقة',
   'Signed copy': 'النسخة الموقعة',
-  'now': 'الآن',
   'Record consent': 'تسجيل موافقة',
   'No consent types are set up.': 'لا توجد أنواع موافقات معرفة.',
   'How': 'الطريقة',
@@ -2382,7 +2381,6 @@ export const AR: Record<string, string> = {
   'Old version': 'نسخة قديمة',
   'Not given': 'لم تعط',
   'Given': 'أعطيت',
-  'Withdrawn': 'مسحوبة',
   'Consent recorded.': 'تم تسجيل الموافقة.',
   'Consent withdrawn.': 'تم سحب الموافقة.',
   'Recorded by': 'سجلها',
@@ -2397,7 +2395,6 @@ export const AR: Record<string, string> = {
   'Arabic Wording': 'النص بالعربية',
   'Version (a new wording makes the next one)': 'النسخة (النص الجديد ينشئ التالية)',
   'Version': 'النسخة',
-  'Withdraw': 'سحب',
   'Consents before Credit': 'الموافقات قبل الائتمان',
   'Yes: Credit of a consumer finance cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.': 'نعم: لا يمكن قبول موافقة الائتمان على التمويل الاستهلاكي حتى يعطي العميل كل موافقة مطلوبة للتمويل على نسختها الحالية.',
   // Administration > Module Settings
