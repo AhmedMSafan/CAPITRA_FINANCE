@@ -4,14 +4,13 @@ using System.Text.Json;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
-using Capitra.Application.Modules.Crm;
+using Capitra.Application.Modules.Lnd;
 using Capitra.Application.Modules.Crm.CfSuppliers;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
-using P = Capitra.Application.Modules.Lnd.LndParameterCatalog.Codes;
 
-namespace Capitra.Application.Modules.Lnd;
+namespace Capitra.Application.Modules.Crm;
 
 /// <summary>
 /// What CAPITRA asks the iScore service (27 Dec 2026): CAPITRA's own format, the same for the simulator and, through an adapter, for iScore.
@@ -106,26 +105,29 @@ public sealed class IscoreClient(IClock clock) : IIscoreClient
 }
 
 /// <summary>An inquiry as the finance shows it.</summary>
-public sealed record LndIscoreInquiryDto(long InquiryId, string SourceCode, string? InquiryRef, DateOnly InquiryDate, int? Score, string? RiskGrade,
+public sealed record CrmIscoreInquiryDto(long InquiryId, string SourceCode, string? InquiryRef, DateOnly InquiryDate, int? Score, string? RiskGrade,
     bool HasNegativeRecord, int WrittenOffFinances, decimal OtherLendersInstalmentsAmount, IReadOnlyList<IscoreOtherLender> OtherLenders,
-    string? Notes, string? FileName, string? MimeType, string CreatedBy, DateTime CreatedAt, bool IsValid);
+    string? Notes, string? FileName, string? MimeType, string CreatedBy, DateTime CreatedAt, bool IsValid, string? ModuleCode = null, string? ReferenceText = null);
 
-/// <summary>The finance's iScore box: the mode, how long an inquiry counts, whether the consent is there, and the inquiries.</summary>
-public sealed record LndIscoreDto(string Mode, int ValidDays, bool ConsentGiven, bool RequiredBeforeCredit, bool HasValid,
-    IReadOnlyList<LndIscoreInquiryDto> Inquiries);
+/// <summary>The customer's iScore box: the mode, how long an inquiry counts, whether the consent is there, and the inquiries (newest first).</summary>
+public sealed record CrmIscoreDto(string Mode, int ValidDays, bool ConsentGiven, bool RequiredBeforeCredit, bool HasValid,
+    IReadOnlyList<CrmIscoreInquiryDto> Inquiries);
 
 /// <summary>An inquiry recorded by hand from the iScore portal.</summary>
-public sealed record LndIscoreManualDto(DateOnly InquiryDate, string? InquiryRef, int? Score, string? RiskGrade, bool HasNegativeRecord,
+public sealed record CrmIscoreManualDto(DateOnly InquiryDate, string? InquiryRef, int? Score, string? RiskGrade, bool HasNegativeRecord,
     int WrittenOffFinances, decimal OtherLendersInstalmentsAmount, string? Notes);
 
+/// <summary>What an inquiry is asked for: the module and its record (a consumer finance), or nothing from Customer 360.</summary>
+public sealed record CrmIscoreFor(string? ModuleCode, long? ReferenceId, string? ReferenceText);
+
 /// <summary>
-/// iScore credit inquiry on a consumer finance (Ahmed, 27 Dec 2026; RFP 7.A.1; FRA: a credit inquiry before granting a finance).
-/// Asked only with the customer's iScore consent given on its current version (Consents, 26 Dec 2026). The mode (Module Settings
-/// LND.ISCORE_MODE) says how: MANUAL (the report from the iScore portal, uploaded), TEST (CAPITRA's simulator) or LIVE (iScore, once
-/// connected). The other lenders' instalments of the newest inquiry are written on the finance while it is before Credit, for the DBR.
-/// Credit waits for an inquiry not older than LND.ISCORE_VALID_DAYS (setting LND.ISCORE_BEFORE_CREDIT).
+/// iScore credit inquiry on a customer, for every module (Ahmed, 27 Dec 2026; RFP 7.A.1; FRA: a credit inquiry before granting a finance).
+/// Asked only with the customer's iScore consent given on its current version (Consents, 26 Dec 2026). The CRM setting CRM.ISCORE_MODE says
+/// how: MANUAL (the report from the iScore portal, uploaded), TEST (CAPITRA's simulator) or LIVE (iScore, once connected); an inquiry counts
+/// for CRM.ISCORE_VALID_DAYS. Each module says whether it waits for one (Consumer finance: LND.ISCORE_BEFORE_CREDIT, before Credit) and
+/// may use the answer (Consumer finance: the other lenders' instalments go on the finance while it is in approval, for the DBR).
 /// </summary>
-public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModuleSettings settings, ILndParameters parameters, IIscoreClient client)
+public sealed class CrmIscoreService(ICapitraDbContext db, IClock clock, IModuleSettings settings, IIscoreClient client)
 {
     public const string ConsentCode = "ISCORE_INQUIRY";
     public const long MaxFileBytes = 20 * 1024 * 1024;
@@ -133,53 +135,55 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
 
     private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase) { "application/pdf", "image/png", "image/jpeg", "image/tiff" };
 
-    public async Task<LndIscoreDto> GetAsync(long loanId, CancellationToken ct)
+    /// <summary>The customer's iScore box. requiredBeforeCredit: the asking module's rule (false from Customer 360).</summary>
+    public async Task<CrmIscoreDto> GetAsync(long clientId, bool requiredBeforeCredit, CancellationToken ct)
     {
-        var loan = await LoanAsync(loanId, ct);
+        await ClientAsync(clientId, ct, needId: false);
         var today = LndLoanService.CairoToday(clock);
-        var days = await ValidDaysAsync(today, ct);
-        var rows = await db.Set<LndIscoreInquiry>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).OrderByDescending(x => x.InquiryId)
+        var days = await ValidDaysAsync(ct);
+        var rows = await db.Set<CrmIscoreInquiry>().AsNoTracking().Where(x => x.ClientId == clientId).OrderByDescending(x => x.InquiryId)
             .Select(x => new { x.InquiryId, x.SourceCode, x.InquiryRef, x.InquiryDate, x.Score, x.RiskGrade, x.IsNegativeRecord, x.WrittenOffFinances,
-                x.OtherLendersInstalmentsAmount, x.OtherLendersJson, x.Notes, x.FileName, x.MimeType, x.CreatedBy, x.CreatedAt })
+                x.OtherLendersInstalmentsAmount, x.OtherLendersJson, x.Notes, x.FileName, x.MimeType, x.CreatedBy, x.CreatedAt, x.ModuleCode, x.ReferenceText })
             .ToListAsync(ct);
-        var list = rows.Select(x => new LndIscoreInquiryDto(x.InquiryId, x.SourceCode, x.InquiryRef, x.InquiryDate, x.Score, x.RiskGrade, x.IsNegativeRecord,
+        var list = rows.Select(x => new CrmIscoreInquiryDto(x.InquiryId, x.SourceCode, x.InquiryRef, x.InquiryDate, x.Score, x.RiskGrade, x.IsNegativeRecord,
             x.WrittenOffFinances, x.OtherLendersInstalmentsAmount, Lenders(x.OtherLendersJson), x.Notes, x.FileName, x.MimeType, x.CreatedBy, x.CreatedAt,
-            IsValid(x.InquiryDate, today, days))).ToList();
-        return new LndIscoreDto(await settings.TextAsync(ModuleSettingCatalog.Codes.LndIscoreMode, ct), days, await ConsentGivenAsync(loan.ClientId, ct),
-            await settings.BoolAsync(ModuleSettingCatalog.Codes.LndIscoreBeforeCredit, ct), list.Any(x => x.IsValid), list);
+            IsValid(x.InquiryDate, today, days), x.ModuleCode, x.ReferenceText)).ToList();
+        return new CrmIscoreDto(await settings.TextAsync(ModuleSettingCatalog.Codes.CrmIscoreMode, ct), days, await ConsentGivenAsync(clientId, ct),
+            requiredBeforeCredit, list.Any(x => x.IsValid), list);
     }
 
     /// <summary>Asks the iScore service (TEST or LIVE mode) and keeps the answer and its report.</summary>
-    public async Task<LndIscoreInquiryDto> AskAsync(long loanId, CancellationToken ct)
+    public async Task<CrmIscoreInquiry> AskAsync(long clientId, CrmIscoreFor forWhat, CancellationToken ct)
     {
-        var loan = await LoanAsync(loanId, ct);
-        var mode = await settings.TextAsync(ModuleSettingCatalog.Codes.LndIscoreMode, ct);
+        var mode = await settings.TextAsync(ModuleSettingCatalog.Codes.CrmIscoreMode, ct);
         if (mode == "MANUAL") throw new BusinessRuleException("iScore is set to by hand: record the inquiry from the iScore portal and upload its report.");
-        var client0 = await ClientAsync(loan.ClientId, ct);
-        await NeedConsentAsync(loan.ClientId, ct);
-        var answer = await client.InquireAsync(new IscoreInquiryRequest(client0.NationalId ?? "", client0.ClientName, loan.LoanNumber), mode == "LIVE", ct);
+        var c = await ClientAsync(clientId, ct);
+        await NeedConsentAsync(clientId, ct);
+        var answer = await client.InquireAsync(new IscoreInquiryRequest(c.NationalId ?? "", c.ClientName, forWhat.ReferenceText), mode == "LIVE", ct);
         byte[]? pdf = string.IsNullOrEmpty(answer.ReportPdfBase64) ? null : Convert.FromBase64String(answer.ReportPdfBase64);
-        var row = new LndIscoreInquiry
-        {
-            ClientId = loan.ClientId, LoanId = loan.LoanId, NationalId = client0.NationalId ?? "", SourceCode = mode, InquiryRef = Cut(answer.InquiryRef, 60),
-            InquiryDate = answer.InquiryDate, Score = answer.Score, RiskGrade = Cut(answer.RiskGrade, 20), IsNegativeRecord = answer.HasNegativeRecord,
-            WrittenOffFinances = answer.WrittenOffFinances, OtherLendersInstalmentsAmount = answer.OtherLendersMonthlyInstalments,
-            OtherLendersJson = JsonSerializer.Serialize(answer.OtherLenders, Json),
-        };
+        var row = New(c, forWhat, mode);
+        row.InquiryRef = Cut(answer.InquiryRef, 60);
+        row.InquiryDate = answer.InquiryDate;
+        row.Score = answer.Score;
+        row.RiskGrade = Cut(answer.RiskGrade, 20);
+        row.IsNegativeRecord = answer.HasNegativeRecord;
+        row.WrittenOffFinances = answer.WrittenOffFinances;
+        row.OtherLendersInstalmentsAmount = answer.OtherLendersMonthlyInstalments;
+        row.OtherLendersJson = JsonSerializer.Serialize(answer.OtherLenders, Json);
         Attach(row, pdf is null ? null : $"iscore-{answer.InquiryRef}.pdf", pdf is null ? null : "application/pdf", pdf);
-        return await SaveAsync(loan, row, ct);
+        db.Add(row);
+        return row;
     }
 
     /// <summary>An inquiry recorded by hand from the iScore portal, with its report.</summary>
-    public async Task<LndIscoreInquiryDto> ManualAsync(long loanId, LndIscoreManualDto dto, string? fileName, string? mimeType, byte[]? content, CancellationToken ct)
+    public async Task<CrmIscoreInquiry> ManualAsync(long clientId, CrmIscoreFor forWhat, CrmIscoreManualDto dto, string? fileName, string? mimeType,
+        byte[]? content, CancellationToken ct)
     {
-        var loan = await LoanAsync(loanId, ct);
-        var client0 = await ClientAsync(loan.ClientId, ct);
-        await NeedConsentAsync(loan.ClientId, ct);
+        var c = await ClientAsync(clientId, ct);
+        await NeedConsentAsync(clientId, ct);
         var errors = new Dictionary<string, string[]>();
         void Err(string f, string m) => errors[f] = [m];
-        var today = LndLoanService.CairoToday(clock);
-        if (dto.InquiryDate > today) Err("inquiryDate", "The inquiry date cannot be in the future.");
+        if (dto.InquiryDate > LndLoanService.CairoToday(clock)) Err("inquiryDate", "The inquiry date cannot be in the future.");
         if (dto.Score is < 0 or > 1000) Err("score", "Enter the score as it is on the report.");
         if (dto.OtherLendersInstalmentsAmount < 0) Err("otherLendersInstalmentsAmount", "The instalments cannot be negative.");
         if (dto.WrittenOffFinances < 0) Err("writtenOffFinances", "The number cannot be negative.");
@@ -187,55 +191,58 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
         else if (content.Length > MaxFileBytes) Err("file", "The file is larger than 20 MB.");
         else if (!Mimes.Contains((mimeType ?? "").Trim())) Err("file", "Upload the report as a PDF or an image.");
         if (errors.Count > 0) throw new BusinessValidationException(errors);
-        var row = new LndIscoreInquiry
-        {
-            ClientId = loan.ClientId, LoanId = loan.LoanId, NationalId = client0.NationalId ?? "", SourceCode = "MANUAL", InquiryRef = Cut(dto.InquiryRef, 60),
-            InquiryDate = dto.InquiryDate, Score = dto.Score, RiskGrade = Cut(dto.RiskGrade, 20), IsNegativeRecord = dto.HasNegativeRecord,
-            WrittenOffFinances = dto.WrittenOffFinances, OtherLendersInstalmentsAmount = dto.OtherLendersInstalmentsAmount,
-            Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : Cut(dto.Notes.Trim(), 500),
-        };
+        var row = New(c, forWhat, "MANUAL");
+        row.InquiryRef = Cut(dto.InquiryRef, 60);
+        row.InquiryDate = dto.InquiryDate;
+        row.Score = dto.Score;
+        row.RiskGrade = Cut(dto.RiskGrade, 20);
+        row.IsNegativeRecord = dto.HasNegativeRecord;
+        row.WrittenOffFinances = dto.WrittenOffFinances;
+        row.OtherLendersInstalmentsAmount = dto.OtherLendersInstalmentsAmount;
+        row.Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : Cut(dto.Notes.Trim(), 500);
         Attach(row, fileName, mimeType, content);
-        return await SaveAsync(loan, row, ct);
+        db.Add(row);
+        return row;
+    }
+
+    /// <summary>Saves an inquiry asked or recorded, and gives it as the screens show it.</summary>
+    public async Task<CrmIscoreInquiryDto> SaveAsync(CrmIscoreInquiry row, CancellationToken ct)
+    {
+        await db.SaveChangesAsync(ct);
+        var today = LndLoanService.CairoToday(clock);
+        return new CrmIscoreInquiryDto(row.InquiryId, row.SourceCode, row.InquiryRef, row.InquiryDate, row.Score, row.RiskGrade, row.IsNegativeRecord,
+            row.WrittenOffFinances, row.OtherLendersInstalmentsAmount, Lenders(row.OtherLendersJson), row.Notes, row.FileName, row.MimeType,
+            row.CreatedBy, row.CreatedAt, IsValid(row.InquiryDate, today, await ValidDaysAsync(ct)), row.ModuleCode, row.ReferenceText);
     }
 
     public async Task<CrmCfDocumentFile> ReportAsync(long inquiryId, CancellationToken ct) =>
-        await db.Set<LndIscoreInquiry>().AsNoTracking().Where(x => x.InquiryId == inquiryId && x.FileBlob != null)
+        await db.Set<CrmIscoreInquiry>().AsNoTracking().Where(x => x.InquiryId == inquiryId && x.FileBlob != null)
             .Select(x => new CrmCfDocumentFile(x.FileName!, x.MimeType!, x.Sha256Hash!, x.FileBlob!)).FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException("The iScore report was not found.");
 
-    /// <summary>Why Credit of a consumer finance waits for iScore, or null (setting LND.ISCORE_BEFORE_CREDIT).</summary>
-    public static async Task<string?> CreditProblemAsync(ICapitraDbContext db, IModuleSettings settings, ILndParameters parameters, IClock clock,
-        long clientId, CancellationToken ct)
+    /// <summary>
+    /// Why a module's step waits for iScore, or null: no inquiry on the customer within CRM.ISCORE_VALID_DAYS. The module's own rule says whether
+    /// to ask (Consumer finance: LND.ISCORE_BEFORE_CREDIT).
+    /// </summary>
+    public static async Task<string?> MissingAsync(ICapitraDbContext db, IModuleSettings settings, IClock clock, long clientId, CancellationToken ct)
     {
-        if (!await settings.BoolAsync(ModuleSettingCatalog.Codes.LndIscoreBeforeCredit, ct)) return null;
-        var today = LndLoanService.CairoToday(clock);
-        var days = (int)(await parameters.NumberAsync(P.IscoreValidDays, LndParameterCatalog.ConsumerFinance, today, ct) ?? 30);
-        var from = today.AddDays(-days);
-        return await db.Set<LndIscoreInquiry>().AnyAsync(x => x.ClientId == clientId && x.InquiryDate >= from, ct) ? null
-            : $"There is no iScore inquiry on the customer in the last {days} days: ask iScore from the finance's iScore box.";
+        var days = await settings.IntAsync(ModuleSettingCatalog.Codes.CrmIscoreValidDays, ct);
+        var from = LndLoanService.CairoToday(clock).AddDays(-days);
+        return await db.Set<CrmIscoreInquiry>().AnyAsync(x => x.ClientId == clientId && x.InquiryDate >= from, ct) ? null
+            : $"There is no iScore inquiry on the customer in the last {days} days: ask iScore from the iScore box.";
     }
 
-    private async Task<LndIscoreInquiryDto> SaveAsync(LndLoan loan, LndIscoreInquiry row, CancellationToken ct)
+    private static CrmIscoreInquiry New(CrmClient c, CrmIscoreFor f, string source) => new()
     {
-        db.Add(row);
-        // the DBR uses the other lenders' instalments of the newest inquiry while the finance is before Credit (27 Dec 2026)
-        var tracked = await db.Set<LndLoan>().FirstAsync(x => x.LoanId == loan.LoanId, ct);
-        if (tracked.StatusCode == LndLoanService.Statuses.InApproval) tracked.OtherLendersInstalmentsAmount = row.OtherLendersInstalmentsAmount;
-        await db.SaveChangesAsync(ct);
-        var today = LndLoanService.CairoToday(clock);
-        return new LndIscoreInquiryDto(row.InquiryId, row.SourceCode, row.InquiryRef, row.InquiryDate, row.Score, row.RiskGrade, row.IsNegativeRecord,
-            row.WrittenOffFinances, row.OtherLendersInstalmentsAmount, Lenders(row.OtherLendersJson), row.Notes, row.FileName, row.MimeType,
-            row.CreatedBy, row.CreatedAt, IsValid(row.InquiryDate, today, await ValidDaysAsync(today, ct)));
-    }
+        ClientId = c.ClientId, NationalId = c.NationalId ?? "", SourceCode = source, ModuleCode = Cut(f.ModuleCode, 10), ReferenceId = f.ReferenceId,
+        ReferenceText = Cut(f.ReferenceText, 60),
+    };
 
-    private async Task<LndLoan> LoanAsync(long loanId, CancellationToken ct) =>
-        await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
-
-    private async Task<CrmClient> ClientAsync(long clientId, CancellationToken ct)
+    private async Task<CrmClient> ClientAsync(long clientId, CancellationToken ct, bool needId = true)
     {
         var c = await db.Set<CrmClient>().AsNoTracking().FirstOrDefaultAsync(x => x.ClientId == clientId, ct)
             ?? throw new NotFoundException($"Customer {clientId} was not found.");
-        if (string.IsNullOrWhiteSpace(c.NationalId)) throw new BusinessRuleException("The customer has no national ID: add it in Customer 360 first.");
+        if (needId && string.IsNullOrWhiteSpace(c.NationalId)) throw new BusinessRuleException("The customer has no national ID: add it in Customer 360 first.");
         return c;
     }
 
@@ -255,15 +262,14 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
             throw new BusinessRuleException("The customer's iScore consent is missing or on an old version: record it in Customer 360, Consents, first.");
     }
 
-    private async Task<int> ValidDaysAsync(DateOnly today, CancellationToken ct) =>
-        (int)(await parameters.NumberAsync(P.IscoreValidDays, LndParameterCatalog.ConsumerFinance, today, ct) ?? 30);
+    private Task<int> ValidDaysAsync(CancellationToken ct) => settings.IntAsync(ModuleSettingCatalog.Codes.CrmIscoreValidDays, ct);
 
     private static bool IsValid(DateOnly inquiry, DateOnly today, int days) => inquiry >= today.AddDays(-days);
 
     private static List<IscoreOtherLender> Lenders(string? json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<IscoreOtherLender>>(json, Json) ?? [];
 
-    private static void Attach(LndIscoreInquiry row, string? fileName, string? mimeType, byte[]? content)
+    private static void Attach(CrmIscoreInquiry row, string? fileName, string? mimeType, byte[]? content)
     {
         if (content is not { Length: > 0 }) return;
         row.FileName = Cut(Path.GetFileName((fileName ?? "iscore-report.pdf").Trim()), 260);
@@ -274,4 +280,47 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
     }
 
     private static string? Cut(string? s, int max) => s is null ? null : s.Length > max ? s[..max] : s;
+}
+
+/// <summary>
+/// The iScore box of a consumer finance (27 Dec 2026): the customer's inquiries, asked or recorded for this finance. While the finance is in
+/// approval the newest inquiry's other lenders' instalments go on it, for the DBR (approved by Ahmed). Credit waits for an inquiry within
+/// CRM.ISCORE_VALID_DAYS while LND.ISCORE_BEFORE_CREDIT is Yes.
+/// </summary>
+public sealed class LndIscoreService(ICapitraDbContext db, IModuleSettings settings, CrmIscoreService iscore)
+{
+    public async Task<CrmIscoreDto> GetAsync(long loanId, CancellationToken ct)
+    {
+        var loan = await LoanAsync(loanId, ct);
+        return await iscore.GetAsync(loan.ClientId, await settings.BoolAsync(ModuleSettingCatalog.Codes.LndIscoreBeforeCredit, ct), ct);
+    }
+
+    public async Task<CrmIscoreInquiryDto> AskAsync(long loanId, CancellationToken ct)
+    {
+        var loan = await LoanAsync(loanId, ct);
+        var row = await iscore.AskAsync(loan.ClientId, new CrmIscoreFor("LND", loan.LoanId, loan.LoanNumber), ct);
+        await UseAsync(loan, row, ct);
+        return await iscore.SaveAsync(row, ct);
+    }
+
+    public async Task<CrmIscoreInquiryDto> ManualAsync(long loanId, CrmIscoreManualDto dto, string? fileName, string? mimeType, byte[]? content, CancellationToken ct)
+    {
+        var loan = await LoanAsync(loanId, ct);
+        var row = await iscore.ManualAsync(loan.ClientId, new CrmIscoreFor("LND", loan.LoanId, loan.LoanNumber), dto, fileName, mimeType, content, ct);
+        await UseAsync(loan, row, ct);
+        return await iscore.SaveAsync(row, ct);
+    }
+
+    /// <summary>Why Credit of a consumer finance waits for iScore, or null (LND.ISCORE_BEFORE_CREDIT).</summary>
+    public static async Task<string?> CreditProblemAsync(ICapitraDbContext db, IModuleSettings settings, IClock clock, long clientId, CancellationToken ct) =>
+        await settings.BoolAsync(ModuleSettingCatalog.Codes.LndIscoreBeforeCredit, ct) ? await CrmIscoreService.MissingAsync(db, settings, clock, clientId, ct) : null;
+
+    private async Task UseAsync(LndLoan loan, CrmIscoreInquiry row, CancellationToken ct)
+    {
+        var tracked = await db.Set<LndLoan>().FirstAsync(x => x.LoanId == loan.LoanId, ct);
+        if (tracked.StatusCode == LndLoanService.Statuses.InApproval) tracked.OtherLendersInstalmentsAmount = row.OtherLendersInstalmentsAmount;
+    }
+
+    private async Task<LndLoan> LoanAsync(long loanId, CancellationToken ct) =>
+        await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
 }

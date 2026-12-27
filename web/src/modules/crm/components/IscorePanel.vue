@@ -1,8 +1,9 @@
 <template>
-  <!-- iScore credit inquiry (27 Dec 2026, RFP 7.A.1): asked here before Credit, by the iScore service (Test or Live) or recorded by hand from
-       the iScore portal with its report. Credit waits for one on the customer within the valid days; the newest inquiry's other lenders'
-       instalments go into the finance's DBR while it is before Credit. Needs the customer's iScore consent. -->
-  <section v-if="page" class="fx-card">
+  <!-- iScore credit inquiry (27 Dec 2026, RFP 7.A.1), the customer's, for every module: in Customer 360 (clientId) or on a consumer finance
+       (loanId), asked by the iScore service (Test or Live) or recorded by hand from the iScore portal with its report. On a finance in approval
+       the newest inquiry's other lenders' instalments go into its DBR, and Credit waits for one within the valid days (Consumer finance Settings).
+       Needs the customer's iScore consent. -->
+  <section v-if="page" :class="loanId ? 'fx-card' : 'c3-panel'">
     <header class="c3-panel-head is-head">
       <h3><span class="fa fa-search" aria-hidden="true"></span>{{ tr('iScore inquiry') }}</h3>
       <span class="fx-chip" :class="page.hasValid ? 'is-ok' : 'fx-chip--warn'">{{ page.hasValid ? tr('Valid inquiry') : tr('No valid inquiry') }}</span>
@@ -24,7 +25,7 @@
       <div><span>{{ tr('Negative record') }}</span><b class="fs-val" :class="{ 'is-bad': latest.hasNegativeRecord }">{{ tr(latest.hasNegativeRecord ? 'Yes' : 'No') }}</b></div>
       <div><span>{{ tr('Written-off finances') }}</span><b class="fs-val" :class="{ 'is-bad': latest.writtenOffFinances > 0 }">{{ latest.writtenOffFinances }}</b></div>
       <div><span>{{ tr('Other lenders\' monthly instalments') }}</span><b class="fs-val">{{ formatAmount(latest.otherLendersInstalmentsAmount) }}</b></div>
-      <div><span>{{ tr('Inquiry') }}</span><b class="fs-val">{{ formatDate(latest.inquiryDate) }}<small>{{ latest.inquiryRef }}</small></b></div>
+      <div><span>{{ tr('Inquiry') }}</span><b class="fs-val">{{ formatDate(latest.inquiryDate) }}<small>{{ latest.inquiryRef }}<template v-if="latest.referenceText"> · {{ latest.referenceText }}</template></small></b></div>
       <div><span>{{ tr('Report') }}</span>
         <button v-if="latest.fileName" type="button" class="fx-btn fx-btn--sm" @click="viewing = latest"><span class="fa fa-file-pdf-o" aria-hidden="true"></span>{{ tr('Open') }}</button>
         <b v-else class="fs-val">—</b></div>
@@ -47,7 +48,7 @@
         <thead><tr><th>{{ tr('Inquiry') }}</th><th>{{ tr('How') }}</th><th class="fx-r">{{ tr('Score') }}</th><th>{{ tr('Negative record') }}</th><th>{{ tr('By') }}</th><th>{{ tr('Report') }}</th></tr></thead>
         <tbody>
           <tr v-for="q in page.inquiries.slice(1)" :key="q.inquiryId">
-            <td>{{ formatDate(q.inquiryDate) }}<div class="is-muted">{{ q.inquiryRef }}<template v-if="!q.isValid"> · {{ tr('expired') }}</template></div></td>
+            <td>{{ formatDate(q.inquiryDate) }}<div class="is-muted">{{ q.inquiryRef }}<template v-if="q.referenceText"> · {{ q.referenceText }}</template><template v-if="!q.isValid"> · {{ tr('expired') }}</template></div></td>
             <td>{{ tr(SOURCE[q.sourceCode] ?? q.sourceCode) }}</td><td class="fx-r">{{ q.score ?? '—' }}</td><td>{{ tr(q.hasNegativeRecord ? 'Yes' : 'No') }}</td>
             <td>{{ q.createdBy }}<div class="is-muted">{{ formatDateTime(q.createdAt) }}</div></td>
             <td><button v-if="q.fileName" type="button" class="fx-btn fx-btn--sm" @click="viewing = q"><span class="fa fa-file-pdf-o" aria-hidden="true"></span>{{ tr('Open') }}</button></td>
@@ -96,7 +97,9 @@ import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import ScrDocViewer from '@/modules/scr/components/ScrDocViewer.vue'
 import { iscoreApi, type LndIscore, type LndIscoreInquiry } from '../api/iscore.api'
 
-const props = defineProps<{ loanId: number; statusCode: string }>()
+/** clientId: Customer 360; loanId and statusCode: a consumer finance (asking only while it is in approval) */
+const props = defineProps<{ clientId?: number; loanId?: number; statusCode?: string }>()
+const where = computed(() => ({ clientId: props.clientId, loanId: props.loanId }))
 const emit = defineEmits<{ changed: [] }>()
 const SOURCE: Record<string, string> = { MANUAL: 'By hand', TEST: 'Test simulator', LIVE: 'iScore service' }
 const page = ref<LndIscore | null>(null)
@@ -109,12 +112,12 @@ const today = todayInCairo()
 const form = reactive({ inquiryDate: today, inquiryRef: '', score: null as number | null, riskGrade: '', hasNegativeRecord: false, writtenOffFinances: 0,
   otherLendersInstalmentsAmount: 0, notes: '' })
 const latest = computed(() => page.value?.inquiries[0] ?? null)
-const canAsk = computed(() => hasPermission('LND.LOAN.EDIT') && props.statusCode === 'IN_APPROVAL')
+const canAsk = computed(() => props.loanId ? hasPermission('LND.LOAN.EDIT') && props.statusCode === 'IN_APPROVAL' : hasPermission('CRM.EDIT'))
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
 
 async function load() {
   try {
-    page.value = await iscoreApi.get(props.loanId)
+    page.value = await iscoreApi.get(where.value)
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
   }
@@ -128,7 +131,7 @@ function fail(err: unknown) {
 async function ask() {
   busy.value = true
   try {
-    await iscoreApi.ask(props.loanId)
+    await iscoreApi.ask(where.value)
     showSuccess(tr('iScore answered.'))
     await load()
     emit('changed')
@@ -147,7 +150,7 @@ function openManual() {
 async function saveManual() {
   busy.value = true
   try {
-    await iscoreApi.manual(props.loanId, { ...form }, file.value)
+    await iscoreApi.manual(where.value, { ...form }, file.value)
     manual.value = false
     showSuccess(tr('iScore inquiry recorded.'))
     await load()
@@ -159,7 +162,7 @@ async function saveManual() {
   }
 }
 onMounted(load)
-watch(() => props.loanId, load)
+watch(where, load)
 </script>
 
 <style scoped>

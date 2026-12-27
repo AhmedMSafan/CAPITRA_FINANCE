@@ -5,7 +5,7 @@ namespace Capitra.Domain.Modules.Crm;
 /// <summary>
 /// A kind of consent the customer gives (Ahmed, 26 Dec 2026; APH Consumer Finance RFP 4.B.2; Law 151/2020): iScore inquiry, data processing,
 /// sharing with third parties, marketing. Changing its wording makes a new version; consents given on an old version are no longer current.
-/// IsRequiredForFinance: Credit of a consumer finance waits for it (setting CRM.CONSENTS_BEFORE_CREDIT).
+/// IsRequiredForFinance: Credit of a consumer finance waits for it (Consumer finance setting LND.CONSENTS_BEFORE_CREDIT).
 /// </summary>
 public class CrmConsentType : AuditableEntity
 {

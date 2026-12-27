@@ -54,8 +54,9 @@ public static class DependencyInjection
         services.AddScoped<Modules.Crm.CrmClientService>();
         services.AddScoped<Modules.Crm.CrmCustomer360Service>();
         services.AddScoped<Modules.Crm.CrmConsentService>();
-        services.AddScoped<Modules.Lnd.IIscoreClient, Modules.Lnd.IscoreClient>();
-        services.AddScoped<Modules.Lnd.LndIscoreService>();
+        services.AddScoped<Modules.Crm.IIscoreClient, Modules.Crm.IscoreClient>();
+        services.AddScoped<Modules.Crm.CrmIscoreService>();
+        services.AddScoped<Modules.Crm.LndIscoreService>();
         services.AddScoped<Modules.Crm.CrmCustomerOverviewService>();
         services.AddScoped<Modules.Trs.TrsLimitsService>();
         services.AddScoped<Modules.Trs.TrsBanksService>();

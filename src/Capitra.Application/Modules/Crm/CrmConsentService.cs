@@ -33,7 +33,7 @@ public sealed record CrmConsentRecordDto(long ConsentTypeId, string? ActionCode,
 /// <summary>
 /// Customer consents (Ahmed, 26 Dec 2026; RFP 4.B.2; Law 151/2020). Consent types are kept in Administration (ADM.SETTINGS.EDIT); a consent is
 /// recorded on the customer (CRM.EDIT) with no approval, backed by the signed copy; nothing is edited or deleted, a withdrawal is a new row.
-/// Credit of a consumer finance waits for every type IsRequiredForFinance given on its current version (setting CRM.CONSENTS_BEFORE_CREDIT).
+/// Credit of a consumer finance waits for every type IsRequiredForFinance given on its current version (Consumer finance setting LND.CONSENTS_BEFORE_CREDIT).
 /// </summary>
 public sealed class CrmConsentService(ICapitraDbContext db, IClock clock)
 {
@@ -158,11 +158,11 @@ public sealed class CrmConsentService(ICapitraDbContext db, IClock clock)
 
     /// <summary>
     /// Why Credit of a consumer finance waits, or null: the consents required for a finance that the customer has not given on their
-    /// current version (only while the setting CRM.CONSENTS_BEFORE_CREDIT is Yes).
+    /// current version (only while the Consumer finance setting LND.CONSENTS_BEFORE_CREDIT is Yes).
     /// </summary>
     public static async Task<string?> CreditProblemAsync(ICapitraDbContext db, IModuleSettings settings, long clientId, CancellationToken ct)
     {
-        if (!await settings.BoolAsync(ModuleSettingCatalog.Codes.CrmConsentsBeforeCredit, ct)) return null;
+        if (!await settings.BoolAsync(ModuleSettingCatalog.Codes.LndConsentsBeforeCredit, ct)) return null;
         var required = await db.Set<CrmConsentType>().AsNoTracking().Where(x => x.IsActive && x.IsRequiredForFinance)
             .OrderBy(x => x.SortOrder).Select(x => new { x.ConsentTypeId, x.NameEn, x.VersionNo }).ToListAsync(ct);
         if (required.Count == 0) return null;
