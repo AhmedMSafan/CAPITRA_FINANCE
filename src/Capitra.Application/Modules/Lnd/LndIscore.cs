@@ -260,7 +260,7 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
 
     private static bool IsValid(DateOnly inquiry, DateOnly today, int days) => inquiry >= today.AddDays(-days);
 
-    private static IReadOnlyList<IscoreOtherLender> Lenders(string? json) =>
+    private static List<IscoreOtherLender> Lenders(string? json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<IscoreOtherLender>>(json, Json) ?? [];
 
     private static void Attach(LndIscoreInquiry row, string? fileName, string? mimeType, byte[]? content)
