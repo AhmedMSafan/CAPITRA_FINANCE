@@ -287,12 +287,29 @@ public sealed class CrmIscoreService(ICapitraDbContext db, IClock clock, IModule
 /// approval the newest inquiry's other lenders' instalments go on it, for the DBR (approved by Ahmed). Credit waits for an inquiry within
 /// CRM.ISCORE_VALID_DAYS while LND.ISCORE_BEFORE_CREDIT is Yes.
 /// </summary>
-public sealed class LndIscoreService(ICapitraDbContext db, IModuleSettings settings, CrmIscoreService iscore)
+public sealed class LndIscoreService(ICapitraDbContext db, IModuleSettings settings, IClock clock, CrmIscoreService iscore)
 {
     public async Task<CrmIscoreDto> GetAsync(long loanId, CancellationToken ct)
     {
-        var loan = await LoanAsync(loanId, ct);
+        var loan = await db.Set<LndLoan>().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
+        // the DBR follows the newest valid inquiry, wherever it was recorded (28 Dec 2026)
+        if (await SyncDbrAsync(db, settings, clock, loan, ct)) await db.SaveChangesAsync(ct);
         return await iscore.GetAsync(loan.ClientId, await settings.BoolAsync(ModuleSettingCatalog.Codes.LndIscoreBeforeCredit, ct), ct);
+    }
+
+    /// <summary>
+    /// While a finance is in approval, its other lenders' instalments (for the DBR) are those of the customer's newest iScore inquiry within
+    /// CRM.ISCORE_VALID_DAYS, whether asked from this finance, another module or Customer 360 (Ahmed, 28 Dec 2026). True when it changed.
+    /// </summary>
+    public static async Task<bool> SyncDbrAsync(ICapitraDbContext db, IModuleSettings settings, IClock clock, LndLoan loan, CancellationToken ct)
+    {
+        if (loan.StatusCode != LndLoanService.Statuses.InApproval) return false;
+        var from = LndLoanService.CairoToday(clock).AddDays(-await settings.IntAsync(ModuleSettingCatalog.Codes.CrmIscoreValidDays, ct));
+        var newest = await db.Set<CrmIscoreInquiry>().AsNoTracking().Where(x => x.ClientId == loan.ClientId && x.InquiryDate >= from)
+            .OrderByDescending(x => x.InquiryDate).ThenByDescending(x => x.InquiryId).Select(x => (decimal?)x.OtherLendersInstalmentsAmount).FirstOrDefaultAsync(ct);
+        if (newest is not decimal amount || loan.OtherLendersInstalmentsAmount == amount) return false;
+        loan.OtherLendersInstalmentsAmount = amount;
+        return true;
     }
 
     public async Task<CrmIscoreInquiryDto> AskAsync(long loanId, CancellationToken ct)

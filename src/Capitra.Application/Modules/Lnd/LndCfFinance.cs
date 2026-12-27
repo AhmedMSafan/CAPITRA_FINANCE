@@ -485,6 +485,8 @@ public sealed class LndCfFinanceWorkflowHandler(
                 var supplierActive = await LndLoanService.ActiveSupplierAgreements(db, LndLoanService.CairoToday(clock))
                     .AnyAsync(x => x.ApplicationId == loan.SupplierApplicationId, cancellationToken);
                 var problems = LndCfFinanceRules.CheckCredit(compliance.Code, compliance.Label, supplierActive);
+                // the DBR takes the other lenders' instalments of the newest valid iScore inquiry (28 Dec 2026)
+                await LndIscoreService.SyncDbrAsync(db, settings, clock, loan, cancellationToken);
                 if (await income.CreditProblemAsync(loan, cancellationToken) is { } incomeProblem)
                 {
                     if (await income.StopsAsync(cancellationToken)) problems.Add(incomeProblem);
