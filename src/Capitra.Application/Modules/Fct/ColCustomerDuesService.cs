@@ -27,7 +27,7 @@ public sealed record ColDueFinanceDto(long LoanId, string LoanNumber, string Pro
 
 /// <summary>A Collections settlement of one of the customer's finances, waiting for approval or approved (shown on the finance's line, 17 Dec 2026).</summary>
 public sealed record ColDueSettlementDto(long LoanId, string StatusCode, decimal SettlementAmount, decimal WaiveAmount, DateOnly PayByDate,
-    DateOnly ProposedDate = default, string? ProposedByName = null, string? DecidedByName = null, DateTime? DecidedAt = null, string? PaidInCode = null,
+    DateOnly ProposedDate, string? ProposedByName = null, string? DecidedByName = null, DateTime? DecidedAt = null, string? PaidInCode = null,
     string? Reason = null, decimal PrincipalDue = 0, decimal PrincipalWaive = 0, decimal InterestDue = 0, decimal InterestWaive = 0, decimal LateFeeDue = 0,
     decimal LateFeeWaive = 0, decimal ChargesDue = 0, decimal ChargesWaive = 0);
 
