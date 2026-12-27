@@ -439,6 +439,13 @@ public sealed class LndCfFinanceWorkflowHandler(
     Capitra.Application.Modules.Adm.Settings.IModuleSettings settings)
     : IWfeTaskCompletionHandler
 {
+    /// <summary>A refusal with several problems (28 Dec 2026): the heading, then one line per problem, so the amber box lists them.</summary>
+    public static string Lines(string heading, IEnumerable<string> problems)
+    {
+        var list = problems.ToList();
+        return list.Count == 1 ? $"{heading} {list[0]}" : $"{heading}\n• {string.Join("\n• ", list)}";
+    }
+
     public bool CanHandle(WfeTaskContext context) =>
         string.Equals(context.WorkflowCode, LndCfFinanceRules.WorkflowCode, StringComparison.OrdinalIgnoreCase)
         && LndCfFinanceRules.Steps.Contains(context.StepCode ?? "", StringComparer.OrdinalIgnoreCase);
@@ -491,7 +498,7 @@ public sealed class LndCfFinanceWorkflowHandler(
                 if (await CrmConsentService.CreditProblemAsync(db, settings, loan.ClientId, cancellationToken) is { } consents) problems.Add(consents);
                 // the iScore inquiry (27 Dec 2026, RFP 7.A.1): one on the customer within LND.ISCORE_VALID_DAYS
                 if (await LndIscoreService.CreditProblemAsync(db, settings, clock, loan.ClientId, cancellationToken) is { } iscore) problems.Add(iscore);
-                if (problems.Count > 0) throw new BusinessRuleException($"{name} cannot be accepted: {string.Join(" ", problems)}");
+                if (problems.Count > 0) throw new BusinessRuleException(Lines($"{name} cannot be accepted:", problems));
                 // accepted from the inbox, without the finance page: the rule's defaults are Credit's decision
                 if (!await db.Set<LndLoanCharge>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))
                 {

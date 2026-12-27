@@ -156,7 +156,8 @@ onUnmounted(() => {
           <svg v-if="popup.kind === 'success'" class="fb-timer" viewBox="0 0 80 80"><circle cx="40" cy="40" r="38" :style="{ animationDuration: `${SUCCESS_MS}ms` }" /></svg>
         </div>
         <h2 :id="`fb-t-${popup.id}`">{{ popup.title }}</h2>
-        <p :id="`fb-m-${popup.id}`">{{ popup.message }}</p>
+        <!-- a message with several lines (one per problem, 28 Dec 2026) keeps them, left-aligned -->
+        <p :id="`fb-m-${popup.id}`" :class="{ 'fb-lines': popup.message.includes('\n') }">{{ popup.message }}</p>
         <div v-if="popup.ask" class="fb-ask">
           <button type="button" class="fb-no" @click="close(false)">{{ popup.ask.cancel }}</button>
           <button ref="okButton" type="button" class="fb-ok" :class="{ 'fb-ok--danger': popup.ask.danger }" @click="close(true)">{{ popup.ask.ok }}</button>
@@ -302,4 +303,5 @@ onUnmounted(() => {
   .fb-sheet i, .fb-scan, .fb-calc span, .fb-orbit, .fb-spin, .fb-bar i::after, .fb-popup--error .fb-icon { animation: none; }
   .fb-icon__circle, .fb-icon__mark, .fb-icon__mark path { animation-duration: 0.01s; animation-delay: 0s; }
 }
+.fb-lines { white-space: pre-line; text-align: start; line-height: 1.6; }
 </style>

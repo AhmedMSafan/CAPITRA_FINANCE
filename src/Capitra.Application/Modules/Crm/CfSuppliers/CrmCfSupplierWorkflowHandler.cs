@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Gl;
 using Capitra.Application.Modules.Scr;
@@ -59,7 +59,7 @@ public sealed class CrmCfSupplierWorkflowHandler(ICapitraDbContext db, IClock cl
         var problems = CrmCfSupplierRules.CheckAccept(step, a, parties, documentTypes, bank,
             !string.IsNullOrWhiteSpace(client.RegistrationNumber) && !string.IsNullOrWhiteSpace(client.TaxNumber), today, compliance, client.RiskGrade);
         if (problems.Count > 0)
-            throw new BusinessRuleException($"{StepName(step)} cannot be accepted: {string.Join(" ", problems)}");
+            throw new BusinessRuleException(Capitra.Application.Modules.Lnd.LndCfFinanceWorkflowHandler.Lines($"{StepName(step)} cannot be accepted:", problems));
 
         if (step == CrmCfSupplierRules.Compliance)
         {
