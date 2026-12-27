@@ -1,4 +1,4 @@
-using Capitra.Api.Security;
+﻿using Capitra.Api.Security;
 using Capitra.Api.Startup;
 using Capitra.Application;
 using Capitra.Infrastructure;
@@ -40,7 +40,11 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
+{
     app.MapOpenApi().AllowAnonymous();
+    // the Swagger page over the OpenAPI description (27 Dec 2026), development only
+    Capitra.Api.Startup.SwaggerPage.MapSwaggerPage(app);
+}
 else
     app.UseHsts();
 

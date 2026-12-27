@@ -37,6 +37,8 @@ public static class ModuleSettingCatalog
     {
         public const string CrmBankAccountWaiting = "CRM.BANK_ACCOUNT_WAITING";
         public const string CrmConsentsBeforeCredit = "CRM.CONSENTS_BEFORE_CREDIT";
+        public const string LndIscoreMode = "LND.ISCORE_MODE";
+        public const string LndIscoreBeforeCredit = "LND.ISCORE_BEFORE_CREDIT";
         public const string CrmBankAccountWaitingDays = "CRM.BANK_ACCOUNT_WAITING_DAYS";
         public const string CrmKycExpiryWarningDays = "CRM.KYC_EXPIRY_WARNING_DAYS";
         public const string CrmReviewMonthsLow = "CRM.REVIEW_MONTHS_LOW";
@@ -224,6 +226,14 @@ public static class ModuleSettingCatalog
             "Yes: Use In Offer always creates a new offer. No: a client has one open offer at a time (draft, submitted or accepted); Use In Offer loads the open draft.",
             ModuleSettingType.YesNo, "false"),
 
+        // iScore credit inquiry (27 Dec 2026, RFP 7.A.1): how it is asked, and whether Credit waits for it
+        new("LND", Codes.LndIscoreMode, "iScore", "How iScore is asked",
+            "By hand: the user asks the iScore portal and uploads the report. Test: CAPITRA's simulator answers by the national ID's last digit, for testing only. Live: iScore's service, once connected.",
+            ModuleSettingType.Choice, "MANUAL",
+            Choices: [new("MANUAL", "By hand, report uploaded"), new("TEST", "Test simulator (testing only)"), new("LIVE", "Live iScore service")]),
+        new("LND", Codes.LndIscoreBeforeCredit, "iScore", "iScore inquiry before Credit",
+            "Yes: Credit of a consumer finance cannot be accepted without an iScore inquiry on the customer within the days of the CF line parameter iScore inquiry valid for.",
+            ModuleSettingType.YesNo, "true"),
         new("LND", Codes.LndCfSegregation, "Segregation of duties", "The person who entered a finance cannot approve or pay it",
             "Yes: the person who entered a finance cannot do its Credit approval or its Supplier payment, and the person who approved its credit cannot pay the supplier. No: anyone holding a step's role does it.",
             ModuleSettingType.YesNo, "false"),
