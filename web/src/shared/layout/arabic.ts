@@ -2443,6 +2443,8 @@ export const AR: Record<string, string> = {
   'By hand, report uploaded': 'يدويا مع رفع التقرير',
   'Test simulator (testing only)': 'محاكي تجريبي (للاختبار فقط)',
   'Live iScore service': 'خدمة iScore المباشرة',
+  'Credit waits for the required consents': 'الائتمان ينتظر الموافقات المطلوبة',
+  'Yes: Credit cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.': 'نعم: لا يمكن قبول الائتمان حتى يعطي العميل كل موافقة مطلوبة للتمويل على نسختها الحالية.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

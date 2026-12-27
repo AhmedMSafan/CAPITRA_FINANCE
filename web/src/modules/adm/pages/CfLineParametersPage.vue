@@ -174,7 +174,8 @@ const SECTIONS: { title: string; sub: string; icon: string; tone: string; rows: 
     S('LND.CF_DOWN_PAYMENT_PROOF', 'Down payment taken by the supplier needs its receipt', 'Delivery needs the receipt before the finance is booked.', 'fa-file-text-o'),
     S('LND.CF_WAIT_FOR_CLAIM', 'Wait for the claim before the schedule', 'Yes: the workflow stops until the claim (charges, insurance, down payment) is paid.', 'fa-flag-o'),
     S('LND.CF_DEFAULT_SOURCE', 'Default source of funds', 'What the supplier payment starts with: a bank limit or our own funds. The user can change it on each payment.', 'fa-university'),
-    // iScore (27 Dec 2026): how it is asked and how long an inquiry counts are CRM Settings, for every module
+    // consents and iScore (27 Dec 2026): the consent types, how iScore is asked and how long an inquiry counts are CRM Settings, for every module
+    S('LND.CONSENTS_BEFORE_CREDIT', 'Credit waits for the required consents', 'Yes: Credit cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.', 'fa-check-square-o'),
     S('LND.ISCORE_BEFORE_CREDIT', 'Credit waits for an iScore inquiry', 'Yes: Credit cannot be accepted without an iScore inquiry on the customer within the days set in CRM Settings.', 'fa-search')
   ] },
   // early payment and what can be financed (21 Dec 2026, Preview 61, A1-A3): FRA rules, each with its switch

@@ -8,6 +8,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
     /// iScore belongs to the customer, for every module (Ahmed, 27 Dec 2026): LND_ISCORE_INQUIRIES becomes CRM_ISCORE_INQUIRIES, LOAN_ID becomes
     /// REFERENCE_ID with MODULE_CODE (LND) and REFERENCE_TEXT (the finance number). The setting LND.ISCORE_MODE becomes CRM.ISCORE_MODE; the CF
     /// line parameter LND.ISCORE_VALID_DAYS becomes the CRM setting CRM.ISCORE_VALID_DAYS (its values are dropped: the setting starts at 30).
+    /// The consumer finance rule CRM.CONSENTS_BEFORE_CREDIT becomes LND.CONSENTS_BEFORE_CREDIT, with its value.
     /// </summary>
     public partial class IscoreToCrm : Migration
     {
@@ -28,6 +29,8 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                 UPDATE "ADM_MODULE_SETTINGS" SET "MODULE_CODE" = 'CRM', "SETTING_CODE" = 'CRM.ISCORE_MODE' WHERE "SETTING_CODE" = 'LND.ISCORE_MODE';
                 UPDATE "ADM_MODULE_SETTING_HISTORY" SET "SETTING_CODE" = 'CRM.ISCORE_MODE' WHERE "SETTING_CODE" = 'LND.ISCORE_MODE';
                 DELETE FROM "LND_PARAMETER_VALUES" WHERE "PARAMETER_CODE" = 'LND.ISCORE_VALID_DAYS';
+                UPDATE "ADM_MODULE_SETTINGS" SET "MODULE_CODE" = 'LND', "SETTING_CODE" = 'LND.CONSENTS_BEFORE_CREDIT' WHERE "SETTING_CODE" = 'CRM.CONSENTS_BEFORE_CREDIT';
+                UPDATE "ADM_MODULE_SETTING_HISTORY" SET "SETTING_CODE" = 'LND.CONSENTS_BEFORE_CREDIT' WHERE "SETTING_CODE" = 'CRM.CONSENTS_BEFORE_CREDIT';
                 """);
             migrationBuilder.CreateIndex(name: "IX_CRM_ISCORE_INQUIRIES_MODULE_CODE_REFERENCE_ID", table: "CRM_ISCORE_INQUIRIES", columns: ["MODULE_CODE", "REFERENCE_ID"]);
         }

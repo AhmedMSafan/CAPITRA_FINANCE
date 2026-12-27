@@ -128,7 +128,7 @@ import { moduleSettingsApi, type ModuleSetting, type ModuleSettingsPage } from '
 const canEdit = hasPermission('ADM.SETTINGS.EDIT')
 
 const ACTIONS = { CHANGE: 'Changed', REQUEST: 'Requested', APPROVE: 'Approved', REJECT: 'Rejected', CANCEL: 'Withdrawn' } as const
-const ACTION_CHIP = { CHANGE: 'fx-chip--teal', REQUEST: 'fx-chip--warn', APPROVE: 'fx-chip--ok', REJECT: 'fx-chip--bad', CANCEL: 'fx-chip--teal' } as const
+const ACTION_CHIP = { CHANGE: 'fx-chip--teal', REQUEST: 'fx-chip--warn', APPROVE: 'ms-yes', REJECT: 'fx-chip--bad', CANCEL: 'fx-chip--teal' } as const
 
 const data = ref<ModuleSettingsPage | null>(null)
 const loading = ref(false)
@@ -176,7 +176,8 @@ watch(() => module.value?.code, () => { void loadApprovals() }, { immediate: tru
 const shownGroup = computed(() => (groupTab.value === APPROVALS && approvalTypes.value.length ? APPROVALS
   : groups.value.some((g) => g.name === groupTab.value) ? groupTab.value : approvalTypes.value.length ? APPROVALS : groups.value[0]?.name ?? ''))
 
-const valueChip = (s: ModuleSetting) => (s.type === 'BOOL' ? (s.value === 'true' ? 'fx-chip--ok' : 'fx-chip--bad') : 'fx-chip--teal')
+// no green, and red only for what is broken (27 Dec 2026): Yes navy, No grey
+const valueChip = (s: ModuleSetting) => (s.type === 'BOOL' ? (s.value === 'true' ? 'ms-yes' : 'ms-no') : 'fx-chip--teal')
 
 // ---- dialogs
 const changing = ref(false)
@@ -251,6 +252,8 @@ onMounted(load)
 .ms-text b { display: block; color: var(--fin-ink); font-size: var(--fs-md, 14px); }
 .ms-text p { margin: 3px 0 4px; color: var(--fin-muted); font-size: var(--fs-sm, 13px); line-height: 1.45; max-width: 760px; }
 .ms-value { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.ms-yes { background: #e6edf7; color: #2b4c7e; }
+.ms-no { background: #eef1f4; color: #5b6b7b; }
 .ms-value .fx-chip { min-width: 64px; justify-content: center; }
 .ms-pending { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--fin-radius-sm);
   background: var(--fin-warn-50); color: var(--fin-ink); font-size: var(--fs-sm, 13px); }

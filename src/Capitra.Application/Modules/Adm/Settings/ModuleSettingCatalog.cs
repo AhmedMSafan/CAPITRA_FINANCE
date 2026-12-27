@@ -36,7 +36,7 @@ public static class ModuleSettingCatalog
     public static class Codes
     {
         public const string CrmBankAccountWaiting = "CRM.BANK_ACCOUNT_WAITING";
-        public const string CrmConsentsBeforeCredit = "CRM.CONSENTS_BEFORE_CREDIT";
+        public const string LndConsentsBeforeCredit = "LND.CONSENTS_BEFORE_CREDIT";
         public const string CrmIscoreMode = "CRM.ISCORE_MODE";
         public const string CrmIscoreValidDays = "CRM.ISCORE_VALID_DAYS";
         public const string LndIscoreBeforeCredit = "LND.ISCORE_BEFORE_CREDIT";
@@ -175,18 +175,6 @@ public static class ModuleSettingCatalog
             ModuleSettingType.WholeNumber, "24", 1, 120, "months"),
         new("CRM", Codes.CrmReviewMonthsHigh, "Compliance", "Review cycle, high risk", "",
             ModuleSettingType.WholeNumber, "12", 1, 120, "months"),
-        // customer consents (26 Dec 2026, RFP 4.B.2): Credit of a consumer finance waits for the consents required for a finance
-        // iScore belongs to the customer, for every module (27 Dec 2026): how it is asked and how long an inquiry counts
-        new("CRM", Codes.CrmIscoreMode, "iScore", "How iScore is asked",
-            "By hand: the user asks the iScore portal and uploads the report. Test: CAPITRA's simulator answers by the national ID's last digit, for testing only. Live: iScore's service, once connected.",
-            ModuleSettingType.Choice, "MANUAL",
-            Choices: [new("MANUAL", "By hand, report uploaded"), new("TEST", "Test simulator (testing only)"), new("LIVE", "Live iScore service")]),
-        new("CRM", Codes.CrmIscoreValidDays, "iScore", "iScore inquiry valid for",
-            "A module that waits for an iScore inquiry takes one not older than this. The figure is a suggestion, to be confirmed by credit risk.",
-            ModuleSettingType.WholeNumber, "30", 1, 365, "days"),
-        new("CRM", Codes.CrmConsentsBeforeCredit, "Consents", "Consents before Credit",
-            "Yes: Credit of a consumer finance cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.",
-            ModuleSettingType.YesNo, "true"),
         new("CRM", Codes.CrmBankAccountWaiting, "Bank accounts", "Wait after a bank account change",
             "Yes: a new or changed bank account cannot be paid until the waiting days have passed, even once verified.",
             ModuleSettingType.YesNo, "true"),
@@ -235,6 +223,18 @@ public static class ModuleSettingCatalog
             "Yes: Use In Offer always creates a new offer. No: a client has one open offer at a time (draft, submitted or accepted); Use In Offer loads the open draft.",
             ModuleSettingType.YesNo, "false"),
 
+        // customer consents (26 Dec 2026, RFP 4.B.2): a consumer finance rule (moved from CRM, 27 Dec 2026); the consent types are in CRM
+        // iScore belongs to the customer, for every module (27 Dec 2026): how it is asked and how long an inquiry counts
+        new("CRM", Codes.CrmIscoreMode, "iScore", "How iScore is asked",
+            "By hand: the user asks the iScore portal and uploads the report. Test: CAPITRA's simulator answers by the national ID's last digit, for testing only. Live: iScore's service, once connected.",
+            ModuleSettingType.Choice, "MANUAL",
+            Choices: [new("MANUAL", "By hand, report uploaded"), new("TEST", "Test simulator (testing only)"), new("LIVE", "Live iScore service")]),
+        new("CRM", Codes.CrmIscoreValidDays, "iScore", "iScore inquiry valid for",
+            "A module that waits for an iScore inquiry takes one not older than this. The figure is a suggestion, to be confirmed by credit risk.",
+            ModuleSettingType.WholeNumber, "30", 1, 365, "days"),
+        new("LND", Codes.LndConsentsBeforeCredit, "Consents", "Credit waits for the required consents",
+            "Yes: Credit of a consumer finance cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.",
+            ModuleSettingType.YesNo, "true"),
         // iScore credit inquiry (27 Dec 2026, RFP 7.A.1): the consumer finance rule; how iScore is asked is a CRM setting (for every module)
         new("LND", Codes.LndIscoreBeforeCredit, "iScore", "Credit waits for an iScore inquiry",
             "Yes: Credit of a consumer finance cannot be accepted without an iScore inquiry on the customer within the days of the CRM setting iScore inquiry valid for.",
