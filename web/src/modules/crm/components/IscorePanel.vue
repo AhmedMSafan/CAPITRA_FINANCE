@@ -3,7 +3,7 @@
        (loanId), asked by the iScore service (Test or Live) or recorded by hand from the iScore portal with its report. On a finance in approval
        the newest inquiry's other lenders' instalments go into its DBR, and Credit waits for one within the valid days (Consumer finance Settings).
        Needs the customer's iScore consent. -->
-  <section v-if="page" class="fx-card">
+  <section v-if="page" :class="loanId ? 'fx-card' : 'c3-panel'">
     <header class="c3-panel-head is-head">
       <h3><span class="fa fa-search" aria-hidden="true"></span>{{ tr('iScore inquiry') }}</h3>
       <span class="fx-chip" :class="page.hasValid ? 'is-ok' : 'fx-chip--warn'">{{ page.hasValid ? tr('Valid inquiry') : tr('No valid inquiry') }}</span>
