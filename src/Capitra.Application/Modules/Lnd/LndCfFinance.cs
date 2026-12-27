@@ -436,7 +436,7 @@ public sealed class LndCfChargesPlanner(ICapitraDbContext db, AdmProductEventRul
 public sealed class LndCfFinanceWorkflowHandler(
     ICapitraDbContext db, IClock clock, CrmCustomer360Service customers, LndCfChargesPlanner planner,
     ProductActionPosting posting, LndCfClaimService claims, LndCfFundingService funding, LndCfControls controls, LndIncomeCheck income,
-    Capitra.Application.Modules.Adm.Settings.IModuleSettings settings, ILndParameters lndParameters)
+    Capitra.Application.Modules.Adm.Settings.IModuleSettings settings)
     : IWfeTaskCompletionHandler
 {
     public bool CanHandle(WfeTaskContext context) =>
@@ -490,7 +490,7 @@ public sealed class LndCfFinanceWorkflowHandler(
                 // the customer's consents (26 Dec 2026, RFP 4.B.2): the ones required for a finance, on their current version
                 if (await CrmConsentService.CreditProblemAsync(db, settings, loan.ClientId, cancellationToken) is { } consents) problems.Add(consents);
                 // the iScore inquiry (27 Dec 2026, RFP 7.A.1): one on the customer within LND.ISCORE_VALID_DAYS
-                if (await LndIscoreService.CreditProblemAsync(db, settings, lndParameters, clock, loan.ClientId, cancellationToken) is { } iscore) problems.Add(iscore);
+                if (await LndIscoreService.CreditProblemAsync(db, settings, clock, loan.ClientId, cancellationToken) is { } iscore) problems.Add(iscore);
                 if (problems.Count > 0) throw new BusinessRuleException($"{name} cannot be accepted: {string.Join(" ", problems)}");
                 // accepted from the inbox, without the finance page: the rule's defaults are Credit's decision
                 if (!await db.Set<LndLoanCharge>().AnyAsync(x => x.LoanId == loan.LoanId, cancellationToken))

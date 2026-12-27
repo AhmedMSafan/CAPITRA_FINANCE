@@ -8231,6 +8231,144 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("CRM_CONSENT_TYPES", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Crm.CrmIscoreInquiry", b =>
+                {
+                    b.Property<long>("InquiryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("INQUIRY_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("InquiryId"));
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CLIENT_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<byte[]>("FileBlob")
+                        .HasColumnType("bytea")
+                        .HasColumnName("FILE_BLOB");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("FILE_NAME");
+
+                    b.Property<long?>("FileSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FILE_SIZE_BYTES");
+
+                    b.Property<DateOnly>("InquiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("INQUIRY_DATE");
+
+                    b.Property<string>("InquiryRef")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("INQUIRY_REF");
+
+                    b.Property<bool>("IsNegativeRecord")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_NEGATIVE_RECORD");
+
+                    b.Property<string>("MimeType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("MIME_TYPE");
+
+                    b.Property<string>("ModuleCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("MODULE_CODE");
+
+                    b.Property<string>("NationalId")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("NATIONAL_ID");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<decimal>("OtherLendersInstalmentsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("OTHER_LENDERS_INSTALMENTS_AMOUNT");
+
+                    b.Property<string>("OtherLendersJson")
+                        .HasColumnType("text")
+                        .HasColumnName("OTHER_LENDERS_JSON");
+
+                    b.Property<long?>("ReferenceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("REFERENCE_ID");
+
+                    b.Property<string>("ReferenceText")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("REFERENCE_TEXT");
+
+                    b.Property<string>("RiskGrade")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("RISK_GRADE");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("SCORE");
+
+                    b.Property<string>("Sha256Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("SHA256_HASH");
+
+                    b.Property<string>("SourceCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("SOURCE_CODE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.Property<int>("WrittenOffFinances")
+                        .HasColumnType("integer")
+                        .HasColumnName("WRITTEN_OFF_FINANCES");
+
+                    b.HasKey("InquiryId")
+                        .HasName("PK_CRM_ISCORE_INQUIRIES");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("IX_CRM_ISCORE_INQUIRIES_CLIENT_ID");
+
+                    b.HasIndex("ModuleCode", "ReferenceId")
+                        .HasDatabaseName("IX_CRM_ISCORE_INQUIRIES_MODULE_CODE_REFERENCE_ID");
+
+                    b.ToTable("CRM_ISCORE_INQUIRIES", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Crm.CrmClientParty", b =>
                 {
                     b.Property<long>("PartyId")
@@ -31944,134 +32082,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("LND_LKP_GOODS_CATEGORIES", (string)null);
                 });
 
-            modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndIscoreInquiry", b =>
-                {
-                    b.Property<long>("InquiryId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("INQUIRY_ID");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("InquiryId"));
-
-                    b.Property<long>("ClientId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("CLIENT_ID");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("CREATED_AT");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("CREATED_BY");
-
-                    b.Property<byte[]>("FileBlob")
-                        .HasColumnType("bytea")
-                        .HasColumnName("FILE_BLOB");
-
-                    b.Property<string>("FileName")
-                        .HasMaxLength(260)
-                        .HasColumnType("character varying(260)")
-                        .HasColumnName("FILE_NAME");
-
-                    b.Property<long?>("FileSizeBytes")
-                        .HasColumnType("bigint")
-                        .HasColumnName("FILE_SIZE_BYTES");
-
-                    b.Property<DateOnly>("InquiryDate")
-                        .HasColumnType("date")
-                        .HasColumnName("INQUIRY_DATE");
-
-                    b.Property<string>("InquiryRef")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
-                        .HasColumnName("INQUIRY_REF");
-
-                    b.Property<bool>("IsNegativeRecord")
-                        .HasColumnType("boolean")
-                        .HasColumnName("IS_NEGATIVE_RECORD");
-
-                    b.Property<long?>("LoanId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("LOAN_ID");
-
-                    b.Property<string>("MimeType")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("MIME_TYPE");
-
-                    b.Property<string>("NationalId")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("NATIONAL_ID");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("NOTES");
-
-                    b.Property<decimal>("OtherLendersInstalmentsAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("OTHER_LENDERS_INSTALMENTS_AMOUNT");
-
-                    b.Property<string>("OtherLendersJson")
-                        .HasColumnType("text")
-                        .HasColumnName("OTHER_LENDERS_JSON");
-
-                    b.Property<string>("RiskGrade")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("RISK_GRADE");
-
-                    b.Property<int>("RowVersion")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer")
-                        .HasColumnName("ROW_VERSION");
-
-                    b.Property<int?>("Score")
-                        .HasColumnType("integer")
-                        .HasColumnName("SCORE");
-
-                    b.Property<string>("Sha256Hash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("SHA256_HASH");
-
-                    b.Property<string>("SourceCode")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("SOURCE_CODE");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("UPDATED_AT");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("UPDATED_BY");
-
-                    b.Property<int>("WrittenOffFinances")
-                        .HasColumnType("integer")
-                        .HasColumnName("WRITTEN_OFF_FINANCES");
-
-                    b.HasKey("InquiryId")
-                        .HasName("PK_LND_ISCORE_INQUIRIES");
-
-                    b.HasIndex("ClientId")
-                        .HasDatabaseName("IX_LND_ISCORE_INQUIRIES_CLIENT_ID");
-
-                    b.HasIndex("LoanId")
-                        .HasDatabaseName("IX_LND_ISCORE_INQUIRIES_LOAN_ID");
-
-                    b.ToTable("LND_ISCORE_INQUIRIES", (string)null);
-                });
-
+            
             modelBuilder.Entity("Capitra.Domain.Modules.Lnd.LndLoan", b =>
                 {
                     b.Property<long>("LoanId")

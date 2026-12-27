@@ -50,7 +50,7 @@
       <CfFinanceStep v-if="route.query.inboxId || viewStep" :loan="loan" :version="stepVersion" :view-step="viewStep" @changed="stepChanged" @step="stepTitle = $event" />
       <!-- in a workflow step the documents come right under it, so the step's papers are loaded there (Ahmed, 10 Dec 2026) -->
       <!-- the iScore inquiry before Credit (27 Dec 2026, RFP 7.A.1) -->
-      <LndIscorePanel v-if="loan.goods?.supplierApplicationId && route.query.inboxId" :loan-id="loan.loanId" :status-code="loan.statusCode" @changed="stepChanged" />
+      <IscorePanel v-if="loan.goods?.supplierApplicationId && route.query.inboxId" :loan-id="loan.loanId" :status-code="loan.statusCode" @changed="stepChanged" />
       <LndLoanDocuments v-if="loan.goods?.supplierApplicationId && route.query.inboxId" :loan-id="loan.loanId" :version="stepVersion" @changed="stepChanged" />
       <!-- the finance (Ahmed, 27 Nov 2026): the same boxed layout as the steps; a box shows only once its part exists -->
       <section class="fx-card ln-card">
@@ -148,7 +148,7 @@
         </div>
       </section>
       <!-- the finance's documents (e.g. the delivery note the customer signed) -->
-      <LndIscorePanel v-if="loan.goods?.supplierApplicationId && !route.query.inboxId" :loan-id="loan.loanId" :status-code="loan.statusCode" @changed="stepChanged" />
+      <IscorePanel v-if="loan.goods?.supplierApplicationId && !route.query.inboxId" :loan-id="loan.loanId" :status-code="loan.statusCode" @changed="stepChanged" />
       <LndLoanDocuments v-if="loan.goods?.supplierApplicationId && !route.query.inboxId" :loan-id="loan.loanId" :version="stepVersion" @changed="stepChanged" />
       <CfClaimDialog v-model:visible="claimShown" :loan-id="loan.loanId" :show-finance="false" />
       <Crm360Dialog v-model:visible="provisionShown" :title="tr('Provision history')" :subtitle="loan.loanNumber" icon="fa-history" :width="880">
@@ -523,7 +523,7 @@ import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
 import LndHardshipPanel from '../components/LndHardshipPanel.vue'
-import LndIscorePanel from '../components/LndIscorePanel.vue'
+import IscorePanel from '@/modules/crm/components/IscorePanel.vue'
 import { provisionsApi, type LoanProvision } from '../api/provisions.api'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import { getUser } from '@/shared/auth/session'

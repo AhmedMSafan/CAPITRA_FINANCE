@@ -44,7 +44,6 @@ public static class LndParameterCatalog
         public const string OtpAtUse = "LND.OTP_AT_USE";
         public const string InsuranceMaxAge = "LND.INSURANCE_MAX_AGE";
         public const string IscoreMonthlyDays = "LND.ISCORE_MONTHLY_DAYS";
-        public const string IscoreValidDays = "LND.ISCORE_VALID_DAYS";
         public const string RegisteredCollectorsOnly = "LND.REGISTERED_COLLECTORS_ONLY";
         public const string NonAccrualDays = "LND.NON_ACCRUAL_DAYS";
         public const string WriteOffDays = "LND.WRITE_OFF_DAYS";
@@ -133,10 +132,6 @@ public static class LndParameterCatalog
         new(Codes.IscoreMonthlyDays, "Credit reporting", "Monthly I-Score file due within",
             "The monthly data file is sent to I-Score within this many days of month end. Live events are sent as they happen.",
             ModuleSettingType.WholeNumber, Both, true, 1, 31, "days", All("5"), $"FRA Decisions 174 and 175 of 2026. {Summary}."),
-
-        new(Codes.IscoreValidDays, "Credit reporting", "iScore inquiry valid for",
-            "Credit of a consumer finance needs an iScore inquiry on the customer not older than this.",
-            ModuleSettingType.WholeNumber, CfOnly, true, 1, 365, "days", Cf("30"), "Company credit policy (27 Dec 2026). The figure is a suggestion, to be confirmed by credit risk."),
 
         new(Codes.RegisteredCollectorsOnly, "Collections", "Registered collection firms only",
             "Yes: a collection case can only be given to a firm and collector in the agent registry. Enter it with effective date 22 Jan 2027.",

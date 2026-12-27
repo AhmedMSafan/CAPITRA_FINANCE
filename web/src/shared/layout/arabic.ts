@@ -2434,6 +2434,15 @@ export const AR: Record<string, string> = {
   'How iScore is asked': 'طريقة الاستعلام من iScore',
   'iScore inquiry before Credit': 'الاستعلام من iScore قبل الائتمان',
   'iScore inquiry valid for': 'صلاحية الاستعلام من iScore',
+  'iScore': 'iScore',
+  'Credit waits for an iScore inquiry': 'الائتمان ينتظر استعلام iScore',
+  'Yes: Credit cannot be accepted without an iScore inquiry on the customer within the days set in CRM Settings.': 'نعم: لا يمكن قبول الائتمان بدون استعلام iScore على العميل خلال الأيام المحددة في إعدادات CRM.',
+  'Yes: Credit of a consumer finance cannot be accepted without an iScore inquiry on the customer within the days of the CRM setting iScore inquiry valid for.': 'نعم: لا يمكن قبول الائتمان على التمويل الاستهلاكي بدون استعلام iScore على العميل خلال مدة صلاحية الاستعلام في إعدادات CRM.',
+  'A module that waits for an iScore inquiry takes one not older than this. The figure is a suggestion, to be confirmed by credit risk.': 'النظام الذي ينتظر استعلام iScore يقبل استعلاما لا يزيد عمره عن هذه المدة. الرقم مقترح ويؤكده قسم مخاطر الائتمان.',
+  'By hand: the user asks the iScore portal and uploads the report. Test: CAPITRA\'s simulator answers by the national ID\'s last digit, for testing only. Live: iScore\'s service, once connected.': 'يدويا: يستعلم المستخدم من بوابة iScore ويرفع التقرير. تجريبي: محاكي CAPITRA يجيب حسب آخر رقم في الرقم القومي، للاختبار فقط. مباشر: خدمة iScore بعد الربط.',
+  'By hand, report uploaded': 'يدويا مع رفع التقرير',
+  'Test simulator (testing only)': 'محاكي تجريبي (للاختبار فقط)',
+  'Live iScore service': 'خدمة iScore المباشرة',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
