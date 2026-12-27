@@ -209,6 +209,7 @@ public sealed class CrmIscoreService(ICapitraDbContext db, IClock clock, IModule
     public async Task<CrmIscoreInquiryDto> SaveAsync(CrmIscoreInquiry row, CancellationToken ct)
     {
         await db.SaveChangesAsync(ct);
+        if (await SyncCustomerAsync(db, settings, clock, row.ClientId, ct)) await db.SaveChangesAsync(ct);
         var today = LndLoanService.CairoToday(clock);
         return new CrmIscoreInquiryDto(row.InquiryId, row.SourceCode, row.InquiryRef, row.InquiryDate, row.Score, row.RiskGrade, row.IsNegativeRecord,
             row.WrittenOffFinances, row.OtherLendersInstalmentsAmount, Lenders(row.OtherLendersJson), row.Notes, row.FileName, row.MimeType,
@@ -230,6 +231,22 @@ public sealed class CrmIscoreService(ICapitraDbContext db, IClock clock, IModule
         var from = LndLoanService.CairoToday(clock).AddDays(-days);
         return await db.Set<CrmIscoreInquiry>().AnyAsync(x => x.ClientId == clientId && x.InquiryDate >= from, ct) ? null
             : $"No iScore inquiry in the last {days} days. Ask iScore from the iScore box.";
+    }
+
+    /// <summary>
+    /// The customer's other lenders' instalments in CRM (the DBR figure) take those of the newest iScore inquiry within CRM.ISCORE_VALID_DAYS
+    /// (28 Dec 2026). True when it changed; the caller saves.
+    /// </summary>
+    public static async Task<bool> SyncCustomerAsync(ICapitraDbContext db, IModuleSettings settings, IClock clock, long clientId, CancellationToken ct)
+    {
+        var from = LndLoanService.CairoToday(clock).AddDays(-await settings.IntAsync(ModuleSettingCatalog.Codes.CrmIscoreValidDays, ct));
+        var newest = await db.Set<CrmIscoreInquiry>().AsNoTracking().Where(x => x.ClientId == clientId && x.InquiryDate >= from)
+            .OrderByDescending(x => x.InquiryDate).ThenByDescending(x => x.InquiryId).Select(x => (decimal?)x.OtherLendersInstalmentsAmount).FirstOrDefaultAsync(ct);
+        if (newest is not decimal amount) return false;
+        var c = await db.Set<CrmClient>().FirstOrDefaultAsync(x => x.ClientId == clientId, ct);
+        if (c is null || c.OtherLendersInstalmentsAmount == amount) return false;
+        c.OtherLendersInstalmentsAmount = amount;
+        return true;
     }
 
     private static CrmIscoreInquiry New(CrmClient c, CrmIscoreFor f, string source) => new()
@@ -284,7 +301,7 @@ public sealed class CrmIscoreService(ICapitraDbContext db, IClock clock, IModule
 
 /// <summary>
 /// The iScore box of a consumer finance (27 Dec 2026): the customer's inquiries, asked or recorded for this finance. While the finance is in
-/// approval the newest inquiry's other lenders' instalments go on it, for the DBR (approved by Ahmed). Credit waits for an inquiry within
+/// approval the newest valid inquiry's other lenders' instalments go on the customer record, which the DBR reads (28 Dec 2026). Credit waits for an inquiry within
 /// CRM.ISCORE_VALID_DAYS while LND.ISCORE_BEFORE_CREDIT is Yes.
 /// </summary>
 public sealed class LndIscoreService(ICapitraDbContext db, IModuleSettings settings, IClock clock, CrmIscoreService iscore)
@@ -298,25 +315,17 @@ public sealed class LndIscoreService(ICapitraDbContext db, IModuleSettings setti
     }
 
     /// <summary>
-    /// While a finance is in approval, its other lenders' instalments (for the DBR) are those of the customer's newest iScore inquiry within
-    /// CRM.ISCORE_VALID_DAYS, whether asked from this finance, another module or Customer 360 (Ahmed, 28 Dec 2026). True when it changed.
+    /// The customer's other lenders' instalments (the DBR figure in CRM, which New Finance and Credit approval use) follow the customer's newest
+    /// iScore inquiry within CRM.ISCORE_VALID_DAYS, wherever it was recorded (Ahmed, 28 Dec 2026). True when it changed. Only while the
+    /// finance is in approval: a decided finance keeps the figures its decision used.
     /// </summary>
-    public static async Task<bool> SyncDbrAsync(ICapitraDbContext db, IModuleSettings settings, IClock clock, LndLoan loan, CancellationToken ct)
-    {
-        if (loan.StatusCode != LndLoanService.Statuses.InApproval) return false;
-        var from = LndLoanService.CairoToday(clock).AddDays(-await settings.IntAsync(ModuleSettingCatalog.Codes.CrmIscoreValidDays, ct));
-        var newest = await db.Set<CrmIscoreInquiry>().AsNoTracking().Where(x => x.ClientId == loan.ClientId && x.InquiryDate >= from)
-            .OrderByDescending(x => x.InquiryDate).ThenByDescending(x => x.InquiryId).Select(x => (decimal?)x.OtherLendersInstalmentsAmount).FirstOrDefaultAsync(ct);
-        if (newest is not decimal amount || loan.OtherLendersInstalmentsAmount == amount) return false;
-        loan.OtherLendersInstalmentsAmount = amount;
-        return true;
-    }
+    public static async Task<bool> SyncDbrAsync(ICapitraDbContext db, IModuleSettings settings, IClock clock, LndLoan loan, CancellationToken ct) =>
+        loan.StatusCode == LndLoanService.Statuses.InApproval && await CrmIscoreService.SyncCustomerAsync(db, settings, clock, loan.ClientId, ct);
 
     public async Task<CrmIscoreInquiryDto> AskAsync(long loanId, CancellationToken ct)
     {
         var loan = await LoanAsync(loanId, ct);
         var row = await iscore.AskAsync(loan.ClientId, new CrmIscoreFor("LND", loan.LoanId, loan.LoanNumber), ct);
-        await UseAsync(loan, row, ct);
         return await iscore.SaveAsync(row, ct);
     }
 
@@ -324,19 +333,12 @@ public sealed class LndIscoreService(ICapitraDbContext db, IModuleSettings setti
     {
         var loan = await LoanAsync(loanId, ct);
         var row = await iscore.ManualAsync(loan.ClientId, new CrmIscoreFor("LND", loan.LoanId, loan.LoanNumber), dto, fileName, mimeType, content, ct);
-        await UseAsync(loan, row, ct);
         return await iscore.SaveAsync(row, ct);
     }
 
     /// <summary>Why Credit of a consumer finance waits for iScore, or null (LND.ISCORE_BEFORE_CREDIT).</summary>
     public static async Task<string?> CreditProblemAsync(ICapitraDbContext db, IModuleSettings settings, IClock clock, long clientId, CancellationToken ct) =>
         await settings.BoolAsync(ModuleSettingCatalog.Codes.LndIscoreBeforeCredit, ct) ? await CrmIscoreService.MissingAsync(db, settings, clock, clientId, ct) : null;
-
-    private async Task UseAsync(LndLoan loan, CrmIscoreInquiry row, CancellationToken ct)
-    {
-        var tracked = await db.Set<LndLoan>().FirstAsync(x => x.LoanId == loan.LoanId, ct);
-        if (tracked.StatusCode == LndLoanService.Statuses.InApproval) tracked.OtherLendersInstalmentsAmount = row.OtherLendersInstalmentsAmount;
-    }
 
     private async Task<LndLoan> LoanAsync(long loanId, CancellationToken ct) =>
         await db.Set<LndLoan>().AsNoTracking().FirstOrDefaultAsync(x => x.LoanId == loanId, ct) ?? throw new NotFoundException($"Finance {loanId} was not found.");
