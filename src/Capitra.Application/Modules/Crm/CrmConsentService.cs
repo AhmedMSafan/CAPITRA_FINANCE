@@ -175,7 +175,7 @@ public sealed class CrmConsentService(ICapitraDbContext db, IClock clock)
             return State(latest?.ActionCode, latest?.VersionNo, r.VersionNo) != Given;
         }).Select(r => r.NameEn).ToList();
         return missing.Count == 0 ? null
-            : $"The customer's consent is missing or on an old version: {string.Join(", ", missing)}. Record it in Customer 360, Consents.";
+            : $"Consent missing or on an old version: {string.Join(", ", missing)}. Record it in Customer 360 → Consents.";
     }
 
     private static string State(string? action, int? version, int current) =>

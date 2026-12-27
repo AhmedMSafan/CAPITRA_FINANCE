@@ -229,7 +229,7 @@ public sealed class CrmIscoreService(ICapitraDbContext db, IClock clock, IModule
         var days = await settings.IntAsync(ModuleSettingCatalog.Codes.CrmIscoreValidDays, ct);
         var from = LndLoanService.CairoToday(clock).AddDays(-days);
         return await db.Set<CrmIscoreInquiry>().AnyAsync(x => x.ClientId == clientId && x.InquiryDate >= from, ct) ? null
-            : $"There is no iScore inquiry on the customer in the last {days} days: ask iScore from the iScore box.";
+            : $"No iScore inquiry in the last {days} days. Ask iScore from the iScore box.";
     }
 
     private static CrmIscoreInquiry New(CrmClient c, CrmIscoreFor f, string source) => new()
