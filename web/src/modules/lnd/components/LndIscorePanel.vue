@@ -83,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/shared/styles/grid-style.css'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { hasPermission } from '@/shared/auth/session'
