@@ -31980,10 +31980,6 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("FILE_SIZE_BYTES");
 
-                    b.Property<bool>("HasNegativeRecord")
-                        .HasColumnType("boolean")
-                        .HasColumnName("HAS_NEGATIVE_RECORD");
-
                     b.Property<DateOnly>("InquiryDate")
                         .HasColumnType("date")
                         .HasColumnName("INQUIRY_DATE");
@@ -31992,6 +31988,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("INQUIRY_REF");
+
+                    b.Property<bool>("IsNegativeRecord")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IS_NEGATIVE_RECORD");
 
                     b.Property<long?>("LoanId")
                         .HasColumnType("bigint")

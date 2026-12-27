@@ -139,10 +139,10 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
         var today = LndLoanService.CairoToday(clock);
         var days = await ValidDaysAsync(today, ct);
         var rows = await db.Set<LndIscoreInquiry>().AsNoTracking().Where(x => x.ClientId == loan.ClientId).OrderByDescending(x => x.InquiryId)
-            .Select(x => new { x.InquiryId, x.SourceCode, x.InquiryRef, x.InquiryDate, x.Score, x.RiskGrade, x.HasNegativeRecord, x.WrittenOffFinances,
+            .Select(x => new { x.InquiryId, x.SourceCode, x.InquiryRef, x.InquiryDate, x.Score, x.RiskGrade, x.IsNegativeRecord, x.WrittenOffFinances,
                 x.OtherLendersInstalmentsAmount, x.OtherLendersJson, x.Notes, x.FileName, x.MimeType, x.CreatedBy, x.CreatedAt })
             .ToListAsync(ct);
-        var list = rows.Select(x => new LndIscoreInquiryDto(x.InquiryId, x.SourceCode, x.InquiryRef, x.InquiryDate, x.Score, x.RiskGrade, x.HasNegativeRecord,
+        var list = rows.Select(x => new LndIscoreInquiryDto(x.InquiryId, x.SourceCode, x.InquiryRef, x.InquiryDate, x.Score, x.RiskGrade, x.IsNegativeRecord,
             x.WrittenOffFinances, x.OtherLendersInstalmentsAmount, Lenders(x.OtherLendersJson), x.Notes, x.FileName, x.MimeType, x.CreatedBy, x.CreatedAt,
             IsValid(x.InquiryDate, today, days))).ToList();
         return new LndIscoreDto(await settings.TextAsync(ModuleSettingCatalog.Codes.LndIscoreMode, ct), days, await ConsentGivenAsync(loan.ClientId, ct),
@@ -162,7 +162,7 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
         var row = new LndIscoreInquiry
         {
             ClientId = loan.ClientId, LoanId = loan.LoanId, NationalId = client0.NationalId ?? "", SourceCode = mode, InquiryRef = Cut(answer.InquiryRef, 60),
-            InquiryDate = answer.InquiryDate, Score = answer.Score, RiskGrade = Cut(answer.RiskGrade, 20), HasNegativeRecord = answer.HasNegativeRecord,
+            InquiryDate = answer.InquiryDate, Score = answer.Score, RiskGrade = Cut(answer.RiskGrade, 20), IsNegativeRecord = answer.HasNegativeRecord,
             WrittenOffFinances = answer.WrittenOffFinances, OtherLendersInstalmentsAmount = answer.OtherLendersMonthlyInstalments,
             OtherLendersJson = JsonSerializer.Serialize(answer.OtherLenders, Json),
         };
@@ -190,7 +190,7 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
         var row = new LndIscoreInquiry
         {
             ClientId = loan.ClientId, LoanId = loan.LoanId, NationalId = client0.NationalId ?? "", SourceCode = "MANUAL", InquiryRef = Cut(dto.InquiryRef, 60),
-            InquiryDate = dto.InquiryDate, Score = dto.Score, RiskGrade = Cut(dto.RiskGrade, 20), HasNegativeRecord = dto.HasNegativeRecord,
+            InquiryDate = dto.InquiryDate, Score = dto.Score, RiskGrade = Cut(dto.RiskGrade, 20), IsNegativeRecord = dto.HasNegativeRecord,
             WrittenOffFinances = dto.WrittenOffFinances, OtherLendersInstalmentsAmount = dto.OtherLendersInstalmentsAmount,
             Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : Cut(dto.Notes.Trim(), 500),
         };
@@ -223,7 +223,7 @@ public sealed class LndIscoreService(ICapitraDbContext db, IClock clock, IModule
         if (tracked.StatusCode == LndLoanService.Statuses.InApproval) tracked.OtherLendersInstalmentsAmount = row.OtherLendersInstalmentsAmount;
         await db.SaveChangesAsync(ct);
         var today = LndLoanService.CairoToday(clock);
-        return new LndIscoreInquiryDto(row.InquiryId, row.SourceCode, row.InquiryRef, row.InquiryDate, row.Score, row.RiskGrade, row.HasNegativeRecord,
+        return new LndIscoreInquiryDto(row.InquiryId, row.SourceCode, row.InquiryRef, row.InquiryDate, row.Score, row.RiskGrade, row.IsNegativeRecord,
             row.WrittenOffFinances, row.OtherLendersInstalmentsAmount, Lenders(row.OtherLendersJson), row.Notes, row.FileName, row.MimeType,
             row.CreatedBy, row.CreatedAt, IsValid(row.InquiryDate, today, await ValidDaysAsync(today, ct)));
     }

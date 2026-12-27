@@ -1,9 +1,9 @@
-namespace Capitra.Api.Startup;
+﻿namespace Capitra.Api.Startup;
 
 /// <summary>
 /// The Swagger page (Ahmed, 27 Dec 2026), on a development machine only: /swagger lists every API from /openapi/v1.json with Try it out.
-/// Sign in with POST /api/sec/auth/login, paste the token in the box at the top, then call any API; the iScore simulator
-/// (POST /api/iscore-test/inquiry) needs no token.
+/// Sign in with POST /api/sec/auth/login, paste the token in the box at the top, then call any API, the iScore simulator
+/// (POST /api/iscore-test/inquiry) too.
 /// </summary>
 public static class SwaggerPage
 {
@@ -28,7 +28,7 @@ public static class SwaggerPage
         <body>
           <div class="cap-bar">
             <b>CAPITRA API</b>
-            <input id="tok" placeholder="Paste the token from POST /api/sec/auth/login here (not needed for the iScore simulator)">
+            <input id="tok" placeholder="Paste the token from POST /api/sec/auth/login here">
             <small>Development only</small>
           </div>
           <div id="ui"></div>

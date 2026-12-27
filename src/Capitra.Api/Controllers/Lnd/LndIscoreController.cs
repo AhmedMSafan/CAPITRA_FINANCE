@@ -1,8 +1,7 @@
-using Capitra.Api.Security;
+﻿using Capitra.Api.Security;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Lnd;
 using Capitra.Application.Security;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Capitra.Api.Controllers.Lnd;
@@ -52,7 +51,7 @@ public sealed class LndIscoreController(LndIscoreService service) : ControllerBa
 }
 
 /// <summary>
-/// The iScore simulator, in CAPITRA's own format (27 Dec 2026): for testing in Swagger or Postman, on a development machine only. The answer
+/// The iScore simulator, in CAPITRA's own format (27 Dec 2026): for testing in Swagger or Postman, on a development machine only, signed in. The answer
 /// follows the national ID's last digit: 1 clean, 2 negative record, 3 high instalments elsewhere, 4 a write-off, 5 no record.
 /// </summary>
 [ApiController]
@@ -60,7 +59,7 @@ public sealed class LndIscoreController(LndIscoreService service) : ControllerBa
 public sealed class IscoreTestController(IWebHostEnvironment env, IClock clock) : ControllerBase
 {
     [HttpPost("inquiry")]
-    [AllowAnonymous]
+    [HasPermission(Permissions.Lnd.LoanView)]
     public ActionResult<IscoreInquiryResponse> Inquiry(IscoreInquiryRequest request)
     {
         if (!env.IsDevelopment()) return NotFound();

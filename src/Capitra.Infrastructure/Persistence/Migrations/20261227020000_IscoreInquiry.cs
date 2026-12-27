@@ -25,7 +25,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     INQUIRY_DATE = table.Column<DateOnly>(type: "date", nullable: false),
                     SCORE = table.Column<int>(type: "integer", nullable: true),
                     RISK_GRADE = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                    HAS_NEGATIVE_RECORD = table.Column<bool>(type: "boolean", nullable: false),
+                    IS_NEGATIVE_RECORD = table.Column<bool>(type: "boolean", nullable: false),
                     WRITTEN_OFF_FINANCES = table.Column<int>(type: "integer", nullable: false),
                     OTHER_LENDERS_INSTALMENTS_AMOUNT = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
                     OTHER_LENDERS_JSON = table.Column<string>(type: "text", nullable: true),

@@ -28,7 +28,7 @@ public class LndIscoreInquiry : AuditableEntity
 
     public string? RiskGrade { get; set; }
 
-    public bool HasNegativeRecord { get; set; }
+    public bool IsNegativeRecord { get; set; }
 
     public int WrittenOffFinances { get; set; }
 
