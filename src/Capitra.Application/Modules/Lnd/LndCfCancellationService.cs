@@ -146,7 +146,7 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
             c.SupplierClientId = await db.Set<CrmCfSupplierApplication>().AsNoTracking().Where(x => x.ApplicationId == loan.SupplierApplicationId)
                 .Select(x => (long?)x.ClientId).FirstOrDefaultAsync(ct);
         }
-        else await services.GetRequiredService<LndCfFunding>().ReleaseAllAsync(loan.LoanId, ct);
+        else await services.GetRequiredService<LndCfFundingService>().ReleaseAllAsync(loan.LoanId, ct);
 
         // 3. interest and late fees accrued and not paid, back out of income
         var schedule = await db.Set<LndInstallment>().Where(x => x.LoanId == loan.LoanId).ToListAsync(ct);
