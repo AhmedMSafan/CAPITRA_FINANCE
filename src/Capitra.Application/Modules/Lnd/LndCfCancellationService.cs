@@ -86,11 +86,8 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
         var blocked = await BlockedAsync(loan, ct) ?? (rows.Any(x => x.StatusCode == Pending) ? "A cancellation is waiting for approval." : null);
         var figures = loan.StatusCode == St.Active && loan.DeliveryGlTranSetId is not null ? await FiguresAsync(loan, ct) : null;
         var done = rows.FirstOrDefault(x => x.StatusCode == Approved) is { } a ? await DoneAsync(loan, a, ct) : null;
-        var refund = figures is not null && figures.InsuranceBack + figures.DownPaymentBack > 0
-            ? await services.GetRequiredService<ColCustomerRefundService>().OptionsAsync(loan.ClientId, ct) : null;
         return new(canRequest && blocked is null, blocked, figures, [.. rows.Select(r => Dto(r, r.StatusCode != Pending ? null
-            : inbox.TryGetValue(r.CancellationId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval") with { Done = r.StatusCode == Approved ? done : null })],
-            refund);
+            : inbox.TryGetValue(r.CancellationId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval") with { Done = r.StatusCode == Approved ? done : null })]);
     }
 
     /// <summary>What the approved cancellation did: from what it kept, the claim's give-back event and its customer account movements, and the supplier's payments.</summary>
@@ -150,19 +147,12 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
         else if (!Mimes.Contains((mimeType ?? "").Trim())) errors["file"] = ["Attach a PDF, image, Word or text file."];
         if (dto.Notes is { Length: > 1000 }) errors["notes"] = ["The notes are longer than 1,000 characters."];
         if (errors.Count > 0) throw new BusinessValidationException(errors);
-        // what goes back to the customer is paid to them at approval (29 Dec 2026): where from and where to are checked now
-        var fig = await FiguresAsync(loan, ct);
-        var back = fig.InsuranceBack + fig.DownPaymentBack;
-        string? refundTo = null;
-        if (back > 0) refundTo = await services.GetRequiredService<ColCustomerRefundService>().CheckToAsync(RefundOf(loan.ClientId, dto, back, []), ct);
         var name = Path.GetFileName((fileName ?? "return-note").Trim());
 
         var c = new LndCfCancellation
         {
             LoanId = loanId, ClientId = loan.ClientId, ReasonCode = reason, ReturnDate = dto.ReturnDate, Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
             StatusCode = Pending, RequestedBy = User, RequestedAt = clock.UtcNow, FileName = Cut(name, 260),
-            RefundFromAccountId = back > 0 ? dto.PayFromAccountId : null, RefundToBankAccountId = back > 0 ? dto.CustomerBankAccountId : null,
-            RefundToBankName = back > 0 ? dto.ToBankName?.Trim() : null, RefundToAccountNo = back > 0 ? dto.ToAccountNo?.Trim() : null, RefundToText = refundTo,
             MimeType = mimeType!.Trim().ToLowerInvariant(), FileSizeBytes = content!.Length, Sha256Hash = Convert.ToHexStringLower(SHA256.HashData(content)), FileBlob = content,
         };
         await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
@@ -244,23 +234,9 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
         c.FeesKeptAmount = figures.FeesKept;
 
         // 5. the claim: insurance and down payment back with the customer, fees kept (an unpaid claim is cancelled)
-        var backParts = (await db.Set<LndCfClaimPayment>().AsNoTracking().Where(x => x.LoanId == loan.LoanId && !x.IsReversed && x.RepaymentSourceId != null)
-                .ToListAsync(ct))
-            .Where(x => x.InsuranceAmount + x.DownPaymentAmount > 0).GroupBy(x => x.RepaymentSourceId!.Value)
-            .Select(g => new ColSourcePartDto(g.Key, g.Sum(x => x.InsuranceAmount + x.DownPaymentAmount))).ToList();
         var claimNote = await services.GetRequiredService<LndCfClaimService>().CancelAsync(loan, ct);
         await db.SaveChangesAsync(ct);
 
-        // 5b. and paid to the customer at once (29 Dec 2026): the cancellation's approval is the refund's, no second one
-        if (backParts.Count > 0)
-        {
-            var refunds = services.GetRequiredService<ColCustomerRefundService>();
-            var refund = new LndCfCancelRequestDto(c.ReasonCode, c.ReturnDate, null, c.RefundFromAccountId, c.RefundToBankAccountId, c.RefundToBankName, c.RefundToAccountNo);
-            var message = await refunds.PayDoneAsync(RefundOf(loan.ClientId, refund, backParts.Sum(x => x.Amount!.Value), backParts, loan.LoanNumber), ct);
-            c.RefundedAmount = backParts.Sum(x => x.Amount!.Value);
-            c.RefundGlTranSetId = message.Split("GL Tran Set ID ").LastOrDefault()?.TrimEnd('.').Trim();
-            if (c.RefundGlTranSetId is { } rg) gls.Add(rg);
-        }
 
         // 6. the workflow ends, the schedule and the finance are cancelled
         await EndWorkflowAsync(loan, ct);
@@ -503,10 +479,6 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
     private static LndCfCancellationDto Dto(LndCfCancellation r, string? waiting) => new(r.CancellationId, r.StatusCode, r.ReasonCode, r.ReturnDate, r.Notes,
         r.RequestedBy, r.RequestedAt, r.DecidedBy, r.DecidedAt, r.DecisionNotes, r.CancelledDate, r.SupplierRefundAmount, r.SupplierRefundPaidAmount,
         r.GlTranSetIds, r.FileName, r.MimeType, waiting, null, r.RefundedAmount, r.RefundToText, r.RefundGlTranSetId);
-
-    private static ColRefundDto RefundOf(long clientId, LndCfCancelRequestDto d, decimal total, List<ColSourcePartDto> parts, string? loanNumber = null) =>
-        new(clientId, parts.Count > 0 ? parts : [new ColSourcePartDto(0, total)], d.PayFromAccountId, d.CustomerBankAccountId,
-            loanNumber is null ? "Finance cancelled, goods returned" : $"Finance {loanNumber} cancelled, goods returned", null, d.ToBankName, d.ToAccountNo);
 
     private static string Reason(string code) => code switch
     {
