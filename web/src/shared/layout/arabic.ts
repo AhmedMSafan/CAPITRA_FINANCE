@@ -2540,7 +2540,7 @@ export const AR: Record<string, string> = {
   'Shares of this limit by business line': 'حصص هذا الحد حسب خط النشاط',
   'Tranches': 'الشرائح',
   'Customer\'s bank account': 'حساب العميل البنكي',
-  'On approval the finance is cancelled, its booking reversed and the customer paid back. The supplier pays back in Pay Customer Dues.': 'عند الموافقة يُلغى التمويل ويُعكس قيده ويُرد للعميل ماله. ويسدد المورد من شاشة سداد مستحقات العملاء.',
+  'On approval the finance is cancelled and its booking reversed. The insurance goes back to the payment source it came from. The supplier pays back in Pay Customer Dues.': 'عند الموافقة يُلغى التمويل ويُعكس قيده. ويعود التأمين إلى مصدر السداد الذي جاء منه. ويسدد المورد من شاشة سداد مستحقات العملاء.',
   'Paid to the customer': 'المدفوع للعميل',
   'Pay back to the customer': 'الرد للعميل',
   'above its share': 'فوق حصته',

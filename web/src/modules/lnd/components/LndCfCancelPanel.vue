@@ -104,24 +104,12 @@
         <div class="fc-field"><span>{{ tr('Interest reversed') }}</span><span class="fs-val">{{ formatAmount(page.figures.interestReversed) }}</span></div>
         <div class="fc-field"><span>{{ tr('Papers to hand back') }}</span><span class="fs-val">{{ page.figures.papersToHandBack }}</span></div>
       </div>
-      <!-- the customer paid back at approval (29 Dec 2026): no separate refund -->
-      <template v-if="page.refund">
-        <div class="fs-group">{{ tr('Pay back to the customer') }} · {{ formatAmount(page.figures.insuranceBack + page.figures.downPaymentBack) }}</div>
-        <div class="cx-grid">
-          <label class="fc-field" :class="bad('payFromAccountId')"><span>{{ tr('Paid from our account') }}<b> *</b></span>
-            <select v-model="form.payFromAccountId" class="fx-select"><option :value="null">{{ tr('Choose') }}</option>
-              <option v-for="a in page.refund.payFrom" :key="a.accountId" :value="a.accountId">{{ a.label }}</option></select></label>
-          <template v-if="page.refund.isIndividual">
-            <label class="fc-field" :class="bad('toBankName')"><span>{{ tr('Customer\'s bank') }}<b> *</b></span>
-              <select v-model="form.toBankName" class="fx-select"><option value="">{{ tr('Choose') }}</option><option v-for="b in page.refund.banks" :key="b" :value="b">{{ b }}</option></select></label>
-            <label class="fc-field" :class="bad('toAccountNo')"><span>{{ tr('Customer\'s account number or IBAN') }}<b> *</b></span><input v-model="form.toAccountNo" class="fx-search" maxlength="60"></label>
-          </template>
           <label v-else class="fc-field" :class="bad('customerBankAccountId')"><span>{{ tr('Customer\'s bank account') }}<b> *</b></span>
             <select v-model="form.customerBankAccountId" class="fx-select"><option :value="null">{{ tr('Choose') }}</option>
               <option v-for="a in page.refund.customerAccounts" :key="a.bankAccountId" :value="a.bankAccountId" :disabled="!a.canPay">{{ a.label }}{{ a.whyNot ? ` — ${tr(a.whyNot)}` : '' }}</option></select></label>
         </div>
       </template>
-      <p class="c3-note cx-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('On approval the finance is cancelled, its booking reversed and the customer paid back. The supplier pays back in Pay Customer Dues.') }}</p>
+      <p class="c3-note cx-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('On approval the finance is cancelled and its booking reversed. The insurance goes back to the payment source it came from. The supplier pays back in Pay Customer Dues.') }}</p>
     </template>
     <template #footer>
       <button type="button" class="fx-btn" :disabled="busy" @click="asking = false"><span class="fa fa-times" aria-hidden="true"></span>{{ tr('Close') }}</button>
