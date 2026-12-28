@@ -6,6 +6,8 @@ import type { RouteRecordRaw } from 'vue-router'
 const meta = (functionName: string) => ({ moduleName: 'CRM', functionName })
 
 export const crmRoutes: RouteRecordRaw[] = [
+  // customer complaints (28 Dec 2026, RFP 4.I.2): opened from the Customers screen
+  { path: 'crm/complaints', name: 'crm-complaints', component: () => import('./pages/ComplaintsPage.vue'), meta: meta('Complaints') },
   { path: 'crm/customers', name: 'crm-customers', component: () => import('./pages/CrmHomePage.vue'), meta: meta('Customer Workspace') },
   {
     path: 'crm/customers/:clientId(\\d+)', name: 'crm-customer-workspace', component: () => import('./pages/CustomerWorkspacePage.vue'),
