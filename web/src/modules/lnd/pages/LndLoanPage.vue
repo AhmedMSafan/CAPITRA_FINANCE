@@ -24,6 +24,8 @@
           <RouterLink v-if="loan.installments.length" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'statement' } }" class="fx-btn"><span class="fa fa-list-alt" aria-hidden="true"></span>{{ tr('Statement') }}</RouterLink>
           <RouterLink v-if="loan.statusCode === 'ACTIVE' && loan.isPrepaymentAllowed" :to="{ name: 'lnd-document', params: { loanId: loan.loanId, kind: 'payoff' } }" class="fx-btn"><span class="fa fa-calculator" aria-hidden="true"></span>{{ tr('Early settlement quote') }}</RouterLink>
           <!-- hardship (22 Dec 2026): only on an active finance with no case open or waiting -->
+          <!-- cancel after delivery, goods returned (28 Dec 2026, RFP 4.F.8 / 4.G.7): approved in the Inbox -->
+          <button v-if="loan.statusCode === 'ACTIVE' && cfCanCancel" type="button" class="fx-btn" @click="cfCancelPanel?.openAsk()"><span class="fa fa-undo" aria-hidden="true"></span>{{ tr('Cancel finance') }}</button>
           <button v-if="loan.statusCode === 'ACTIVE' && hardshipCanOpen" type="button" class="fx-btn" @click="hardshipPanel?.openAsk()"><span class="fa fa-life-ring" aria-hidden="true"></span>{{ tr('Hardship') }}</button>
           <!-- final clearance (RFP 5.C.5; 22 Dec 2026): asked for, approved in the Inbox, then the numbered letter prints -->
           <template v-if="loan.statusCode === 'CLOSED' && clearance">
@@ -283,6 +285,8 @@
 
       <LndHardshipPanel v-if="['ACTIVE', 'CLOSED', 'WRITTEN_OFF'].includes(loan.statusCode)" ref="hardshipPanel" :loan-id="loanId" :loan-number="loan.loanNumber"
                         :status-code="loan.statusCode" @state="hardshipState" @changed="reloadLoan" />
+      <LndCfCancelPanel v-if="loan.goods?.supplierApplicationId && ['ACTIVE', 'CANCELLED'].includes(loan.statusCode)" ref="cfCancelPanel" :loan-id="loanId"
+                        :loan-number="loan.loanNumber" @state="(v: boolean) => (cfCanCancel = v)" @changed="reloadLoan" />
       <LndWriteOffPanel v-if="loan.statusCode === 'ACTIVE' || loan.statusCode === 'WRITTEN_OFF'" ref="writeOffPanel" :loan-id="loanId" :client-id="loan.clientId" />
 
       <!-- shown once the schedule is built (a consumer finance builds it at Schedule and contract) -->
@@ -522,6 +526,7 @@ import CfStepsStrip from '../components/CfStepsStrip.vue'
 import { useRoute } from 'vue-router'
 import LndLoanDocuments from '../components/LndLoanDocuments.vue'
 import LndWriteOffPanel from '../components/LndWriteOffPanel.vue'
+import LndCfCancelPanel from '../components/LndCfCancelPanel.vue'
 import LndHardshipPanel from '../components/LndHardshipPanel.vue'
 import IscorePanel from '@/modules/crm/components/IscorePanel.vue'
 import { provisionsApi, type LoanProvision } from '../api/provisions.api'
@@ -573,6 +578,8 @@ watch(() => [loan.value?.loanId, loan.value?.statusCode], async ([id]) => {
 }, { immediate: true })
 const hardshipNow = ref<HardshipCase | null>(null)
 const hardshipCanOpen = ref(false)
+const cfCancelPanel = ref<{ openAsk: () => void; load: () => Promise<void> } | null>(null)
+const cfCanCancel = ref(false)
 function hardshipState(current: HardshipCase | null, canOpen: boolean) {
   hardshipNow.value = current
   hardshipCanOpen.value = canOpen
