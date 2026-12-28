@@ -35,7 +35,7 @@
     </div>
     <template v-if="page?.figures">
       <div class="fs-group">{{ tr('On approval') }}</div>
-      <div class="cx-grid">
+      <div class="cx-grid cx-grid--2">
         <div class="fc-field"><span>{{ tr('Back to the customer\'s balance') }}</span><span class="fs-val">{{ formatAmount(page.figures.insuranceBack + page.figures.downPaymentBack) }}
           <small>{{ tr('insurance') }} {{ formatAmount(page.figures.insuranceBack) }} · {{ tr('down payment') }} {{ formatAmount(page.figures.downPaymentBack) }}</small></span></div>
         <div class="fc-field"><span>{{ tr('Fees kept') }}</span><span class="fs-val">{{ formatAmount(page.figures.feesKept) }}</span></div>
@@ -125,6 +125,8 @@ watch(() => props.loanId, load)
 .cx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; margin-block-end: 14px; }
 .cx-grid .fc-field { flex: none; }
 .cx-wide { grid-column: 1 / -1; }
+.cx-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cx-grid .fs-val { flex-wrap: wrap; max-width: 100%; }
 .cx-note { margin-block-start: 4px; }
 @media (max-width: 700px) { .cx-grid { grid-template-columns: 1fr; } }
 </style>
