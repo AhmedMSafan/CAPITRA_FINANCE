@@ -217,6 +217,10 @@ public sealed class LndCfFundingService(ICapitraDbContext db, ICurrentUser curre
     /// Gives back what the finance held: its reserved sources, what it took from a bank limit, and a request to go above a rule still waiting
     /// (WITHDRAWN: the approver rejects it). Old reservations on bank sublimits get a RELEASE movement.
     /// </summary>
+    /// <summary>A finance cancelled before its supplier was paid (28 Dec 2026): its funding is released.</summary>
+    public async Task ReleaseAllAsync(long loanId, CancellationToken ct) =>
+        await ReleaseAsync(loanId, await db.Set<LndCfFunding>().Where(x => x.LoanId == loanId && x.StatusCode == "RESERVED").ToListAsync(ct), ct);
+
     private async Task ReleaseAsync(long loanId, List<LndCfFunding> fundings, CancellationToken ct)
     {
         await limits.ReleaseAsync(loanId, null, ct);

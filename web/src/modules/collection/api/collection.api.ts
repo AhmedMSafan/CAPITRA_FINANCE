@@ -246,7 +246,7 @@ export type ClaimSource = {
 }
 
 /** Customer Payments by dues (12 Dec 2026): a factoring claim (FCT) or a consumer finance claim (CF, id = the finance); instalments later */
-export type Due = { kind: 'FCT' | 'CF' | 'INST' | 'CHQ' | 'LGL'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
+export type Due = { kind: 'FCT' | 'CF' | 'INST' | 'CHQ' | 'LGL' | 'RET'; id: number; reference: string; detail: string | null; dueDate: string; amount: number; paidAmount: number
   outstandingAmount: number; statusCode: string; loanId: number | null; interestDate: string | null }
 /** The new schedule's shape of a Pay & reschedule; empty fields take the finance's own */
 export type NewShape = { newCount: number | null; newFrequency: string | null; newScheduleType: string | null; newFirstDue: string | null; newHolidayRule: string | null }

@@ -431,7 +431,7 @@ const canEdit = hasPermission('COLLECTION.EDIT')
 const fromLending = route.query.cfLoanId != null || route.query.finLoanId != null
 const fromWorkspace = route.query.clientId != null && !fromLending
 
-const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge', LGL: 'Legal fee' }
+const TYPES: Record<string, string> = { FCT: 'Factoring claim', CF: 'Consumer finance claim', INST: 'Instalment', CHQ: 'Returned cheque charge', LGL: 'Legal fee', RET: 'Supplier refund (goods returned)' }
 type Mode = 'BILLS' | 'RESCHEDULE' | 'PAYOFF' | 'WAIVE' | 'WRITEOFF' | 'REFUND'
 type Tx = { key: Mode; label: string; hint: string; icon: string; tone: string; approval?: boolean }
 const MODES: Tx[] = [

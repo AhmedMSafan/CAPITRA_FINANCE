@@ -93,7 +93,7 @@ public sealed class CollectionClaimController(FctCustomerClaimService claims, Ln
     public async Task<IReadOnlyList<FctOptionDto>> Customers(CancellationToken cancellationToken) =>
         (await claims.CustomersWithOpenClaimsAsync(cancellationToken)).Concat(await cfClaims.CustomersWithOpenClaimsAsync(cancellationToken))
             .Concat(await dues.CustomersWithInstalmentsAsync(cancellationToken)).Concat(await dues.CustomersWithChequeChargesAsync(cancellationToken))
-            .Concat(await dues.CustomersWithLegalFeesAsync(cancellationToken))
+            .Concat(await dues.CustomersWithLegalFeesAsync(cancellationToken)).Concat(await dues.CustomersWithSupplierRefundsAsync(cancellationToken))
             // with money not used and nothing due: reached for a refund (25 Dec 2026)
             .Concat(await dues.CustomersWithMoneyAsync(cancellationToken))
             .DistinctBy(x => x.Value).OrderBy(x => x.Label, StringComparer.OrdinalIgnoreCase).ToList();
