@@ -98,6 +98,7 @@
 
           <!-- the customer's iScore inquiries, for every module (27 Dec 2026) -->
           <div v-else-if="tab === 'iscore'" class="c3-tab"><IscorePanel :client-id="clientId" /></div>
+          <Crm360Complaints v-else-if="tab === 'complaints'" :client-id="clientId" :can-edit="canEdit" />
 
           <CfSupplierPanel v-else-if="tab === 'cf-supplier'" :client-id="clientId" :inbox-id="inboxId" @changed="load" @open-tab="tab = $event" />
         </template>
@@ -123,6 +124,7 @@ import Crm360BankAccounts from '../components/Crm360BankAccounts.vue'
 import Crm360Compliance from '../components/Crm360Compliance.vue'
 import Crm360Consents from '../components/Crm360Consents.vue'
 import IscorePanel from '../components/IscorePanel.vue'
+import Crm360Complaints from '../components/Crm360Complaints.vue'
 import Crm360Overview from '../components/Crm360Overview.vue'
 import Crm360Roles from '../components/Crm360Roles.vue'
 import CfSupplierPanel from '../components/CfSupplierPanel.vue'
@@ -174,6 +176,7 @@ const tabs = computed(() => individual.value ? [
   // the customer's consents (26 Dec 2026, RFP 4.B.2)
   { key: 'consents', label: 'Consents', icon: 'fa-check-square-o', count: undefined },
   { key: 'iscore', label: 'iScore', icon: 'fa-search', count: undefined },
+  { key: 'complaints', label: 'Complaints', icon: 'fa-comments-o', count: undefined },
   ...collectionTabs.value
 ] : [
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
@@ -181,6 +184,7 @@ const tabs = computed(() => individual.value ? [
   { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
   { key: 'consents', label: 'Consents', icon: 'fa-check-square-o', count: undefined },
   { key: 'iscore', label: 'iScore', icon: 'fa-search', count: undefined },
+  { key: 'complaints', label: 'Complaints', icon: 'fa-comments-o', count: undefined },
   { key: 'bank', label: 'Bank Accounts', icon: 'fa-university', count: data.value?.bankAccounts.length },
   { key: 'roles', label: 'Roles and Programs', icon: 'fa-tags', count: data.value?.roles.length },
   ...collectionTabs.value,
@@ -191,7 +195,7 @@ const tabs = computed(() => individual.value ? [
 
 // a tab an individual does not have (an old link, the overview's shortcuts) opens the Overview
 watch([individual, tab], () => {
-  if (individual.value && !['overview', 'profile', 'compliance', 'consents', 'iscore', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
+  if (individual.value && !['overview', 'profile', 'compliance', 'consents', 'iscore', 'complaints', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
 })
 
 const clientForm = ref<CrmClientForm | null>(null)

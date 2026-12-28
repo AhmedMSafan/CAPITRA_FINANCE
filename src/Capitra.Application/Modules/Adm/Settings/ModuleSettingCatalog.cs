@@ -39,6 +39,7 @@ public static class ModuleSettingCatalog
         public const string LndConsentsBeforeCredit = "LND.CONSENTS_BEFORE_CREDIT";
         public const string CrmIscoreMode = "CRM.ISCORE_MODE";
         public const string CrmIscoreValidDays = "CRM.ISCORE_VALID_DAYS";
+        public const string CrmComplaintDecideDays = "CRM.COMPLAINT_DECIDE_DAYS";
         public const string LndIscoreBeforeCredit = "LND.ISCORE_BEFORE_CREDIT";
         public const string CrmBankAccountWaitingDays = "CRM.BANK_ACCOUNT_WAITING_DAYS";
         public const string CrmKycExpiryWarningDays = "CRM.KYC_EXPIRY_WARNING_DAYS";
@@ -232,6 +233,10 @@ public static class ModuleSettingCatalog
         new("CRM", Codes.CrmIscoreValidDays, "iScore", "iScore inquiry valid for",
             "A module that waits for an iScore inquiry takes one not older than this. The figure is a suggestion, to be confirmed by credit risk.",
             ModuleSettingType.WholeNumber, "30", 1, 365, "days"),
+        // customer complaints (28 Dec 2026, RFP 4.I.2): FRA Decision 204/2020 asks for a decision within two weeks of the complaint having its documents
+        new("CRM", Codes.CrmComplaintDecideDays, "Complaints", "A complaint is decided within",
+            "Days from the day the complaint has all its documents. A complaint not answered by then shows red. FRA Decision 204/2020 sets two weeks.",
+            ModuleSettingType.WholeNumber, "14", 1, 60, "days"),
         new("LND", Codes.LndConsentsBeforeCredit, "Consents", "Credit waits for the required consents",
             "Yes: Credit of a consumer finance cannot be accepted until the customer has given, on their current version, every consent marked Required for a finance.",
             ModuleSettingType.YesNo, "true"),

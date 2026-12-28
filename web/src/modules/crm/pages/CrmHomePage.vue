@@ -14,6 +14,10 @@
           <b dir="ltr">{{ c.clientNumber }}</b><span>{{ c.clientName }}</span>
         </RouterLink>
       </nav>
+      <!-- the Complaints screen (28 Dec 2026): the open ones, overdue in red -->
+      <RouterLink class="fx-btn crm-cmp" :to="{ name: 'crm-complaints' }">
+        <span class="fa fa-comments-o" aria-hidden="true"></span>{{ tr('Complaints') }}<em v-if="complaintsOpen" :class="{ late: complaintsOverdue }">{{ complaintsOpen }}</em>
+      </RouterLink>
       <button v-if="canEdit" type="button" class="fx-btn fx-btn--teal" @click="openClient(null)">
         <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New Customer') }}
       </button>
@@ -109,6 +113,7 @@ import { hasPermission } from '@/shared/auth/session'
 import { formatDate } from '@/shared/format/datetime'
 import { crmApi, type CrmClientRow, type CrmRecentClient } from '../api/crm.api'
 import CrmClientDialog from '../components/CrmClientDialog.vue'
+import { complaintsApi } from '../api/complaints.api'
 
 type SortField = 'clientId' | 'clientNumber' | 'clientName' | 'clientType' | 'phoneNumber' | 'email' | 'isActive' | 'lastActivityAt'
 
@@ -220,9 +225,21 @@ async function load() {
 }
 
 onMounted(load)
+// the Complaints button's count: open complaints, red when one is overdue (a failure here never stops the page)
+const complaintsOpen = ref(0)
+const complaintsOverdue = ref(0)
+onMounted(async () => {
+  try {
+    const c = await complaintsApi.list(false)
+    complaintsOpen.value = c.open
+    complaintsOverdue.value = c.overdue
+  } catch { /* the button still opens the screen */ }
+})
 </script>
 
 <style scoped>
+.crm-cmp em { font-style: normal; margin-inline-start: 4px; padding: 1px 8px; border-radius: 999px; background: #e6edf7; color: #2b4c7e; font-size: 12px; }
+.crm-cmp em.late { background: #fdecea; color: #c0392b; }
 .crm-head { gap: 12px; flex-wrap: wrap; }
 .crm-title { align-items: center; }
 .crm-title h1 { margin: 0; }
