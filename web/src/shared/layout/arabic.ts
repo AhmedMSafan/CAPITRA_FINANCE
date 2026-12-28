@@ -2539,6 +2539,8 @@ export const AR: Record<string, string> = {
   // Supplier payment: the bank limit in figures (28 Dec 2026)
   'Shares of this limit by business line': 'حصص هذا الحد حسب خط النشاط',
   'Tranches': 'الشرائح',
+  'above its share': 'فوق حصته',
+  'what is left on the limit': 'المتبقي من الحد',
   'Other business lines': 'خطوط النشاط الأخرى',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
