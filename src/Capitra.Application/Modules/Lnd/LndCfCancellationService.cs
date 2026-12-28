@@ -32,13 +32,13 @@ public sealed record LndCfCancellationDto(long CancellationId, string StatusCode
 public sealed record LndCfBackSourceDto(string SourceNumber, DateOnly Date, decimal Amount, decimal BalanceAfter, decimal RefundedAmount);
 
 /// <summary>A part of the supplier's refund, paid from one of its payment sources.</summary>
-public sealed record LndCfSupplierPaidDto(DateOnly Date, string SourceNumber, decimal Amount, string? GlTranSetId);
+public sealed record LndCfSupplierRefundPartDto(DateOnly Date, string SourceNumber, decimal Amount, string? GlTranSetId);
 
 /// <summary>What an approved cancellation did (28 Dec 2026): the claim given back, the sources credited, each reversal with its GL, the supplier's side.</summary>
 public sealed record LndCfCancelDoneDto(decimal InsuranceBack, decimal DownPaymentBack, decimal FeesKept, string? ClaimGlTranSetId, string? ClaimNote,
     IReadOnlyList<LndCfBackSourceDto> Sources, string? BookingGlTranSetId, decimal InterestReversed, decimal LateFeeReversed, string? AccrualGlTranSetId,
     decimal ProvisionReleased, string? ProvisionGlTranSetId, bool IsSupplierPaid, decimal CommissionClawedBack, string? CommissionGlTranSetId,
-    IReadOnlyList<LndCfSupplierPaidDto> SupplierPayments);
+    IReadOnlyList<LndCfSupplierRefundPartDto> SupplierPayments);
 
 /// <summary>The finance page's Cancel finance: whether it can be asked now (or why not), what it would do, and the requests.</summary>
 public sealed record LndCfCancelPageDto(bool CanRequest, string? Blocked, LndCfCancelFiguresDto? Figures, IReadOnlyList<LndCfCancellationDto> Requests);
@@ -108,7 +108,7 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
                           join t in db.Set<ColRepaymentTransaction>().AsNoTracking() on p.RepaymentTxnId equals t.RepaymentTxnId
                           where p.CancellationId == c.CancellationId
                           orderby p.CancellationPaymentId
-                          select new LndCfSupplierPaidDto(p.PaymentDate, t.RepaymentNumber, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
+                          select new LndCfSupplierRefundPartDto(p.PaymentDate, t.RepaymentNumber, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
         // a cancellation approved before these were kept (28 Dec 2026): the claim's payments say what was paid
         var (ins, down, fees) = (c.InsuranceBackAmount, c.DownPaymentBackAmount, c.FeesKeptAmount);
         if (ins + down + fees == 0)
