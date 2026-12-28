@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Wfe;
+﻿using Capitra.Application.Modules.Wfe;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Capitra.Application.Modules.Lnd;
@@ -12,7 +12,7 @@ public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApproval
     public bool Handles(string typeCode) =>
         typeCode is LndParameterService.ParameterApproval or LndProductVersionService.TermsApproval or LndWriteOffService.WriteOffApproval
             or LndClearanceService.ClearanceApproval or LndHardshipService.OpenApproval or LndHardshipService.ChangeApproval
-            or LndLateFeeWaiverService.WaiverApproval or LndLateFeeWaiverService.ReverseApproval;
+            or LndLateFeeWaiverService.WaiverApproval or LndLateFeeWaiverService.ReverseApproval or LndCfCancellationService.Approval;
 
     public Task<WfeApprovalDetailDto> DescribeAsync(string typeCode, long entityId, CancellationToken cancellationToken) =>
         typeCode is LndHardshipService.OpenApproval or LndHardshipService.ChangeApproval
@@ -20,6 +20,7 @@ public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApproval
         : typeCode is LndLateFeeWaiverService.WaiverApproval or LndLateFeeWaiverService.ReverseApproval
             ? services.GetRequiredService<LndLateFeeWaiverService>().DescribeAsync(typeCode, entityId, cancellationToken)
         : typeCode == LndWriteOffService.WriteOffApproval ? services.GetRequiredService<LndWriteOffService>().DescribeAsync(entityId, cancellationToken)
+        : typeCode == LndCfCancellationService.Approval ? services.GetRequiredService<LndCfCancellationService>().DescribeAsync(entityId, cancellationToken)
         : typeCode == LndClearanceService.ClearanceApproval ? services.GetRequiredService<LndClearanceService>().DescribeAsync(entityId, cancellationToken)
         : typeCode == LndParameterService.ParameterApproval
             ? services.GetRequiredService<LndParameterService>().DescribeAsync(entityId, cancellationToken)
@@ -50,6 +51,9 @@ public sealed class LndApprovalHandler(IServiceProvider services) : IWfeApproval
         : typeCode == LndClearanceService.ClearanceApproval
             ? approve ? services.GetRequiredService<LndClearanceService>().ClearAsync(entityId, cancellationToken)
                 : services.GetRequiredService<LndClearanceService>().RejectAsync(entityId, comment, cancellationToken)
+        : typeCode == LndCfCancellationService.Approval
+            ? approve ? services.GetRequiredService<LndCfCancellationService>().ApproveAsync(entityId, comment, true, cancellationToken)
+                : services.GetRequiredService<LndCfCancellationService>().RejectAsync(entityId, comment, cancellationToken)
         : typeCode == LndWriteOffService.WriteOffApproval
             ? approve ? services.GetRequiredService<LndWriteOffService>().ApproveAsync(entityId, comment, true, cancellationToken)
                 : services.GetRequiredService<LndWriteOffService>().RejectAsync(entityId, comment, cancellationToken)

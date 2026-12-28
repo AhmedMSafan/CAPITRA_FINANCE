@@ -114,7 +114,8 @@ public sealed class LndLoanService(
         [Statuses.InApproval] = [Statuses.Approved, Statuses.Rejected, Statuses.Cancelled],
         [Statuses.Approved] = [Statuses.Active, Statuses.Cancelled],
         [Statuses.Rejected] = [],
-        [Statuses.Active] = [Statuses.Closed, Statuses.WrittenOff],
+        // a consumer finance cancelled after delivery, goods returned (28 Dec 2026)
+        [Statuses.Active] = [Statuses.Closed, Statuses.WrittenOff, Statuses.Cancelled],
         [Statuses.Closed] = [Statuses.Active],
         [Statuses.WrittenOff] = [],
         [Statuses.Cancelled] = [],

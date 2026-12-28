@@ -21,6 +21,8 @@ public static class ColCustomerAccountBook
     public const string FinancePayment = "LND_INSTALMENT_PAYMENT";
     public const string ReturnedChequeChargePayment = "CHQ_RETURN_CHARGE_PAYMENT";
     public const string LegalFeePayment = "COL_LEGAL_FEE_PAYMENT";
+    /// <summary>A supplier pays back what it was paid for a finance cancelled after delivery (28 Dec 2026).</summary>
+    public const string CfSupplierRefund = "CF_SUPPLIER_REFUND";
     /// <summary>A Pay Customer Dues payment reversed (15 Dec 2026): the money is the customer's again.</summary>
     public const string PaymentReversed = "COL_PAYMENT_REVERSE";
     /// <summary>The customer's money paid back to their bank account (25 Dec 2026).</summary>

@@ -50,7 +50,8 @@ public sealed record ColPaymentHistoryDto(DateOnly PaymentDate, long ClientId, s
 /// the due's outstanding; part payment allowed), under one GL transaction set.
 /// </summary>
 public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClaimService claims, LndCfClaimService cfClaims,
-    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, ColReturnedChequeCharges returnedCharges, ColLegalService legal, IUserDirectory users)
+    Capitra.Application.Modules.Adm.Calendar.BusinessDay businessDay, ColReturnedChequeCharges returnedCharges, ColLegalService legal, IUserDirectory users,
+    LndCfCancellationService cancellations)
 {
     public async Task<ColDuesDto> GetAsync(long clientId, CancellationToken ct, DateOnly? from = null, DateOnly? to = null)
     {
@@ -91,6 +92,8 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
         dues.AddRange(await returnedCharges.DuesAsync(clientId, ct));
         // legal fees charged to the customer (Collections, 17 Dec 2026)
         dues.AddRange(await legal.DuesAsync(clientId, ct));
+        // a supplier's refund of a finance cancelled after it was paid (28 Dec 2026)
+        dues.AddRange(await cancellations.DuesAsync(clientId, ct));
         var balance = await db.Set<ColCustomerAccount>().AsNoTracking().Where(x => x.ClientId == clientId).Select(x => (decimal?)x.BalanceAmount)
             .FirstOrDefaultAsync(ct) ?? 0;
         // the settlements and products of the customer's finances, for the line and its details popup (17 Dec 2026)
@@ -145,6 +148,9 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
     /// <summary>The customers with a legal fee to pay back (17 Dec 2026).</summary>
     public Task<IReadOnlyList<FctOptionDto>> CustomersWithLegalFeesAsync(CancellationToken ct) => legal.CustomersAsync(ct);
 
+    /// <summary>The suppliers with a refund to pay for a cancelled finance (28 Dec 2026).</summary>
+    public Task<IReadOnlyList<FctOptionDto>> CustomersWithSupplierRefundsAsync(CancellationToken ct) => cancellations.CustomersAsync(ct);
+
     /// <summary>"Admin fee 2,280.00 · Down payment 4,220.00": what the due is made of.</summary>
     private static string? Lines(FctClaimDto claim, string? fallback) =>
         claim.Lines.Count == 0 ? fallback
@@ -166,6 +172,7 @@ public sealed class ColCustomerDuesService(ICapitraDbContext db, FctCustomerClai
             "CF" => (await cfClaims.PayFromSourcesAsync(due.Id, parts, ct)).Message,
             "CHQ" => await returnedCharges.PayAsync(dto.ClientId, due.Id, parts, await businessDay.PostingDateAsync(ct), ct),
             "LGL" => await legal.PayAsync(dto.ClientId, due.Id, parts, await businessDay.PostingDateAsync(ct), ct),
+            "RET" => await cancellations.PayAsync(dto.ClientId, due.Id, parts, await businessDay.PostingDateAsync(ct), ct),
             _ => (await claims.PayAsync(due.Id, parts, ct)).Message,
         };
         return new ColDuesPaidDto(message, await GetAsync(dto.ClientId, ct));

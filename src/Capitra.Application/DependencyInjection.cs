@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Eod.IEodJob, Modules.Fct.ColAutoAssignEodJob>();
         services.AddScoped<Modules.Eod.IEodJob, Modules.Lnd.LndProvisionsEodJob>();
         services.AddScoped<Modules.Lnd.LndWriteOffService>();
+        services.AddScoped<Modules.Lnd.LndCfCancellationService>();
         services.AddScoped<Modules.Lnd.LndClearanceService>();
         services.AddScoped<Modules.Lnd.LndHardshipService>();
         services.AddScoped<Modules.Lnd.LndLateFeeWaiverService>();

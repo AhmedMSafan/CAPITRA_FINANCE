@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Domain.Modules.Lnd;
 using Microsoft.EntityFrameworkCore;
@@ -140,9 +140,12 @@ public sealed class LndCommercialPaperService(ICapitraDbContext db, IClock clock
 
     // ---------- helpers ----------
 
-    /// <summary>A paper can go back once its instalment is paid (when the terms say so), or when the finance is closed (at final clearance).</summary>
+    /// <summary>
+    /// A paper can go back once its instalment is paid (when the terms say so), when the finance is closed (at final clearance), or when it was
+    /// cancelled after delivery (28 Dec 2026, RFP 4.G.7 collateral release).
+    /// </summary>
     private static bool Returnable(LndLoan loan, LndProductVersion terms, bool paid) =>
-        (terms.IsPaperReturnOnPayment && paid) || (terms.IsPaperReturnAtClearance && loan.StatusCode == "CLOSED");
+        (terms.IsPaperReturnOnPayment && paid) || (terms.IsPaperReturnAtClearance && loan.StatusCode == "CLOSED") || loan.StatusCode == "CANCELLED";
 
     private async Task<LndProductVersion> TermsAsync(LndLoan loan, CancellationToken ct) =>
         await db.Set<LndProductVersion>().AsNoTracking().SingleOrDefaultAsync(x => x.ProductVersionId == loan.ProductVersionId, ct)
