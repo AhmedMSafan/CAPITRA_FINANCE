@@ -31578,6 +31578,39 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("REASON_CODE");
 
+                    b.Property<long?>("RefundFromAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("REFUND_FROM_ACCOUNT_ID");
+
+                    b.Property<string>("RefundGlTranSetId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("REFUND_GL_TRAN_SET_ID");
+
+                    b.Property<string>("RefundToAccountNo")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("REFUND_TO_ACCOUNT_NO");
+
+                    b.Property<long?>("RefundToBankAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("REFUND_TO_BANK_ACCOUNT_ID");
+
+                    b.Property<string>("RefundToBankName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("REFUND_TO_BANK_NAME");
+
+                    b.Property<string>("RefundToText")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("REFUND_TO_TEXT");
+
+                    b.Property<decimal>("RefundedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("REFUNDED_AMOUNT");
+
                     b.Property<DateTime>("RequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("REQUESTED_AT");
