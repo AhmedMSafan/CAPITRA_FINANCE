@@ -2536,6 +2536,10 @@ export const AR: Record<string, string> = {
   'The supplier was not paid yet: its payment was cancelled and it owes nothing.': 'لم يُدفع للمورد بعد: أُلغي سداده ولا شيء مستحق عليه.',
   'Customer and payment sources': 'العميل ومصادر السداد',
   'Finance reversed': 'عكس التمويل',
+  // Supplier payment: the bank limit in figures (28 Dec 2026)
+  'Shares of this limit by business line': 'حصص هذا الحد حسب خط النشاط',
+  'Tranches': 'الشرائح',
+  'Other business lines': 'خطوط النشاط الأخرى',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
