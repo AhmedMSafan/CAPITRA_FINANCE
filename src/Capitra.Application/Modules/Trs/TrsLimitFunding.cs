@@ -28,7 +28,7 @@ public sealed record TrsLimitOptionDto(
 /// what the line used and what is available. IsThis marks the payment's own line; OTHER is what the rules leave for the other lines.
 /// </summary>
 public sealed record TrsLimitLineShareDto(string BusinessLineCode, string BusinessLineName, decimal Pct, decimal Allowed, decimal Used, decimal Available,
-    bool IsThis, decimal AboveShare = 0, bool IsCappedByLimit = false);
+    bool IsThis, decimal AboveShare = 0, bool IsCappedByLimit = false, decimal UsedByOthers = 0, string? UsedByOthersNames = null);
 
 /// <summary>What a payment takes from one tranche of the limit.</summary>
 public sealed record TrsLimitSplitDto(long TrancheId, decimal Amount);
@@ -120,26 +120,39 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
             var list = new List<TrsLimitLineShareDto>();
             if (lineRules.Count == 0) return list;
             var mine = usages.Where(u => u.FacilityId == f.FacilityId).ToList();
-            // no line has more than the limit has left (Ahmed, 29 Dec 2026): a line used above its share took it from the others
+            // what a line used above its share is shown as used on the other lines' shares (Ahmed, 29 Dec 2026), so the lines add up to the limit's
+            // used; no line has more available than the limit has left
             var limitLeft = Math.Max(0, f.ApprovedLimit - mine.Sum(u => u.Amount));
-            TrsLimitLineShareDto Row(string code, string name, decimal pct, decimal allowed, decimal used, bool isThis)
-            {
-                var own = Math.Max(0, allowed - used);
-                return new(code, name, pct, allowed, used, Math.Min(own, limitLeft), isThis, Math.Max(0, used - allowed), own > limitLeft);
-            }
-            foreach (var r in lineRules)
-            {
-                var allowed = Money.Round(f.ApprovedLimit * r.Pct / 100, 2);
-                var used = mine.Where(u => u.BusinessLineCode == r.BusinessLineCode).Sum(u => u.Amount);
-                list.Add(Row(r.BusinessLineCode, lineNames.GetValueOrDefault(r.BusinessLineCode) ?? TrsLimitsService.LineLabel(r.BusinessLineCode), r.Pct, allowed, used,
-                    r.BusinessLineCode == businessLine));
-            }
+            var lines = lineRules.Select(r => (Code: r.BusinessLineCode, Name: lineNames.GetValueOrDefault(r.BusinessLineCode) ?? TrsLimitsService.LineLabel(r.BusinessLineCode),
+                r.Pct, IsThis: r.BusinessLineCode == businessLine, Used: mine.Where(u => u.BusinessLineCode == r.BusinessLineCode).Sum(u => u.Amount))).ToList();
             var rest = Math.Max(0, 100 - lineRules.Sum(r => r.Pct));
             if (rest > 0)
+                lines.Add(("OTHER", "Other business lines", rest, lineRules.All(r => r.BusinessLineCode != businessLine),
+                    mine.Where(u => !lineRules.Any(r => r.BusinessLineCode == u.BusinessLineCode)).Sum(u => u.Amount)));
+            var allowed = lines.Select(l => Money.Round(f.ApprovedLimit * l.Pct / 100, 2)).ToList();
+            var own = lines.Select((l, k) => Math.Min(l.Used, allowed[k])).ToList();
+            var lent = new decimal[lines.Count];
+            var lentTo = lines.Select(_ => new List<string>()).ToList();
+            for (var k = 0; k < lines.Count; k++)
             {
-                var allowed = Money.Round(f.ApprovedLimit * rest / 100, 2);
-                var used = mine.Where(u => !lineRules.Any(r => r.BusinessLineCode == u.BusinessLineCode)).Sum(u => u.Amount);
-                list.Add(Row("OTHER", "Other business lines", rest, allowed, used, lineRules.All(r => r.BusinessLineCode != businessLine)));
+                var excess = lines[k].Used - allowed[k];
+                for (var m = 0; m < lines.Count && excess > 0; m++)
+                {
+                    if (m == k) continue;
+                    var room = allowed[m] - own[m] - lent[m];
+                    if (room <= 0) continue;
+                    var take = Math.Min(room, excess);
+                    lent[m] += take;
+                    lentTo[m].Add(lines[k].Name);
+                    excess -= take;
+                }
+            }
+            for (var k = 0; k < lines.Count; k++)
+            {
+                var shown = own[k] + lent[k];
+                var free = Math.Max(0, allowed[k] - shown);
+                list.Add(new(lines[k].Code, lines[k].Name, lines[k].Pct, allowed[k], shown, Math.Min(free, limitLeft), lines[k].IsThis,
+                    Math.Max(0, lines[k].Used - allowed[k]), free > limitLeft, lent[k], lent[k] > 0 ? string.Join(", ", lentTo[k].Distinct()) : null));
             }
             return list;
         }

@@ -247,7 +247,7 @@ export type LimitOption = {
   accountBalance: number; accountGlCode: string | null; available: number; lineText: string | null; lineAvailable: number | null
   lineBreachCode: 'BLOCK' | 'OVERRIDE' | null; unavailable: string | null; tranches: LimitTranche[]; lineName: string | null
   approvedLimit: number; limitUsed: number
-  shares: { businessLineCode: string; businessLineName: string; pct: number; allowed: number; used: number; available: number; isThis: boolean; aboveShare: number; isCappedByLimit: boolean }[] | null
+  shares: { businessLineCode: string; businessLineName: string; pct: number; allowed: number; used: number; available: number; isThis: boolean; aboveShare: number; isCappedByLimit: boolean; usedByOthers: number; usedByOthersNames: string | null }[] | null
 }
 
 /** One of our current accounts in the finance's currency, with its description, balance and GL account. */

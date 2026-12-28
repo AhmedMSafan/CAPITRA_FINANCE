@@ -2540,6 +2540,8 @@ export const AR: Record<string, string> = {
   'Shares of this limit by business line': 'حصص هذا الحد حسب خط النشاط',
   'Tranches': 'الشرائح',
   'above its share': 'فوق حصته',
+  'taken from the other lines': 'مأخوذ من الخطوط الأخرى',
+  'used by': 'استخدمه',
   'what is left on the limit': 'المتبقي من الحد',
   'Other business lines': 'خطوط النشاط الأخرى',
   // Administration > Module Settings
