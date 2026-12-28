@@ -34,7 +34,7 @@
           </thead>
           <tbody>
             <tr v-for="r in paged" :key="r.complaintId" class="cp-row" @click="openOne(r.complaintId)">
-              <td><b class="cp-no">{{ r.complaintNumber }}</b><div class="cp-sub">{{ tr(CHANNELS[r.channelCode] ?? r.channelCode) }}<span v-if="r.isEscalatedToFra"> · {{ tr('FRA') }}</span></div></td>
+              <td><b class="cp-no">{{ r.complaintNumber }}</b><div class="cp-sub">{{ tr(CHANNELS[r.channelCode] ?? r.channelCode) }}<span v-if="r.isEscalatedToFra && r.channelCode !== 'FRA'"> · {{ tr('FRA') }}</span></div></td>
               <td><RouterLink class="cp-cust" :to="{ name: 'crm-customer-workspace', params: { clientId: r.clientId }, query: { tab: 'complaints' } }" @click.stop>{{ r.clientName }}</RouterLink>
                 <div class="cp-sub">{{ r.clientNumber }}</div></td>
               <td>{{ formatDate(r.receivedDate) }}</td>
@@ -142,7 +142,7 @@ onMounted(load)
 .cp-search { flex: 1; min-width: 200px; }
 .cp-row { cursor: pointer; }
 .cp-no { font-weight: 500; color: #2b4c7e; }
-.cp-cust { color: #10223a; text-decoration: none; }
+.cp-cust { color: #10223a; font-weight: 400; text-decoration: none; }
 .cp-cust:hover { text-decoration: underline; }
 .cp-sub { font-size: 12.5px; color: #5b6b7b; }
 @media (max-width: 1000px) { .cp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

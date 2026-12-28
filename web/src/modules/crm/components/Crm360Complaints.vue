@@ -16,7 +16,7 @@
           </thead>
           <tbody>
             <tr v-for="r in data?.rows ?? []" :key="r.complaintId" class="cc-row" @click="openOne(r.complaintId)">
-              <td><b class="cc-no">{{ r.complaintNumber }}</b><div class="c3-muted">{{ tr(CHANNELS[r.channelCode] ?? r.channelCode) }}<span v-if="r.isEscalatedToFra"> · {{ tr('FRA') }}</span></div></td>
+              <td><b class="cc-no">{{ r.complaintNumber }}</b><div class="c3-muted">{{ tr(CHANNELS[r.channelCode] ?? r.channelCode) }}<span v-if="r.isEscalatedToFra && r.channelCode !== 'FRA'"> · {{ tr('FRA') }}</span></div></td>
               <td>{{ formatDate(r.receivedDate) }}</td>
               <td>{{ tr(CATEGORIES[r.categoryCode] ?? r.categoryCode) }}</td>
               <td>{{ r.loanNumber || '—' }}</td>
