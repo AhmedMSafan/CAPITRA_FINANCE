@@ -64,7 +64,9 @@
               <tbody>
                 <tr v-for="sh in limit.shares" :key="sh.businessLineCode" :class="{ 'cff-this': sh.isThis }">
                   <td>{{ tr(sh.businessLineName) }}</td><td class="r">{{ sh.pct }}%</td><td class="r">{{ money(sh.allowed) }}</td><td class="r">{{ money(sh.used) }}</td>
-                  <td class="r">{{ money(sh.available) }}</td>
+                  <td class="r">{{ money(sh.available) }}
+                    <small v-if="sh.aboveShare > 0" class="cff-note">{{ money(sh.aboveShare) }} {{ tr('above its share') }}</small>
+                    <small v-else-if="sh.isCappedByLimit" class="cff-note">{{ tr('what is left on the limit') }}</small></td>
                   <td><span v-if="sh.isThis" class="cff-tag" :class="check.tone">{{ check.text }}</span></td>
                 </tr>
               </tbody>
@@ -219,6 +221,7 @@ defineExpose({
 .cff-facts small { font-size: 13px; color: #5b6b7b; }
 .cff-facts b { font-weight: 400; font-size: 15px; color: #10223a; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 6px; padding: 8px 12px; }
 .cff-this td { background: #fff7ee; }
+.cff-note { display: block; font-size: 12px; color: #b4560c; }
 .cff-acct { margin-block-start: 14px; }
 .cff { margin-top: 16px; font-size: 15px; color: #10223a; }
 .cff h3 { display: flex; align-items: center; gap: 12px; }
