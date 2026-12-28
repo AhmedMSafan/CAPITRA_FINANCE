@@ -100,9 +100,15 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
                                from t in ts.DefaultIfEmpty()
                                where m.SourceCode == ColCustomerAccountBook.CfClaimGivenBack && m.GlTranSetId == gl
                                orderby m.MovementId
-                               select new LndCfBackSourceDto(t == null ? m.SourceRef ?? "-" : t.RepaymentNumber, m.MovementDate, m.Amount, m.BalanceAfterAmount,
-                                   t == null ? 0 : t.RefundedAmount)).ToListAsync(ct);
-            sources.AddRange(moves);
+                               select new { m.MovementId, m.RepaymentTxnId, Number = t == null ? m.SourceRef ?? "-" : t.RepaymentNumber, m.MovementDate, m.Amount, m.BalanceAfterAmount })
+                .ToListAsync(ct);
+            // refunded to the customer from that source after the money went back (29 Dec 2026), not the source's earlier refunds
+            var txnIds = moves.Where(x => x.RepaymentTxnId != null).Select(x => x.RepaymentTxnId!.Value).ToList();
+            var refunds = await db.Set<ColCustomerAccountMovement>().AsNoTracking()
+                .Where(x => x.SourceCode == ColCustomerAccountBook.CustomerRefund && x.RepaymentTxnId != null && txnIds.Contains(x.RepaymentTxnId.Value))
+                .Select(x => new { x.MovementId, x.RepaymentTxnId, x.Amount }).ToListAsync(ct);
+            sources.AddRange(moves.Select(m => new LndCfBackSourceDto(m.Number, m.MovementDate, m.Amount, m.BalanceAfterAmount,
+                -refunds.Where(r => r.RepaymentTxnId == m.RepaymentTxnId && r.MovementId > m.MovementId).Sum(r => r.Amount))));
         }
         var paid = await (from p in db.Set<LndCfCancellationPayment>().AsNoTracking()
                           join t in db.Set<ColRepaymentTransaction>().AsNoTracking() on p.RepaymentTxnId equals t.RepaymentTxnId
