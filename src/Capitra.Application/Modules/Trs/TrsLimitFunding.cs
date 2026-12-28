@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common;
 using Capitra.Application.Common.Exceptions;
@@ -20,7 +20,15 @@ public sealed record TrsLimitTrancheOptionDto(long TrancheId, string TrancheName
 public sealed record TrsLimitOptionDto(
     long FacilityId, string FacilityRef, long BankId, string BankName, long? AccountId, string? AccountNo, string? AccountName, decimal AccountBalance,
     string? AccountGlCode, decimal Available, string? LineText, decimal? LineAvailable, string? LineBreachCode, string? Unavailable,
-    IReadOnlyList<TrsLimitTrancheOptionDto> Tranches, string? LineName = null);
+    IReadOnlyList<TrsLimitTrancheOptionDto> Tranches, string? LineName = null, decimal ApprovedLimit = 0, decimal LimitUsed = 0,
+    IReadOnlyList<TrsLimitLineShareDto>? Shares = null);
+
+/// <summary>
+/// A business line's share of a limit, as the payment screen shows it (Ahmed, 28 Dec 2026): its percent of the approved limit, what that allows,
+/// what the line used and what is available. IsThis marks the payment's own line; OTHER is what the rules leave for the other lines.
+/// </summary>
+public sealed record TrsLimitLineShareDto(string BusinessLineCode, string BusinessLineName, decimal Pct, decimal Allowed, decimal Used, decimal Available,
+    bool IsThis);
 
 /// <summary>What a payment takes from one tranche of the limit.</summary>
 public sealed record TrsLimitSplitDto(long TrancheId, decimal Amount);
@@ -69,8 +77,8 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
             .Select(x => new { x.FacilityId, x.TrancheId, x.BusinessLineCode, x.Amount }).ToListAsync(ct);
         var rules = await db.Set<TrsBankRule>().AsNoTracking()
             .Where(x => x.FacilityId != null && ids.Contains(x.FacilityId.Value) && x.StatusCode == "ACTIVE").ToListAsync(ct);
-        var lineName = await db.Set<AdmLkpBusinessLine>().AsNoTracking().Where(x => x.Code == businessLine).Select(x => x.NameEn).FirstOrDefaultAsync(ct)
-            ?? TrsLimitsService.LineLabel(businessLine);
+        var lineNames = await db.Set<AdmLkpBusinessLine>().AsNoTracking().ToDictionaryAsync(x => x.Code, x => x.NameEn, ct);
+        var lineName = lineNames.GetValueOrDefault(businessLine) ?? TrsLimitsService.LineLabel(businessLine);
 
         var result = new List<TrsLimitOptionDto>();
         foreach (var f in facilities)
@@ -101,9 +109,33 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
                 : null;
             result.Add(new TrsLimitOptionDto(f.FacilityId, f.FacilityRef, f.BankId, banks.GetValueOrDefault(f.BankId) ?? $"Bank {f.BankId}", account?.AccountId,
                 account?.AccountNo, account?.PurposeEn, account?.CurrentBalance ?? 0, account?.ErpAccountCode?.Trim(), available, lineText, lineAvailable,
-                pct is null ? null : breach, unavailable, rows, lineName));
+                pct is null ? null : breach, unavailable, rows, lineName, f.ApprovedLimit,
+                usages.Where(u => u.FacilityId == f.FacilityId).Sum(u => u.Amount), Shares(f, TrsLimitsService.LineRulesOf(rules, f.FacilityId))));
         }
         return result;
+
+        // every business line's share of the limit (28 Dec 2026): the rules' lines, then what they leave for the others
+        List<TrsLimitLineShareDto> Shares(TrsCreditFacility f, IReadOnlyList<TrsLineRuleFormDto> lineRules)
+        {
+            var list = new List<TrsLimitLineShareDto>();
+            if (lineRules.Count == 0) return list;
+            var mine = usages.Where(u => u.FacilityId == f.FacilityId).ToList();
+            foreach (var r in lineRules)
+            {
+                var allowed = Money.Round(f.ApprovedLimit * r.Pct / 100, 2);
+                var used = mine.Where(u => u.BusinessLineCode == r.BusinessLineCode).Sum(u => u.Amount);
+                list.Add(new(r.BusinessLineCode, lineNames.GetValueOrDefault(r.BusinessLineCode) ?? TrsLimitsService.LineLabel(r.BusinessLineCode), r.Pct, allowed, used,
+                    Math.Max(0, allowed - used), r.BusinessLineCode == businessLine));
+            }
+            var rest = Math.Max(0, 100 - lineRules.Sum(r => r.Pct));
+            if (rest > 0)
+            {
+                var allowed = Money.Round(f.ApprovedLimit * rest / 100, 2);
+                var used = mine.Where(u => !lineRules.Any(r => r.BusinessLineCode == u.BusinessLineCode)).Sum(u => u.Amount);
+                list.Add(new("OTHER", "Other business lines", rest, allowed, used, Math.Max(0, allowed - used), lineRules.All(r => r.BusinessLineCode != businessLine)));
+            }
+            return list;
+        }
     }
 
     /// <summary>

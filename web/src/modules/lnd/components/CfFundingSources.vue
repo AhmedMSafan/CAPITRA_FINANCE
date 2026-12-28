@@ -48,21 +48,37 @@
           <small v-if="!funding.limits.length" class="cff-none">{{ tr('No bank limit in this currency. Add one in Treasury › Banks.') }}</small></label>
 
         <template v-if="limit">
-          <!-- the limit's account on one line (Preview 49b) -->
-          <div class="cff-acct">
-            <div><small>{{ tr('Paid from account') }}</small><b>{{ limit.accountNo ? `No. ${limit.accountNo}` : '—' }}</b><span v-if="limit.accountName"> · {{ limit.accountName }}</span></div>
-            <div><small>{{ tr('Account balance') }}</small><b :class="{ bad: limit.accountBalance + 0.005 < net }">{{ money(limit.accountBalance) }}</b></div>
+          <!-- the limit in figures (Ahmed, 28 Dec 2026): the limit, every business line's share of it, the tranches, then the account -->
+          <div class="cff-group">{{ tr('Bank limit') }}</div>
+          <div class="cff-facts">
+            <div><small>{{ tr('Total limit') }}</small><b>{{ money(limit.approvedLimit) }}</b></div>
+            <div><small>{{ tr('Used') }}</small><b>{{ money(limit.limitUsed) }}</b></div>
+            <div><small>{{ tr('Available') }}</small><b>{{ money(Math.max(0, limit.approvedLimit - limit.limitUsed)) }}</b></div>
           </div>
 
+          <template v-if="limit.shares?.length">
+            <div class="cff-group">{{ tr('Shares of this limit by business line') }}</div>
+            <table class="cff-tr">
+              <thead><tr><th>{{ tr('Business line') }}</th><th class="r">{{ tr('Share') }}</th><th class="r">{{ tr('Allowed') }}</th><th class="r">{{ tr('Used') }}</th>
+                <th class="r">{{ tr('Available') }}</th><th>{{ tr('This payment') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="sh in limit.shares" :key="sh.businessLineCode" :class="{ 'cff-this': sh.isThis }">
+                  <td>{{ tr(sh.businessLineName) }}</td><td class="r">{{ sh.pct }}%</td><td class="r">{{ money(sh.allowed) }}</td><td class="r">{{ money(sh.used) }}</td>
+                  <td class="r">{{ money(sh.available) }}</td>
+                  <td><span v-if="sh.isThis" class="cff-tag" :class="check.tone">{{ check.text }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
+
+          <div class="cff-group">{{ tr('Tranches') }}<span v-if="!limit.shares?.length" class="cff-tag navy cff-g-tag">{{ tr('No business-line limit') }}</span></div>
           <table class="cff-tr">
-            <thead><tr><th>{{ tr('Tranche') }}</th><th>{{ tr('Received') }}</th><th class="r">{{ tr('Left') }}</th><th>{{ limit.lineName ?? tr('Business line') }} {{ tr('limit') }}</th>
-              <th>{{ tr('Limit check') }}</th><th class="r">{{ tr('From this tranche') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Tranche') }}</th><th>{{ tr('Received on') }}</th><th class="r">{{ tr('Amount') }}</th><th class="r">{{ tr('Used') }}</th>
+              <th class="r">{{ tr('Available') }}</th><th class="r">{{ tr('From this tranche') }}</th></tr></thead>
             <tbody>
               <tr v-for="t in limit.tranches" :key="t.trancheId">
-                <td>{{ t.trancheName }}</td><td>{{ t.receivedDate ? day(t.receivedDate) : '—' }}</td><td class="r">{{ money(t.available) }}</td>
-                <td>{{ limit.lineText ?? '—' }}</td>
-                <!-- the result for this payment (Ahmed, 20 Dec 2026), not the rule: the rule shows only when the payment goes above the limit -->
-                <td><span class="cff-tag" :class="check.tone">{{ check.text }}</span></td>
+                <td>{{ t.trancheName }}</td><td>{{ t.receivedDate ? day(t.receivedDate) : '—' }}</td><td class="r">{{ money(t.amount) }}</td>
+                <td class="r">{{ money(Math.max(0, t.amount - t.available)) }}</td><td class="r">{{ money(t.available) }}</td>
                 <td class="r"><input v-model.number="split[t.trancheId]" type="number" min="0" step="0.01" class="fx-search cff-amt" :class="{ bad: (split[t.trancheId] ?? 0) > t.available + 0.005 }"
                   :disabled="t.available <= 0 && !split[t.trancheId]"></td>
               </tr>
@@ -70,6 +86,12 @@
             <tfoot><tr><td colspan="5"><button type="button" class="fx-btn fx-btn--sm" @click="propose"><span class="fa fa-sort-amount-asc" aria-hidden="true"></span>{{ tr('Oldest first') }}</button></td>
               <td class="r" :class="{ bad: Math.abs(splitTotal - net) > 0.005 }">{{ money(splitTotal) }}</td></tr></tfoot>
           </table>
+
+          <!-- the limit's account on one line (Preview 49b) -->
+          <div class="cff-acct">
+            <div><small>{{ tr('Paid from account') }}</small><b>{{ limit.accountNo ? `No. ${limit.accountNo}` : '—' }}</b><span v-if="limit.accountName"> · {{ limit.accountName }}</span></div>
+            <div><small>{{ tr('Account balance') }}</small><b :class="{ bad: limit.accountBalance + 0.005 < net }">{{ money(limit.accountBalance) }}</b></div>
+          </div>
           <p v-if="Math.abs(splitTotal - net) > 0.005" class="cff-msg bad">{{ tr('The tranches must add up to the net to pay.') }} {{ money(net) }}</p>
           <p v-else-if="aboveShare && limit.lineBreachCode === 'OVERRIDE' && saved?.approvalStatus !== 'APPROVED' && saved?.approvalStatus !== 'PENDING'" class="cff-msg warn">
             {{ tr('This payment goes above the') }} {{ limit.lineName }} {{ tr('limit') }}: {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('Accept sends it for approval; the approver attaches the approval document.') }}</p>
@@ -190,6 +212,14 @@ defineExpose({
 </script>
 
 <style scoped>
+.cff-group { margin: 16px 0 8px; padding-inline-start: 8px; border-inline-start: 3px solid #2b4c7e; font-size: 13.5px; font-weight: 500; color: #2b4c7e; }
+.cff-g-tag { margin-inline-start: 10px; }
+.cff-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cff-facts div { display: grid; gap: 4px; }
+.cff-facts small { font-size: 13px; color: #5b6b7b; }
+.cff-facts b { font-weight: 400; font-size: 15px; color: #10223a; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 6px; padding: 8px 12px; }
+.cff-this td { background: #fff7ee; }
+.cff-acct { margin-block-start: 14px; }
 .cff { margin-top: 16px; font-size: 15px; color: #10223a; }
 .cff h3 { display: flex; align-items: center; gap: 12px; }
 .cff-head { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 400; color: #2b4c7e; }
