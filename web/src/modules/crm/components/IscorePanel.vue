@@ -5,9 +5,14 @@
        Needs the customer's iScore consent. -->
   <section v-if="page" :class="loanId ? 'fx-card' : 'c3-panel'">
     <header class="c3-panel-head is-head">
-      <h3><span class="fa fa-search" aria-hidden="true"></span>{{ tr('iScore inquiry') }}</h3>
+      <!-- on a finance it starts closed, its result in the title bar (28 Dec 2026); in Customer 360 it is the tab's content, always open -->
+      <h3 v-if="loanId"><button type="button" class="is-tg" :aria-expanded="open" @click="open = !open">
+        <span class="fa" :class="open ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></span><span class="fa fa-search" aria-hidden="true"></span>{{ tr('iScore inquiry') }}</button>
+        <small v-if="!open && latest" class="is-sum">{{ tr('Score') }} {{ latest.score ?? tr('No record') }} · {{ tr(latest.hasNegativeRecord ? 'Negative record' : 'No negative record') }}</small></h3>
+      <h3 v-else><span class="fa fa-search" aria-hidden="true"></span>{{ tr('iScore inquiry') }}</h3>
       <span class="fx-chip" :class="page.hasValid ? 'is-ok' : 'fx-chip--warn'">{{ page.hasValid ? tr('Valid inquiry') : tr('No valid inquiry') }}</span>
     </header>
+    <template v-if="open">
     <p class="is-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('An inquiry counts for') }} {{ page.validDays }} {{ tr('days') }}.
       <template v-if="page.requiredBeforeCredit"> {{ tr('Credit waits for one.') }}</template>
       <template v-if="page.mode === 'TEST'"> <b class="is-test">{{ tr('Test simulator: not a real iScore report.') }}</b></template></p>
@@ -80,6 +85,7 @@
 
     <ScrDocViewer v-if="viewing" :title="tr('iScore report')" :file-name="viewing.fileName ?? ''" :mime-type="viewing.mimeType ?? ''"
                   :subtitle="`${viewing.inquiryRef ?? ''} · ${formatDate(viewing.inquiryDate)}`" :load="() => iscoreApi.report(viewing!.inquiryId)" @close="viewing = null" />
+    </template>
   </section>
 </template>
 
@@ -112,6 +118,7 @@ const today = todayInCairo()
 const form = reactive({ inquiryDate: today, inquiryRef: '', score: null as number | null, riskGrade: '', hasNegativeRecord: false, writtenOffFinances: 0,
   otherLendersInstalmentsAmount: 0, notes: '' })
 const latest = computed(() => page.value?.inquiries[0] ?? null)
+const open = ref(!props.loanId)
 const canAsk = computed(() => props.loanId ? hasPermission('LND.LOAN.EDIT') && props.statusCode === 'IN_APPROVAL' : hasPermission('CRM.EDIT'))
 const bad = (f: string) => ({ 'c3-bad': !!errors.value[f] })
 
@@ -166,6 +173,9 @@ watch(where, load)
 </script>
 
 <style scoped>
+.is-tg { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.is-tg .fa-chevron-down, .is-tg .fa-chevron-right { width: 12px; font-size: 12px; color: #34495a; }
+.is-sum { margin-inline-start: 14px; font-size: 13px; font-weight: 400; color: #5b6b7b; }
 @import '@/modules/crm/components/crm360.css';
 .is-head { display: flex; align-items: center; justify-content: space-between; }
 .is-note { margin: 4px 0 12px; color: #5b6b7b; font-size: 14px; }
