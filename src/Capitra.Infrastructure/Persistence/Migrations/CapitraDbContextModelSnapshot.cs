@@ -31453,6 +31453,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("CancellationId"));
 
+                    b.Property<string>("AccrualGlTranSetId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("ACCRUAL_GL_TRAN_SET_ID");
+
+                    b.Property<string>("BookingGlTranSetId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("BOOKING_GL_TRAN_SET_ID");
+
                     b.Property<DateOnly?>("CancelledDate")
                         .HasColumnType("date")
                         .HasColumnName("CANCELLED_DATE");
@@ -31465,6 +31475,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("COMMISSION_AMOUNT");
+
+                    b.Property<string>("CommissionGlTranSetId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("COMMISSION_GL_TRAN_SET_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -31490,6 +31505,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("DECISION_NOTES");
 
+                    b.Property<decimal>("DownPaymentBackAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("DOWN_PAYMENT_BACK_AMOUNT");
+
+                    b.Property<decimal>("FeesKeptAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("FEES_KEPT_AMOUNT");
+
                     b.Property<byte[]>("FileBlob")
                         .HasColumnType("bytea")
                         .HasColumnName("FILE_BLOB");
@@ -31508,6 +31533,21 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("GL_TRAN_SET_IDS");
 
+                    b.Property<decimal>("InsuranceBackAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("INSURANCE_BACK_AMOUNT");
+
+                    b.Property<decimal>("InterestReversedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("INTEREST_REVERSED_AMOUNT");
+
+                    b.Property<decimal>("LateFeeReversedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("LATE_FEE_REVERSED_AMOUNT");
+
                     b.Property<long>("LoanId")
                         .HasColumnType("bigint")
                         .HasColumnName("LOAN_ID");
@@ -31521,6 +31561,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("NOTES");
+
+                    b.Property<string>("ProvisionGlTranSetId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("PROVISION_GL_TRAN_SET_ID");
+
+                    b.Property<decimal>("ProvisionReleasedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PROVISION_RELEASED_AMOUNT");
 
                     b.Property<string>("ReasonCode")
                         .IsRequired()

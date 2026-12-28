@@ -9,6 +9,14 @@ export interface CfCancellation {
   cancellationId: number; statusCode: string; reasonCode: string; returnDate: string; notes: string | null; requestedBy: string; requestedAt: string
   decidedBy: string | null; decidedAt: string | null; decisionNotes: string | null; cancelledDate: string | null; supplierRefundAmount: number
   supplierRefundPaidAmount: number; glTranSetIds: string | null; fileName: string | null; mimeType: string | null; waiting: string | null
+  done: CfCancelDone | null
+}
+export interface CfCancelDone {
+  insuranceBack: number; downPaymentBack: number; feesKept: number; claimGlTranSetId: string | null; claimNote: string | null
+  sources: { sourceNumber: string; date: string; amount: number; balanceAfter: number; refundedAmount: number }[]
+  bookingGlTranSetId: string | null; interestReversed: number; lateFeeReversed: number; accrualGlTranSetId: string | null
+  provisionReleased: number; provisionGlTranSetId: string | null; isSupplierPaid: boolean; commissionClawedBack: number; commissionGlTranSetId: string | null
+  supplierPayments: { date: string; sourceNumber: string; amount: number; glTranSetId: string | null }[]
 }
 export interface CfCancelPage { canRequest: boolean; blocked: string | null; figures: CfCancelFigures | null; requests: CfCancellation[] }
 

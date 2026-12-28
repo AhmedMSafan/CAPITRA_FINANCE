@@ -51,6 +51,27 @@ public class LndCfCancellation : AuditableEntity
     /// <summary>The GL transaction sets of the approval, comma separated.</summary>
     public string? GlTranSetIds { get; set; }
 
+    // what the approval did, shown on the finance (28 Dec 2026): each step's GL and amounts
+    public string? BookingGlTranSetId { get; set; }
+
+    public string? CommissionGlTranSetId { get; set; }
+
+    public string? AccrualGlTranSetId { get; set; }
+
+    public string? ProvisionGlTranSetId { get; set; }
+
+    public decimal InterestReversedAmount { get; set; }
+
+    public decimal LateFeeReversedAmount { get; set; }
+
+    public decimal ProvisionReleasedAmount { get; set; }
+
+    public decimal InsuranceBackAmount { get; set; }
+
+    public decimal DownPaymentBackAmount { get; set; }
+
+    public decimal FeesKeptAmount { get; set; }
+
     public string? FileName { get; set; }
 
     public string? MimeType { get; set; }

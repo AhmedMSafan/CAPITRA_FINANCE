@@ -26,7 +26,19 @@ public sealed record LndCfCancelFiguresDto(decimal InsuranceBack, decimal DownPa
 
 public sealed record LndCfCancellationDto(long CancellationId, string StatusCode, string ReasonCode, DateOnly ReturnDate, string? Notes, string RequestedBy,
     DateTime RequestedAt, string? DecidedBy, DateTime? DecidedAt, string? DecisionNotes, DateOnly? CancelledDate, decimal SupplierRefundAmount,
-    decimal SupplierRefundPaidAmount, string? GlTranSetIds, string? FileName, string? MimeType, string? Waiting);
+    decimal SupplierRefundPaidAmount, string? GlTranSetIds, string? FileName, string? MimeType, string? Waiting, LndCfCancelDoneDto? Done = null);
+
+/// <summary>A payment source the customer's money went back to: how much, the balance after, and what was refunded from it since.</summary>
+public sealed record LndCfBackSourceDto(string SourceNumber, DateOnly Date, decimal Amount, decimal BalanceAfter, decimal RefundedAmount);
+
+/// <summary>A part of the supplier's refund, paid from one of its payment sources.</summary>
+public sealed record LndCfSupplierPaidDto(DateOnly Date, string SourceNumber, decimal Amount, string? GlTranSetId);
+
+/// <summary>What an approved cancellation did (28 Dec 2026): the claim given back, the sources credited, each reversal with its GL, the supplier's side.</summary>
+public sealed record LndCfCancelDoneDto(decimal InsuranceBack, decimal DownPaymentBack, decimal FeesKept, string? ClaimGlTranSetId, string? ClaimNote,
+    IReadOnlyList<LndCfBackSourceDto> Sources, string? BookingGlTranSetId, decimal InterestReversed, decimal LateFeeReversed, string? AccrualGlTranSetId,
+    decimal ProvisionReleased, string? ProvisionGlTranSetId, bool IsSupplierPaid, decimal CommissionClawedBack, string? CommissionGlTranSetId,
+    IReadOnlyList<LndCfSupplierPaidDto> SupplierPayments);
 
 /// <summary>The finance page's Cancel finance: whether it can be asked now (or why not), what it would do, and the requests.</summary>
 public sealed record LndCfCancelPageDto(bool CanRequest, string? Blocked, LndCfCancelFiguresDto? Figures, IReadOnlyList<LndCfCancellationDto> Requests);
@@ -69,8 +81,44 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
         var inbox = await Approvals.OpenOfTypeAsync(Approval, ct);
         var blocked = await BlockedAsync(loan, ct) ?? (rows.Any(x => x.StatusCode == Pending) ? "A cancellation is waiting for approval." : null);
         var figures = loan.StatusCode == St.Active && loan.DeliveryGlTranSetId is not null ? await FiguresAsync(loan, ct) : null;
+        var done = rows.FirstOrDefault(x => x.StatusCode == Approved) is { } a ? await DoneAsync(loan, a, ct) : null;
         return new(canRequest && blocked is null, blocked, figures, [.. rows.Select(r => Dto(r, r.StatusCode != Pending ? null
-            : inbox.TryGetValue(r.CancellationId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval"))]);
+            : inbox.TryGetValue(r.CancellationId, out var with) ? $"In the Inbox · with {with}" : "Waiting for approval") with { Done = r.StatusCode == Approved ? done : null })]);
+    }
+
+    /// <summary>What the approved cancellation did: from what it kept, the claim's give-back event and its customer account movements, and the supplier's payments.</summary>
+    private async Task<LndCfCancelDoneDto> DoneAsync(LndLoan loan, LndCfCancellation c, CancellationToken ct)
+    {
+        var claim = await db.Set<LndLoanEvent>().AsNoTracking()
+            .Where(x => x.LoanId == loan.LoanId && (x.EventCode == "CF_CLAIM_GIVEN_BACK" || x.EventCode == "CF_CLAIM_CANCELLED"))
+            .OrderByDescending(x => x.LoanEventId).Select(x => new { x.GlTranSetId, x.Notes }).FirstOrDefaultAsync(ct);
+        var sources = new List<LndCfBackSourceDto>();
+        if (claim?.GlTranSetId is { } gl)
+        {
+            var moves = await (from m in db.Set<ColCustomerAccountMovement>().AsNoTracking()
+                               join t in db.Set<ColRepaymentTransaction>().AsNoTracking() on m.RepaymentTxnId equals t.RepaymentTxnId into ts
+                               from t in ts.DefaultIfEmpty()
+                               where m.SourceCode == ColCustomerAccountBook.CfClaimGivenBack && m.GlTranSetId == gl
+                               orderby m.MovementId
+                               select new LndCfBackSourceDto(t == null ? m.SourceRef ?? "-" : t.RepaymentNumber, m.MovementDate, m.Amount, m.BalanceAfterAmount,
+                                   t == null ? 0 : t.RefundedAmount)).ToListAsync(ct);
+            sources.AddRange(moves);
+        }
+        var paid = await (from p in db.Set<LndCfCancellationPayment>().AsNoTracking()
+                          join t in db.Set<ColRepaymentTransaction>().AsNoTracking() on p.RepaymentTxnId equals t.RepaymentTxnId
+                          where p.CancellationId == c.CancellationId
+                          orderby p.CancellationPaymentId
+                          select new LndCfSupplierPaidDto(p.PaymentDate, t.RepaymentNumber, p.PaymentAmount, p.GlTranSetId)).ToListAsync(ct);
+        // a cancellation approved before these were kept (28 Dec 2026): the claim's payments say what was paid
+        var (ins, down, fees) = (c.InsuranceBackAmount, c.DownPaymentBackAmount, c.FeesKeptAmount);
+        if (ins + down + fees == 0)
+        {
+            var cp = await db.Set<LndCfClaimPayment>().AsNoTracking().Where(x => x.LoanId == loan.LoanId && !x.IsReversed && x.RepaymentSourceId != null).ToListAsync(ct);
+            (ins, down, fees) = (cp.Sum(x => x.InsuranceAmount), cp.Sum(x => x.DownPaymentAmount), cp.Sum(x => x.ChargesAmount));
+        }
+        return new(ins, down, fees, claim?.GlTranSetId, claim?.Notes, sources, c.BookingGlTranSetId,
+            c.InterestReversedAmount, c.LateFeeReversedAmount, c.AccrualGlTranSetId, c.ProvisionReleasedAmount, c.ProvisionGlTranSetId,
+            c.SupplierClientId is not null || c.SupplierRefundAmount > 0, c.CommissionAmount, c.CommissionGlTranSetId, paid);
     }
 
     public async Task<long> RequestAsync(long loanId, LndCfCancelRequestDto dto, string? fileName, string? mimeType, byte[]? content, CancellationToken ct)
@@ -129,8 +177,9 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
         // 1. the delivery booking, debit and credit swapped
         var (_, businessLine, module, deliveryPlan, deliveryRule) = await planner.PlanAsync(loan, ct, LndCfFinanceRules.Delivery);
         if (deliveryPlan is null) throw new BusinessRuleException($"The finance's product has no active rule {deliveryRule} today: the booking cannot be reversed.");
-        gls.Add(await PostAsync(deliveryPlan, Swap(ProductEventPosting.Build(deliveryPlan, l => booking.GetValueOrDefault(l.AmountCode ?? "") ?? 0, null)), module,
-            businessLine, "Consumer finance booking reversed", loan, Doc($"booking {loan.DeliveryGlTranSetId} reversed"), today, ct));
+        c.BookingGlTranSetId = await PostAsync(deliveryPlan, Swap(ProductEventPosting.Build(deliveryPlan, l => booking.GetValueOrDefault(l.AmountCode ?? "") ?? 0, null)), module,
+            businessLine, "Consumer finance booking reversed", loan, Doc($"booking {loan.DeliveryGlTranSetId} reversed"), today, ct);
+        gls.Add(c.BookingGlTranSetId);
 
         // 2. the supplier's commission clawed back: it then owes the net it was paid; a supplier not paid yet is not paid
         if (figures.IsSupplierPaid)
@@ -140,8 +189,9 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
                 var (_, _, _, payPlan, payRule) = await planner.PlanAsync(loan, ct, LndCfFinanceRules.SupplierPayment);
                 if (payPlan is null) throw new BusinessRuleException($"The finance's product has no active rule {payRule} today: the commission cannot be clawed back.");
                 var commission = figures.CommissionClawedBack;
-                gls.Add(await PostAsync(payPlan, Swap(ProductEventPosting.Build(payPlan, l => l.AmountCode is "PAYABLE_AMOUNT" or "COMMISSION_AMOUNT" ? commission : 0, null)),
-                    module, businessLine, "Supplier commission clawed back", loan, Doc($"supplier commission {commission:#,0.00} clawed back"), today, ct));
+                c.CommissionGlTranSetId = await PostAsync(payPlan, Swap(ProductEventPosting.Build(payPlan, l => l.AmountCode is "PAYABLE_AMOUNT" or "COMMISSION_AMOUNT" ? commission : 0, null)),
+                    module, businessLine, "Supplier commission clawed back", loan, Doc($"supplier commission {commission:#,0.00} clawed back"), today, ct);
+                gls.Add(c.CommissionGlTranSetId);
             }
             c.SupplierClientId = await db.Set<CrmCfSupplierApplication>().AsNoTracking().Where(x => x.ApplicationId == loan.SupplierApplicationId)
                 .Select(x => (long?)x.ClientId).FirstOrDefaultAsync(ct);
@@ -156,14 +206,22 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
             var eodPlan = await rules.PlanByCodeAsync(product.ProductCode, LndEodService.RuleCode, today, ct)
                 ?? throw new BusinessRuleException($"Product {product.ProductCode} has no active rule {LndEodService.RuleCode}: the interest accrued cannot be reversed.");
             var amounts = new Dictionary<string, decimal> { ["INTEREST_ACCRUED"] = figures.InterestReversed, ["LATE_FEE_CHARGED"] = fee };
-            gls.Add(await PostAsync(eodPlan, Swap(LndGl.Lines(eodPlan, amounts, LndEodService.AmountCodes, "a cancellation")), LndProductTerms.TranSetCodeOf(product),
-                product.BusinessLineCode, "Consumer finance accruals reversed", loan, Doc($"interest {figures.InterestReversed:#,0.00} and late fees {fee:#,0.00} reversed"), today, ct));
+            c.AccrualGlTranSetId = await PostAsync(eodPlan, Swap(LndGl.Lines(eodPlan, amounts, LndEodService.AmountCodes, "a cancellation")), LndProductTerms.TranSetCodeOf(product),
+                product.BusinessLineCode, "Consumer finance accruals reversed", loan, Doc($"interest {figures.InterestReversed:#,0.00} and late fees {fee:#,0.00} reversed"), today, ct);
+            gls.Add(c.AccrualGlTranSetId);
         }
 
         // 4. the provision released
         var (_, provisionGl) = await services.GetRequiredService<LndProvisionService>().TrueUpAsync(loan, product, 0, today, $"PRV-CXL-{loan.LoanNumber}", ct);
         if (provisionGl is not null) gls.Add(provisionGl);
+        c.ProvisionGlTranSetId = provisionGl;
+        c.ProvisionReleasedAmount = loan.ProvisionAmount;
         loan.ProvisionAmount = 0;
+        c.InterestReversedAmount = figures.InterestReversed;
+        c.LateFeeReversedAmount = fee;
+        c.InsuranceBackAmount = figures.InsuranceBack;
+        c.DownPaymentBackAmount = figures.DownPaymentBack;
+        c.FeesKeptAmount = figures.FeesKept;
 
         // 5. the claim: insurance and down payment back with the customer, fees kept (an unpaid claim is cancelled)
         var claimNote = await services.GetRequiredService<LndCfClaimService>().CancelAsync(loan, ct);

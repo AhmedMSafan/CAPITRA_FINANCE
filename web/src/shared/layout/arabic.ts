@@ -2519,6 +2519,23 @@ export const AR: Record<string, string> = {
   'commission clawed back': 'عمولة مستردة',
   'goods returned to the supplier': 'أُعيدت السلعة للمورد',
   'Supplier refund (goods returned)': 'رد المورد (سلعة مرتجعة)',
+  // What a cancellation did (28 Dec 2026)
+  'Back on these payment sources': 'أُعيد على مصادر السداد التالية',
+  'Booking reversed': 'عكس قيد التمويل',
+  'Commission clawed back': 'العمولة المستردة',
+  'Customer balance after': 'رصيد العميل بعدها',
+  'Down payment back': 'المقدم المُعاد',
+  'Insurance back': 'التأمين المُعاد',
+  'Late fees reversed': 'غرامات التأخير المعكوسة',
+  'Left to pay': 'المتبقي',
+  'Not paid back yet: Pay Customer Dues on the supplier.': 'لم يُسدد بعد: سداد مستحقات العملاء على المورد.',
+  'Not refunded yet': 'لم يُرد بعد',
+  'Nothing was paid on the claim, so nothing went back.': 'لم يُدفع شيء على المطالبة، فلم يُعد شيء.',
+  'Paid back from': 'سُدد من',
+  'Provision released': 'المخصص المُفرج عنه',
+  'The supplier was not paid yet: its payment was cancelled and it owes nothing.': 'لم يُدفع للمورد بعد: أُلغي سداده ولا شيء مستحق عليه.',
+  'Customer and payment sources': 'العميل ومصادر السداد',
+  'Finance reversed': 'عكس التمويل',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

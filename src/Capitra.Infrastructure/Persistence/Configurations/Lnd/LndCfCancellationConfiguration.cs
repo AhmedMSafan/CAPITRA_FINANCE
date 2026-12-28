@@ -23,6 +23,16 @@ public sealed class LndCfCancellationConfiguration : IEntityTypeConfiguration<Ln
         builder.Property(x => x.SupplierRefundAmount).HasPrecision(18, 2);
         builder.Property(x => x.SupplierRefundPaidAmount).HasPrecision(18, 2);
         builder.Property(x => x.GlTranSetIds).HasMaxLength(500);
+        builder.Property(x => x.BookingGlTranSetId).HasMaxLength(50);
+        builder.Property(x => x.CommissionGlTranSetId).HasMaxLength(50);
+        builder.Property(x => x.AccrualGlTranSetId).HasMaxLength(50);
+        builder.Property(x => x.ProvisionGlTranSetId).HasMaxLength(50);
+        builder.Property(x => x.InterestReversedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.LateFeeReversedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.ProvisionReleasedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.InsuranceBackAmount).HasPrecision(18, 2);
+        builder.Property(x => x.DownPaymentBackAmount).HasPrecision(18, 2);
+        builder.Property(x => x.FeesKeptAmount).HasPrecision(18, 2);
         builder.Property(x => x.FileName).HasMaxLength(260);
         builder.Property(x => x.MimeType).HasMaxLength(100);
         builder.Property(x => x.Sha256Hash).HasMaxLength(64);
