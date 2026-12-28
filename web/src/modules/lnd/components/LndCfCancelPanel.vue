@@ -22,6 +22,62 @@
         </tbody>
       </table>
     </div>
+
+    <!-- what the approved cancellation did (28 Dec 2026): the claim and the sources the money went back to, the finance's reversals, the supplier -->
+    <template v-if="done">
+      <div class="fc-tabs cx-tabs" role="tablist">
+        <button v-for="t in DONE_TABS" :key="t.key" type="button" role="tab" class="fc-tab" :aria-selected="doneTab === t.key" @click="doneTab = t.key">
+          <span class="fa" :class="t.icon" aria-hidden="true"></span>{{ tr(t.label) }}</button>
+      </div>
+      <div v-if="doneTab === 'customer'" class="cx-pane">
+        <dl class="c3-facts">
+          <div><dt>{{ tr('Insurance back') }}</dt><dd>{{ formatAmount(done.insuranceBack) }}</dd></div>
+          <div><dt>{{ tr('Down payment back') }}</dt><dd>{{ formatAmount(done.downPaymentBack) }}</dd></div>
+          <div><dt>{{ tr('Fees kept') }}</dt><dd>{{ formatAmount(done.feesKept) }}</dd></div>
+          <div><dt>{{ tr('GL') }}</dt><dd>{{ done.claimGlTranSetId ?? '—' }}</dd></div>
+        </dl>
+        <div class="fs-group">{{ tr('Back on these payment sources') }}</div>
+        <div class="fx-table-wrap">
+          <table class="fx-table gs">
+            <thead><tr><th>{{ tr('Payment source') }}</th><th>{{ tr('Date') }}</th><th class="fx-r">{{ tr('Back') }}</th><th class="fx-r">{{ tr('Customer balance after') }}</th><th>{{ tr('Refund to the customer') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="(x, i) in done.sources" :key="i">
+                <td>{{ x.sourceNumber }}</td><td>{{ formatDate(x.date) }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td class="fx-r">{{ formatAmount(x.balanceAfter) }}</td>
+                <td><span class="gs-st" :class="x.refundedAmount > 0 ? 'grey' : 'amber'">{{ x.refundedAmount > 0 ? `${tr('Refunded')} ${formatAmount(x.refundedAmount)}` : tr('Not refunded yet') }}</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="!done.sources.length" class="fx-empty"><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Nothing was paid on the claim, so nothing went back.') }}</div>
+        </div>
+      </div>
+      <div v-else-if="doneTab === 'finance'" class="cx-pane">
+        <dl class="c3-facts">
+          <div><dt>{{ tr('Booking reversed') }}</dt><dd>{{ done.bookingGlTranSetId ?? '—' }}</dd></div>
+          <div><dt>{{ tr('Interest reversed') }}</dt><dd>{{ formatAmount(done.interestReversed) }}<small v-if="done.accrualGlTranSetId" class="c3-muted"> · {{ done.accrualGlTranSetId }}</small></dd></div>
+          <div><dt>{{ tr('Late fees reversed') }}</dt><dd>{{ formatAmount(done.lateFeeReversed) }}</dd></div>
+          <div><dt>{{ tr('Provision released') }}</dt><dd>{{ formatAmount(done.provisionReleased) }}<small v-if="done.provisionGlTranSetId" class="c3-muted"> · {{ done.provisionGlTranSetId }}</small></dd></div>
+        </dl>
+      </div>
+      <div v-else class="cx-pane">
+        <p v-if="!done.isSupplierPaid" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The supplier was not paid yet: its payment was cancelled and it owes nothing.') }}</p>
+        <template v-else>
+          <dl class="c3-facts">
+            <div><dt>{{ tr('Commission clawed back') }}</dt><dd>{{ formatAmount(done.commissionClawedBack) }}<small v-if="done.commissionGlTranSetId" class="c3-muted"> · {{ done.commissionGlTranSetId }}</small></dd></div>
+            <div><dt>{{ tr('Supplier owes back') }}</dt><dd>{{ formatAmount(approved?.supplierRefundAmount ?? 0) }}</dd></div>
+            <div><dt>{{ tr('Supplier paid back') }}</dt><dd>{{ formatAmount(approved?.supplierRefundPaidAmount ?? 0) }}</dd></div>
+            <div><dt>{{ tr('Left to pay') }}</dt><dd>{{ formatAmount((approved?.supplierRefundAmount ?? 0) - (approved?.supplierRefundPaidAmount ?? 0)) }}</dd></div>
+          </dl>
+          <div class="fs-group">{{ tr('Paid back from') }}</div>
+          <div class="fx-table-wrap">
+            <table class="fx-table gs">
+              <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Payment source') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>{{ tr('GL') }}</th></tr></thead>
+              <tbody><tr v-for="(x, i) in done.supplierPayments" :key="i"><td>{{ formatDate(x.date) }}</td><td>{{ x.sourceNumber }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '' }}</td></tr></tbody>
+            </table>
+            <div v-if="!done.supplierPayments.length" class="fx-empty"><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Not paid back yet: Pay Customer Dues on the supplier.') }}</div>
+          </div>
+        </template>
+      </div>
+    </template>
   </section>
 
   <Crm360Dialog v-model:visible="asking" :title="tr('Cancel finance')" :subtitle="`${loanNumber} · ${tr('goods returned to the supplier')}`" icon="fa-undo" :busy="busy" :width="860">
@@ -57,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime, todayInCairo } from '@/shared/format/datetime'
@@ -74,6 +130,11 @@ const emit = defineEmits<{ state: [canRequest: boolean]; changed: [] }>()
 const STATUS: Record<string, string> = { PENDING: 'Waiting for approval', APPROVED: 'Cancelled', REJECTED: 'Rejected' }
 const TONE: Record<string, string> = { PENDING: 'navy', APPROVED: 'grey', REJECTED: 'grey' }
 const today = todayInCairo()
+const DONE_TABS = [{ key: 'customer', label: 'Customer and payment sources', icon: 'fa-user' }, { key: 'finance', label: 'Finance reversed', icon: 'fa-undo' },
+  { key: 'supplier', label: 'Supplier', icon: 'fa-truck' }]
+const doneTab = ref('customer')
+const approved = computed(() => page.value?.requests.find((r) => r.statusCode === 'APPROVED') ?? null)
+const done = computed(() => approved.value?.done ?? null)
 const page = ref<CfCancelPage | null>(null)
 const asking = ref(false)
 const busy = ref(false)
@@ -128,5 +189,7 @@ watch(() => props.loanId, load)
 .cx-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cx-grid .fs-val { flex-wrap: wrap; max-width: 100%; }
 .cx-note { margin-block-start: 4px; }
+.cx-tabs { padding-inline: 0; margin-block: 16px 12px; }
+.cx-pane { display: grid; gap: 12px; }
 @media (max-width: 700px) { .cx-grid { grid-template-columns: 1fr; } }
 </style>
