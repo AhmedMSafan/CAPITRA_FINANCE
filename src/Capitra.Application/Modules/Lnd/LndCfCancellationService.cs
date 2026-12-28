@@ -187,8 +187,14 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
                 + (figures.IsSupplierPaid ? $"Supplier owes {figures.SupplierOwes:#,0.00} (commission {figures.CommissionClawedBack:#,0.00} clawed back). " : "Supplier not paid. ")
                 + (claimNote ?? "") + $" GL {c.GlTranSetIds}.", 1000),
         });
+        // only this approved step moves an active finance to CANCELLED (not the transition table, which keeps it from any other path)
+        db.Set<LndLoanStatusHist>().Add(new LndLoanStatusHist
+        {
+            LoanId = loan.LoanId, FromStatusCode = loan.StatusCode, ToStatusCode = St.Cancelled,
+            Reason = Cut($"Cancellation {c.CancellationId}: goods returned ({Reason(c.ReasonCode)}), approved by {User}", 500),
+        });
+        loan.StatusCode = St.Cancelled;
         await db.SaveChangesAsync(ct);
-        await services.GetRequiredService<LndLoanService>().ChangeStatusAsync(loan.LoanId, St.Cancelled, Cut($"Cancellation {c.CancellationId}: goods returned ({Reason(c.ReasonCode)})", 500), null, ct);
     }
 
     internal async Task RejectAsync(long cancellationId, string? notes, CancellationToken ct)
