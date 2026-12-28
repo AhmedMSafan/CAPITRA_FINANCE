@@ -104,11 +104,6 @@
         <div class="fc-field"><span>{{ tr('Interest reversed') }}</span><span class="fs-val">{{ formatAmount(page.figures.interestReversed) }}</span></div>
         <div class="fc-field"><span>{{ tr('Papers to hand back') }}</span><span class="fs-val">{{ page.figures.papersToHandBack }}</span></div>
       </div>
-          <label v-else class="fc-field" :class="bad('customerBankAccountId')"><span>{{ tr('Customer\'s bank account') }}<b> *</b></span>
-            <select v-model="form.customerBankAccountId" class="fx-select"><option :value="null">{{ tr('Choose') }}</option>
-              <option v-for="a in page.refund.customerAccounts" :key="a.bankAccountId" :value="a.bankAccountId" :disabled="!a.canPay">{{ a.label }}{{ a.whyNot ? ` — ${tr(a.whyNot)}` : '' }}</option></select></label>
-        </div>
-      </template>
       <p class="c3-note cx-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('On approval the finance is cancelled and its booking reversed. The insurance goes back to the payment source it came from. The supplier pays back in Pay Customer Dues.') }}</p>
     </template>
     <template #footer>
