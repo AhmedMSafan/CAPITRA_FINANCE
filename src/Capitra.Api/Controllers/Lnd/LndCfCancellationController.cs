@@ -19,6 +19,7 @@ public sealed class LndCfCancellationController(LndCfCancellationService cancell
     [HasPermission(Permissions.Lnd.LoanEdit)]
     [RequestSizeLimit(LndCfCancellationService.MaxFileBytes + 1024 * 1024)]
     public async Task<LndCfCancelPageDto> Ask(long loanId, [FromForm] string? reasonCode, [FromForm] DateOnly returnDate, [FromForm] string? notes, IFormFile? file,
+        [FromForm] long? payFromAccountId, [FromForm] long? customerBankAccountId, [FromForm] string? toBankName, [FromForm] string? toAccountNo,
         CancellationToken cancellationToken)
     {
         byte[]? content = null;
@@ -28,7 +29,7 @@ public sealed class LndCfCancellationController(LndCfCancellationService cancell
             await file.CopyToAsync(buffer, cancellationToken);
             content = buffer.ToArray();
         }
-        await cancellations.RequestAsync(loanId, new LndCfCancelRequestDto(reasonCode, returnDate, notes), file?.FileName, file?.ContentType, content, cancellationToken);
+        await cancellations.RequestAsync(loanId, new LndCfCancelRequestDto(reasonCode, returnDate, notes, payFromAccountId, customerBankAccountId, toBankName, toAccountNo), file?.FileName, file?.ContentType, content, cancellationToken);
         return await cancellations.GetAsync(loanId, Has(Permissions.Lnd.LoanEdit), cancellationToken);
     }
 

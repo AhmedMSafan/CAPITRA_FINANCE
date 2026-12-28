@@ -72,6 +72,21 @@ public class LndCfCancellation : AuditableEntity
 
     public decimal FeesKeptAmount { get; set; }
 
+    // the customer paid back at approval (Ahmed, 29 Dec 2026): our account it is paid from, the customer's account, what was paid and its GL
+    public long? RefundFromAccountId { get; set; }
+
+    public long? RefundToBankAccountId { get; set; }
+
+    public string? RefundToBankName { get; set; }
+
+    public string? RefundToAccountNo { get; set; }
+
+    public string? RefundToText { get; set; }
+
+    public decimal RefundedAmount { get; set; }
+
+    public string? RefundGlTranSetId { get; set; }
+
     public string? FileName { get; set; }
 
     public string? MimeType { get; set; }

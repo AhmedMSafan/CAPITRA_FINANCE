@@ -23,6 +23,11 @@ public sealed class LndCfCancellationConfiguration : IEntityTypeConfiguration<Ln
         builder.Property(x => x.SupplierRefundAmount).HasPrecision(18, 2);
         builder.Property(x => x.SupplierRefundPaidAmount).HasPrecision(18, 2);
         builder.Property(x => x.GlTranSetIds).HasMaxLength(500);
+        builder.Property(x => x.RefundToBankName).HasMaxLength(150);
+        builder.Property(x => x.RefundToAccountNo).HasMaxLength(60);
+        builder.Property(x => x.RefundToText).HasMaxLength(300);
+        builder.Property(x => x.RefundedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.RefundGlTranSetId).HasMaxLength(50);
         builder.Property(x => x.BookingGlTranSetId).HasMaxLength(50);
         builder.Property(x => x.CommissionGlTranSetId).HasMaxLength(50);
         builder.Property(x => x.AccrualGlTranSetId).HasMaxLength(50);
