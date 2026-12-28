@@ -63,9 +63,9 @@
                 <th class="r">{{ tr('Available') }}</th><th>{{ tr('This payment') }}</th></tr></thead>
               <tbody>
                 <tr v-for="sh in limit.shares" :key="sh.businessLineCode" :class="{ 'cff-this': sh.isThis }">
-                  <td>{{ tr(sh.businessLineName) }}</td><td class="r">{{ sh.pct }}%</td><td class="r">{{ money(sh.allowed) }}</td><td class="r">{{ money(sh.used) }}</td>
+                  <td>{{ tr(sh.businessLineName) }}</td><td class="r">{{ sh.pct }}%</td><td class="r">{{ money(sh.allowed) }}</td><td class="r">{{ money(sh.used) }}<small v-if="sh.usedByOthers > 0" class="cff-note">{{ money(sh.usedByOthers) }} {{ tr('used by') }} {{ tr(sh.usedByOthersNames ?? '') }}</small></td>
                   <td class="r">{{ money(sh.available) }}
-                    <small v-if="sh.aboveShare > 0" class="cff-note">{{ money(sh.aboveShare) }} {{ tr('above its share') }}</small>
+                    <small v-if="sh.aboveShare > 0" class="cff-note">{{ money(sh.aboveShare) }} {{ tr('taken from the other lines') }}</small>
                     <small v-else-if="sh.isCappedByLimit" class="cff-note">{{ tr('what is left on the limit') }}</small></td>
                   <td><span v-if="sh.isThis" class="cff-tag" :class="check.tone">{{ check.text }}</span></td>
                 </tr>
