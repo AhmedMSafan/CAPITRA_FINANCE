@@ -197,7 +197,7 @@ import { lendingWsApi, type LwCustomerWorkspace, type LwLoan } from '../api/work
 
 const props = defineProps<{ clientId: number }>()
 
-const STATUS: Record<string, string> = { IN_APPROVAL: 'In approval', REJECTED: 'Rejected', APPROVED: 'Approved', ACTIVE: 'Active', CLOSED: 'Closed', WRITTEN_OFF: 'Written off' }
+const STATUS: Record<string, string> = { IN_APPROVAL: 'In approval', REJECTED: 'Rejected', APPROVED: 'Approved', ACTIVE: 'Active', CLOSED: 'Closed', WRITTEN_OFF: 'Written off', CANCELLED: 'Cancelled' }
 const CHIP: Record<string, string> = { IN_APPROVAL: 'fx-chip--warn', REJECTED: 'fx-chip--bad', APPROVED: 'fx-chip--warn', ACTIVE: 'fx-chip--ok', CLOSED: 'fx-chip--teal', WRITTEN_OFF: 'fx-chip--bad' }
 const KIND: Record<string, string> = { RECEIPT: 'Payment', CF_CLAIM: 'Claim payment', RECOVERY: 'Recovery', PREPAYMENT: 'Part prepayment', SETTLEMENT: 'Early settlement' }
 const METHOD: Record<string, string> = { BANK_DEPOSIT: 'Bank deposit', CHEQUE: 'Cheque', CREDIT_BALANCE: 'Credit balance', MIXED: 'Mixed', BANK_TRANSFER: 'Bank transfer', CASH: 'Cash', WALLET: 'Wallet', PAYMENT_NETWORK: 'Payment network' }

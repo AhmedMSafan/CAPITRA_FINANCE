@@ -74,7 +74,7 @@ public sealed class LndWorkspaceService(ICapitraDbContext db, LndReceiptService 
             ?? throw new NotFoundException($"Customer {clientId} was not found.");
         var today = await businessDay.TodayAsync(cancellationToken);
         var loans = await (from l in db.Set<LndLoan>().AsNoTracking()
-                           where l.ClientId == clientId && l.StatusCode != St.Cancelled
+                           where l.ClientId == clientId
                            join p in db.Set<AdmProduct>().AsNoTracking() on l.ProductId equals p.ProductId
                            orderby l.LoanId descending
                            select new { l, p.ProductCode, p.ProductNameEn }).ToListAsync(cancellationToken);
