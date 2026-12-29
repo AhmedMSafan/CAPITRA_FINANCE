@@ -95,7 +95,7 @@
             <thead><tr><th>{{ tr('Date') }}</th><th>{{ tr('Details') }}</th><th class="fx-r">{{ tr('Amount') }}</th><th>GL</th></tr></thead>
             <tbody>
               <tr v-for="(x, i) in view.payments" :key="i">
-                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="gs-st" :class="x.kind === 'RETURN' ? 'grey' : x.kind === 'INSTALMENT' || x.kind === 'REFUND' ? 'navy' : 'amber'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : x.kind === 'REFUND' ? 'Refund' : x.kind === 'RETURN' ? 'Returned' : 'Claim') }}</span> {{ x.paidFor }}<div v-if="claimSplit(x)" class="bta-split">{{ claimSplit(x) }}</div></td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
+                <td>{{ formatDate(x.paymentDate) }}</td><td><span class="gs-st" :class="x.kind === 'RETURN' ? 'bta-ret' : x.kind === 'INSTALMENT' || x.kind === 'REFUND' ? 'navy' : 'amber'">{{ tr(x.kind === 'INSTALMENT' ? 'Instalment' : x.kind === 'REFUND' ? 'Refund' : x.kind === 'RETURN' ? 'Returned' : 'Claim') }}</span> {{ x.paidFor }}<div v-if="claimSplit(x)" class="bta-split">{{ claimSplit(x) }}</div></td><td class="fx-r" :class="{ 'bta-ret-amt': x.kind === 'RETURN' }">{{ formatAmount(x.amount) }}</td><td>{{ x.glTranSetId ?? '—' }}</td>
               </tr>
               <tr v-if="!view.payments.length"><td colspan="4" class="bta-none">{{ tr('No payments yet') }}</td></tr>
             </tbody>
@@ -246,6 +246,8 @@ onMounted(load)
 .bta-wide { grid-column: span 2; }
 .bta-rev { border-color: #c27a12 !important; color: #9a5b13 !important; }
 .bta-gl { margin: 8px 14px 6px; text-align: end; font-size: 14px; color: #10223a; }
+.gs-st.bta-ret { background: #e6f0fb; color: #1f5fa8; border-color: #b9d2f0; }
+.bta-ret-amt { color: #1f5fa8; }
 .bta-total td { font-weight: 600; color: #10223a; text-align: end; }
 .bta-revbtn { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; }
 .bta-revbtn:hover:not(:disabled) { background: #d0661a !important; border-color: #d0661a !important; }

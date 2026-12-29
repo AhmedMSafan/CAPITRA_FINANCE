@@ -6,7 +6,7 @@
     <div class="fx-table-wrap">
       <table class="fx-table gs">
         <thead><tr><th>{{ tr('Goods returned on') }}</th><th>{{ tr('Reason') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Asked by') }}</th><th>{{ tr('Decided by') }}</th>
-          <th class="fx-r">{{ tr('Supplier owes back') }}</th><th class="fx-r">{{ tr('Supplier paid back') }}</th><th>{{ tr('Return note') }}</th></tr></thead>
+          <th>{{ tr('Return note') }}</th></tr></thead>
         <tbody>
           <tr v-for="r in page.requests" :key="r.cancellationId">
             <td>{{ formatDate(r.returnDate) }}</td>
@@ -15,8 +15,6 @@
               <div v-if="r.waiting" class="c3-muted">{{ tr(r.waiting) }}</div><div v-if="r.decisionNotes" class="c3-muted">{{ r.decisionNotes }}</div></td>
             <td>{{ r.requestedBy }}<div class="c3-muted">{{ formatDateTime(r.requestedAt) }}</div></td>
             <td>{{ r.decidedBy ?? '—' }}<div v-if="r.decidedAt" class="c3-muted">{{ formatDateTime(r.decidedAt) }}</div></td>
-            <td class="fx-r">{{ r.statusCode === 'APPROVED' ? formatAmount(r.supplierRefundAmount) : '—' }}</td>
-            <td class="fx-r">{{ r.statusCode === 'APPROVED' ? formatAmount(r.supplierRefundPaidAmount) : '—' }}</td>
             <td><button v-if="r.fileName" type="button" class="fx-btn fx-btn--sm" @click="viewing = r"><span class="fa fa-file-pdf-o" aria-hidden="true"></span>{{ tr('Open') }}</button></td>
           </tr>
         </tbody>
@@ -43,11 +41,10 @@
         <div class="fs-group">{{ tr('Back on these payment sources') }}</div>
         <div class="fx-table-wrap">
           <table class="fx-table gs">
-            <thead><tr><th>{{ tr('Payment source') }}</th><th>{{ tr('Date') }}</th><th class="fx-r">{{ tr('Back') }}</th><th class="fx-r">{{ tr('Customer balance after') }}</th><th>{{ tr('Refund to the customer') }}</th></tr></thead>
+            <thead><tr><th>{{ tr('Payment source') }}</th><th>{{ tr('Date') }}</th><th class="fx-r">{{ tr('Back to source') }}</th></tr></thead>
             <tbody>
               <tr v-for="(x, i) in done.sources" :key="i">
-                <td>{{ x.sourceNumber }}</td><td>{{ formatDate(x.date) }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td><td class="fx-r">{{ formatAmount(x.balanceAfter) }}</td>
-                <td><span class="gs-st" :class="x.refundedAmount > 0 ? 'grey' : 'amber'">{{ x.refundedAmount > 0 ? `${tr('Refunded')} ${formatAmount(x.refundedAmount)}` : tr('Not refunded yet') }}</span></td>
+                <td>{{ x.sourceNumber }}</td><td>{{ formatDate(x.date) }}</td><td class="fx-r">{{ formatAmount(x.amount) }}</td>
               </tr>
             </tbody>
           </table>
@@ -56,18 +53,23 @@
       </div>
       <div v-else-if="doneTab === 'finance'" class="cx-pane">
         <dl class="c3-facts">
-          <div><dt>{{ tr('Booking reversed') }}</dt><dd>{{ done.bookingGlTranSetId ?? '—' }}</dd></div>
-          <div><dt>{{ tr('Interest reversed') }}</dt><dd>{{ formatAmount(done.interestReversed) }}<small v-if="done.accrualGlTranSetId" class="c3-muted"> · {{ done.accrualGlTranSetId }}</small></dd></div>
+          <!-- each amount and its GL in their own fields (29 Dec 2026) -->
+          <div><dt>{{ tr('Booking reversed') }}</dt><dd>{{ formatAmount(done.bookingReversed ?? 0) }}</dd></div>
+          <div><dt>{{ tr('Booking GL') }}</dt><dd>{{ done.bookingGlTranSetId ?? '—' }}</dd></div>
+          <div><dt>{{ tr('Interest reversed') }}</dt><dd>{{ formatAmount(done.interestReversed) }}</dd></div>
+          <div v-if="done.accrualGlTranSetId"><dt>{{ tr('Interest GL') }}</dt><dd>{{ done.accrualGlTranSetId }}</dd></div>
           <div><dt>{{ tr('Late fees reversed') }}</dt><dd>{{ formatAmount(done.lateFeeReversed) }}</dd></div>
-          <div><dt>{{ tr('Provision released') }}</dt><dd>{{ formatAmount(done.provisionReleased) }}<small v-if="done.provisionGlTranSetId" class="c3-muted"> · {{ done.provisionGlTranSetId }}</small></dd></div>
+          <div><dt>{{ tr('Provision released') }}</dt><dd>{{ formatAmount(done.provisionReleased) }}</dd></div>
+          <div v-if="done.provisionGlTranSetId"><dt>{{ tr('Provision GL') }}</dt><dd>{{ done.provisionGlTranSetId }}</dd></div>
         </dl>
       </div>
       <div v-else class="cx-pane">
-        <p v-if="!done.isSupplierPaid" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The supplier was not paid yet: its payment was cancelled and it owes nothing.') }}</p>
+        <p v-if="!done.isSupplierPaid" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The supplier was not paid yet: its payment was cancelled and nothing is due from it.') }}</p>
         <template v-else>
           <dl class="c3-facts">
-            <div><dt>{{ tr('Commission clawed back') }}</dt><dd>{{ formatAmount(done.commissionClawedBack) }}<small v-if="done.commissionGlTranSetId" class="c3-muted"> · {{ done.commissionGlTranSetId }}</small></dd></div>
-            <div><dt>{{ tr('Supplier owes back') }}</dt><dd>{{ formatAmount(approved?.supplierRefundAmount ?? 0) }}</dd></div>
+            <div><dt>{{ tr('Commission clawed back') }}</dt><dd>{{ formatAmount(done.commissionClawedBack) }}</dd></div>
+            <div v-if="done.commissionGlTranSetId"><dt>{{ tr('Commission GL') }}</dt><dd>{{ done.commissionGlTranSetId }}</dd></div>
+            <div><dt>{{ tr('Due back from the supplier') }}</dt><dd>{{ formatAmount(approved?.supplierRefundAmount ?? 0) }}</dd></div>
             <div><dt>{{ tr('Supplier paid back') }}</dt><dd>{{ formatAmount(approved?.supplierRefundPaidAmount ?? 0) }}</dd></div>
             <div><dt>{{ tr('Left to pay') }}</dt><dd>{{ formatAmount((approved?.supplierRefundAmount ?? 0) - (approved?.supplierRefundPaidAmount ?? 0)) }}</dd></div>
           </dl>
@@ -99,7 +101,7 @@
         <div class="fc-field"><span>{{ tr('Back to the customer\'s balance') }}</span><span class="fs-val">{{ formatAmount(page.figures.insuranceBack + page.figures.downPaymentBack) }}
           <small>{{ tr('insurance') }} {{ formatAmount(page.figures.insuranceBack) }} · {{ tr('down payment') }} {{ formatAmount(page.figures.downPaymentBack) }}</small></span></div>
         <div class="fc-field"><span>{{ tr('Fees kept') }}</span><span class="fs-val">{{ formatAmount(page.figures.feesKept) }}</span></div>
-        <div class="fc-field"><span>{{ tr('Supplier owes back') }}</span><span class="fs-val">{{ page.figures.isSupplierPaid ? formatAmount(page.figures.supplierOwes) : tr('Nothing: not paid yet') }}
+        <div class="fc-field"><span>{{ tr('Due back from the supplier') }}</span><span class="fs-val">{{ page.figures.isSupplierPaid ? formatAmount(page.figures.supplierOwes) : tr('Nothing: not paid yet') }}
           <small v-if="page.figures.isSupplierPaid">{{ tr('commission clawed back') }} {{ formatAmount(page.figures.commissionClawedBack) }}</small></span></div>
         <div class="fc-field"><span>{{ tr('Interest reversed') }}</span><span class="fs-val">{{ formatAmount(page.figures.interestReversed) }}</span></div>
         <div class="fc-field"><span>{{ tr('Papers to hand back') }}</span><span class="fs-val">{{ page.figures.papersToHandBack }}</span></div>

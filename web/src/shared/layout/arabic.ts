@@ -2564,8 +2564,16 @@ export const AR: Record<string, string> = {
   'Left': 'المتبقي',
   'No roles yet': 'لا توجد أدوار بعد',
   'Payment Source Creation Data': 'بيانات إنشاء مصدر السداد',
-  'Returned': 'مُعاد',
   'Transactions': 'الحركات',
+  'Back to source': 'أُعيد إلى المصدر',
+  'Booking GL': 'قيد الحجز',
+  'Commission GL': 'قيد العمولة',
+  'Due back from the supplier': 'المستحق رده من المورد',
+  'Interest GL': 'قيد الفائدة',
+  'Provision GL': 'قيد المخصص',
+  'The finance is due again and becomes active.': 'يصبح التمويل مستحقاً مرة أخرى ويعود نشطاً.',
+  'The supplier was not paid yet: its payment was cancelled and nothing is due from it.': 'لم يُدفع للمورد بعد: أُلغيت دفعته ولا يوجد مستحق عليه.',
+  'What is due from each member company for its users and its inquiries, and its invoices. Amounts in EGP.': 'المستحق على كل شركة عضو عن مستخدميها واستعلاماتها، وفواتيرها. المبالغ بالجنيه المصري.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

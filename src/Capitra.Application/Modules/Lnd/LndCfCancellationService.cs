@@ -39,7 +39,7 @@ public sealed record LndCfSupplierRefundPartDto(DateOnly Date, string SourceNumb
 public sealed record LndCfCancelDoneDto(decimal InsuranceBack, decimal DownPaymentBack, decimal FeesKept, string? ClaimGlTranSetId, string? ClaimNote,
     IReadOnlyList<LndCfBackSourceDto> Sources, string? BookingGlTranSetId, decimal InterestReversed, decimal LateFeeReversed, string? AccrualGlTranSetId,
     decimal ProvisionReleased, string? ProvisionGlTranSetId, bool IsSupplierPaid, decimal CommissionClawedBack, string? CommissionGlTranSetId,
-    IReadOnlyList<LndCfSupplierRefundPartDto> SupplierPayments);
+    IReadOnlyList<LndCfSupplierRefundPartDto> SupplierPayments, decimal BookingReversed = 0);
 
 /// <summary>The finance page's Cancel finance: whether it can be asked now (or why not), what it would do, and the requests.</summary>
 public sealed record LndCfCancelPageDto(bool CanRequest, string? Blocked, LndCfCancelFiguresDto? Figures, IReadOnlyList<LndCfCancellationDto> Requests,
@@ -129,7 +129,8 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
         }
         return new(ins, down, fees, claim?.GlTranSetId, claim?.Notes, sources, c.BookingGlTranSetId,
             c.InterestReversedAmount, c.LateFeeReversedAmount, c.AccrualGlTranSetId, c.ProvisionReleasedAmount, c.ProvisionGlTranSetId,
-            c.SupplierClientId is not null || c.SupplierRefundAmount > 0, c.CommissionAmount, c.CommissionGlTranSetId, paid);
+            c.SupplierClientId is not null || c.SupplierRefundAmount > 0, c.CommissionAmount, c.CommissionGlTranSetId, paid,
+            c.BookingGlTranSetId is null ? 0 : loan.PrincipalAmount);
     }
 
     public async Task<long> RequestAsync(long loanId, LndCfCancelRequestDto dto, string? fileName, string? mimeType, byte[]? content, CancellationToken ct)
