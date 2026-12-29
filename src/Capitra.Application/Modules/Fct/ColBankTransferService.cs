@@ -146,11 +146,11 @@ public sealed class ColBankTransferService(
         return new FctRepaymentSavedDto(txn.RepaymentTxnId, txn.RepaymentNumber, message);
     }
 
-    /// <summary>"Finance LN-… rejected: …" becomes "Finance LN-… · insurance and down payment back".</summary>
-    private static string ReturnText(string? description)
+    /// <summary>The finance number in a give-back's description ("Finance LN-… rejected: …").</summary>
+    private static string? LoanNumberOf(string? description)
     {
         var words = (description ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.Length >= 2 && words[0] == "Finance" ? $"Finance {words[1]} · insurance and down payment back" : "Insurance and down payment back";
+        return words.Length >= 2 && words[0] == "Finance" ? words[1] : null;
     }
 
     public async Task<ColBankTransferViewDto> GetAsync(long repaymentTxnId, CancellationToken ct)
@@ -191,11 +191,25 @@ public sealed class ColBankTransferService(
         var refunds = await db.Set<ColCustomerAccountMovement>().AsNoTracking()
             .Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceCode == ColCustomerAccountBook.CustomerRefund)
             .Select(x => new ColCustomerPaymentDto(x.MovementDate, "Refunded to the customer", null, -x.Amount, x.GlTranSetId, "REFUND")).ToListAsync(ct);
-        // what came back to this transfer when a finance was rejected or cancelled (29 Dec 2026): insurance and down payment, its own lines
-        var returns = (await db.Set<ColCustomerAccountMovement>().AsNoTracking()
+        // what came back to this transfer when a finance was rejected or cancelled (29 Dec 2026): insurance and down payment, its own lines,
+        // with why (Cancellation or Rejection, from the finance's status) and the split this transfer paid
+        var backs = await db.Set<ColCustomerAccountMovement>().AsNoTracking()
             .Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceCode == ColCustomerAccountBook.CfClaimGivenBack)
-            .Select(x => new { x.MovementDate, x.Description, x.Amount, x.GlTranSetId }).ToListAsync(ct))
-            .Select(x => new ColCustomerPaymentDto(x.MovementDate, ReturnText(x.Description), null, -x.Amount, x.GlTranSetId, "RETURN")).ToList();
+            .Select(x => new { x.MovementDate, x.Description, x.Amount, x.GlTranSetId }).ToListAsync(ct);
+        var backNumbers = backs.Select(x => LoanNumberOf(x.Description)).Where(x => x is not null).Distinct().ToList();
+        var backLoans = await db.Set<LndLoan>().AsNoTracking().Where(x => backNumbers.Contains(x.LoanNumber))
+            .Select(x => new { x.LoanId, x.LoanNumber, x.StatusCode }).ToListAsync(ct);
+        var backIds = backLoans.Select(x => x.LoanId).ToList();
+        var backSplit = await db.Set<LndCfClaimPayment>().AsNoTracking().Where(x => x.RepaymentTxnId == repaymentTxnId && backIds.Contains(x.LoanId))
+            .GroupBy(x => x.LoanId).Select(g => new { LoanId = g.Key, Ins = g.Sum(x => x.InsuranceAmount), Down = g.Sum(x => x.DownPaymentAmount) }).ToListAsync(ct);
+        var returns = backs.Select(x =>
+        {
+            var loan = backLoans.FirstOrDefault(l => l.LoanNumber == LoanNumberOf(x.Description));
+            var split = loan is null ? null : backSplit.FirstOrDefault(s => s.LoanId == loan.LoanId);
+            var why = loan?.StatusCode == "CANCELLED" ? "Cancellation" : "Rejection";
+            return new ColCustomerPaymentDto(x.MovementDate, loan is null ? "Insurance and down payment back" : $"Finance {loan.LoanNumber} · {why}", null, -x.Amount,
+                x.GlTranSetId, "RETURN", null, split?.Ins, split?.Down);
+        }).ToList();
         var refunded = await db.Set<ColRepaymentSource>().AsNoTracking().Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceType == "BANK_TRANSFER")
             .SumAsync(x => (decimal?)x.RefundedAmount, ct) ?? 0;
         var accountBalance = t.DepositAccountId is long dep
