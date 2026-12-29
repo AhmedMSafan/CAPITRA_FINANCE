@@ -52,7 +52,7 @@
         </div>
       </div>
       <div v-else-if="doneTab === 'finance'" class="cx-pane">
-        <dl class="c3-facts">
+        <dl class="c3-facts cx-line">
           <!-- each amount and its GL in their own fields (29 Dec 2026) -->
           <div><dt>{{ tr('Booking reversed') }}</dt><dd>{{ formatAmount(done.bookingReversed ?? 0) }}</dd></div>
           <div><dt>{{ tr('Booking GL') }}</dt><dd>{{ done.bookingGlTranSetId ?? '—' }}</dd></div>
@@ -66,7 +66,7 @@
       <div v-else class="cx-pane">
         <p v-if="!done.isSupplierPaid" class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The supplier was not paid yet: its payment was cancelled and nothing is due from it.') }}</p>
         <template v-else>
-          <dl class="c3-facts">
+          <dl class="c3-facts cx-line">
             <div><dt>{{ tr('Commission clawed back') }}</dt><dd>{{ formatAmount(done.commissionClawedBack) }}</dd></div>
             <div v-if="done.commissionGlTranSetId"><dt>{{ tr('Commission GL') }}</dt><dd>{{ done.commissionGlTranSetId }}</dd></div>
             <div><dt>{{ tr('Due back from the supplier') }}</dt><dd>{{ formatAmount(approved?.supplierRefundAmount ?? 0) }}</dd></div>
@@ -197,5 +197,7 @@ watch(() => props.loanId, load)
 .cx-note { margin-block-start: 4px; }
 .cx-tabs { padding-inline: 0; margin-block: 16px 12px; }
 .cx-pane { display: grid; gap: 12px; }
+/* the figures on one line (29 Dec 2026) */
+.c3-facts.cx-line { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 @media (max-width: 700px) { .cx-grid { grid-template-columns: 1fr; } }
 </style>

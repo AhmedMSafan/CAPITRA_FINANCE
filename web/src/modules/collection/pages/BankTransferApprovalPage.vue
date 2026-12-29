@@ -57,8 +57,7 @@
 
     <div v-if="view" class="bta-two">
       <section class="bta-card">
-        <h2 class="bta-bar2 t-teal"><span class="fa fa-book" aria-hidden="true"></span>{{ tr('Payment Source Creation Data') }}</h2>
-        <p class="bta-gl">{{ view.glTranSetId ?? tr('GL entry on approval') }}</p>
+        <h2 class="bta-bar2 t-teal"><span class="fa fa-book" aria-hidden="true"></span>{{ tr('Payment Source Creation Data') }}<span class="bta-gl">{{ view.glTranSetId ?? tr('GL entry on approval') }}</span></h2>
         <p v-if="view.glProblem" class="bta-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span> {{ view.glProblem }}</p>
         <div v-else class="fx-table-wrap">
           <table class="fx-table gs">
@@ -99,9 +98,6 @@
               </tr>
               <tr v-if="!view.payments.length"><td colspan="4" class="bta-none">{{ tr('No payments yet') }}</td></tr>
             </tbody>
-            <tfoot v-if="view.payments.length">
-              <tr class="bta-total"><td colspan="4">{{ totalsLine }}</td></tr>
-            </tfoot>
           </table>
         </div>
       </section>
@@ -147,16 +143,6 @@ import { messageOf } from './collection'
 
 const props = defineProps<{ repaymentTxnId: number }>()
 const router = useRouter()
-// the Transactions card's total line (29 Dec 2026): paid, returned (a finance rejected or cancelled), refunded, and what is used
-const totalsLine = computed(() => {
-  const ps = view.value?.payments ?? []
-  const sum = (f: (k: string) => boolean) => ps.filter((x) => f(x.kind)).reduce((a, x) => a + Math.abs(x.amount), 0)
-  const parts = [`${tr('Paid')} ${formatAmount(sum((k) => k !== 'RETURN' && k !== 'REFUND'))}`, `${tr('Returned')} ${formatAmount(sum((k) => k === 'RETURN'))}`]
-  const refunded = sum((k) => k === 'REFUND')
-  if (refunded) parts.push(`${tr('Refunded')} ${formatAmount(refunded)}`)
-  parts.push(`${tr('Used')} ${formatAmount(view.value?.usedAmount ?? 0)}`)
-  return parts.join(' · ')
-})
 const view = ref<BankTransferView | null>(null)
 const loading = ref(false)
 const busy = ref(false)
@@ -245,10 +231,9 @@ onMounted(load)
 .bta-link { background: none; border: 0; padding: 0; color: #2b4c7e; font: inherit; font-weight: 500; cursor: pointer; text-decoration: underline; text-align: start; }
 .bta-wide { grid-column: span 2; }
 .bta-rev { border-color: #c27a12 !important; color: #9a5b13 !important; }
-.bta-gl { margin: 8px 14px 6px; text-align: end; font-size: 14px; color: #10223a; }
+.bta-gl { margin-inline-start: auto; font-weight: 400; }
 .gs-st.bta-ret { background: #e6f0fb; color: #1f5fa8; border-color: #b9d2f0; }
 .fx-table td.bta-ret-amt { color: #1f5fa8 !important; }
-.bta-total td { font-weight: 600; color: #10223a; text-align: end; }
 .bta-revbtn { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; }
 .bta-revbtn:hover:not(:disabled) { background: #d0661a !important; border-color: #d0661a !important; }
 .bta-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #eef1f4; }
