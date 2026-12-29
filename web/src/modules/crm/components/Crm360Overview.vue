@@ -9,7 +9,7 @@
         <div v-for="r in data.roles" :key="r.clientRoleId" class="ov-row">
           <span class="ov-dot" :class="`ov-dot--${tone(r.statusCode)}`" aria-hidden="true"></span>
           <b class="ov-grow">{{ tr(r.roleLabel) }}</b>
-          <span class="ov-mut">{{ [tr(r.detail), r.step ? `· ${tr(r.step)}` : '', r.since ? formatDate(r.since) : ''].filter(Boolean).join(' ') }}</span>
+          <span class="ov-mut">{{ [tr(r.detail), r.step ? tr(r.step) : '', r.since ? `${tr('since')} ${formatDate(r.since)}` : ''].filter(Boolean).join(' · ') }}</span>
           <button type="button" class="ov-link" @click="emit('open-tab', r.tab)">{{ tr('Open') }} <span class="fa fa-angle-right" aria-hidden="true"></span></button>
         </div>
         <p v-if="!data.roles.length" class="ov-mut">{{ tr('No roles yet') }}</p>
@@ -30,7 +30,7 @@
         <h3>{{ tr('Latest activity') }}</h3>
         <div v-for="(e, i) in shown" :key="i" class="ov-row">
           <span class="ov-dot" aria-hidden="true"></span>
-          <span class="ov-grow"><b>{{ [tr(e.subject), e.reference ?? ''].filter(Boolean).join(' ') }}</b>{{ ' ' + [tr(e.text), e.detail ? tr(e.detail) : ''].filter(Boolean).join(' ') }}<span v-if="e.by" class="ov-mut">{{ ` · ${e.by}` }}</span></span>
+          <span class="ov-grow"><b>{{ [tr(e.subject), e.reference ?? ''].filter(Boolean).join(' ') }}</b>{{ ' ' + [tr(e.text), e.detail ? tr(e.detail) : ''].filter(Boolean).join(' · ') }}<span v-if="e.by" class="ov-mut">{{ ` · ${e.by}` }}</span></span>
           <span class="ov-mut ov-when">{{ formatDateTime(e.at) }}</span>
         </div>
         <button v-if="data.activity.length > SHOWN" type="button" class="ov-link ov-more" @click="all = !all">{{ tr(all ? 'Show less' : 'Show more') }}</button>

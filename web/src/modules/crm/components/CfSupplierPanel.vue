@@ -64,7 +64,7 @@
           </tbody>
         </table>
         <div v-if="!book?.dueBack.length" class="fx-empty"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Nothing is due back from the supplier.') }}</div>
-        <p v-else class="c3-muted cf-intro"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The supplier pays back in Pay Customer Dues.') }}</p>
+        <p v-else class="c3-muted cf-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The supplier pays back in Pay Customer Dues.') }}</p>
       </div>
     </template>
     <div v-show="!showBook || sub === 'agreement'">
@@ -340,23 +340,6 @@ const amendReason = ref('')
 const canAmend = computed(() => hasPermission('CRM.CF_SUPPLIER.AMEND') && app.value?.statusCode === 'ACTIVE')
 // the terms can be typed in: data entry, or an active supplier's terms being changed
 const termsOpen = computed(() => editable.value || amending.value)
-// the terms shown as values when nothing can be changed here (29 Dec 2026)
-const readOnly = computed(() => !!app.value && !termsOpen.value && !atStep('CFS_CONTRACT'))
-const chosenGoods = computed(() => (options.value?.goodsCategories ?? []).filter((g) => form.goodsCategoryCodes.includes(g.code)).map((g) => g.name))
-const bankLabel = computed(() => {
-  const b = app.value?.bankAccounts.find((x) => x.bankAccountId === form.clientBankAccountId)
-  return b ? `${b.bankName} · ${b.iban || b.accountNumber}` : '—'
-})
-// an active supplier's tabs: the agreement, the finances paid to it, what it owes back
-const SUBS = [{ key: 'agreement', label: 'Agreement', icon: 'fa-file-text-o' }, { key: 'paid', label: 'Finances paid', icon: 'fa-money' },
-  { key: 'due', label: 'Due back', icon: 'fa-undo' }]
-const LOAN_STATUS: Record<string, string> = { ACTIVE: 'Active', CLOSED: 'Closed', WRITTEN_OFF: 'Written off', CANCELLED: 'Cancelled' }
-const sub = ref('agreement')
-const book = ref<CfSupplierBook | null>(null)
-const showBook = computed(() => app.value?.statusCode === 'ACTIVE' && !task.value)
-const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const money = (n: number) => egp.format(n)
-watch(showBook, (v) => { if (v) cfSupplierBookApi.get(props.clientId).then((b) => { book.value = b }).catch(() => undefined) }, { immediate: true })
 
 const PARTY: Record<string, string> = { OWNER: 'Owner', MANAGER: 'Manager', SIGNATORY: 'Authorised signatory' }
 const riskName = (code: string) => options.value?.riskRatings.find((o) => o.code === code)?.name ?? code
@@ -390,6 +373,23 @@ const SCREEN_NAME: Record<string, string> = { CLEAR: 'Clear', PEP: 'PEP', MATCH:
 const SCREEN_CHIP: Record<string, string> = { CLEAR: 'fx-chip--ok', PEP: 'fx-chip--warn', MATCH: 'fx-chip--bad' }
 
 const editable = computed(() => canEdit && !task.value && (!app.value || app.value.canEdit))
+// the terms shown as values when nothing can be changed here (29 Dec 2026)
+const readOnly = computed(() => !!app.value && !termsOpen.value && !atStep('CFS_CONTRACT'))
+const chosenGoods = computed(() => (options.value?.goodsCategories ?? []).filter((g) => form.goodsCategoryCodes.includes(g.code)).map((g) => g.name))
+const bankLabel = computed(() => {
+  const b = app.value?.bankAccounts.find((x) => x.bankAccountId === form.clientBankAccountId)
+  return b ? `${b.bankName} · ${b.iban || b.accountNumber}` : '—'
+})
+// an active supplier's tabs: the agreement, the finances paid to it, what it owes back
+const SUBS = [{ key: 'agreement', label: 'Agreement', icon: 'fa-file-text-o' }, { key: 'paid', label: 'Finances paid', icon: 'fa-money' },
+  { key: 'due', label: 'Due back', icon: 'fa-undo' }]
+const LOAN_STATUS: Record<string, string> = { ACTIVE: 'Active', CLOSED: 'Closed', WRITTEN_OFF: 'Written off', CANCELLED: 'Cancelled' }
+const sub = ref('agreement')
+const book = ref<CfSupplierBook | null>(null)
+const showBook = computed(() => app.value?.statusCode === 'ACTIVE' && !task.value)
+const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const money = (n: number) => egp.format(n)
+watch(showBook, (v) => { if (v) cfSupplierBookApi.get(props.clientId).then((b) => { book.value = b }).catch(() => undefined) }, { immediate: true })
 const taskOpen = computed(() => !!task.value && (task.value.status === 'IN_PROGRESS' || task.value.status === 'CLAIMED') && task.value.instanceId === app.value?.workflowInstanceId)
 const atStep = (code: string) => taskOpen.value && task.value?.stepCode === code
 
@@ -521,7 +521,9 @@ watch(() => [props.clientId, props.inboxId], load, { immediate: true })
 
 <style scoped>
 .cf-sub { padding-inline: 0; margin-block: 4px 14px; }
-.cf-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-block-end: 14px; }
+.cf-facts { display: flex; gap: 12px; margin-block-end: 14px; }
+.cf-facts > div { flex: 1 1 0; }
+.cf-note { display: flex; gap: 6px; align-items: center; margin: 10px 0 0; }
 .cf-facts div, .cf-ro > div { display: grid; gap: 4px; }
 .cf-facts small, .cf-ro small { font-size: 13px; color: #5b6b7b; }
 .cf-facts b, .cf-ro b { font-weight: 400; font-size: 15px; color: #10223a; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 6px; padding: 8px 12px; min-height: 40px; }
@@ -529,7 +531,7 @@ watch(() => [props.clientId, props.inboxId], load, { immediate: true })
 .cf-ro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 16px 20px; }
 .cf-ro-full { grid-column: 1 / -1; }
 .cf-ro-goods { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 800px) { .cf-ro, .cf-facts { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .cf-ro { grid-template-columns: 1fr; } .cf-facts { flex-direction: column; } }
 .cf-panel { display: flex; flex-direction: column; gap: 14px; }
 .cf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cf-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
