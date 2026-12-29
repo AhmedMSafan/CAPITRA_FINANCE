@@ -71,7 +71,7 @@
             <section class="c3-panel">
               <header class="c3-panel-head">
                 <h3><span class="fa fa-id-card-o" aria-hidden="true"></span>{{ tr('Profile') }}</h3>
-                <span class="fx-chip" :class="data.profile.isActive ? 'fx-chip--ok' : 'fx-chip--bad'">{{ tr(data.profile.isActive ? 'Active' : 'Inactive') }}</span>
+                <span class="fx-chip" :class="data.profile.isActive ? 'fx-chip--info' : 'fx-chip--bad'">{{ tr(data.profile.isActive ? 'Active' : 'Inactive') }}</span>
                 <div class="c3-actions">
                   <button v-if="canEdit" type="button" class="fx-btn" @click="editing = true"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit') }}</button>
                 </div>

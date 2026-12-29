@@ -57,45 +57,33 @@
       <div v-if="loading" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
 
       <div v-else-if="tab === 'loans'" class="fx-table-wrap">
-        <table v-if="ws?.loans.length" class="fx-table">
+        <!-- the clarity standard (Ahmed, 29 Dec 2026): navy header, the 7 figures that matter; the rest is on the finance page (the number opens it) -->
+        <table v-if="ws?.loans.length" class="fx-table gs">
           <thead>
             <tr>
-              <th>{{ tr('Finance') }}</th><th>{{ tr('Product') }}</th><th>{{ tr('Status') }}</th><th class="fx-r">{{ tr('Financed amount') }}</th>
-              <th class="fx-r">{{ tr('Net paid') }}</th><th class="fx-r">{{ tr('Principal due') }}</th><th class="fx-r">{{ tr('Pay off') }}</th><th class="fx-r">{{ tr('Overdue') }}</th><th class="fx-r">{{ tr('Days late') }}</th>
-              <th>{{ tr('Next due') }}</th><th>{{ tr('Paid out') }}</th><th>{{ tr('Maturity') }}</th><th class="fx-r">{{ tr('Actions') }}</th>
+              <th>{{ tr('Finance') }}</th><th>{{ tr('Status') }}</th><th class="fx-r">{{ tr('Financed amount') }}</th><th class="fx-r">{{ tr('Principal due') }}</th>
+              <th class="fx-r">{{ tr('Overdue') }}</th><th>{{ tr('Next due') }}</th><th>{{ tr('Maturity') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="l in ws.loans" :key="l.loanId">
-              <td class="lw-num"><RouterLink :to="{ name: 'lnd-loan', params: { loanId: l.loanId } }"><b>{{ l.loanNumber }}</b></RouterLink></td>
-              <td>{{ l.productName }}<br><small class="fc-muted">{{ l.productCode }} · {{ l.licenceCode }}</small></td>
+            <tr v-for="l in ws.loans" :key="l.loanId" class="lw-row" @click="$router.push({ name: 'lnd-loan', params: { loanId: l.loanId } })">
+              <td class="lw-num"><RouterLink :to="{ name: 'lnd-loan', params: { loanId: l.loanId } }" @click.stop>{{ l.loanNumber }}</RouterLink><small>{{ l.productName }}</small></td>
               <!-- the current status only; the steps done so far open in a pop-up (Ahmed, 10 Dec 2026) -->
               <td>
                 <div class="lw-status">
-                  <span class="fx-chip" :class="CHIP[l.statusCode] ?? 'fx-chip--plain'">{{ tr(STATUS[l.statusCode] ?? l.statusCode) }}</span>
-                  <button v-if="l.completedSteps?.length" type="button" class="fx-btn fx-btn--sm lw-flow" :title="tr('The steps done so far')" @click="flowOf = l">
-                    <span class="fa fa-history" aria-hidden="true"></span>{{ tr('Flow') }} <small>{{ l.completedSteps.length }}</small></button>
+                  <span class="gs-st" :class="TONE[l.statusCode] ?? 'grey'">{{ tr(STATUS[l.statusCode] ?? l.statusCode) }}</span>
+                  <button v-if="l.completedSteps?.length" type="button" class="lw-flow" :title="tr('The steps done so far')" @click.stop="flowOf = l">
+                    <span class="fa fa-history" aria-hidden="true"></span>{{ tr('Flow') }}</button>
                 </div>
-                <small v-if="l.stepName" class="lw-now"><span class="fa fa-hourglass-half" aria-hidden="true"></span>{{ tr('Now at') }}: {{ tr(l.stepName) }}</small>
-                <span v-if="l.isNonAccrual" class="fx-chip fx-chip--bad">{{ tr('Non-accrual') }}</span>
-                <span v-if="l.hardshipUntil" class="lw-hs">{{ tr('Hardship') }} · {{ tr('until') }} {{ formatDate(l.hardshipUntil) }}</span>
+                <small v-if="l.stepName" class="lw-now">{{ tr('Now at') }}: {{ tr(l.stepName) }}</small>
+                <small v-if="l.isNonAccrual" class="lw-now lw-bad">{{ tr('Non-accrual') }}</small>
+                <small v-if="l.hardshipUntil" class="lw-now">{{ tr('Hardship') }} · {{ tr('until') }} {{ formatDate(l.hardshipUntil) }}</small>
               </td>
               <td class="fx-r">{{ money(l.principalAmount) }}</td>
-              <td class="fx-r">{{ l.netPaidAmount == null ? '—' : money(l.netPaidAmount) }}</td>
               <td class="fx-r">{{ money(l.principalOutstanding) }}</td>
-              <td class="fx-r"><b>{{ l.payoffAmount == null ? '—' : money(l.payoffAmount) }}</b></td>
-              <td class="fx-r" :class="{ 'lw-bad': l.overdueAmount > 0 }">{{ money(l.overdueAmount) }}</td>
-              <td class="fx-r" :class="{ 'lw-bad': l.daysLate > 0 }">{{ l.daysLate }}</td>
-              <!-- the date on one line, the amount under it -->
+              <td class="fx-r" :class="{ 'lw-bad': l.overdueAmount > 0 }">{{ money(l.overdueAmount) }}<small v-if="l.daysLate > 0">{{ l.daysLate }} {{ tr('days late') }}</small></td>
               <td class="lw-date"><template v-if="l.nextDueDate">{{ formatDate(l.nextDueDate) }}<small>{{ money(l.nextDueAmount) }}</small></template><template v-else>—</template></td>
-              <!-- not paid out yet before the finance is booked -->
-              <td class="lw-date">{{ booked(l.statusCode) ? formatDate(l.disbursementDate) : '—' }}</td>
               <td class="lw-date">{{ booked(l.statusCode) ? formatDate(l.maturityDate) : '—' }}</td>
-              <td class="fx-r">
-                <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="{ name: 'lnd-loan', params: { loanId: l.loanId } }">
-                  <span class="fa fa-play-circle-o" aria-hidden="true"></span>{{ tr('Open') }}
-                </RouterLink>
-              </td>
             </tr>
           </tbody>
         </table>
@@ -104,7 +92,7 @@
 
       <!-- the upfront claims of consumer finances (created when Credit approves), shown like the factoring claims; Open shows the claim -->
       <div v-else-if="tab === 'claims'" class="fx-table-wrap">
-        <table v-if="ws?.claims.length" class="fx-table">
+        <table v-if="ws?.claims.length" class="fx-table gs">
           <thead>
             <tr>
               <th>{{ tr('Finance') }}</th><th>{{ tr('Date') }}</th><th>{{ tr('Currency') }}</th><th class="fx-r">{{ tr('Upfront charges') }}</th>
@@ -135,7 +123,7 @@
       </div>
 
       <div v-else class="fx-table-wrap">
-        <table v-if="ws?.payments.length" class="fx-table">
+        <table v-if="ws?.payments.length" class="fx-table gs">
           <thead>
             <tr>
               <th>{{ tr('Receipt') }}</th><th>{{ tr('Finance') }}</th><th>{{ tr('Kind') }}</th><th>{{ tr('Value date') }}</th><th>{{ tr('Method') }}</th>
@@ -151,7 +139,7 @@
               <td>{{ tr(METHOD[p.method] ?? p.method) }}</td>
               <td class="fx-r">{{ money(p.receiptAmount) }}</td>
               <td class="fx-r">{{ money(p.allocatedAmount) }}</td>
-              <td><span class="fx-chip" :class="p.statusCode === 'REVERSED' ? 'fx-chip--bad' : 'fx-chip--ok'">{{ tr(p.statusCode === 'REVERSED' ? 'Reversed' : 'Posted') }}</span></td>
+              <td><span class="gs-st" :class="p.statusCode === 'REVERSED' ? 'grey' : 'navy'">{{ tr(p.statusCode === 'REVERSED' ? 'Reversed' : 'Posted') }}</span></td>
             </tr>
           </tbody>
         </table>
@@ -185,6 +173,7 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
+import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
@@ -198,7 +187,8 @@ import { lendingWsApi, type LwCustomerWorkspace, type LwLoan } from '../api/work
 const props = defineProps<{ clientId: number }>()
 
 const STATUS: Record<string, string> = { IN_APPROVAL: 'In approval', REJECTED: 'Rejected', APPROVED: 'Approved', ACTIVE: 'Active', CLOSED: 'Closed', WRITTEN_OFF: 'Written off', CANCELLED: 'Cancelled' }
-const CHIP: Record<string, string> = { IN_APPROVAL: 'fx-chip--warn', REJECTED: 'fx-chip--bad', APPROVED: 'fx-chip--warn', ACTIVE: 'fx-chip--ok', CLOSED: 'fx-chip--teal', WRITTEN_OFF: 'fx-chip--bad' }
+// no green (clarity standard): active navy, waiting amber, ended grey, red only for written off
+const TONE: Record<string, string> = { IN_APPROVAL: 'amber', REJECTED: 'grey', APPROVED: 'amber', ACTIVE: 'navy', CLOSED: 'grey', WRITTEN_OFF: 'red', CANCELLED: 'grey' }
 const KIND: Record<string, string> = { RECEIPT: 'Payment', CF_CLAIM: 'Claim payment', RECOVERY: 'Recovery', PREPAYMENT: 'Part prepayment', SETTLEMENT: 'Early settlement' }
 const METHOD: Record<string, string> = { BANK_DEPOSIT: 'Bank deposit', CHEQUE: 'Cheque', CREDIT_BALANCE: 'Credit balance', MIXED: 'Mixed', BANK_TRANSFER: 'Bank transfer', CASH: 'Cash', WALLET: 'Wallet', PAYMENT_NETWORK: 'Payment network' }
 const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -254,10 +244,13 @@ onMounted(reload)
 .lw-kpi b { font-size: 17px; }
 .lw-kpi--bad b, .lw-bad { color: var(--fin-danger, #b42318); }
 .lw-num { white-space: nowrap; min-width: 150px; }
+.lw-num a { font-weight: 500; color: #2b4c7e; }
+.lw-num small, .fx-r small { display: block; color: var(--fin-muted); font-size: 12px; }
+.lw-row { cursor: pointer; }
 .lw-date { white-space: nowrap; }
 .lw-date small { display: block; color: var(--fin-muted); font-size: 12px; }
 .lw-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.lw-flow small { margin-inline-start: 2px; padding: 0 6px; border-radius: 999px; background: #eef1f4; color: var(--fin-ink); font-weight: 700; }
+.lw-flow { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; color: #2b4c7e; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; }
 .lw-now { display: flex; align-items: center; gap: 5px; margin-top: 5px; color: #34495a; font-size: 12.5px; }
 .lw-flowlist { list-style: none; margin: 0; padding: 4px 0; display: flex; flex-direction: column; gap: 0; }
 .lw-flowlist li { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--fin-line); }
@@ -267,7 +260,7 @@ onMounted(reload)
 .lw-flowlist small { color: #34495a; font-size: 12.5px; }
 .lw-gl { font-family: var(--fin-mono, monospace); color: var(--fin-teal-700) !important; }
 .lw-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; }
-.lw-dot--done { background: #dff3e8; color: #146b43; }
+.lw-dot--done { background: #e6edf7; color: #2b4c7e; }
 .lw-dot--now { background: #fff1e6; color: #8a3a0a; }
 @media (max-width: 900px) {
   .lw-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

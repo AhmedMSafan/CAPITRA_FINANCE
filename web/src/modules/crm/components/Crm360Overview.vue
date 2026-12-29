@@ -9,7 +9,7 @@
         <div v-for="r in data.roles" :key="r.clientRoleId" class="ov-row">
           <span class="ov-dot" :class="`ov-dot--${tone(r.statusCode)}`" aria-hidden="true"></span>
           <b class="ov-grow">{{ tr(r.roleLabel) }}</b>
-          <span class="ov-mut">{{ tr(r.detail) }}<template v-if="r.step"> · {{ tr(r.step) }}</template><template v-if="r.since"> {{ formatDate(r.since) }}</template></span>
+          <span class="ov-mut">{{ [tr(r.detail), r.step ? `· ${tr(r.step)}` : '', r.since ? formatDate(r.since) : ''].filter(Boolean).join(' ') }}</span>
           <button type="button" class="ov-link" @click="emit('open-tab', r.tab)">{{ tr('Open') }} <span class="fa fa-angle-right" aria-hidden="true"></span></button>
         </div>
         <p v-if="!data.roles.length" class="ov-mut">{{ tr('No roles yet') }}</p>
@@ -30,8 +30,7 @@
         <h3>{{ tr('Latest activity') }}</h3>
         <div v-for="(e, i) in shown" :key="i" class="ov-row">
           <span class="ov-dot" aria-hidden="true"></span>
-          <span class="ov-grow"><b>{{ tr(e.subject) }}<template v-if="e.reference"> <span dir="auto">{{ e.reference }}</span></template></b>
-            {{ tr(e.text) }}<template v-if="e.detail"> {{ tr(e.detail) }}</template><template v-if="e.by"> · <span class="ov-mut">{{ e.by }}</span></template></span>
+          <span class="ov-grow"><b>{{ [tr(e.subject), e.reference ?? ''].filter(Boolean).join(' ') }}</b>{{ ' ' + [tr(e.text), e.detail ? tr(e.detail) : ''].filter(Boolean).join(' ') }}<span v-if="e.by" class="ov-mut">{{ ` · ${e.by}` }}</span></span>
           <span class="ov-mut ov-when">{{ formatDateTime(e.at) }}</span>
         </div>
         <button v-if="data.activity.length > SHOWN" type="button" class="ov-link ov-more" @click="all = !all">{{ tr(all ? 'Show less' : 'Show more') }}</button>
@@ -100,7 +99,7 @@ watch(() => [props.clientId, props.version], load, { immediate: true })
 .ov-mut { color: var(--fin-muted); font-size: 12px; }
 .ov-when { flex: none; white-space: nowrap; }
 .ov-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #9aa6b0; }
-.ov-dot--ok { background: #2e9e6a; } .ov-dot--warn { background: #d39b2a; } .ov-dot--bad { background: #c0392b; }
+.ov-dot--ok { background: #2b4c7e; } .ov-dot--warn { background: #d39b2a; } .ov-dot--bad { background: #c0392b; }
 .ov-tag { flex: none; padding: 2px 8px; border-radius: 999px; background: #f2f4f6; color: #34495a; font-size: 11px; font-weight: 600; }
 .ov-link { flex: none; padding: 0; border: 0; background: none; color: var(--fin-teal-700); font: 600 12.5px/1 inherit; cursor: pointer; white-space: nowrap; }
 .ov-link:hover { text-decoration: underline; }
