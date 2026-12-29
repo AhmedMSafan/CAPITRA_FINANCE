@@ -137,29 +137,6 @@ public sealed class ColCustomerRefundService(ICapitraDbContext db, BusinessDay b
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Where a refund goes, checked (our account, the customer's), without its sources: a finance's cancellation asks it before the money is back.</summary>
-    public async Task<string> CheckToAsync(ColRefundDto dto, CancellationToken ct)
-    {
-        var (_, _, to) = await CheckAsync(dto, ct);
-        return to;
-    }
-
-    /// <summary>
-    /// A refund approved elsewhere (a finance's cancellation, 29 Dec 2026): paid at once and kept in the customer's refunds list as done.
-    /// </summary>
-    public async Task<string> PayDoneAsync(ColRefundDto dto, CancellationToken ct)
-    {
-        var (_, _, to) = await CheckAsync(dto, ct);
-        var total = (dto.Sources ?? []).Sum(x => x.Amount ?? 0);
-        var message = await PayAsync(dto, ct);
-        db.Set<ColPendingAction>().Add(new ColPendingAction
-        {
-            TypeCode = Approval, KindCode = ColPendingActions.KindRefund, ClientId = dto.ClientId, Reference = $"Refund {N(total)}", Title = Cut($"Refund {N(total)} to {to}", 300),
-            Amount = total, PayloadJson = JsonSerializer.Serialize(dto, Json), StatusCode = "DONE", DecidedAt = clock.UtcNow, ResultText = Cut(message, 1000),
-        });
-        await db.SaveChangesAsync(ct);
-        return message;
-    }
 
     /// <summary>The customer's refunds, newest first: waiting in the Inbox, refunded (with or without approval), rejected or recalled.</summary>
     public async Task<List<ColRefundRowDto>> RefundsAsync(long clientId, CancellationToken ct)
