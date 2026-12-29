@@ -247,7 +247,7 @@ onMounted(load)
 .bta-rev { border-color: #c27a12 !important; color: #9a5b13 !important; }
 .bta-gl { margin: 8px 14px 6px; text-align: end; font-size: 14px; color: #10223a; }
 .gs-st.bta-ret { background: #e6f0fb; color: #1f5fa8; border-color: #b9d2f0; }
-.bta-ret-amt { color: #1f5fa8; }
+.fx-table td.bta-ret-amt { color: #1f5fa8 !important; }
 .bta-total td { font-weight: 600; color: #10223a; text-align: end; }
 .bta-revbtn { background: #e87722 !important; border-color: #e87722 !important; color: #fff !important; }
 .bta-revbtn:hover:not(:disabled) { background: #d0661a !important; border-color: #d0661a !important; }
