@@ -66,7 +66,8 @@ public sealed class LndCfCancellationService(ICapitraDbContext db, IClock clock,
     public const string Pending = "PENDING";
     public const string Approved = "APPROVED";
     public const string Rejected = "REJECTED";
-    public static readonly string[] Reasons = ["COOLING_OFF", "FAULTY", "NOT_DELIVERED"];
+    // Not delivered was removed (29 Dec 2026): a finance is cancelled only when active, which is after the delivery is confirmed.
+    public static readonly string[] Reasons = ["COOLING_OFF", "FAULTY"];
 
     private static readonly HashSet<string> Mimes = new(StringComparer.OrdinalIgnoreCase)
     {

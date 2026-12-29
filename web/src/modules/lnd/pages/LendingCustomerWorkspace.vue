@@ -48,7 +48,7 @@
     </section>
 
     <section class="fx-card">
-      <div class="fc-tabs" role="tablist">
+      <div class="fc-tabs lw-tabs" role="tablist">
         <button v-for="t in tabs" :key="t.key" type="button" role="tab" class="fc-tab" :aria-selected="tab === t.key" @click="tab = t.key">
           <span class="fa" :class="t.icon" aria-hidden="true"></span>{{ tr(t.label) }}<em>{{ t.count }}</em>
         </button>
@@ -228,6 +228,7 @@ onMounted(reload)
 
 <style scoped>
 .lw-card { padding: 0; margin-bottom: 14px; }
+.lw-tabs { margin-bottom: 14px; }
 .lw-hs { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 12px; background: #fff1e6; border: 1px solid #f6c79f; color: #b4560c; font-size: 12px; }
 .lw-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 16px; border-bottom: 1px solid var(--fin-line); }
 .lw-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #fdf1e6; color: #c46a1c; }

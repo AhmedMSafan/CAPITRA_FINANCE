@@ -22,6 +22,8 @@ export interface CfCancelDone {
 export interface CfCancelPage { canRequest: boolean; blocked: string | null; figures: CfCancelFigures | null; requests: CfCancellation[]; refund: RefundOptions | null }
 
 export const CANCEL_REASONS: Record<string, string> = { COOLING_OFF: 'Cooling-off (within 14 days)', FAULTY: 'Faulty goods (within 30 days)', NOT_DELIVERED: 'Goods not delivered' }
+// the reasons to choose (29 Dec 2026): not delivered is shown only on old requests, an active finance's goods were delivered
+export const CANCEL_CHOICES = ['COOLING_OFF', 'FAULTY']
 
 const base = (loanId: number) => `/api/lnd/loans/${loanId}/cancellation`
 export const cancellationApi = {

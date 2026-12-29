@@ -88,7 +88,7 @@
     <div class="fs-group">{{ tr('The return') }}</div>
     <div class="cx-grid">
       <label class="fc-field" :class="bad('reasonCode')"><span>{{ tr('Reason') }}<b> *</b></span>
-        <select v-model="form.reasonCode" class="fx-select"><option value="">{{ tr('Choose') }}</option><option v-for="(l, k) in CANCEL_REASONS" :key="k" :value="k">{{ tr(l) }}</option></select></label>
+        <select v-model="form.reasonCode" class="fx-select"><option value="">{{ tr('Choose') }}</option><option v-for="k in CANCEL_CHOICES" :key="k" :value="k">{{ tr(CANCEL_REASONS[k] ?? k) }}</option></select></label>
       <label class="fc-field" :class="bad('returnDate')"><span>{{ tr('Goods returned on') }}<b> *</b></span><input v-model="form.returnDate" type="date" class="fx-search" :max="today"></label>
       <label class="fc-field" :class="bad('notes')"><span>{{ tr('Notes') }}</span><input v-model="form.notes" class="fx-search" maxlength="1000"></label>
       <div class="fc-field cx-wide" :class="bad('file')"><span>{{ tr('Supplier\'s return note') }}<b> *</b></span><FileDrop v-model="file" :disabled="busy" /></div>
@@ -123,7 +123,7 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate, formatDateTime, todayInCairo } from '@/shared/format/datetime'
 import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
-import { CANCEL_REASONS, cancellationApi, type CfCancelPage, type CfCancellation } from '../api/cancellation.api'
+import { CANCEL_CHOICES, CANCEL_REASONS, cancellationApi, type CfCancelPage, type CfCancellation } from '../api/cancellation.api'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import ScrDocViewer from '@/modules/scr/components/ScrDocViewer.vue'
 import FileDrop from '@/shared/components/FileDrop.vue'
