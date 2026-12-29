@@ -24,6 +24,50 @@
         <button v-if="task" type="button" class="fx-btn" @click="router.push({ name: 'workflow-inbox' })"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Task') }}</button>
       </div>
     </header>
+    <!-- an active supplier (29 Dec 2026): its agreement, the finances paid to it and what it owes back, each its own tab -->
+    <div v-if="showBook" class="fc-tabs cf-sub" role="tablist">
+      <button v-for="t in SUBS" :key="t.key" type="button" role="tab" class="fc-tab" :aria-selected="sub === t.key" @click="sub = t.key">
+        <span class="fa" :class="t.icon" aria-hidden="true"></span>{{ tr(t.label) }}<em v-if="t.key === 'paid'">{{ book?.finances.length ?? 0 }}</em><em v-if="t.key === 'due'">{{ book?.dueBack.length ?? 0 }}</em>
+      </button>
+    </div>
+    <template v-if="showBook && sub === 'paid'">
+      <div class="cf-facts">
+        <div><small>{{ tr('Paid to the supplier') }}</small><b>{{ money(book?.paidTotal ?? 0) }}</b></div>
+        <div><small>{{ tr('Commission earned') }}</small><b>{{ money(book?.commissionTotal ?? 0) }}</b></div>
+        <div><small>{{ tr('Due back') }}</small><b :class="{ 'cf-bad': (book?.dueBackLeft ?? 0) > 0 }">{{ money(book?.dueBackLeft ?? 0) }}</b></div>
+      </div>
+      <div class="fx-table-wrap">
+        <table class="fx-table gs">
+          <thead><tr><th>{{ tr('Finance') }}</th><th>{{ tr('Customer') }}</th><th>{{ tr('Paid on') }}</th><th class="fx-r">{{ tr('Financed') }}</th><th class="fx-r">{{ tr('Commission') }}</th>
+            <th class="fx-r">{{ tr('Net paid') }}</th><th>{{ tr('GL') }}</th><th>{{ tr('Status') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="f in book?.finances ?? []" :key="f.loanId">
+              <td><RouterLink :to="{ name: 'lnd-loan', params: { loanId: f.loanId } }">{{ f.loanNumber }}</RouterLink></td><td>{{ f.customerName }}</td>
+              <td>{{ f.paidAt ? formatDate(f.paidAt) : '—' }}</td><td class="fx-r">{{ money(f.financedAmount) }}</td><td class="fx-r">{{ money(f.commissionAmount) }}</td>
+              <td class="fx-r">{{ money(f.netPaidAmount) }}</td><td>{{ f.glTranSetId ?? '' }}</td>
+              <td><span class="gs-st" :class="f.statusCode === 'ACTIVE' ? 'navy' : 'grey'">{{ tr(LOAN_STATUS[f.statusCode] ?? f.statusCode) }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-if="!book?.finances.length" class="fx-empty"><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Nothing paid to this supplier yet.') }}</div>
+      </div>
+    </template>
+    <template v-if="showBook && sub === 'due'">
+      <div class="fx-table-wrap">
+        <table class="fx-table gs">
+          <thead><tr><th>{{ tr('Finance') }}</th><th>{{ tr('Cancelled on') }}</th><th class="fx-r">{{ tr('Due') }}</th><th class="fx-r">{{ tr('Paid back') }}</th><th class="fx-r">{{ tr('Left') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="o in book?.dueBack ?? []" :key="o.cancellationId">
+              <td><RouterLink :to="{ name: 'lnd-loan', params: { loanId: o.loanId } }">{{ o.loanNumber }}</RouterLink></td><td>{{ o.cancelledDate ? formatDate(o.cancelledDate) : '—' }}</td>
+              <td class="fx-r">{{ money(o.dueAmount) }}</td><td class="fx-r">{{ money(o.paidBackAmount) }}</td><td class="fx-r" :class="{ 'cf-bad': o.dueAmount > o.paidBackAmount }">{{ money(o.dueAmount - o.paidBackAmount) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-if="!book?.dueBack.length" class="fx-empty"><span class="fa fa-check" aria-hidden="true"></span>{{ tr('Nothing is due back from the supplier.') }}</div>
+        <p v-else class="c3-muted cf-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The supplier pays back in Pay Customer Dues.') }}</p>
+      </div>
+    </template>
+    <div v-show="!showBook || sub === 'agreement'">
     <p v-if="!app" class="c3-muted cf-intro">{{ tr('Enter the agreement terms and save; then add the owners, signatories and documents, and submit for approval.') }}</p>
 
 
@@ -51,7 +95,22 @@
         <span v-if="app.pendingChange.waiting" class="c3-muted"><span class="fa fa-inbox" aria-hidden="true"></span> {{ tr(app.pendingChange.waiting) }}</span>
         <CancelChange type="CF_SUPPLIER_CHANGE" :entity="app.pendingChange.changeRequestId" @done="load" />
       </div>
-      <div class="fc-grid fc-grid--3">
+      <!-- read only (29 Dec 2026): the terms as values, not a greyed-out form -->
+      <div v-if="readOnly" class="cf-ro">
+        <div class="cf-ro-full"><small>{{ tr('Goods the supplier sells on finance') }}</small>
+          <div class="cf-ro-goods"><span v-for="g in chosenGoods" :key="g" class="fs-val">{{ tr(g) }}</span><span v-if="!chosenGoods.length">—</span></div></div>
+        <div><small>{{ tr('Minimum down payment %') }}</small><b>{{ form.minDownPaymentPct ?? '—' }}%</b></div>
+        <div><small>{{ tr('Down payment taken by') }}</small><b>{{ tr(options?.collectors.find((c) => c.code === form.downPaymentCollectorCode)?.name ?? form.downPaymentCollectorCode ?? '—') }}</b></div>
+        <div><small>{{ tr('Commission %') }}</small><b>{{ form.commissionPct ?? '—' }}%</b></div>
+        <div><small>{{ tr('Payment days after delivery') }}</small><b>{{ form.paymentDays ?? '—' }}</b></div>
+        <div><small>{{ tr('Quotation validity days') }}</small><b>{{ form.quotationValidityDays ?? '—' }}</b></div>
+        <div><small>{{ tr('Delivery days') }}</small><b>{{ form.deliveryDays ?? '—' }}</b></div>
+        <div><small>{{ tr('Valid from') }}</small><b>{{ form.validFromDate ? formatDate(form.validFromDate) : '—' }}</b></div>
+        <div><small>{{ tr('Valid to') }}</small><b>{{ form.validToDate ? formatDate(form.validToDate) : tr('Open-ended') }}</b></div>
+        <div><small>{{ tr('Bank account to pay') }}</small><b>{{ bankLabel }}</b></div>
+        <div v-if="form.notes" class="cf-ro-full"><small>{{ tr('Notes') }}</small><b>{{ form.notes }}</b></div>
+      </div>
+      <div v-else class="fc-grid fc-grid--3">
         <div class="fc-field fc-full"><span>{{ tr('Goods the supplier sells on finance') }} <b>*</b></span>
           <div class="cf-cats">
             <label v-for="g in options?.goodsCategories ?? []" :key="g.code" class="cf-cat" :class="{ 'is-on': form.goodsCategoryCodes.includes(g.code) }">
@@ -247,6 +306,7 @@
         <span class="fa fa-check" aria-hidden="true"></span>{{ task.stepCode === 'CFS_CONTRACT' ? tr('Accept and activate the supplier') : tr('Accept') }}
       </button>
     </section>
+    </div>
   </div>
 </template>
 
@@ -266,7 +326,8 @@ import CfSupplierSteps from './CfSupplierSteps.vue'
 import Crm360Dialog from './Crm360Dialog.vue'
 import ApproverPick from '@/modules/wfe/components/ApproverPick.vue'
 import CancelChange from '@/modules/wfe/components/CancelChange.vue'
-import { CF_CHIP, CF_STATUS, cfSuppliersApi, type CfOptions, type CfSupplier, type CfSupplierRequest } from '../api/cfSuppliers.api'
+import { CF_CHIP, CF_STATUS, cfSupplierBookApi, cfSuppliersApi, type CfOptions, type CfSupplier, type CfSupplierBook, type CfSupplierRequest } from '../api/cfSuppliers.api'
+import '@/shared/styles/grid-style.css'
 
 const props = defineProps<{ clientId: number; inboxId: number | null }>()
 const emit = defineEmits<{ changed: []; 'open-tab': [tab: string] }>()
@@ -312,6 +373,23 @@ const SCREEN_NAME: Record<string, string> = { CLEAR: 'Clear', PEP: 'PEP', MATCH:
 const SCREEN_CHIP: Record<string, string> = { CLEAR: 'fx-chip--ok', PEP: 'fx-chip--warn', MATCH: 'fx-chip--bad' }
 
 const editable = computed(() => canEdit && !task.value && (!app.value || app.value.canEdit))
+// the terms shown as values when nothing can be changed here (29 Dec 2026)
+const readOnly = computed(() => !!app.value && !termsOpen.value && !atStep('CFS_CONTRACT'))
+const chosenGoods = computed(() => (options.value?.goodsCategories ?? []).filter((g) => form.goodsCategoryCodes.includes(g.code)).map((g) => g.name))
+const bankLabel = computed(() => {
+  const b = app.value?.bankAccounts.find((x) => x.bankAccountId === form.clientBankAccountId)
+  return b ? `${b.bankName} · ${b.iban || b.accountNumber}` : '—'
+})
+// an active supplier's tabs: the agreement, the finances paid to it, what it owes back
+const SUBS = [{ key: 'agreement', label: 'Agreement', icon: 'fa-file-text-o' }, { key: 'paid', label: 'Finances paid', icon: 'fa-money' },
+  { key: 'due', label: 'Due back', icon: 'fa-undo' }]
+const LOAN_STATUS: Record<string, string> = { ACTIVE: 'Active', CLOSED: 'Closed', WRITTEN_OFF: 'Written off', CANCELLED: 'Cancelled' }
+const sub = ref('agreement')
+const book = ref<CfSupplierBook | null>(null)
+const showBook = computed(() => app.value?.statusCode === 'ACTIVE' && !task.value)
+const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const money = (n: number) => egp.format(n)
+watch(showBook, (v) => { if (v) cfSupplierBookApi.get(props.clientId).then((b) => { book.value = b }).catch(() => undefined) }, { immediate: true })
 const taskOpen = computed(() => !!task.value && (task.value.status === 'IN_PROGRESS' || task.value.status === 'CLAIMED') && task.value.instanceId === app.value?.workflowInstanceId)
 const atStep = (code: string) => taskOpen.value && task.value?.stepCode === code
 
@@ -442,6 +520,18 @@ watch(() => [props.clientId, props.inboxId], load, { immediate: true })
 </script>
 
 <style scoped>
+.cf-sub { padding-inline: 0; margin-block: 4px 14px; }
+.cf-facts { display: flex; gap: 12px; margin-block-end: 14px; }
+.cf-facts > div { flex: 1 1 0; }
+.cf-note { display: flex; gap: 6px; align-items: center; margin: 10px 0 0; }
+.cf-facts div, .cf-ro > div { display: grid; gap: 4px; }
+.cf-facts small, .cf-ro small { font-size: 13px; color: #5b6b7b; }
+.cf-facts b, .cf-ro b { font-weight: 400; font-size: 15px; color: #10223a; background: #f7f9fb; border: 1px solid #9fb0c3; border-radius: 6px; padding: 8px 12px; min-height: 40px; }
+.cf-bad { color: #c0392b !important; }
+.cf-ro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 16px 20px; }
+.cf-ro-full { grid-column: 1 / -1; }
+.cf-ro-goods { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 800px) { .cf-ro { grid-template-columns: 1fr; } .cf-facts { flex-direction: column; } }
 .cf-panel { display: flex; flex-direction: column; gap: 14px; }
 .cf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cf-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; }

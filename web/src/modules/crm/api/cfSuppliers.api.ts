@@ -96,5 +96,13 @@ export const CF_STATUS: Record<string, string> = {
   DRAFT: 'Draft', IN_WORKFLOW: 'In approval', RETURNED: 'Returned', ACTIVE: 'Active', WITHDRAWN: 'Withdrawn'
 }
 export const CF_CHIP: Record<string, string> = {
-  DRAFT: 'fx-chip--plain', IN_WORKFLOW: 'fx-chip--info', RETURNED: 'fx-chip--warn', ACTIVE: 'fx-chip--ok', WITHDRAWN: 'fx-chip--plain'
+  DRAFT: 'fx-chip--plain', IN_WORKFLOW: 'fx-chip--info', RETURNED: 'fx-chip--warn', ACTIVE: 'fx-chip--info', WITHDRAWN: 'fx-chip--plain'
 }
+
+// the supplier's side of consumer finance (29 Dec 2026): the finances paid to it and what it owes back
+export interface CfSupplierBook {
+  finances: { loanId: number; loanNumber: string; customerName: string; statusCode: string; financedAmount: number; commissionAmount: number; netPaidAmount: number; paidAt: string | null; glTranSetId: string | null }[]
+  dueBack: { cancellationId: number; loanId: number; loanNumber: string; cancelledDate: string | null; dueAmount: number; paidBackAmount: number }[]
+  paidTotal: number; commissionTotal: number; dueBackLeft: number
+}
+export const cfSupplierBookApi = { get: (clientId: number) => http.get<CfSupplierBook>(`/api/crm/clients/${clientId}/cf-supplier-finances`) }
