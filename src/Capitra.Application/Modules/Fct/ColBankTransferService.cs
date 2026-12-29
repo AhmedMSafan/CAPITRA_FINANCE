@@ -146,6 +146,13 @@ public sealed class ColBankTransferService(
         return new FctRepaymentSavedDto(txn.RepaymentTxnId, txn.RepaymentNumber, message);
     }
 
+    /// <summary>"Finance LN-… rejected: …" becomes "Finance LN-… · insurance and down payment back".</summary>
+    private static string ReturnText(string? description)
+    {
+        var words = (description ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length >= 2 && words[0] == "Finance" ? $"Finance {words[1]} · insurance and down payment back" : "Insurance and down payment back";
+    }
+
     public async Task<ColBankTransferViewDto> GetAsync(long repaymentTxnId, CancellationToken ct)
     {
         var t = await db.Set<ColRepaymentTransaction>().AsNoTracking().SingleOrDefaultAsync(x => x.RepaymentTxnId == repaymentTxnId, ct)
@@ -184,6 +191,11 @@ public sealed class ColBankTransferService(
         var refunds = await db.Set<ColCustomerAccountMovement>().AsNoTracking()
             .Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceCode == ColCustomerAccountBook.CustomerRefund)
             .Select(x => new ColCustomerPaymentDto(x.MovementDate, "Refunded to the customer", null, -x.Amount, x.GlTranSetId, "REFUND")).ToListAsync(ct);
+        // what came back to this transfer when a finance was rejected or cancelled (29 Dec 2026): insurance and down payment, its own lines
+        var returns = (await db.Set<ColCustomerAccountMovement>().AsNoTracking()
+            .Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceCode == ColCustomerAccountBook.CfClaimGivenBack)
+            .Select(x => new { x.MovementDate, x.Description, x.Amount, x.GlTranSetId }).ToListAsync(ct))
+            .Select(x => new ColCustomerPaymentDto(x.MovementDate, ReturnText(x.Description), null, -x.Amount, x.GlTranSetId, "RETURN")).ToList();
         var refunded = await db.Set<ColRepaymentSource>().AsNoTracking().Where(x => x.RepaymentTxnId == repaymentTxnId && x.SourceType == "BANK_TRANSFER")
             .SumAsync(x => (decimal?)x.RefundedAmount, ct) ?? 0;
         var accountBalance = t.DepositAccountId is long dep
@@ -202,7 +214,7 @@ public sealed class ColBankTransferService(
             t.DepositAccountId, account is null ? null : $"{account.BankCode} · No. {account.AccountNo}", t.TransactionDate, t.ValueDate,
             t.BankStatementReference, t.ExternalReference, t.Notes, t.CreatedBy, t.CreatedAt, proof?.FileName, proof?.FileSizeBytes, t.GlTranSetId,
             t.ApprovedBy, t.ApprovedAt, t.StatusCode == "CANCELLED" ? t.ReversedBy : null, t.StatusCode == "CANCELLED" ? t.ReversalReason : null,
-            lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used - refunded, [.. fct.Concat(cf).Concat(inst).Concat(refunds).OrderBy(x => x.PaymentDate)],
+            lines, problem, account?.BankNameEn, account?.AccountNo, accountName, used - refunded, [.. fct.Concat(cf).Concat(inst).Concat(returns).Concat(refunds).OrderBy(x => x.PaymentDate)],
             approval, t.ReversalRequestedBy, t.ReversalRequestedAt, t.ReversalRequestedBy is null ? null : t.ReversalReason,
             t.StatusCode == Reversed ? t.ReversedBy : null, t.StatusCode == Reversed ? t.ReversedAt : null, t.ReversalGlTranSetId, reversalLines,
             accountBalance, customerBalance, with?.With, refunded);

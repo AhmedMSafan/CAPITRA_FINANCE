@@ -2563,6 +2563,9 @@ export const AR: Record<string, string> = {
   'Paid on': 'تاريخ الدفع',
   'Left': 'المتبقي',
   'No roles yet': 'لا توجد أدوار بعد',
+  'Payment Source Creation Data': 'بيانات إنشاء مصدر السداد',
+  'Returned': 'مُعاد',
+  'Transactions': 'الحركات',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
