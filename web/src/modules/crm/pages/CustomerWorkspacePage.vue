@@ -164,6 +164,8 @@ const badges = computed(() => data.value ? [
   { key: 'r', title: 'Ready to Pay', icon: 'fa-money', badge: data.value.readyToPay, tab: 'overview' }
 ].filter((b) => !individual.value || b.key === 'c') as { key: string; title: string; icon: string; badge: CrmBadge; tab: string }[] : [])
 
+const borrower = computed(() => !!data.value?.roles.some((r) => r.roleCode === 'CLIENT' && (r.statusCode === 'ACTIVE' || r.statusCode === 'ONBOARDING')))
+const hasMoney = computed(() => !!money.value && (money.value.sources.length > 0 || money.value.payments.length > 0 || money.value.balance !== 0))
 const collectionTabs = computed(() => [
   { key: 'sources', label: 'Payment Sources', icon: 'fa-inbox', count: money.value?.sources.length },
   { key: 'payments', label: 'Payments', icon: 'fa-credit-card', count: money.value?.payments.length },
@@ -179,15 +181,15 @@ const tabs = computed(() => individual.value ? [
   { key: 'complaints', label: 'Complaints', icon: 'fa-comments-o', count: undefined },
   ...collectionTabs.value
 ] : [
+  // a corporate (Ahmed, 29 Dec 2026): no consents or complaints (an individual's); iScore only for a factoring client (a borrower) active or
+  // onboarding; the money tabs only once it has money with us
   { key: 'overview', label: 'Overview', icon: 'fa-th-large', count: undefined },
   { key: 'profile', label: 'Profile', icon: 'fa-id-card-o', count: undefined },
   { key: 'compliance', label: 'Compliance', icon: 'fa-shield', count: undefined },
-  { key: 'consents', label: 'Consents', icon: 'fa-check-square-o', count: undefined },
-  { key: 'iscore', label: 'iScore', icon: 'fa-search', count: undefined },
-  { key: 'complaints', label: 'Complaints', icon: 'fa-comments-o', count: undefined },
+  ...(borrower.value ? [{ key: 'iscore', label: 'iScore', icon: 'fa-search', count: undefined }] : []),
   { key: 'bank', label: 'Bank Accounts', icon: 'fa-university', count: data.value?.bankAccounts.length },
   { key: 'roles', label: 'Roles and Programs', icon: 'fa-tags', count: data.value?.roles.length },
-  ...collectionTabs.value,
+  ...(hasMoney.value ? collectionTabs.value : []),
   // a Consumer Finance Supplier: its application, terms and approval workflow
   ...(data.value?.roles.some((r) => r.byWorkflow) || tab.value === 'cf-supplier'
     ? [{ key: 'cf-supplier', label: 'Consumer Finance Supplier', icon: 'fa-handshake-o', count: undefined }] : [])
@@ -196,6 +198,7 @@ const tabs = computed(() => individual.value ? [
 // a tab an individual does not have (an old link, the overview's shortcuts) opens the Overview
 watch([individual, tab], () => {
   if (individual.value && !['overview', 'profile', 'compliance', 'consents', 'iscore', 'complaints', 'sources', 'payments', 'account'].includes(tab.value)) tab.value = 'overview'
+  if (data.value && !individual.value && (['consents', 'complaints'].includes(tab.value) || (tab.value === 'iscore' && !borrower.value))) tab.value = 'overview'
 })
 
 const clientForm = ref<CrmClientForm | null>(null)

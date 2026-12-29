@@ -20,9 +20,10 @@ export const label = (code: string | null | undefined) =>
  * FACTORING_SUPPLIER and CF_SUPPLIER, kept on the server as the SUPPLIER role of that business line.
  */
 export const ROLES = [
-  { value: 'CLIENT', label: 'Client' }, { value: 'FACTORING_SUPPLIER', label: 'Factoring Supplier' },
+  // Client is the factoring client, the company we finance; Guarantor and Investor removed, nothing used them (Ahmed, 29 Dec 2026)
+  { value: 'CLIENT', label: 'Factoring client' }, { value: 'FACTORING_SUPPLIER', label: 'Factoring Supplier' },
   { value: 'CF_SUPPLIER', label: 'Consumer Finance Supplier' }, { value: 'DEBTOR', label: 'Debtor' },
-  { value: 'GUARANTOR', label: 'Guarantor' }, { value: 'REAL_ESTATE_DEVELOPER', label: 'Real Estate Developer' }, { value: 'INVESTOR', label: 'Investor' }
+  { value: 'REAL_ESTATE_DEVELOPER', label: 'Real Estate Developer' }
 ]
 
 /** A role as one of the choices above: a supplier by its business line. */

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
@@ -96,12 +96,11 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
     private WfeApprovals Approvals => services.GetRequiredService<WfeApprovals>();
     public static readonly IReadOnlyList<CrmOptionDto> Roles =
     [
-        new("CLIENT", "Client"),
+        // the factoring client, the company we finance; Guarantor and Investor removed, nothing used them (Ahmed, 29 Dec 2026)
+        new("CLIENT", "Factoring client"),
         new("DEBTOR", "Debtor"),
         new("SUPPLIER", "Supplier"),
-        new("GUARANTOR", "Guarantor"),
         new("REAL_ESTATE_DEVELOPER", "Real Estate Developer"),
-        new("INVESTOR", "Investor"),
     ];
 
     /// <summary>The business lines a supplier can serve (one SUPPLIER role each).</summary>
