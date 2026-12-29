@@ -308,7 +308,7 @@
                 <td class="ln-num">{{ money(i.principalDue) }}</td><td class="ln-num">{{ money(i.interestDue) }}</td><td class="ln-num">{{ money(i.chargesDue) }}</td>
                 <td class="ln-num">{{ money(i.insuranceDue) }}</td><td class="ln-num">{{ money(i.lateFeeDue) }}</td><td class="ln-num"><b>{{ money(i.totalDue) }}</b></td>
                 <td class="ln-num">{{ money(i.totalPaid) }}</td><td class="ln-num">{{ money(i.closingPrincipal) }}</td>
-                <td><span class="fx-chip" :class="i.statusCode === 'PAID' ? 'fx-chip--ok' : i.statusCode === 'PART_PAID' ? 'fx-chip--warn' : 'fx-chip--teal'">{{ tr(INST[i.statusCode] ?? i.statusCode) }}</span></td>
+                <td><span class="fx-chip" :class="i.statusCode === 'CANCELLED' ? 'fx-chip--plain' : i.statusCode === 'PAID' ? 'fx-chip--ok' : i.statusCode === 'PART_PAID' ? 'fx-chip--warn' : 'fx-chip--teal'">{{ tr(INST[i.statusCode] ?? i.statusCode) }}</span></td>
               </tr>
             </tbody>
             <tfoot>
@@ -393,7 +393,7 @@
         <p v-if="reversal.blocked" class="c3-note lp-bad"><span class="fa fa-exclamation-triangle" aria-hidden="true"></span>{{ reversal.blocked }}</p>
         <p class="c3-note"><span class="fa fa-info-circle" aria-hidden="true"></span>
           {{ tr(reversal.kind === 'RECOVERY' ? 'The recovery and its GL are reversed; the money no longer counts as recovered.' : 'The receipt and its GL are reversed, its sources are released, and the later receipts are applied again in order.') }}
-          <template v-if="reversal.reopensLoan"> <b>{{ tr('The finance owes again and becomes active.') }}</b></template>
+          <template v-if="reversal.reopensLoan"> <b>{{ tr('The finance is due again and becomes active.') }}</b></template>
         </p>
         <div v-if="reversal.replayed.length" class="fx-table-wrap">
           <table class="fx-table">
@@ -552,7 +552,7 @@ function toggle(key: string) {
 
 const STATUS: Record<string, string> = { IN_APPROVAL: 'In approval', REJECTED: 'Rejected', APPROVED: 'Approved', ACTIVE: 'Active', CLOSED: 'Closed', CANCELLED: 'Cancelled', WRITTEN_OFF: 'Written off' }
 const CHIP: Record<string, string> = { IN_APPROVAL: 'fx-chip--warn', REJECTED: 'fx-chip--bad', APPROVED: 'fx-chip--warn', ACTIVE: 'fx-chip--ok', CLOSED: 'fx-chip--teal', CANCELLED: 'fx-chip--bad', WRITTEN_OFF: 'fx-chip--bad' }
-const INST: Record<string, string> = { DUE: 'Due', PART_PAID: 'Part paid', PAID: 'Paid', WRITTEN_OFF: 'Written off' }
+const INST: Record<string, string> = { DUE: 'Due', PART_PAID: 'Part paid', PAID: 'Paid', WRITTEN_OFF: 'Written off', CANCELLED: 'Cancelled' }
 const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const money = (n: number) => egp.format(n)
 

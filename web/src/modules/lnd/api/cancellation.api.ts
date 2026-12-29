@@ -15,7 +15,7 @@ export interface CfCancellation {
 export interface CfCancelDone {
   insuranceBack: number; downPaymentBack: number; feesKept: number; claimGlTranSetId: string | null; claimNote: string | null
   sources: { sourceNumber: string; date: string; amount: number; balanceAfter: number; refundedAmount: number }[]
-  bookingGlTranSetId: string | null; interestReversed: number; lateFeeReversed: number; accrualGlTranSetId: string | null
+  bookingGlTranSetId: string | null; bookingReversed?: number; interestReversed: number; lateFeeReversed: number; accrualGlTranSetId: string | null
   provisionReleased: number; provisionGlTranSetId: string | null; isSupplierPaid: boolean; commissionClawedBack: number; commissionGlTranSetId: string | null
   supplierPayments: { date: string; sourceNumber: string; amount: number; glTranSetId: string | null }[]
 }

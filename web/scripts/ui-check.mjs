@@ -34,7 +34,7 @@ const RULES = [
   { test: /border(-color)?:[^;]*#(cfd8e3|d7dfe6|e3e8ec|e5e7eb|dde3ea)\b/i, css: true, field: true,
     msg: 'a field box needs the clear border #9fb0c3' },
   // wording
-  { test: /tr\(\s*'[^']*\b(Loan|loan|owed|Owed)\b[^']*'\s*\)/, msg: 'say Finance, not Loan; say due, not owed' },
+  { test: /tr\(\s*'[^']*\b(Loan|loan|owed|Owed|owes|Owes)\b[^']*'\s*\)/, msg: 'say Finance, not Loan; say due, not owed' },
   // one dialog shell, so every dialog gets the form style by itself
   { test: /role="dialog"/, vue: true, msg: 'use Crm360Dialog for a new dialog, so it gets the agreed form style' },
 ]

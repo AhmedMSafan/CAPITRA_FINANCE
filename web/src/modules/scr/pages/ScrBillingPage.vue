@@ -14,7 +14,7 @@
           <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-money"></span></span>
           <div>
             <h1>{{ tr('Billing') }}</h1>
-            <p>{{ tr('What each member company owes for its users and its inquiries, and its invoices. Amounts in EGP.') }}</p>
+            <p>{{ tr('What is due from each member company for its users and its inquiries, and its invoices. Amounts in EGP.') }}</p>
           </div>
         </div>
       </div>
