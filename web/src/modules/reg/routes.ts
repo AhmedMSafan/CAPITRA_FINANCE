@@ -5,5 +5,6 @@ const meta = (functionName: string) => ({ moduleName: 'REGULATORY REPORTS', func
 
 export const regRoutes: RouteRecordRaw[] = [
   { path: 'regulatory-reports', name: 'reg-home', component: () => import('./pages/RegHomePage.vue'), meta: meta('Regulatory Reports') },
+  { path: 'regulatory-reports/fra-monthly-activity', name: 'reg-fra-monthly', component: () => import('./pages/RegFraMonthlyPage.vue'), meta: meta('FRA monthly operational activity') },
   { path: 'regulatory-reports/iscore', name: 'reg-iscore', component: () => import('./pages/RegIscorePage.vue'), meta: meta('iScore monthly data file') }
 ]

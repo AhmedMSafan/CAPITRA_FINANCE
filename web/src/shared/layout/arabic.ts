@@ -2605,6 +2605,9 @@ export const AR: Record<string, string> = {
   'October': 'أكتوبر',
   'November': 'نوفمبر',
   'December': 'ديسمبر',
+  'FRA monthly operational activity': 'النشاط التشغيلي الشهري للهيئة',
+  'Contracts, financed values, active clients, governorates and payments received in the month.': 'العقود وقيم التمويل والعملاء النشطون والمحافظات والمدفوعات المستلمة خلال الشهر.',
+  'Credit limits granted come with the Factoring column; the solvency indicators come from the financial statements, outside the system.': 'حدود الائتمان الممنوحة تأتي مع عمود التخصيم؛ ومؤشرات الملاءة المالية تأتي من القوائم المالية خارج النظام.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

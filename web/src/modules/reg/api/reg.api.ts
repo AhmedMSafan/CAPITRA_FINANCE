@@ -11,3 +11,13 @@ export const regApi = {
   makeIscore: (month: string) => http.post<number>(`/api/reg/iscore-files?month=${month}`),
   iscoreFile: (id: number) => http.blob(`/api/reg/iscore-files/${id}/file`)
 }
+
+// the FRA reports (30 Dec 2026): each made for a month and kept
+export interface RegReportFile { reportFileId: number; periodStartDate: string; periodEndDate: string; fileName: string; madeBy: string; madeAt: string }
+export interface RegReportScreen { reportCode: string; today: string; months: string[]; files: RegReportFile[] }
+
+export const regReportsApi = {
+  get: (code: string) => http.get<RegReportScreen>(`/api/reg/reports/${code}`),
+  make: (code: string, month: string) => http.post<number>(`/api/reg/reports/${code}?month=${month}`),
+  file: (id: number) => http.blob(`/api/reg/reports/files/${id}`)
+}
