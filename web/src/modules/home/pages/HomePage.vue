@@ -202,6 +202,10 @@ const apps: App[] = [
   { tier: 2, name: 'Treasury', short: 'Treasury', descr: 'Banks, their current accounts, facilities and tranches, and the bank rules.',
     to: '/trs', color: '#00636D', tint: '#E6F3F4',
     icon: '<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l9 5H3z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>', feats: [] },
+  // Regulatory Reports (30 Dec 2026): the reports sent to iScore and the FRA, starting with the iScore monthly data file
+  { tier: 2, name: 'Regulatory Reports', short: 'Regulatory', descr: 'The reports sent to iScore and the Financial Regulatory Authority, starting with the iScore monthly data file.',
+    to: '/regulatory-reports', color: '#2b4c7e', tint: '#E8EEF6',
+    icon: '<path d="M3 21h18"/><path d="M12 3l9 5H3z"/><path d="M8 11v6M12 11v6M16 11v6"/>', feats: [] },
   { tier: 2, name: 'Workflow Engine', short: 'Workflow', descr: 'Design approval workflows and follow every task, SLA and decision.', to: '/workflowengine', color: '#00636D', tint: '#E6F3F4',
     icon: '<rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v3a3 3 0 0 0 3 3h4.5"/><circle cx="18" cy="6" r="3"/>', feats: [], inbox: true },
   { tier: 2, name: 'Cheques Wallet', short: 'Wallet', descr: 'Client cheque batches from upload to custody, deposit and collection.', to: '/cheque-wallet', color: '#B4570E', tint: '#FFF1E6',

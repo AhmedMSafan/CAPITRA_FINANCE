@@ -293,6 +293,16 @@ public static class Permissions
         public const string EmailLogView = "CMC.EMAIL_LOG.VIEW";
     }
 
+    /// <summary>Regulatory Reports (30 Dec 2026): the iScore monthly data file, and the FRA reports later.</summary>
+    public static class Reg
+    {
+        /// <summary>Open Regulatory Reports and download the files made.</summary>
+        public const string View = "REG.REPORTS.VIEW";
+
+        /// <summary>Make a report file for a month.</summary>
+        public const string Make = "REG.REPORTS.MAKE";
+    }
+
     /// <summary>Every permission code above, for the role screen.</summary>
     public static IReadOnlyList<string> Catalog { get; } =
         typeof(Permissions).GetNestedTypes()
