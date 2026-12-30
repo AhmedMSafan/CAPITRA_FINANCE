@@ -29,6 +29,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IWorkbookReader, ExcelWorkbookReader>();
+        services.AddSingleton<IWorkbookWriter, ExcelWorkbookWriter>();
         services.AddScoped<AuditInterceptor>();
 
         services.AddDbContext<CapitraDbContext>((sp, options) =>

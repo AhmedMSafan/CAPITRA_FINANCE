@@ -1,0 +1,42 @@
+<template>
+  <!-- Regulatory Reports home (30 Dec 2026): one card per report; the iScore monthly data file first, the FRA reports later. -->
+  <div class="fx fc">
+    <div class="fx-head">
+      <div class="fc-title">
+        <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-university"></span></span>
+        <div>
+          <h1>{{ tr('Regulatory Reports') }}</h1>
+          <p>{{ tr('The reports the company sends to iScore and the Financial Regulatory Authority.') }}</p>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="!canView" class="fx-card scr-no-access">
+      <span class="fa fa-lock" aria-hidden="true"></span>
+      <div>
+        <b>{{ tr('You have no access to Regulatory Reports') }}</b>
+        <p>{{ tr('Ask your administrator for the permission REG.REPORTS.VIEW, then sign out and sign in again.') }}</p>
+      </div>
+    </div>
+
+    <div v-else class="fc-quick fc-quick--3">
+      <RouterLink :to="{ name: 'reg-iscore' }" class="fx-card fc-quick-card fc-quick-card--calc">
+        <span class="fc-quick-ic" aria-hidden="true"><span class="fa fa-file-excel-o"></span></span>
+        <span class="fc-quick-copy"><b>{{ tr('iScore monthly data file') }}</b>
+          <small>{{ tr('The financing data sent to iScore within five days after each month, a section per business line.') }}</small></span>
+        <span class="fa fa-angle-right" aria-hidden="true"></span>
+      </RouterLink>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import 'font-awesome/css/font-awesome.min.css'
+import '@/shared/styles/apex-fx-inbox.css'
+import '@/modules/fct/pages/factoring.css'
+import '@/modules/scr/components/scr.css'
+import { hasPermission } from '@/shared/auth/session'
+import { tr } from '@/shared/layout/language'
+
+const canView = hasPermission('REG.REPORTS.VIEW')
+</script>

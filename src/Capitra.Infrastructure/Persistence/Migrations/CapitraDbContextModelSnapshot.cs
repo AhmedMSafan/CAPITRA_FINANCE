@@ -44170,6 +44170,74 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.ToTable("MTG_VALUATIONS", (string)null);
                 });
 
+            modelBuilder.Entity("Capitra.Domain.Modules.Reg.RegIscoreFile", b =>
+                {
+                    b.Property<long>("IscoreFileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("ISCORE_FILE_ID");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IscoreFileId"));
+
+                    b.Property<int>("ConsumerFinanceRows")
+                        .HasColumnType("integer")
+                        .HasColumnName("CONSUMER_FINANCE_ROWS");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("DUE_DATE");
+
+                    b.Property<int>("FactoringRows")
+                        .HasColumnType("integer")
+                        .HasColumnName("FACTORING_ROWS");
+
+                    b.Property<byte[]>("FileBlob")
+                        .HasColumnType("bytea")
+                        .HasColumnName("FILE_BLOB");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("FILE_NAME");
+
+                    b.Property<DateOnly>("PeriodMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("PERIOD_MONTH");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UPDATED_AT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("UPDATED_BY");
+
+                    b.HasKey("IscoreFileId")
+                        .HasName("PK_REG_ISCORE_FILES");
+
+                    b.HasIndex("PeriodMonth")
+                        .HasDatabaseName("IX_REG_ISCORE_FILES_PERIOD_MONTH");
+
+                    b.ToTable("REG_ISCORE_FILES", (string)null);
+                });
+
             modelBuilder.Entity("Capitra.Domain.Modules.Scr.ScrApiClient", b =>
                 {
                     b.Property<long>("ApiClientId")
