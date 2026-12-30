@@ -121,7 +121,7 @@ public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter w
             })
             .OrderByDescending(x => x.Due).ToList();
         var total = customers.Sum(x => x.Due);
-        decimal Share(decimal amount) => total == 0 ? 0 : Math.Round(amount * 100 / total, 2);
+        decimal Share(decimal amount) => total == 0 ? 0 : Capitra.Application.Common.Money.Round(amount * 100 / total, 2);
         decimal Top(int n) => Share(customers.Take(n).Sum(x => x.Due));
         var title = $"Consumer finance · Q{(start.Month + 2) / 3} {start.Year} · as at {asOf:dd MMM yyyy}";
         return
