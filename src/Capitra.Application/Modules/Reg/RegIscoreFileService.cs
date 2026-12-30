@@ -27,7 +27,7 @@ public sealed record RegIscoreDownload(string FileName, byte[] Content);
 /// The columns are ours until iScore's member template is in hand; then the layout follows it. Figures are the schedule as at the month's end
 /// (or today, for the month running), with the payments recorded when the file is made.
 /// </summary>
-public sealed class RegIscoreFileService(ICapitraDbContext db, IWorkbookWriter writer, ICurrentUser currentUser, BusinessDay businessDay)
+public sealed class RegIscoreFileService(ICapitraDbContext db, IWorkbookWriter writer, BusinessDay businessDay)
 {
     public static readonly string[] CfHeaders =
     [
@@ -95,7 +95,7 @@ public sealed class RegIscoreFileService(ICapitraDbContext db, IWorkbookWriter w
         var loans = await (from l in db.Set<LndLoan>().AsNoTracking()
                            join c in db.Set<CrmClient>().AsNoTracking() on l.ClientId equals c.ClientId
                            join p in db.Set<AdmProduct>().AsNoTracking() on l.ProductId equals p.ProductId
-                           where l.LicenceCode == "CF" && booked.Contains(l.StatusCode) && l.DisbursementDate != null && l.DisbursementDate <= asOf
+                           where l.LicenceCode == "CF" && booked.Contains(l.StatusCode) && l.DisbursementDate <= asOf
                            orderby l.LoanNumber
                            select new { l, c.NationalId, c.ClientName, p.ProductNameEn }).ToListAsync(ct);
         var ids = loans.Select(x => x.l.LoanId).ToList();
