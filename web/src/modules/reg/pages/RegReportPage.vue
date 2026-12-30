@@ -17,7 +17,7 @@
     <section v-if="canMake && screen" class="fx-card rf-make">
       <h2 class="rf-title">{{ tr('Make the file') }}</h2>
       <div class="rf-row">
-        <label class="rf-field"><span>{{ tr(quarterly ? 'Quarter' : 'Month') }}</span>
+        <label class="rf-field"><span>{{ tr(PERIOD[kind] ?? 'Month') }}</span>
           <select v-model="period">
             <option v-for="m in screen.periods" :key="m" :value="m">{{ periodLabel(m) }}</option>
           </select>
@@ -26,14 +26,14 @@
           <span class="fa fa-cogs" aria-hidden="true"></span>{{ tr('Make the file') }}
         </button>
       </div>
-      <p v-if="period === screen.periods[0]" class="rf-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr(quarterly ? 'This quarter is not over yet: the figures are as at today.' : 'This month is not over yet: the figures are as at today.') }}</p>
+      <p v-if="period === screen.periods[0]" class="rf-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr(NOT_OVER[kind] ?? '') }}</p>
     </section>
 
     <section class="fx-card">
       <h2 class="rf-title">{{ tr('Files made') }}</h2>
       <div class="fx-table-wrap">
         <table class="fx-table gs">
-          <thead><tr><th>{{ tr(quarterly ? 'Quarter' : 'Month') }}</th><th>{{ tr('Made by') }}</th><th>{{ tr('File') }}</th></tr></thead>
+          <thead><tr><th>{{ tr(PERIOD[kind] ?? 'Month') }}</th><th>{{ tr('Made by') }}</th><th>{{ tr('File') }}</th></tr></thead>
           <tbody>
             <tr v-for="f in screen?.files ?? []" :key="f.reportFileId">
               <td>{{ periodLabel(f.periodStartDate) }}</td>
@@ -66,12 +66,19 @@ const props = defineProps<{ code: string; title: string; descr: string; icon: st
 const canMake = hasPermission('REG.REPORTS.MAKE')
 const screen = ref<RegReportScreen | null>(null)
 const period = ref('')
-const quarterly = computed(() => screen.value?.periodCode === 'QUARTER')
+const kind = computed(() => screen.value?.periodCode ?? 'MONTH')
 const busy = ref(false)
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const periodLabel = (d: string) => quarterly.value ? `Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1} ${d.slice(0, 4)}`
-  : `${tr(MONTHS[Number(d.slice(5, 7)) - 1] ?? '')} ${d.slice(0, 4)}`
+const PERIOD: Record<string, string> = { MONTH: 'Month', QUARTER: 'Quarter', HALF: 'Half year' }
+const NOT_OVER: Record<string, string> = { MONTH: 'This month is not over yet: the figures are as at today.', QUARTER: 'This quarter is not over yet: the figures are as at today.',
+  HALF: 'This half year is not over yet: the figures are as at today.' }
+function periodLabel(d: string) {
+  const m = Number(d.slice(5, 7)), y = d.slice(0, 4)
+  if (kind.value === 'QUARTER') return `Q${Math.floor((m - 1) / 3) + 1} ${y}`
+  if (kind.value === 'HALF') return `${tr(m <= 6 ? 'First half' : 'Second half')} ${y}`
+  return `${tr(MONTHS[m - 1] ?? '')} ${y}`
+}
 
 async function load() {
   try {

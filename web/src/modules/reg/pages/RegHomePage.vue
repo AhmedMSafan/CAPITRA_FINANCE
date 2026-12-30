@@ -38,6 +38,18 @@
           <small>{{ tr('Consumer finance by days late, stage and bucket, with the provisions, from the last provision run of the quarter.') }}</small></span>
         <span class="fa fa-angle-right" aria-hidden="true"></span>
       </RouterLink>
+      <RouterLink :to="{ name: 'reg-fra-concentration' }" class="fx-card fc-quick-card">
+        <span class="fc-quick-ic" aria-hidden="true"><span class="fa fa-pie-chart"></span></span>
+        <span class="fc-quick-copy"><b>{{ tr('FRA quarterly concentration') }}</b>
+          <small>{{ tr('The largest consumer finance customers at the quarter end and their share of the portfolio.') }}</small></span>
+        <span class="fa fa-angle-right" aria-hidden="true"></span>
+      </RouterLink>
+      <RouterLink :to="{ name: 'reg-fra-complaints' }" class="fx-card fc-quick-card">
+        <span class="fc-quick-ic" aria-hidden="true"><span class="fa fa-comments-o"></span></span>
+        <span class="fc-quick-copy"><b>{{ tr('FRA semi-annual complaints register') }}</b>
+          <small>{{ tr('Every complaint received in the half year, with its reply, the action taken and whether it was answered on time.') }}</small></span>
+        <span class="fa fa-angle-right" aria-hidden="true"></span>
+      </RouterLink>
     </div>
   </div>
 </template>

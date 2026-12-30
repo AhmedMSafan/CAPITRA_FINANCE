@@ -2612,6 +2612,15 @@ export const AR: Record<string, string> = {
   'Consumer finance by days late, stage and bucket, with the provisions, from the last provision run of the quarter.': 'التمويل الاستهلاكي حسب أيام التأخير والمرحلة والشريحة، مع المخصصات، من آخر تشغيل للمخصصات في الربع.',
   'This quarter is not over yet: the figures are as at today.': 'هذا الربع لم ينتهِ بعد: الأرقام كما في اليوم.',
   'Quarter': 'الربع',
+  'FRA quarterly concentration': 'التركز الربع سنوي للهيئة',
+  'The largest consumer finance customers at the quarter end and their share of the portfolio.': 'أكبر عملاء التمويل الاستهلاكي في نهاية الربع ونصيبهم من المحفظة.',
+  'FRA semi-annual complaints register': 'سجل الشكاوى نصف السنوي للهيئة',
+  'Every complaint received in the half year, with its reply, the action taken and whether it was answered on time.': 'كل شكوى وردت خلال نصف السنة، مع الرد والإجراء المتخذ وهل تم الرد في الموعد.',
+  'Complaints against collection agencies are not in it: the system has no collection agencies.': 'لا يشمل الشكاوى ضد شركات التحصيل: النظام لا يتعامل مع شركات تحصيل.',
+  'Half year': 'نصف السنة',
+  'First half': 'النصف الأول',
+  'Second half': 'النصف الثاني',
+  'This half year is not over yet: the figures are as at today.': 'نصف السنة هذا لم ينتهِ بعد: الأرقام كما في اليوم.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
