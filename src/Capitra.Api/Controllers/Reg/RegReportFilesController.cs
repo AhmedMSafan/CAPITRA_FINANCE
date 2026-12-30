@@ -16,7 +16,7 @@ public sealed class RegReportFilesController(RegReportFileService service) : Con
 
     [HttpPost("{reportCode}")]
     [HasPermission(Permissions.Reg.Make)]
-    public Task<long> Make(string reportCode, [FromQuery] DateOnly month, CancellationToken cancellationToken) => service.MakeAsync(reportCode, month, cancellationToken);
+    public Task<long> Make(string reportCode, [FromQuery] DateOnly period, CancellationToken cancellationToken) => service.MakeAsync(reportCode, period, cancellationToken);
 
     [HttpGet("files/{reportFileId:long}")]
     [HasPermission(Permissions.Reg.View)]

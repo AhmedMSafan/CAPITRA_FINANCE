@@ -1,12 +1,12 @@
 <template>
-  <!-- Regulatory Reports › FRA monthly operational activity (30 Dec 2026, RFP 6.E.3): make the month's file, and the files already made. -->
+  <!-- Regulatory Reports › an FRA report (30 Dec 2026, RFP 6.E.3): make the period's file, and the files already made. -->
   <div class="fx fc">
     <div class="fx-head">
       <div class="fc-title">
-        <span class="fc-title-ic" aria-hidden="true"><span class="fa fa-bar-chart"></span></span>
+        <span class="fc-title-ic" aria-hidden="true"><span :class="['fa', icon]"></span></span>
         <div>
-          <h1>{{ tr('FRA monthly operational activity') }}</h1>
-          <p>{{ tr('Contracts, financed values, active clients, governorates and payments received in the month.') }}<HelpTip :title="tr('Credit limits granted come with the Factoring column; the solvency indicators come from the financial statements, outside the system.')" /></p>
+          <h1>{{ tr(title) }}</h1>
+          <p>{{ tr(descr) }}<HelpTip v-if="help" :title="tr(help)" /></p>
         </div>
       </div>
       <div class="fx-actions">
@@ -17,26 +17,26 @@
     <section v-if="canMake && screen" class="fx-card rf-make">
       <h2 class="rf-title">{{ tr('Make the file') }}</h2>
       <div class="rf-row">
-        <label class="rf-field"><span>{{ tr('Month') }}</span>
-          <select v-model="month">
-            <option v-for="m in screen.months" :key="m" :value="m">{{ monthLabel(m) }}</option>
+        <label class="rf-field"><span>{{ tr(quarterly ? 'Quarter' : 'Month') }}</span>
+          <select v-model="period">
+            <option v-for="m in screen.periods" :key="m" :value="m">{{ periodLabel(m) }}</option>
           </select>
         </label>
-        <button type="button" class="rf-save" :disabled="busy || !month" @click="make">
+        <button type="button" class="rf-save" :disabled="busy || !period" @click="make">
           <span class="fa fa-cogs" aria-hidden="true"></span>{{ tr('Make the file') }}
         </button>
       </div>
-      <p v-if="month === screen.months[0]" class="rf-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('This month is not over yet: the figures are as at today.') }}</p>
+      <p v-if="period === screen.periods[0]" class="rf-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr(quarterly ? 'This quarter is not over yet: the figures are as at today.' : 'This month is not over yet: the figures are as at today.') }}</p>
     </section>
 
     <section class="fx-card">
       <h2 class="rf-title">{{ tr('Files made') }}</h2>
       <div class="fx-table-wrap">
         <table class="fx-table gs">
-          <thead><tr><th>{{ tr('Month') }}</th><th>{{ tr('Made by') }}</th><th>{{ tr('File') }}</th></tr></thead>
+          <thead><tr><th>{{ tr(quarterly ? 'Quarter' : 'Month') }}</th><th>{{ tr('Made by') }}</th><th>{{ tr('File') }}</th></tr></thead>
           <tbody>
             <tr v-for="f in screen?.files ?? []" :key="f.reportFileId">
-              <td>{{ monthLabel(f.periodStartDate) }}</td>
+              <td>{{ periodLabel(f.periodStartDate) }}</td>
               <td>{{ f.madeBy }}<small class="rf-sub">{{ formatDateTime(f.madeAt) }}</small></td>
               <td><button type="button" class="fx-btn" @click="download(f)"><span class="fa fa-download" aria-hidden="true"></span>{{ f.fileName }}</button></td>
             </tr>
@@ -53,7 +53,7 @@ import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import '@/shared/styles/grid-style.css'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
@@ -61,20 +61,23 @@ import { formatDateTime } from '@/shared/format/datetime'
 import HelpTip from '@/shared/components/HelpTip.vue'
 import { regReportsApi, type RegReportFile, type RegReportScreen } from '../api/reg.api'
 
-const CODE = 'FRA_MONTHLY_ACTIVITY'
+// one page for every FRA report: the route gives which report, its title and words
+const props = defineProps<{ code: string; title: string; descr: string; icon: string; help?: string }>()
 const canMake = hasPermission('REG.REPORTS.MAKE')
 const screen = ref<RegReportScreen | null>(null)
-const month = ref('')
+const period = ref('')
+const quarterly = computed(() => screen.value?.periodCode === 'QUARTER')
 const busy = ref(false)
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const monthLabel = (d: string) => `${tr(MONTHS[Number(d.slice(5, 7)) - 1] ?? '')} ${d.slice(0, 4)}`
+const periodLabel = (d: string) => quarterly.value ? `Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1} ${d.slice(0, 4)}`
+  : `${tr(MONTHS[Number(d.slice(5, 7)) - 1] ?? '')} ${d.slice(0, 4)}`
 
 async function load() {
   try {
-    screen.value = await regReportsApi.get(CODE)
-    // the last month that is over
-    if (!month.value) month.value = screen.value.months[1] ?? screen.value.months[0] ?? ''
+    screen.value = await regReportsApi.get(props.code)
+    // the last period that is over
+    if (!period.value) period.value = screen.value.periods[1] ?? screen.value.periods[0] ?? ''
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
   }
@@ -83,7 +86,7 @@ async function load() {
 async function make() {
   busy.value = true
   try {
-    await regReportsApi.make(CODE, month.value)
+    await regReportsApi.make(props.code, period.value)
     await load()
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
