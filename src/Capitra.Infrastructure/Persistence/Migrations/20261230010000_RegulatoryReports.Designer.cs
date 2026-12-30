@@ -44204,6 +44204,7 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnName("FACTORING_ROWS");
 
                     b.Property<byte[]>("FileBlob")
+                        .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("FILE_BLOB");
 
