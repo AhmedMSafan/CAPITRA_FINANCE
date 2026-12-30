@@ -26,6 +26,12 @@
           <small>{{ tr('The financing data sent to iScore within five days after each month, a section per business line.') }}</small></span>
         <span class="fa fa-angle-right" aria-hidden="true"></span>
       </RouterLink>
+      <RouterLink :to="{ name: 'reg-fra-monthly' }" class="fx-card fc-quick-card">
+        <span class="fc-quick-ic" aria-hidden="true"><span class="fa fa-bar-chart"></span></span>
+        <span class="fc-quick-copy"><b>{{ tr('FRA monthly operational activity') }}</b>
+          <small>{{ tr('Contracts, financed values, active clients, governorates and payments received in the month.') }}</small></span>
+        <span class="fa fa-angle-right" aria-hidden="true"></span>
+      </RouterLink>
     </div>
   </div>
 </template>

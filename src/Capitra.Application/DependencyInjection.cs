@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Lnd.LndCfCancellationService>();
         services.AddScoped<Modules.Lnd.LndCfSupplierFinances>();
         services.AddScoped<Modules.Reg.RegIscoreFileService>();
+        services.AddScoped<Modules.Reg.RegReportFileService>();
         services.AddScoped<Modules.Lnd.LndClearanceService>();
         services.AddScoped<Modules.Lnd.LndHardshipService>();
         services.AddScoped<Modules.Lnd.LndLateFeeWaiverService>();
