@@ -24,7 +24,7 @@ public sealed record RegReportScreenDto(string ReportCode, string PeriodCode, Da
 /// Credit limits granted are not in it: consumer finance gives no customer limits; they come with the Factoring column. Solvency indicators come
 /// from the financial statements, outside the system.
 /// </summary>
-public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter writer, BusinessDay businessDay, LndProvisionService provisions)
+public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter writer, BusinessDay businessDay, ICurrentUser currentUser, IClock clock, Capitra.Application.Modules.Fin.FinCompanyService company, LndProvisionService provisions)
 {
     public const string MonthlyActivity = "FRA_MONTHLY_ACTIVITY";
     /// <summary>FRA quarterly portfolio aging and provisions (30 Dec 2026): from the last provision run of the quarter.</summary>
@@ -59,7 +59,7 @@ public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter w
         var (sheets, name) = q
             ? (await QuarterlyAgingAsync(start, asOf, ct), $"FRA-quarterly-aging-{start.Year}-Q{(start.Month + 2) / 3}.xlsx")
             : (await MonthlyActivityAsync(start, asOf, ct), $"FRA-monthly-activity-{start:yyyy-MM}.xlsx");
-        var content = writer.Write(sheets);
+        var content = writer.Write(sheets, (await company.BrandAsync(ct))?.NameEn, MadeLine());
         var file = new RegReportFile { ReportCode = reportCode, PeriodStartDate = start, PeriodEndDate = end, FileName = name, FileBlob = content };
         db.Set<RegReportFile>().Add(file);
         await db.SaveChangesAsync(ct);
@@ -89,7 +89,7 @@ public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter w
         var page = await provisions.PageAsync(runs[0], ct);
         var run = page.Run!;
         var label = $"Q{(start.Month + 2) / 3} {start.Year}";
-        var title = $"Consumer finance · {label} · provision run of {run.RunDate:yyyy-MM-dd}";
+        var title = $"Consumer finance · {label} · provision run of {run.RunDate:dd MMM yyyy}";
         return
         [
             new WorkbookSheet("Aging by bucket", $"Portfolio aging and provisions by bucket · {title}",
@@ -135,7 +135,7 @@ public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter w
         }).ToList();
 
         var label = start.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
-        var activity = new WorkbookSheet("Activity", $"FRA monthly operational activity · {label} · as at {asOf:yyyy-MM-dd}",
+        var activity = new WorkbookSheet("Activity", $"FRA monthly operational activity · {label} · as at {asOf:dd MMM yyyy}",
             ["Measure", "Consumer finance", "Factoring"],
             [
                 ["New contracts in the month", rows.Count(x => x.IsNew), null],
@@ -166,4 +166,12 @@ public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter w
     {
         "BANK_TRANSFER" => "Bank transfer", "CHEQUE" => "Cheque", "CASH" => "Cash", "MIXED" => "More than one way", _ => code
     };
+
+    /// <summary>The grey line under the title: who made the file and when (Cairo time).</summary>
+    private string MadeLine()
+    {
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var at = TimeZoneInfo.ConvertTimeFromUtc(clock.UtcNow, cairo);
+        return $"Made by {currentUser.UserName ?? "system"} on {at:dd MMM yyyy, HH:mm}";
+    }
 }

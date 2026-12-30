@@ -27,7 +27,7 @@ public sealed record RegIscoreDownload(string FileName, byte[] Content);
 /// The columns are ours until iScore's member template is in hand; then the layout follows it. Figures are the schedule as at the month's end
 /// (or today, for the month running), with the payments recorded when the file is made.
 /// </summary>
-public sealed class RegIscoreFileService(ICapitraDbContext db, IWorkbookWriter writer, BusinessDay businessDay)
+public sealed class RegIscoreFileService(ICapitraDbContext db, IWorkbookWriter writer, BusinessDay businessDay, ICurrentUser currentUser, IClock clock, Capitra.Application.Modules.Fin.FinCompanyService company)
 {
     public static readonly string[] CfHeaders =
     [
@@ -60,9 +60,9 @@ public sealed class RegIscoreFileService(ICapitraDbContext db, IWorkbookWriter w
         var label = start.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
         var content = writer.Write(
         [
-            new WorkbookSheet("Consumer finance", $"iScore monthly data · Consumer finance · {label} · as at {asOf:yyyy-MM-dd}", CfHeaders, cf),
+            new WorkbookSheet("Consumer finance", $"iScore monthly data · Consumer finance · {label} · as at {asOf:dd MMM yyyy}", CfHeaders, cf),
             new WorkbookSheet("Factoring", $"iScore monthly data · Factoring · {label}", FactoringHeaders, [])
-        ]);
+        ], (await company.BrandAsync(ct))?.NameEn, MadeLine());
         var file = new RegIscoreFile
         {
             PeriodMonth = start,
@@ -130,4 +130,12 @@ public sealed class RegIscoreFileService(ICapitraDbContext db, IWorkbookWriter w
     {
         "ACTIVE" => "Active", "CLOSED" => "Closed", "CANCELLED" => "Cancelled", "WRITTEN_OFF" => "Written off", _ => code
     };
+
+    /// <summary>The grey line under the title: who made the file and when (Cairo time).</summary>
+    private string MadeLine()
+    {
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var at = TimeZoneInfo.ConvertTimeFromUtc(clock.UtcNow, cairo);
+        return $"Made by {currentUser.UserName ?? "system"} on {at:dd MMM yyyy, HH:mm}";
+    }
 }
