@@ -32,6 +32,12 @@
           <small>{{ tr('Contracts, financed values, active clients, governorates and payments received in the month.') }}</small></span>
         <span class="fa fa-angle-right" aria-hidden="true"></span>
       </RouterLink>
+      <RouterLink :to="{ name: 'reg-fra-aging' }" class="fx-card fc-quick-card">
+        <span class="fc-quick-ic" aria-hidden="true"><span class="fa fa-hourglass-half"></span></span>
+        <span class="fc-quick-copy"><b>{{ tr('FRA quarterly portfolio aging and provisions') }}</b>
+          <small>{{ tr('Consumer finance by days late, stage and bucket, with the provisions, from the last provision run of the quarter.') }}</small></span>
+        <span class="fa fa-angle-right" aria-hidden="true"></span>
+      </RouterLink>
     </div>
   </div>
 </template>

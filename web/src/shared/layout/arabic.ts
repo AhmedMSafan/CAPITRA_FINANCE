@@ -2608,6 +2608,10 @@ export const AR: Record<string, string> = {
   'FRA monthly operational activity': 'النشاط التشغيلي الشهري للهيئة',
   'Contracts, financed values, active clients, governorates and payments received in the month.': 'العقود وقيم التمويل والعملاء النشطون والمحافظات والمدفوعات المستلمة خلال الشهر.',
   'Credit limits granted come with the Factoring column; the solvency indicators come from the financial statements, outside the system.': 'حدود الائتمان الممنوحة تأتي مع عمود التخصيم؛ ومؤشرات الملاءة المالية تأتي من القوائم المالية خارج النظام.',
+  'FRA quarterly portfolio aging and provisions': 'أعمار المحفظة والمخصصات الربع سنوية للهيئة',
+  'Consumer finance by days late, stage and bucket, with the provisions, from the last provision run of the quarter.': 'التمويل الاستهلاكي حسب أيام التأخير والمرحلة والشريحة، مع المخصصات، من آخر تشغيل للمخصصات في الربع.',
+  'This quarter is not over yet: the figures are as at today.': 'هذا الربع لم ينتهِ بعد: الأرقام كما في اليوم.',
+  'Quarter': 'الربع',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

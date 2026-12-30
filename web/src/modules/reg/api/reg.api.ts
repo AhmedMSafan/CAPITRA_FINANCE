@@ -14,10 +14,10 @@ export const regApi = {
 
 // the FRA reports (30 Dec 2026): each made for a month and kept
 export interface RegReportFile { reportFileId: number; periodStartDate: string; periodEndDate: string; fileName: string; madeBy: string; madeAt: string }
-export interface RegReportScreen { reportCode: string; today: string; months: string[]; files: RegReportFile[] }
+export interface RegReportScreen { reportCode: string; periodCode: 'MONTH' | 'QUARTER'; today: string; periods: string[]; files: RegReportFile[] }
 
 export const regReportsApi = {
   get: (code: string) => http.get<RegReportScreen>(`/api/reg/reports/${code}`),
-  make: (code: string, month: string) => http.post<number>(`/api/reg/reports/${code}?month=${month}`),
+  make: (code: string, period: string) => http.post<number>(`/api/reg/reports/${code}?period=${period}`),
   file: (id: number) => http.blob(`/api/reg/reports/files/${id}`)
 }
