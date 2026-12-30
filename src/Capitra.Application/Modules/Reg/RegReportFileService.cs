@@ -29,36 +29,54 @@ public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter w
     public const string MonthlyActivity = "FRA_MONTHLY_ACTIVITY";
     /// <summary>FRA quarterly portfolio aging and provisions (30 Dec 2026): from the last provision run of the quarter.</summary>
     public const string QuarterlyAging = "FRA_QUARTERLY_AGING";
-    private static readonly string[] Codes = [MonthlyActivity, QuarterlyAging];
+    /// <summary>FRA quarterly concentration (30 Dec 2026): the largest consumer finance customers and their share of the portfolio.</summary>
+    public const string QuarterlyConcentration = "FRA_QUARTERLY_CONCENTRATION";
 
-    private static bool Quarterly(string code) => code == QuarterlyAging;
+    /// <summary>FRA semi-annual complaints register (30 Dec 2026): every complaint received in the half year, from the Complaints screen.</summary>
+    public const string HalfYearComplaints = "FRA_HALF_YEAR_COMPLAINTS";
+
+    private static readonly string[] Codes = [MonthlyActivity, QuarterlyAging, QuarterlyConcentration, HalfYearComplaints];
+
+    /// <summary>The months in the report's period: 1, 3 (a quarter) or 6 (a half year).</summary>
+    private static int MonthsOf(string code) => code switch
+    {
+        QuarterlyAging or QuarterlyConcentration => 3,
+        HalfYearComplaints => 6,
+        _ => 1
+    };
+
+    private static string PeriodCodeOf(int months) => months switch { 3 => "QUARTER", 6 => "HALF", _ => "MONTH" };
     private static readonly string[] Booked = ["ACTIVE", "CLOSED", "CANCELLED", "WRITTEN_OFF"];
 
     public async Task<RegReportScreenDto> GetAsync(string reportCode, CancellationToken ct)
     {
         Known(reportCode);
         var today = await businessDay.TodayAsync(ct);
-        var q = Quarterly(reportCode);
-        var first = PeriodStart(today, q);
-        var step = q ? 3 : 1;
-        var periods = Enumerable.Range(1, q ? 4 : 12).Select(i => first.AddMonths(-i * step)).Prepend(first).ToList();
+        var step = MonthsOf(reportCode);
+        var first = PeriodStart(today, step);
+        var periods = Enumerable.Range(1, step == 1 ? 12 : step == 3 ? 4 : 2).Select(i => first.AddMonths(-i * step)).Prepend(first).ToList();
         var files = await db.Set<RegReportFile>().AsNoTracking().Where(x => x.ReportCode == reportCode).OrderByDescending(x => x.ReportFileId)
             .Select(x => new RegReportFileDto(x.ReportFileId, x.PeriodStartDate, x.PeriodEndDate, x.FileName, x.CreatedBy, x.CreatedAt)).ToListAsync(ct);
-        return new(reportCode, q ? "QUARTER" : "MONTH", today, periods, files);
+        return new(reportCode, PeriodCodeOf(step), today, periods, files);
     }
 
     public async Task<long> MakeAsync(string reportCode, DateOnly period, CancellationToken ct)
     {
         Known(reportCode);
         var today = await businessDay.TodayAsync(ct);
-        var q = Quarterly(reportCode);
-        var start = PeriodStart(period, q);
+        var step = MonthsOf(reportCode);
+        var start = PeriodStart(period, step);
         if (start > today) throw new BusinessRuleException("The period has not started yet.");
-        var end = start.AddMonths(q ? 3 : 1).AddDays(-1);
+        var end = start.AddMonths(step).AddDays(-1);
         var asOf = end < today ? end : today;
-        var (sheets, name) = q
-            ? (await QuarterlyAgingAsync(start, asOf, ct), $"FRA-quarterly-aging-{start.Year}-Q{(start.Month + 2) / 3}.xlsx")
-            : (await MonthlyActivityAsync(start, asOf, ct), $"FRA-monthly-activity-{start:yyyy-MM}.xlsx");
+        var quarter = $"{start.Year}-Q{(start.Month + 2) / 3}";
+        var (sheets, name) = reportCode switch
+        {
+            QuarterlyAging => (await QuarterlyAgingAsync(start, asOf, ct), $"FRA-quarterly-aging-{quarter}.xlsx"),
+            QuarterlyConcentration => (await ConcentrationAsync(start, asOf, ct), $"FRA-quarterly-concentration-{quarter}.xlsx"),
+            HalfYearComplaints => (await ComplaintsAsync(start, asOf, ct), $"FRA-complaints-register-{start.Year}-H{(start.Month + 5) / 6}.xlsx"),
+            _ => (await MonthlyActivityAsync(start, asOf, ct), $"FRA-monthly-activity-{start:yyyy-MM}.xlsx")
+        };
         var content = writer.Write(sheets, (await company.BrandAsync(ct))?.NameEn, MadeLine());
         var file = new RegReportFile { ReportCode = reportCode, PeriodStartDate = start, PeriodEndDate = end, FileName = name, FileBlob = content };
         db.Set<RegReportFile>().Add(file);
@@ -73,8 +91,112 @@ public sealed class RegReportFileService(ICapitraDbContext db, IWorkbookWriter w
         return new(f.FileName, f.FileBlob);
     }
 
-    /// <summary>The first day of the month, or of the quarter, holding the day.</summary>
-    private static DateOnly PeriodStart(DateOnly day, bool quarterly) => new(day.Year, quarterly ? (day.Month - 1) / 3 * 3 + 1 : day.Month, 1);
+    /// <summary>The first day of the month, quarter or half year holding the day.</summary>
+    private static DateOnly PeriodStart(DateOnly day, int months) => new(day.Year, (day.Month - 1) / months * months + 1, 1);
+
+    /// <summary>
+    /// The largest consumer finance customers at the quarter's end: each customer's principal due on the finances active then, the 20 largest
+    /// with their share, and the share of the largest, the 10 largest and the 20 largest.
+    /// </summary>
+    private async Task<IReadOnlyList<WorkbookSheet>> ConcentrationAsync(DateOnly start, DateOnly asOf, CancellationToken ct)
+    {
+        var endAt = asOf.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var loans = await (from l in db.Set<LndLoan>().AsNoTracking()
+                           join c in db.Set<CrmClient>().AsNoTracking() on l.ClientId equals c.ClientId
+                           where l.LicenceCode == "CF" && Booked.Contains(l.StatusCode) && l.DisbursementDate <= asOf
+                           select new { l.LoanId, l.ClientId, l.StatusCode, c.NationalId, c.ClientName }).ToListAsync(ct);
+        var ids = loans.Select(x => x.LoanId).ToList();
+        var ended = await db.Set<LndLoanStatusHist>().AsNoTracking()
+            .Where(h => ids.Contains(h.LoanId) && (h.ToStatusCode == "CLOSED" || h.ToStatusCode == "CANCELLED" || h.ToStatusCode == "WRITTEN_OFF"))
+            .GroupBy(h => h.LoanId).Select(g => new { LoanId = g.Key, At = g.Max(h => h.CreatedAt) }).ToDictionaryAsync(x => x.LoanId, x => x.At, ct);
+        var principalDue = await db.Set<LndInstallment>().AsNoTracking().Where(x => ids.Contains(x.LoanId))
+            .GroupBy(x => x.LoanId).Select(g => new { LoanId = g.Key, Due = g.Sum(i => i.PrincipalDueAmount - i.PrincipalPaidAmount) })
+            .ToDictionaryAsync(x => x.LoanId, x => x.Due, ct);
+        var customers = loans.Where(x => x.StatusCode == "ACTIVE" || (ended.TryGetValue(x.LoanId, out var at) && at >= endAt))
+            .GroupBy(x => x.ClientId)
+            .Select(g => new
+            {
+                g.First().NationalId, g.First().ClientName, Finances = g.Count(),
+                Due = g.Where(x => x.StatusCode == "ACTIVE").Sum(x => principalDue.GetValueOrDefault(x.LoanId))
+            })
+            .OrderByDescending(x => x.Due).ToList();
+        var total = customers.Sum(x => x.Due);
+        decimal Share(decimal amount) => total == 0 ? 0 : Math.Round(amount * 100 / total, 2);
+        decimal Top(int n) => Share(customers.Take(n).Sum(x => x.Due));
+        var title = $"Consumer finance · Q{(start.Month + 2) / 3} {start.Year} · as at {asOf:dd MMM yyyy}";
+        return
+        [
+            new WorkbookSheet("Summary", $"Concentration · {title}", ["Measure", "Value"],
+            [
+                ["Principal due on active finances", total],
+                ["Customers with active finances", customers.Count],
+                ["Share of the largest customer %", Top(1)],
+                ["Share of the 10 largest customers %", Top(10)],
+                ["Share of the 20 largest customers %", Top(20)]
+            ]),
+            new WorkbookSheet("Largest customers", $"The 20 largest customers · {title}", ["Rank", "National ID", "Customer name", "Finances", "Principal due", "Share %"],
+                [.. customers.Take(20).Select((x, i) => (IReadOnlyList<object?>)[i + 1, x.NationalId, x.ClientName, x.Finances, x.Due, Share(x.Due)])])
+        ];
+    }
+
+    /// <summary>
+    /// The complaints register for the half year: every complaint received in it (all business lines), with its dates, result, the reply given
+    /// (the action taken) and whether it was answered by its due date; and a summary by category.
+    /// </summary>
+    private async Task<IReadOnlyList<WorkbookSheet>> ComplaintsAsync(DateOnly start, DateOnly asOf, CancellationToken ct)
+    {
+        var rows = await (from k in db.Set<CrmComplaint>().AsNoTracking()
+                          join c in db.Set<CrmClient>().AsNoTracking() on k.ClientId equals c.ClientId
+                          where k.ReceivedDate >= start && k.ReceivedDate <= asOf
+                          orderby k.ReceivedDate, k.ComplaintNumber
+                          select new
+                          {
+                              k.ComplaintNumber, k.ReceivedDate, c.ClientName, k.LoanNumber, k.ChannelCode, k.CategoryCode, k.StatusCode, k.DueDate, k.ReplyDate,
+                              k.ResultCode, k.ReplyText, k.ClosedDate, k.FraReference
+                          }).ToListAsync(ct);
+        string OnTime(DateOnly? due, DateOnly? reply) => reply is null ? (due is { } d && d < asOf ? "Late, not answered" : "Not answered yet")
+            : due is null || reply <= due ? "Yes" : "Late";
+        var title = $"H{(start.Month + 5) / 6} {start.Year} · as at {asOf:dd MMM yyyy}";
+        return
+        [
+            new WorkbookSheet("Summary", $"Complaints register · {title}", ["Category", "Received", "Answered", "Answered on time", "Not answered yet", "Closed"],
+            [
+                .. rows.GroupBy(x => x.CategoryCode).OrderBy(g => Label(Categories, g.Key)).Select(g => (IReadOnlyList<object?>)
+                [
+                    Label(Categories, g.Key), g.Count(), g.Count(x => x.ReplyDate != null), g.Count(x => OnTime(x.DueDate, x.ReplyDate) == "Yes"),
+                    g.Count(x => x.ReplyDate == null), g.Count(x => x.ClosedDate != null)
+                ]),
+                ["Total", rows.Count, rows.Count(x => x.ReplyDate != null), rows.Count(x => OnTime(x.DueDate, x.ReplyDate) == "Yes"), rows.Count(x => x.ReplyDate == null),
+                 rows.Count(x => x.ClosedDate != null)]
+            ]),
+            new WorkbookSheet("Complaints", $"Every complaint received · {title}",
+                ["Complaint", "Received on", "Customer", "Finance", "Received by", "Category", "Status", "Due by", "Answered on", "Answered on time", "Result",
+                 "Reply and action taken", "Closed on", "FRA reference"],
+                [.. rows.Select(x => (IReadOnlyList<object?>)
+                [
+                    x.ComplaintNumber, x.ReceivedDate, x.ClientName, x.LoanNumber, Label(Channels, x.ChannelCode), Label(Categories, x.CategoryCode),
+                    Label(Statuses, x.StatusCode), x.DueDate, x.ReplyDate, OnTime(x.DueDate, x.ReplyDate), x.ResultCode is null ? null : Label(Results, x.ResultCode),
+                    x.ReplyText, x.ClosedDate, x.FraReference
+                ])])
+        ];
+    }
+
+    private static readonly Dictionary<string, string> Channels = new()
+    {
+        ["BRANCH"] = "Branch", ["PHONE"] = "Phone", ["EMAIL"] = "Email", ["WEBSITE"] = "Website", ["WHATSAPP"] = "WhatsApp", ["FRA"] = "Referred by the FRA"
+    };
+
+    private static readonly Dictionary<string, string> Categories = new()
+    {
+        ["COLLECTION"] = "Collection behaviour", ["FEES"] = "Fees and charges", ["STATEMENT"] = "Statement error", ["CONTRACT"] = "Contract terms",
+        ["DATA_PRIVACY"] = "Data privacy", ["GOODS_SUPPLIER"] = "Goods or supplier", ["OTHER"] = "Other"
+    };
+
+    private static readonly Dictionary<string, string> Results = new() { ["UPHELD"] = "Upheld", ["PARTLY_UPHELD"] = "Partly upheld", ["NOT_UPHELD"] = "Not upheld" };
+
+    private static readonly Dictionary<string, string> Statuses = new() { ["OPEN"] = "Open", ["IN_PROGRESS"] = "In progress", ["ANSWERED"] = "Answered", ["CLOSED"] = "Closed" };
+
+    private static string Label(Dictionary<string, string> labels, string code) => labels.GetValueOrDefault(code, code);
 
     /// <summary>
     /// The quarter's portfolio aging and provisions, from the last provision run in the quarter (Consumer Finance › Provisions): by bucket, by stage,

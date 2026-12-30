@@ -16,5 +16,18 @@ export const regRoutes: RouteRecordRaw[] = [
     props: { code: 'FRA_QUARTERLY_AGING', title: 'FRA quarterly portfolio aging and provisions', icon: 'fa-hourglass-half',
       descr: 'Consumer finance by days late, stage and bucket, with the provisions, from the last provision run of the quarter.' }
   },
+  {
+    path: 'regulatory-reports/fra-quarterly-concentration', name: 'reg-fra-concentration', component: () => import('./pages/RegReportPage.vue'),
+    meta: meta('FRA quarterly concentration'),
+    props: { code: 'FRA_QUARTERLY_CONCENTRATION', title: 'FRA quarterly concentration', icon: 'fa-pie-chart',
+      descr: 'The largest consumer finance customers at the quarter end and their share of the portfolio.' }
+  },
+  {
+    path: 'regulatory-reports/fra-complaints-register', name: 'reg-fra-complaints', component: () => import('./pages/RegReportPage.vue'),
+    meta: meta('FRA semi-annual complaints register'),
+    props: { code: 'FRA_HALF_YEAR_COMPLAINTS', title: 'FRA semi-annual complaints register', icon: 'fa-comments-o',
+      descr: 'Every complaint received in the half year, with its reply, the action taken and whether it was answered on time.',
+      help: 'Complaints against collection agencies are not in it: the system has no collection agencies.' }
+  },
   { path: 'regulatory-reports/iscore', name: 'reg-iscore', component: () => import('./pages/RegIscorePage.vue'), meta: meta('iScore monthly data file') }
 ]
