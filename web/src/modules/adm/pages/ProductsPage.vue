@@ -115,7 +115,8 @@ onMounted(async () => {
     :can-edit="hasPermission('ADM.PRODUCT.EDIT')"
   >
     <template #actions>
-      <RouterLink v-if="params" :to="line === 'CONSUMER_FINANCE' ? { name: 'adm-cf-line-parameters' } : { name: 'adm-module', params: { code: params.code.toLowerCase() } }" class="fx-btn"><i class="pi pi-sliders-h"></i><span>{{ tr('Line parameters') }}</span></RouterLink>
+      <RouterLink v-if="params" :to="line === 'CONSUMER_FINANCE' ? { name: 'adm-cf-line-parameters' }
+        : line === 'MORTGAGE' ? { name: 'adm-module-settings-one', params: { code: 'mpp' } } : { name: 'adm-module', params: { code: params.code.toLowerCase() } }" class="fx-btn"><i class="pi pi-sliders-h"></i><span>{{ tr('Line parameters') }}</span></RouterLink>
       <RouterLink v-if="line === 'CONSUMER_FINANCE'" to="/admin/reference-data/goods-category" class="fx-btn"><i class="pi pi-shopping-cart"></i><span>{{ tr('Goods Categories') }}</span></RouterLink>
       <RouterLink :to="{ name: 'adm-products' }" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Back') }}</span></RouterLink>
     </template>
@@ -124,9 +125,9 @@ onMounted(async () => {
               @click="router.push(`/admin/products/${row.productId}/lending-terms`)">
         <i class="pi pi-calculator"></i>{{ tr('Consumer Finance Terms') }}
       </button>
-      <button v-if="row.productCode === 'MTG_PORTFOLIO_PURCHASING'" type="button" class="fx-btn fx-btn--sm pc-actions"
-              @click="router.push('/admin/products/mortgage-portfolio-purchasing')">
-        <i class="pi pi-sliders-h"></i>{{ tr('Portfolio Purchasing rates') }}
+      <button v-if="row.productCode === 'MTG_PORTFOLIO_PURCHASING'" type="button" class="fx-btn fx-btn--sm pc-actions" :title="tr('Rates and charges of the product')"
+              @click="router.push({ name: 'adm-mpp-terms' })">
+        <i class="pi pi-calculator"></i>{{ tr('Portfolio Purchasing Terms') }}
       </button>
       <button type="button" class="fx-btn fx-btn--sm pc-actions" :title="tr('The rules of the product and their GL entries')"
               @click="router.push({ path: '/admin/product-event-rules', query: { productId: String(row.productId) } })">

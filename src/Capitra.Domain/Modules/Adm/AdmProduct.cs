@@ -56,4 +56,13 @@ public class AdmProduct : AuditableEntity
 
     /// <summary>Mortgage Portfolio Purchasing: investor payment, in percent.</summary>
     public decimal MppInvestorPaymentPct { get; set; }
+
+    // Portfolio Purchasing Terms (Ahmed, 31 Dec 2026): the new terms waiting for approval (MPP_TERMS); they apply when approved.
+    public decimal? MppPendingPvRate { get; set; }
+    public decimal? MppPendingLateFeeRate { get; set; }
+    public decimal? MppPendingReservedAmountPct { get; set; }
+    public decimal? MppPendingInvestorPaymentPct { get; set; }
+    public string? MppPendingReason { get; set; }
+    public string? MppPendingBy { get; set; }
+    public DateTime? MppPendingAt { get; set; }
 }

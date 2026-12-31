@@ -48,13 +48,6 @@ export type Product = {
   rowVersion: number
 }
 
-export type SaveMppParameters = {
-  mppPvRate: number | null
-  mppLateFeeRate: number | null
-  mppReservedAmountPct: number | null
-  mppInvestorPaymentPct: number | null
-  rowVersion: number
-}
 
 export type JournalSourceOption = { sourceId: number; sourceCode: string; sourceNameEn: string }
 
@@ -179,7 +172,6 @@ export const productsApi = {
   remove: (id: number, rowVersion: number) => http.delete<void>(`${PRODUCTS}/${id}?rowVersion=${rowVersion}`),
   /** null while the product is not in the catalog. */
   getMortgagePortfolioPurchasing: () => http.get<Product | null>(`${PRODUCTS}/mortgage-portfolio-purchasing`),
-  saveMortgagePortfolioPurchasing: (b: SaveMppParameters) => http.put<Product>(`${PRODUCTS}/mortgage-portfolio-purchasing`, b),
   actions: (id: number) => http.get<ProductActions>(`${PRODUCTS}/${id}/actions`),
   saveAction: (id: number, actionCode: string, b: { productEventRuleId: number | null; isActive: boolean; rowVersion: number | null }) =>
     http.put<ProductActions>(`${PRODUCTS}/${id}/actions/${actionCode}`, b)
@@ -328,3 +320,15 @@ export const ACCOUNT_SOURCES = [
 
 export const labelOf = (options: { value: string; label: string }[], code: string | null) =>
   options.find(o => o.value === code)?.label ?? code ?? ''
+
+/** Portfolio Purchasing Terms (31 Dec 2026): the four rates in force and new rates waiting for approval. */
+export type MppRates = { pvRate: number; lateFeeRate: number; reservedAmountPct: number; investorPaymentPct: number }
+export type MppTerms = {
+  productId: number; productCode: string; productName: string; isActive: boolean; rates: MppRates; pending: MppRates | null
+  pendingReason: string | null; pendingBy: string | null; pendingAt: string | null; rowVersion: number
+}
+export const mppTermsApi = {
+  get: () => http.get<MppTerms>('/api/mtg/portfolio-purchasing-terms'),
+  send: (b: { pvRate: number | null; lateFeeRate: number | null; reservedAmountPct: number | null; investorPaymentPct: number | null; reason: string; rowVersion: number }) =>
+    http.post<MppTerms>('/api/mtg/portfolio-purchasing-terms', b)
+}

@@ -73,7 +73,10 @@ const ruleApi = computed<CrudApi<RuleRow>>(() => {
       const rows = (await productEventRulesApi.list())
       // keep the open configuration in step with the saved rule
       if (selectedRule.value) selectedRule.value = rows.find(x => x.productEventRuleId === selectedRule.value!.productEventRuleId) ?? null
-      return rows.filter(r => !product || String(r.productId) === product)
+      const shown = rows.filter(r => !product || String(r.productId) === product)
+      // one product: its first rule's entries open at once, with no Configure click (Ahmed, 31 Dec 2026)
+      if (product && shown[0] && (!selectedRule.value || String(selectedRule.value.productId) !== product)) void configureRule(shown[0], false)
+      return shown
     },
     create: v => productEventRulesApi.create(toRuleBody(v, null)),
     update: (row, v) => productEventRulesApi.update(row.productEventRuleId, toRuleBody(v, row.rowVersion)),
@@ -98,13 +101,14 @@ const ruleId = computed(() => selectedRule.value?.productEventRuleId ?? 0)
 const ruleLines = computed(() => glLines.value.filter(l => l.ruleChargeId == null))
 const componentLines = computed(() => glLines.value.filter(l => l.ruleChargeId === selectedComponent.value?.ruleChargeId))
 
-async function configureRule(row: RuleRow) {
+async function configureRule(row: RuleRow, scroll = true) {
   selectedRule.value = row
   selectedComponent.value = null
   activeTab.value = 'RULE_GL'
   ruleCharges.value = []
   glLines.value = []
   void productEventRulesApi.charges(row.productEventRuleId).then(x => { ruleCharges.value = x })
+  if (!scroll) return
   await nextTick()
   configEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -302,7 +306,7 @@ void (async () => {
       <template #row-actions="{ row }">
         <button type="button" class="fx-btn fx-btn--sm per-configure" :class="{ 'is-on': selectedRule?.productEventRuleId === row.productEventRuleId }"
                 :title="tr('Configure rule GL entries, charge components and component GL entries')" @click="configureRule(row)">
-          <i class="pi pi-cog"></i>{{ tr('Configure') }}
+          <i class="pi pi-cog"></i>{{ tr('GL entries') }}
         </button>
       </template>
     </CrudPage>

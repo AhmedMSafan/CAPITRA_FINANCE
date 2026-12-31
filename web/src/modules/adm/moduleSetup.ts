@@ -48,8 +48,8 @@ export const MODULE_HUBS: ModuleHub[] = [
   },
   {
     // Purchased Portfolio (Ahmed, 31 Dec 2026): what a developer's limit counts, and who approves a limit and a portfolio above it
-    kind: 'LINE', line: 'MORTGAGE', code: 'MPP', title: 'Purchased Portfolio', icon: 'pi pi-building', description: 'Developer limits: what they count and who approves them.',
-    links: [settings('MPP', 'Purchased Portfolio Settings', 'What a developer\'s limit counts, and who approves a limit and a portfolio above it.')]
+    kind: 'LINE', line: 'MORTGAGE', code: 'MPP', title: 'Mortgage', icon: 'pi pi-building', description: 'Developer limits, approvals and reference lists of the mortgage line.',
+    links: [settings('MPP', 'Line parameters', 'Developer limits, approvals and reference lists of the mortgage line.')]
   },
   {
     // Collection and the Cheques Wallet are separate, each with its own product and journal source (Ahmed, 16 Dec 2026)
