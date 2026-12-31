@@ -133,7 +133,7 @@ export const CRM_AR: Record<string, string> = {
   'Owner / signatory ID': 'هوية المالك / المفوض',
   'Site visit report': 'تقرير الزيارة الميدانية',
   'Signed agreement': 'اتفاقية موقعة',
-  'A new customer starts as a Client. Add its other roles in Customer 360.': 'يبدأ العميل الجديد بدور عميل. أضف أدواره الأخرى من عرض العميل 360.',
+  'A new company starts with no role: add its roles in Customer 360.': 'تبدأ الشركة الجديدة بلا دور: أضف أدوارها من عرض العميل 360.',
   Number: 'الرقم',
   'Recently opened': 'آخر ما فتحته',
   'Customer name...': 'اسم العميل...',

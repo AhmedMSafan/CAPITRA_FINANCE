@@ -101,7 +101,8 @@ const emit = defineEmits<{ changed: []; 'open-tab': [tab: string] }>()
 
 // a company can be a Factoring Supplier and a Consumer Finance Supplier (two roles)
 // Client is every customer's built-in role (Ahmed, 25 Nov 2026), so it is never added by hand
-const free = computed(() => ROLES.filter((o) => o.value !== 'CLIENT' && !props.roles.some((r) => choiceOf(r) === o.value)))
+// a company starts with no role (31 Dec 2026): Factoring client is added by hand too
+const free = computed(() => ROLES.filter((o) => !props.roles.some((r) => choiceOf(r) === o.value)))
 
 const adding = ref(false)
 const suspending = ref(false)

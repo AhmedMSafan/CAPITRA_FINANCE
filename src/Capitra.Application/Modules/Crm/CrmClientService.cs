@@ -147,9 +147,13 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         client.StatusId = await StatusIdAsync(dto.IsActive, null, cancellationToken);
         db.Set<CrmClient>().Add(client);
         await db.SaveChangesAsync(cancellationToken);
-        // every new customer starts as a Client (Ahmed, 25 Nov 2026); its other roles are added in Customer 360
-        db.Set<CrmClientRole>().Add(new CrmClientRole { ClientId = client.ClientId, RoleCode = "CLIENT", StatusCode = CrmClientRole.Onboarding });
-        await db.SaveChangesAsync(cancellationToken);
+        // an individual starts as a Client, its only role; a company starts with no role (Ahmed, 31 Dec 2026): its roles (factoring client,
+        // supplier, debtor, real estate developer) are added in Customer 360
+        if (IsIndividual(dto))
+        {
+            db.Set<CrmClientRole>().Add(new CrmClientRole { ClientId = client.ClientId, RoleCode = "CLIENT", StatusCode = CrmClientRole.Onboarding });
+            await db.SaveChangesAsync(cancellationToken);
+        }
         return await GetAsync(client.ClientId, cancellationToken);
     }
 
