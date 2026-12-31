@@ -144,6 +144,7 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         // FINOVA's defaults: active, not blacklisted, not a related party, not a supplier unless chosen
         var client = new CrmClient { ClientNumber = number };
         Apply(client, dto);
+        client.StatusId = await StatusIdAsync(dto.IsActive, null, cancellationToken);
         db.Set<CrmClient>().Add(client);
         await db.SaveChangesAsync(cancellationToken);
         // every new customer starts as a Client (Ahmed, 25 Nov 2026); its other roles are added in Customer 360
@@ -160,10 +161,26 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
 
         // the client number cannot be changed once the client exists (disabled in FINOVA's edit dialog)
         Apply(client, dto);
+        client.StatusId = await StatusIdAsync(dto.IsActive, client.StatusId, cancellationToken);
         // its real estate developer, if it has one, takes the new details (31 Dec 2026)
         await Mtg.Developers.MtgDeveloperLink.ClientChangedAsync(db, client, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return await GetAsync(clientId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The customer's status (31 Dec 2026): no longer typed on the form; the CLIENT status ACTIVE or INACTIVE of the CRM status list, by the
+    /// Active switch. A customer being changed keeps its status when the list has neither.
+    /// </summary>
+    private async Task<long> StatusIdAsync(bool active, long? current, CancellationToken cancellationToken)
+    {
+        var codes = active ? new[] { "ACTIVE" } : ["INACTIVE", "ACTIVE"];
+        foreach (var code in codes)
+        {
+            var id = await db.Set<CrmLkpStatusCode>().Where(x => x.ModuleCode == "CLIENT" && x.StatusCode == code).MinAsync(x => (long?)x.StatusId, cancellationToken);
+            if (id is not null) return id.Value;
+        }
+        return current ?? throw new BusinessRuleException("The CRM status list has no CLIENT status ACTIVE: add it before adding customers.");
     }
 
     private static void Apply(CrmClient client, CrmClientFormDto dto)
@@ -227,7 +244,6 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         if (!IsIndividual(dto)) client.Website = Blank(dto.Website);
         client.CountryId = dto.CountryId;
         client.BaseCurrencyId = dto.BaseCurrencyId;
-        client.StatusId = dto.StatusId;
         client.IsActive = dto.IsActive;
         client.IsSupplier = dto.IsSupplier;
         client.IsRelatedParty = dto.IsRelatedParty;
@@ -259,7 +275,6 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
         }
         if (!await db.Set<CrmLkpCountry>().AnyAsync(x => x.CountryId == dto.CountryId, cancellationToken)) errors["countryId"] = ["Country is required."];
         if (!await db.Set<CrmLkpCurrency>().AnyAsync(x => x.CurrencyId == dto.BaseCurrencyId, cancellationToken)) errors["baseCurrencyId"] = ["Base Currency is required."];
-        if (!await db.Set<CrmLkpStatusCode>().AnyAsync(x => x.StatusId == dto.StatusId, cancellationToken)) errors["statusId"] = [$"Status ID {dto.StatusId} does not exist."];
         // the upload files find a customer by its tax number, so it is unique within a country
         var tax = Blank(dto.TaxNumber);
         if (tax is not null && await db.Set<CrmClient>().AnyAsync(x => x.TaxNumber == tax && x.CountryId == dto.CountryId
