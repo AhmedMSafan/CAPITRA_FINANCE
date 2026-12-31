@@ -42049,6 +42049,25 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("LEGAL_FEE_PER_UNIT");
 
+                    b.Property<decimal?>("LimitExcessAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("LIMIT_EXCESS_AMOUNT");
+
+                    b.Property<DateTime?>("LimitExcessDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("LIMIT_EXCESS_DECIDED_AT");
+
+                    b.Property<string>("LimitExcessDecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("LIMIT_EXCESS_DECIDED_BY");
+
+                    b.Property<string>("LimitExcessStatusCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("LIMIT_EXCESS_STATUS_CODE");
+
                     b.Property<decimal?>("MarginPercentage")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)")

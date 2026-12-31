@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Mtg;
 
@@ -78,4 +78,16 @@ public class MtgPurchasedPortfolio : AuditableEntity
     public decimal? LegalFeePerUnit { get; set; }
 
     public decimal? ValuationFeePerUnit { get; set; }
+
+    /// <summary>
+    /// Over the developer's limit at the board's acceptance (Ahmed, 31 Dec 2026): PENDING (sent to the admins in the Inbox, MPP_LIMIT_EXCESS),
+    /// APPROVED or REJECTED; with the amount over the limit asked for and who decided.
+    /// </summary>
+    public string? LimitExcessStatusCode { get; set; }
+
+    public decimal? LimitExcessAmount { get; set; }
+
+    public string? LimitExcessDecidedBy { get; set; }
+
+    public DateTime? LimitExcessDecidedAt { get; set; }
 }
