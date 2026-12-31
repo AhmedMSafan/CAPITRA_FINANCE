@@ -71,7 +71,7 @@
                   <small v-if="d.isPending" class="mw-sub">{{ tr('New limit waits for approval') }}</small>
                 </td>
                 <td class="fx-r">
-                  <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="dev(d.developerId)" :title="tr('Open the developer')">
+                  <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="dev(d.developerId)" :title="tr('Open Developer Workspace')">
                     <span class="fa fa-play-circle-o" aria-hidden="true"></span>{{ tr('Process') }}
                   </RouterLink>
                 </td>
@@ -120,11 +120,8 @@ useFeedback({ errors: [error] })
 
 const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const money = (n: number) => egp.format(n)
-// the developer is set up in CRM (1 Jan 2027): Customer 360 › Real Estate Developer
-const dev = (developerId: number) => {
-  const clientId = rows.value.find((d) => d.developerId === developerId)?.clientId
-  return clientId ? { name: 'crm-customer-workspace', params: { clientId }, query: { tab: 'developer' } } : { name: 'mtg-developer', params: { developerId } }
-}
+// Process opens the Developer Workspace (1 Jan 2027), as the Consumer Finance Customer Workspace
+const dev = (developerId: number) => ({ name: 'mtg-developer', params: { developerId } })
 
 const name = ref('')
 const code = ref('')
