@@ -40422,6 +40422,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("ADDRESS_TEXT");
 
+                    b.Property<long?>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CLIENT_ID");
+
                     b.Property<string>("CommercialRegNo")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -40522,6 +40526,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
 
                     b.HasKey("DeveloperId")
                         .HasName("PK_MTG_DEVELOPERS");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MTG_DEVELOPERS_CLIENT_ID");
 
                     b.HasIndex("DeveloperCode")
                         .IsUnique()
@@ -55804,6 +55812,12 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RiskLevelCode")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_MTG_DEVELOPERS_ADM_LKP_RISK_LEVELS");
+
+                    b.HasOne("Capitra.Domain.Modules.Crm.CrmClient", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_MTG_DEVELOPERS_CRM_CLIENTS");
                 });
 
             modelBuilder.Entity("Capitra.Domain.Modules.Mtg.MtgDeveloperSignatory", b =>

@@ -18,10 +18,6 @@ public sealed class MtgDevelopersController(MtgDeveloperService service) : Contr
     [HasPermission(Permissions.Mtg.MasterDataView)]
     public Task<MtgDeveloperDto> Get(long developerId, CancellationToken cancellationToken) => service.GetAsync(developerId, cancellationToken);
 
-    [HttpPost]
-    [HasPermission(Permissions.Mtg.MasterDataEdit)]
-    public Task<long> Create(MtgDeveloperSaveDto dto, CancellationToken cancellationToken) => service.SaveAsync(null, dto, cancellationToken);
-
     [HttpPut("{developerId:long}")]
     [HasPermission(Permissions.Mtg.MasterDataEdit)]
     public Task<long> Update(long developerId, MtgDeveloperSaveDto dto, CancellationToken cancellationToken) => service.SaveAsync(developerId, dto, cancellationToken);

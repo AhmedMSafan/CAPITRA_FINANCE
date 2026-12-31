@@ -14,7 +14,6 @@
       <div v-if="tab === 'PP'" class="mw-top">
         <RouterLink :to="{ name: 'mtg-201' }" class="fx-btn"><span class="fa fa-briefcase" aria-hidden="true"></span>{{ tr('All portfolios') }}</RouterLink>
         <RouterLink :to="{ name: 'mtg-1' }" class="fx-btn"><span class="fa fa-bar-chart" aria-hidden="true"></span>{{ tr('Portfolio Dashboard') }}</RouterLink>
-        <RouterLink v-if="canEdit" :to="{ name: 'mtg-developer-new' }" class="fx-btn mw-new"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New developer') }}</RouterLink>
       </div>
     </div>
 
@@ -108,14 +107,12 @@ import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
-import { hasPermission } from '@/shared/auth/session'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
 import { developersApi, type MtgDeveloperRow } from '../api/developers.api'
 
 const PAGE_SIZE = 10
 const tab = ref<'PP' | 'PM'>('PP')
-const canEdit = hasPermission('MTG.MASTER_DATA.EDIT')
 const rows = ref<MtgDeveloperRow[]>([])
 const loading = ref(false)
 const error = ref('')
@@ -170,7 +167,6 @@ onMounted(async () => {
 
 <style scoped>
 .mw-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.mw-new { background: #e87722; border-color: #e87722; color: #fff; }
 .mw-only { display: inline-flex; align-items: center; gap: 6px; align-self: end; height: 40px; font-size: 13px; color: #34495a; white-space: nowrap; }
 .mw-sub { display: block; color: #5b6b7b; font-size: 12px; }
 .mw-bad { color: #b42318; font-weight: 600; }

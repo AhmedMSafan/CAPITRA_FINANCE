@@ -11,7 +11,6 @@
       </div>
       <div class="fx-actions">
         <input v-model="q" class="fx-search md-search" :placeholder="tr('Search by code or name')">
-        <RouterLink v-if="canEdit" :to="{ name: 'mtg-developer-new' }" class="md-new"><span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New developer') }}</RouterLink>
       </div>
     </div>
 
@@ -52,13 +51,11 @@ import '@/modules/fct/pages/factoring.css'
 import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import { developersApi, type MtgDeveloperRow } from '../api/developers.api'
 
 const router = useRouter()
-const canEdit = hasPermission('MTG.MASTER_DATA.EDIT')
 const rows = ref<MtgDeveloperRow[]>([])
 const loaded = ref(false)
 const q = ref('')

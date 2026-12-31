@@ -11,6 +11,9 @@ public class MtgDeveloper : AuditableEntity
 
     public string DeveloperCode { get; set; } = string.Empty;
 
+    /// <summary>CLIENT_ID (Ahmed, 31 Dec 2026): the CRM customer with the Real Estate Developer role; the developer is made from CRM, its details come from there.</summary>
+    public long? ClientId { get; set; }
+
     public string LegalNameAr { get; set; } = string.Empty;
 
     public string? LegalNameEn { get; set; }

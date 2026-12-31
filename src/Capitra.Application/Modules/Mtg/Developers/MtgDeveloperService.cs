@@ -31,7 +31,7 @@ public sealed record MtgDeveloperSignatoryDto(long SignatoryId, string Name, str
 public sealed record MtgDeveloperDto(long DeveloperId, string DeveloperCode, string LegalNameAr, string? LegalNameEn, string? CommercialRegNo, string? TaxRegNo,
     DateOnly? IncorporationDate, string? AddressText, string? PhoneNo, string? EmailAddress, string? RiskLevelCode, bool IsActive, MtgDeveloperLimitDto Limit,
     IReadOnlyList<MtgDeveloperProjectDto> Projects, IReadOnlyList<MtgDeveloperPortfolioDto> Portfolios, IReadOnlyList<MtgDeveloperSignatoryDto> Signatories,
-    IReadOnlyList<CrmOptionDto> RiskLevels, bool CanRecall);
+    IReadOnlyList<CrmOptionDto> RiskLevels, bool CanRecall, long? ClientId = null);
 
 public sealed record MtgDeveloperSaveDto(string DeveloperCode, string LegalNameAr, string? LegalNameEn, string? CommercialRegNo, string? TaxRegNo, DateOnly? IncorporationDate,
     string? AddressText, string? PhoneNo, string? EmailAddress, string? RiskLevelCode, bool IsActive);
@@ -46,6 +46,7 @@ public sealed record MtgPortfolioLimitDto(long DeveloperId, string DeveloperName
     decimal Over, string State, string? DecidedBy, DateTime? DecidedAt);
 
 /// <summary>
+/// Developers are made from CRM (31 Dec 2026, MtgDeveloperLink): a customer's Real Estate Developer role, once active, makes its developer.
 /// Purchased Portfolio › Real Estate Developers in CAPITRA's own screens (Ahmed, 31 Dec 2026): the developer's details, projects, portfolios
 /// and signatories, and its limit (FRD Portfolio acquisition 2 and 3). A new limit waits for approval in the Inbox (MPP_DEVELOPER_LIMIT, any
 /// admin, not the one who asked). What counts against the limit is a setting (Purchased Portfolio Settings, MPP.DEVELOPER_LIMIT_BASIS):
@@ -106,32 +107,37 @@ public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICur
                 return new MtgDeveloperPortfolioDto(x.PortfolioId, x.PortfolioNo, names.GetValueOrDefault(x.ProjectId, ""), statuses.GetValueOrDefault(x.PortfolioStatusCode, x.PortfolioStatusCode),
                     x.PortfolioStatusCode, p?.Total ?? x.ProposedPurchaseValue, p?.PaidOn, p?.Outstanding ?? 0);
             })],
-            signatories, risks, canRecall);
+            signatories, risks, canRecall, d.ClientId);
     }
 
-    /// <summary>A new developer, or the details of one changed (the limit is changed apart, with its approval).</summary>
-    public async Task<long> SaveAsync(long? developerId, MtgDeveloperSaveDto dto, CancellationToken ct)
+    /// <summary>
+    /// The details of a developer changed. A developer is made from CRM (31 Dec 2026): one linked to its CRM customer takes its details and
+    /// its active state from there, and only its risk level is changed here.
+    /// </summary>
+    public async Task<long> SaveAsync(long developerId, MtgDeveloperSaveDto dto, CancellationToken ct)
     {
-        var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(dto.DeveloperCode)) errors["developerCode"] = ["Enter the code."];
-        if (string.IsNullOrWhiteSpace(dto.LegalNameAr)) errors["legalNameAr"] = ["Enter the Arabic name."];
-        var code = dto.DeveloperCode.Trim().ToUpperInvariant();
-        if (await db.Set<MtgDeveloper>().AnyAsync(x => x.DeveloperCode == code && x.DeveloperId != developerId, ct)) errors["developerCode"] = ["Another developer has this code."];
-        if (errors.Count > 0) throw new BusinessValidationException(errors);
-        var d = developerId is null ? new MtgDeveloper() : await db.Set<MtgDeveloper>().SingleOrDefaultAsync(x => x.DeveloperId == developerId, ct)
+        var d = await db.Set<MtgDeveloper>().SingleOrDefaultAsync(x => x.DeveloperId == developerId, ct)
             ?? throw new NotFoundException($"Developer {developerId} was not found.");
-        d.DeveloperCode = code;
-        d.LegalNameAr = dto.LegalNameAr.Trim();
-        d.LegalNameEn = Clean(dto.LegalNameEn);
-        d.CommercialRegNo = Clean(dto.CommercialRegNo);
-        d.TaxRegNo = Clean(dto.TaxRegNo);
-        d.IncorporationDate = dto.IncorporationDate;
-        d.AddressText = Clean(dto.AddressText);
-        d.PhoneNo = Clean(dto.PhoneNo);
-        d.EmailAddress = Clean(dto.EmailAddress);
+        if (d.ClientId is null)
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(dto.DeveloperCode)) errors["developerCode"] = ["Enter the code."];
+            if (string.IsNullOrWhiteSpace(dto.LegalNameAr)) errors["legalNameAr"] = ["Enter the Arabic name."];
+            var code = (dto.DeveloperCode ?? "").Trim().ToUpperInvariant();
+            if (await db.Set<MtgDeveloper>().AnyAsync(x => x.DeveloperCode == code && x.DeveloperId != developerId, ct)) errors["developerCode"] = ["Another developer has this code."];
+            if (errors.Count > 0) throw new BusinessValidationException(errors);
+            d.DeveloperCode = code;
+            d.LegalNameAr = dto.LegalNameAr.Trim();
+            d.LegalNameEn = Clean(dto.LegalNameEn);
+            d.CommercialRegNo = Clean(dto.CommercialRegNo);
+            d.TaxRegNo = Clean(dto.TaxRegNo);
+            d.IncorporationDate = dto.IncorporationDate;
+            d.AddressText = Clean(dto.AddressText);
+            d.PhoneNo = Clean(dto.PhoneNo);
+            d.EmailAddress = Clean(dto.EmailAddress);
+            d.IsActive = dto.IsActive;
+        }
         d.RiskLevelCode = Clean(dto.RiskLevelCode);
-        d.IsActive = dto.IsActive;
-        if (developerId is null) db.Set<MtgDeveloper>().Add(d);
         await db.SaveChangesAsync(ct);
         return d.DeveloperId;
     }

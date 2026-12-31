@@ -2760,6 +2760,8 @@ export const AR: Record<string, string> = {
   'Portfolio Dashboard': 'لوحة المحافظ',
   'Real estate developers, their portfolios and limits.': 'المطورون العقاريون ومحافظهم وحدودهم.',
   'Personal mortgage customers, their finances and payments.': 'عملاء التمويل العقاري الشخصي وتمويلاتهم ومدفوعاتهم.',
+  'Edit in CRM': 'التعديل في إدارة العملاء',
+  'The details come from the CRM customer.': 'البيانات مأخوذة من عميل إدارة العملاء.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
