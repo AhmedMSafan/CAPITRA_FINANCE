@@ -111,7 +111,7 @@ public static class ModuleSettingCatalog
         new("CHW", "Cheques Wallet", "The settings of the clients' cheques in custody (none yet).", "fa-folder-open-o"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
         new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
-        new("MPP", "Purchased Portfolio", "What a developer's limit counts, and who approves a limit and a portfolio above it (Approvals).", "fa-building-o"),
+        new("MPP", "Mortgage", "The settings of the whole mortgage line: what a developer's limit counts, the approvals and the reference lists.", "fa-building-o"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =

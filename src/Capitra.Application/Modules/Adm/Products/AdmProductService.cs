@@ -18,9 +18,6 @@ public sealed record SaveProductRequest(
     string? FactoringModeCode, bool? IsRecourse, string? DefaultCurrencyCode, DateOnly? EffectiveFromDate, DateOnly? EffectiveToDate,
     bool IsActive, int? RowVersion, string? GlTranSetCode = null);
 
-public sealed record SaveMppParametersRequest(
-    decimal? MppPvRate, decimal? MppLateFeeRate, decimal? MppReservedAmountPct, decimal? MppInvestorPaymentPct, int? RowVersion);
-
 /// <summary>
 /// ADM_PRODUCTS, the Product Catalog of Admin Setup (FINOVA_FINANCEING ProductsPage and ProductService), and the
 /// Mortgage Portfolio Purchasing product page that keeps its four rates on the same row.
@@ -81,36 +78,6 @@ public sealed class AdmProductService(ICapitraDbContext db)
         var entity = await db.Set<AdmProduct>().AsNoTracking()
             .FirstOrDefaultAsync(x => x.ProductCode == AdmProduct.MortgagePortfolioPurchasingCode, cancellationToken);
         return entity is null ? null : ToDto(entity);
-    }
-
-    public async Task<ProductDto> SaveMortgagePortfolioPurchasingAsync(SaveMppParametersRequest r, CancellationToken cancellationToken)
-    {
-        var entity = await db.Set<AdmProduct>().FirstOrDefaultAsync(x => x.ProductCode == AdmProduct.MortgagePortfolioPurchasingCode, cancellationToken)
-            ?? throw new NotFoundException($"Create product {AdmProduct.MortgagePortfolioPurchasingCode} in the product catalog first.");
-        if (r.RowVersion != entity.RowVersion)
-            throw ChangedByAnotherUser();
-
-        var e = new SetupErrors();
-        foreach (var (field, label, value) in new[]
-                 {
-                     (nameof(r.MppPvRate), "PV Rate", r.MppPvRate),
-                     (nameof(r.MppLateFeeRate), "Late Fee Rate", r.MppLateFeeRate),
-                     (nameof(r.MppReservedAmountPct), "Reserved Amount Percent", r.MppReservedAmountPct),
-                     (nameof(r.MppInvestorPaymentPct), "Investor Payment Percent", r.MppInvestorPaymentPct),
-                 })
-        {
-            if (value is null)
-                e.Add(field, $"{label} is required.");
-            e.Percent(field, label, value);
-        }
-        e.ThrowIfAny();
-
-        entity.MppPvRate = r.MppPvRate!.Value;
-        entity.MppLateFeeRate = r.MppLateFeeRate!.Value;
-        entity.MppReservedAmountPct = r.MppReservedAmountPct!.Value;
-        entity.MppInvestorPaymentPct = r.MppInvestorPaymentPct!.Value;
-        await SaveAsync(cancellationToken);
-        return ToDto(entity);
     }
 
     private async Task ApplyAsync(AdmProduct entity, SaveProductRequest r, CancellationToken cancellationToken)

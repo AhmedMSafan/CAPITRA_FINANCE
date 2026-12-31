@@ -1,162 +1,181 @@
 <script setup lang="ts">
-// Mortgage Portfolio Purchasing product (ADM_PRODUCTS row MTG_PORTFOLIO_PURCHASING): FINOVA_FINANCEING
-// MortgagePortfolioPurchasingProductPage. The product's details are read only here; its four rates are edited.
+// Administration › Business Lines › Mortgage › Portfolio Purchasing Terms (Ahmed, 31 Dec 2026), as Consumer Finance Terms: the product's
+// rates and its charges on one page. New rates wait for another admin's approval in the Inbox (MPP_TERMS) and apply when approved.
+// The charges are the charge components of the product's accounting rule; they are changed in Accounting rules.
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import { hasPermission } from '@/shared/auth/session'
-import { showSuccess } from '@/shared/feedback/feedback'
-import { useFeedback } from '@/shared/feedback/useFeedback'
-import { formatCell } from '@/shared/crud/format'
+import { showError, showSuccess } from '@/shared/feedback/feedback'
+import { formatDateTime } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
+import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
-import { productsApi, type Product } from '../api/products.api'
+import '@/modules/fct/pages/factoring.css'
+import '@/modules/lnd/components/cf-layout.css'
+import '@/shared/styles/form-style.css'
+import { mppTermsApi, productEventRulesApi, type MppRates, type MppTerms, type RuleCharge } from '../api/products.api'
 
-type RateField = 'mppPvRate' | 'mppLateFeeRate' | 'mppReservedAmountPct' | 'mppInvestorPaymentPct'
-
-const RATES: { name: RateField; label: string }[] = [
-  { name: 'mppPvRate', label: 'PV Rate %' },
-  { name: 'mppLateFeeRate', label: 'Late Fee Rate %' },
-  { name: 'mppReservedAmountPct', label: 'Reserved Amount %' },
-  { name: 'mppInvestorPaymentPct', label: 'Investor Payment %' }
+type Key = keyof MppRates
+const RATES: { key: Key; label: string; help: string }[] = [
+  { key: 'pvRate', label: 'PV rate', help: 'The yearly rate that discounts the instalments to their present value.' },
+  { key: 'lateFeeRate', label: 'Late fee rate', help: 'The yearly rate charged on a late instalment.' },
+  { key: 'reservedAmountPct', label: 'Reserved amount', help: 'The share of the purchase value kept back from the developer.' },
+  { key: 'investorPaymentPct', label: 'Investor payment', help: 'The investors\' share of each payment.' }
 ]
+const METHODS: Record<string, string> = { FIXED: 'Fixed amount', PERCENTAGE: 'Percentage', PER_UNIT: 'Per unit' }
+const BASES: Record<string, string> = { FACE_VALUE: 'of the face value', PRESENT_VALUE: 'of the present value', PV_LESS_MARGIN: 'of the PV less the margin' }
+const INCOME: Record<string, string> = { PRORATE: 'Spread over the term', IMMEDIATE: 'At once' }
 
-const product = ref<Product | null>(null)
+const data = ref<MppTerms | null>(null)
+const charges = ref<RuleCharge[]>([])
+const productId = computed(() => data.value?.productId ?? 0)
 const loading = ref(true)
-const saving = ref(false)
-const pageError = ref('')
-const form = reactive<Record<RateField, string>>({ mppPvRate: '', mppLateFeeRate: '', mppReservedAmountPct: '', mppInvestorPaymentPct: '' })
-const fieldErrors = reactive<Partial<Record<RateField, string>>>({})
+const busy = ref(false)
+const editing = ref(false)
+const form = reactive<Record<Key, string>>({ pvRate: '', lateFeeRate: '', reservedAmountPct: '', investorPaymentPct: '' })
+const reason = ref('')
+const errors = ref<Record<string, string[]>>({})
 const canEdit = hasPermission('ADM.PRODUCT.EDIT')
 
-const facts = computed(() => {
-  const p = product.value
-  if (!p) return []
-  return [
-    ['Product Code', p.productCode],
-    ['Product Name', p.productNameEn],
-    ['Business Line', p.businessLineCode],
-    ['Product Type', p.productTypeCode],
-    ['Default Currency', p.defaultCurrencyCode ?? '-'],
-    ['Effective From', formatCell(p.effectiveFromDate, 'date')],
-    ['Effective To', formatCell(p.effectiveToDate, 'date') || '-']
-  ] as [string, string][]
-})
+const pct = (v: number | null | undefined) => (v == null ? '—' : `${Number(v)}%`)
+const changed = (k: Key) => form[k] !== '' && Number(form[k]) !== data.value?.rates[k]
 
-function fill(p: Product) {
-  product.value = p
-  for (const r of RATES) form[r.name] = String(p[r.name])
+function chargeValue(c: RuleCharge): string {
+  if (c.calculationMethodCode === 'PERCENTAGE') return `${Number(c.chargeRate ?? 0)}% ${tr(BASES[c.amountBaseCode ?? ''] ?? '')}`.trim()
+  if (c.calculationMethodCode === 'PER_UNIT') return `${Number(c.perUnitAmount ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${tr('per unit')}`
+  return Number(c.fixedAmount ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })
 }
 
 async function load() {
   loading.value = true
-  pageError.value = ''
   try {
-    const p = await productsApi.getMortgagePortfolioPurchasing()
-    if (p) fill(p)
-    else product.value = null
-  } catch (error) {
-    pageError.value = error instanceof Error ? error.message : 'Unable to load the product.'
-  } finally {
-    loading.value = false
-  }
+    data.value = await mppTermsApi.get()
+    const rules = (await productEventRulesApi.list()).filter((r) => r.productId === data.value!.productId && r.isActive)
+    charges.value = (await Promise.all(rules.map((r) => productEventRulesApi.charges(r.productEventRuleId)))).flat().filter((c) => c.isActive)
+      .sort((a, b) => a.sequenceNo - b.sequenceNo)
+  } catch (e) { showError(e instanceof Error ? e.message : tr('Something went wrong.')) } finally { loading.value = false }
 }
 
-async function save() {
-  if (!product.value) return
-  Object.keys(fieldErrors).forEach(k => delete fieldErrors[k as RateField])
-  for (const r of RATES) {
-    const v = form[r.name]
-    if (v === '' || v === null) fieldErrors[r.name] = `${r.label} is required.`
-    else if (Number(v) < 0 || Number(v) > 100) fieldErrors[r.name] = `${r.label} must be between 0 and 100.`
-  }
-  if (Object.keys(fieldErrors).length) return
+function startEdit() {
+  if (!data.value) return
+  for (const r of RATES) form[r.key] = String(data.value.rates[r.key])
+  reason.value = ''
+  errors.value = {}
+  editing.value = true
+}
 
-  saving.value = true
+async function send() {
+  if (!data.value) return
+  busy.value = true
+  errors.value = {}
+  const num = (k: Key) => (form[k] === '' ? null : Number(form[k]))
   try {
-    fill(await productsApi.saveMortgagePortfolioPurchasing({
-      mppPvRate: Number(form.mppPvRate),
-      mppLateFeeRate: Number(form.mppLateFeeRate),
-      mppReservedAmountPct: Number(form.mppReservedAmountPct),
-      mppInvestorPaymentPct: Number(form.mppInvestorPaymentPct),
-      rowVersion: product.value.rowVersion
-    }))
-    showSuccess('Product parameters saved.')
-  } catch (error) {
-    if (error instanceof ApiError && error.problem?.errors) {
-      for (const [key, messages] of Object.entries(error.problem.errors)) {
-        const name = RATES.find(r => r.name.toLowerCase() === key.toLowerCase())?.name
-        if (name) fieldErrors[name] = messages.join(' ')
-        else pageError.value = messages.join(' ')
-      }
-    } else pageError.value = error instanceof Error ? error.message : 'Unable to save the product parameters.'
-  } finally {
-    saving.value = false
-  }
+    data.value = await mppTermsApi.send({ pvRate: num('pvRate'), lateFeeRate: num('lateFeeRate'), reservedAmountPct: num('reservedAmountPct'),
+      investorPaymentPct: num('investorPaymentPct'), reason: reason.value, rowVersion: data.value.rowVersion })
+    editing.value = false
+    showSuccess(tr(data.value.pending ? 'The new terms wait for approval in the Inbox.' : 'The new terms apply now.'))
+  } catch (e) {
+    if (e instanceof ApiError && e.problem?.errors) errors.value = e.problem.errors
+    else showError(e instanceof Error ? e.message : tr('Something went wrong.'))
+  } finally { busy.value = false }
 }
 
 onMounted(load)
-useFeedback({ errors: [pageError] })
 </script>
 
 <template>
-  <div class="fx mpp">
-    <div class="fx-head">
-      <div>
-        <h1>{{ tr('Mortgage Portfolio Purchasing') }}</h1>
-        <p>MTG_PORTFOLIO_PURCHASING</p>
-      </div>
-      <div class="fx-actions">
-        <span v-if="product" class="fx-chip" :class="{ 'fx-chip--ok': product.isActive }">{{ tr(product.isActive ? 'Active' : 'Inactive') }}</span>
-        <RouterLink to="/admin/products" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Products by Business Line') }}</span></RouterLink>
-      </div>
-    </div>
+  <div class="fx fc mpt">
+    <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
+      <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
+      <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
+      <RouterLink :to="{ name: 'adm-products' }">{{ tr('Business Lines') }}</RouterLink><span aria-hidden="true">›</span>
+      <RouterLink :to="{ name: 'adm-products-line', params: { line: 'MORTGAGE' } }">{{ tr('Mortgage') }}</RouterLink><span aria-hidden="true">›</span>
+      <b>{{ tr('Portfolio Purchasing Terms') }}</b>
+    </nav>
 
-    <div v-if="loading" class="fx-card fx-card-pad mpp-state"><i class="pi pi-spin pi-spinner"></i> {{ tr('Loading...') }}</div>
+    <div v-if="loading && !data" class="fx-empty"><span class="fa fa-spinner fa-spin" aria-hidden="true"></span>{{ tr('Loading...') }}</div>
 
-    <div v-else-if="!product" class="fx-card fx-card-pad mpp-state">
-      <i class="pi pi-info-circle"></i>
-      {{ tr('Product MTG_PORTFOLIO_PURCHASING is not in the product catalog yet. Add it there first.') }}
-      <RouterLink to="/admin/products" class="fx-btn fx-btn--sm">{{ tr('Products by Business Line') }}</RouterLink>
-    </div>
-
-    <template v-else>
-      <section class="fx-card fx-card-pad">
-        <h2>{{ tr('Product Information') }}</h2>
-        <div class="mpp-facts">
-          <div v-for="[label, value] in facts" :key="label"><span>{{ tr(label) }}</span><b>{{ value }}</b></div>
+    <section v-else-if="data" class="mpt-main">
+      <header class="mpt-hbar">
+        <span class="mpt-hbar-ic" aria-hidden="true"><span class="fa fa-building"></span></span>
+        <div class="mpt-hbar-t">
+          <h1>{{ tr('Portfolio Purchasing Terms') }}</h1>
+          <small>{{ data.productCode }} · {{ data.productName }}<template v-if="!data.isActive"> · {{ tr('Inactive') }}</template></small>
         </div>
-      </section>
+        <span class="mpt-sp"></span>
+        <RouterLink :to="{ name: 'adm-products-line', params: { line: 'MORTGAGE' } }" class="mpt-bb"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Products') }}</RouterLink>
+        <button v-if="canEdit && !data.pending && !editing" type="button" class="mpt-bb pri" @click="startEdit"><span class="fa fa-pencil" aria-hidden="true"></span>{{ tr('Edit terms') }}</button>
+      </header>
 
-      <section class="fx-card fx-card-pad">
-        <h2>{{ tr('Portfolio Purchasing Parameters') }}</h2>
-        <fieldset class="mpp-grid" :disabled="!canEdit || saving">
-          <div v-for="r in RATES" :key="r.name" class="mpp-field">
-            <label :for="`mpp-${r.name}`">{{ tr(r.label) }} *</label>
-            <input :id="`mpp-${r.name}`" v-model="form[r.name]" type="number" step="0.000001" min="0" max="100" />
-            <small v-if="fieldErrors[r.name]" class="mpp-error">{{ fieldErrors[r.name] }}</small>
-          </div>
-        </fieldset>
-        <div v-if="canEdit" class="mpp-foot">
-          <button type="button" class="fx-btn fx-btn--teal" :disabled="saving" @click="save">
-            <i :class="saving ? 'pi pi-spin pi-spinner' : 'pi pi-check'"></i>{{ tr('Save Parameters') }}
-          </button>
-        </div>
-      </section>
-    </template>
+      <!-- new rates waiting for approval -->
+      <div v-if="data.pending" class="mpt-ban">
+        <span class="fx-chip fx-chip--warn">{{ tr('Waiting for approval') }}</span>
+        <span class="mpt-ban-t">{{ tr('Sent by') }} {{ data.pendingBy }} · {{ formatDateTime(data.pendingAt) }} · {{ data.pendingReason }}</span>
+        <RouterLink to="/workflow/inbox" class="fx-btn fx-btn--sm"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Open the Inbox') }}</RouterLink>
+      </div>
+
+      <div class="mpt-grid">
+        <section class="cfl-box">
+          <h3><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Rates') }}<small v-if="data.pending">{{ tr('In force') }} → {{ tr('waiting') }}</small></h3>
+          <table class="cfl-rows">
+            <tr v-for="r in RATES" :key="r.key" :class="{ chg: editing && changed(r.key) }">
+              <td class="cfl-l" :title="tr(r.help)">{{ tr(r.label) }}</td>
+              <td class="cfl-v">
+                <template v-if="editing">
+                  <input v-model="form[r.key]" type="number" min="0" max="100" step="0.01" class="fx-search" :class="{ chg: changed(r.key) }" :aria-label="tr(r.label)">
+                  <small v-if="errors[r.key]" class="mpt-err">{{ errors[r.key]!.join(' ') }}</small>
+                </template>
+                <template v-else>{{ pct(data.rates[r.key]) }}<span v-if="data.pending && data.pending[r.key] !== data.rates[r.key]" class="mpt-new"> → {{ pct(data.pending[r.key]) }}</span></template>
+              </td>
+            </tr>
+            <tr v-if="editing">
+              <td class="cfl-l">{{ tr('Why') }}<b> *</b></td>
+              <td class="cfl-v"><input v-model="reason" type="text" maxlength="500" class="fx-search mpt-why" :aria-label="tr('Why')">
+                <small v-if="errors.reason" class="mpt-err">{{ errors.reason.join(' ') }}</small></td>
+            </tr>
+          </table>
+          <footer v-if="editing" class="mpt-foot">
+            <button type="button" class="fx-btn" :disabled="busy" @click="editing = false">{{ tr('Cancel') }}</button>
+            <button type="button" class="fx-btn fx-btn--primary mpt-save" :disabled="busy" @click="send"><span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send for approval') }}</button>
+          </footer>
+        </section>
+
+        <section class="cfl-box t-teal">
+          <h3><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Charges') }}
+            <RouterLink :to="{ path: '/admin/product-event-rules', query: { productId: String(productId) } }" class="cfl-link mpt-rules">{{ tr('Change in Accounting rules') }}</RouterLink></h3>
+          <table class="cfl-rows">
+            <tr v-for="c in charges" :key="c.ruleChargeId">
+              <td class="cfl-l">{{ c.chargeNameEn }}</td>
+              <td class="cfl-v">{{ chargeValue(c) }}</td>
+              <td class="cfl-h">{{ tr(METHODS[c.calculationMethodCode] ?? c.calculationMethodCode) }} · {{ tr(INCOME[c.incomeRecognitionCode] ?? c.incomeRecognitionCode) }}</td>
+            </tr>
+            <tr v-if="!charges.length"><td class="cfl-l" colspan="3">{{ tr('No charges: the Disbursement step takes the charges of the financial review.') }}</td></tr>
+          </table>
+        </section>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.mpp { display: flex; flex-direction: column; gap: 16px; }
-.mpp-state { display: flex; align-items: center; gap: 10px; color: var(--cap-muted); }
-.mpp-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; }
-.mpp-facts span { display: block; color: var(--cap-muted); font-size: 11px; }
-.mpp-facts b { display: block; margin-top: 3px; color: var(--cap-heading); font-size: 14px; font-weight: 600; }
-.mpp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; margin: 0; padding: 0; border: 0; }
-.mpp-field label { display: block; margin-bottom: 6px; color: var(--cap-ink-soft); font-size: 11px; font-weight: 500; }
-.mpp-field input { width: 100%; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--cap-border); border-radius: 8px; font: inherit; font-size: 13px; }
-.mpp-field input:disabled { background: var(--cap-bg); color: var(--cap-muted); }
-.mpp-error { display: block; margin-top: 5px; color: var(--cap-danger); font-size: 11px; }
-.mpp-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
-@media (max-width: 900px) { .mpp-facts, .mpp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mpt { display: flex; flex-direction: column; gap: 14px; }
+.mpt-main { display: flex; flex-direction: column; gap: 16px; }
+.mpt-hbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 14px 20px; border-radius: 10px; background: #2b4c7e; color: #fff; }
+.mpt-hbar-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: rgba(255, 255, 255, .16); font-size: 20px; }
+.mpt-hbar-t h1 { margin: 0; font-size: 22px; font-weight: 600; color: #fff; }
+.mpt-hbar-t small { display: block; margin-top: 2px; color: #c9d6e8; font-size: 13px; }
+.mpt-sp { flex: 1; }
+.mpt-bb { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 8px; background: transparent; color: #fff; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.mpt-bb:hover { background: rgba(255, 255, 255, .1); }
+.mpt-bb.pri { background: #e87722; border-color: #e87722; font-weight: 500; }
+.mpt-ban { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #f1d58a; border-radius: 10px; background: #fff8e6; }
+.mpt-ban-t { flex: 1; min-width: 0; font-size: 13px; color: #10223a; }
+.mpt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .mpt-grid { grid-template-columns: minmax(0, 1fr); } }
+.mpt-new { color: #b06a00; }
+.mpt-why { max-width: none !important; }
+.mpt-err { display: block; margin-top: 4px; color: #b42318; font-weight: 400; font-size: 12.5px; }
+.mpt-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid #dde3e9; }
+.mpt-save { background: #e87722; border-color: #e87722; color: #fff; }
+.mpt-rules { margin-inline-start: auto; }
 </style>

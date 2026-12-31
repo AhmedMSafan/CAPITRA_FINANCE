@@ -1,4 +1,4 @@
-using Capitra.Api.Security;
+﻿using Capitra.Api.Security;
 using Capitra.Application.Modules.Adm.Products;
 using Capitra.Application.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -33,11 +33,6 @@ public sealed class AdmProductController(AdmProductService products, AdmProductA
     [HasPermission(Permissions.Adm.ProductView)]
     public async Task<ActionResult<ProductDto>> GetMortgagePortfolioPurchasing(CancellationToken cancellationToken) =>
         await products.GetMortgagePortfolioPurchasingAsync(cancellationToken) is { } product ? product : NoContent();
-
-    [HttpPut("mortgage-portfolio-purchasing")]
-    [HasPermission(Permissions.Adm.ProductEdit)]
-    public Task<ProductDto> SaveMortgagePortfolioPurchasing(SaveMppParametersRequest request, CancellationToken cancellationToken) =>
-        products.SaveMortgagePortfolioPurchasingAsync(request, cancellationToken);
 
     /// <summary>The product's fixed actions (buttons outside the workflow) and the rule each one posts.</summary>
     [HttpGet("{id:long}/actions")]

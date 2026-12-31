@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Adm;
+﻿using Capitra.Domain.Modules.Adm;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -25,6 +25,8 @@ public sealed class AdmProductConfiguration : IEntityTypeConfiguration<AdmProduc
         builder.Property(x => x.GlTranSetCode).HasMaxLength(3);
         builder.HasIndex(x => x.GlTranSetCode).IsUnique();
         builder.Property(x => x.DefaultCurrencyCode).HasMaxLength(3);
+        builder.Property(x => x.MppPendingReason).HasMaxLength(500);
+        builder.Property(x => x.MppPendingBy).HasMaxLength(100);
 
         builder.HasOne<AdmLkpBusinessLine>().WithMany().HasForeignKey(x => x.BusinessLineCode).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AdmLkpCurrency>().WithMany().HasForeignKey(x => x.DefaultCurrencyCode).OnDelete(DeleteBehavior.Restrict);

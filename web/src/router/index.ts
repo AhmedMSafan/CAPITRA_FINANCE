@@ -277,7 +277,7 @@ const router = createRouter({
         },
         {
           path: 'admin/products/mortgage-portfolio-purchasing',
-          name: 'adm-product-mpp',
+          name: 'adm-mpp-terms',
           component: () => import('@/modules/adm/pages/MortgagePortfolioPurchasingProductPage.vue'),
           meta: { moduleName: 'ADMINISTRATION', functionName: 'Product Parameters' }
         },

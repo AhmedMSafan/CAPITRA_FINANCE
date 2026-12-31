@@ -1359,6 +1359,40 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("MPP_LATE_FEE_RATE");
 
+                    b.Property<DateTime?>("MppPendingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("MPP_PENDING_AT");
+
+                    b.Property<string>("MppPendingBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("MPP_PENDING_BY");
+
+                    b.Property<decimal?>("MppPendingInvestorPaymentPct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_PENDING_INVESTOR_PAYMENT_PCT");
+
+                    b.Property<decimal?>("MppPendingLateFeeRate")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_PENDING_LATE_FEE_RATE");
+
+                    b.Property<decimal?>("MppPendingPvRate")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_PENDING_PV_RATE");
+
+                    b.Property<string>("MppPendingReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("MPP_PENDING_REASON");
+
+                    b.Property<decimal?>("MppPendingReservedAmountPct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_PENDING_RESERVED_AMOUNT_PCT");
+
                     b.Property<decimal>("MppPvRate")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
