@@ -69,14 +69,8 @@ const router = createRouter({
           component: () => import('@/modules/home/pages/HomePage.vue'),
           meta: { moduleName: 'HOME', functionName: 'My workspace' }
         },
-        // the Mortgage card of Home: the same page with the three mortgage applications
-        {
-          path: 'mortgage-applications',
-          name: 'home-mortgage',
-          component: () => import('@/modules/home/pages/HomePage.vue'),
-          props: { group: 'mortgage' },
-          meta: { moduleName: 'HOME', functionName: 'Mortgage' }
-        },
+        // the Mortgage card of Home opens the Mortgage Workspace (Ahmed, 31 Dec 2026)
+        { path: 'mortgage-applications', name: 'home-mortgage', redirect: { name: 'mtg-workspace' } },
         // the Collection and Repayments card of Home: the same page with App 136's two functions
         {
           path: 'collection-repayments',

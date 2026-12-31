@@ -2,7 +2,6 @@
 // menus, the Cheques Wallet pages, the General Ledger routes) plus the shared workspace pages.
 import type { RouteLocationRaw } from 'vue-router'
 import { navMenu as mtgMenu, type NavItem } from '@/modules/mtg/apex/navMenu'
-import { navMenu as mffMenu } from '@/modules/mff/apex/navMenu'
 
 export type MenuLink = { label: string; to: RouteLocationRaw; icon?: string }
 export type MenuGroup = { title: string; icon: string; links: MenuLink[]; workspace?: boolean }
@@ -26,11 +25,6 @@ export const appMenu: MenuGroup[] = [
     // the portfolio cases page (201) is the Purchased Portfolio Workspace: it opens first, in place of the dashboard
     links: fromNav(mtgMenu, 'mtg', ['Home', 'Portfolio Dashboard', 'My Inbox', 'Developer Workspace', 'Reference Data'], 8)
       .map((l) => (l.label === 'Portfolio Cases' ? { ...l, label: 'Portfolio Workspace' } : l))
-  },
-  {
-    title: 'Mortgage Finance',
-    icon: 'pi pi-building',
-    links: fromNav(mffMenu, 'mff', [], 7)
   },
   {
     title: 'Accounting',
