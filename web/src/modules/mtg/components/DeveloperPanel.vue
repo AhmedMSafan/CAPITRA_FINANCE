@@ -16,11 +16,12 @@
     <div v-if="loaded && !dev" class="fx-empty"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Activate the Real Estate Developer role in Roles and Programs: it makes the developer.') }}</div>
 
     <template v-if="dev">
+      <!-- the limit as three figures, text only (Ahmed, 1 Jan 2027) -->
       <div class="dv-facts">
-        <div><small>{{ tr('Limit') }}</small><b>{{ dev.limit.limit === null ? tr('Not set') : money(dev.limit.limit) }}</b></div>
-        <div><small>{{ tr('Used') }}</small><b>{{ money(dev.limit.used) }}</b></div>
-        <div><small>{{ tr('Available') }}</small><b :class="{ 'dv-bad': (dev.limit.left ?? 0) < 0 }">{{ dev.limit.left === null ? '—' : money(dev.limit.left) }}</b></div>
-        <div><small>{{ tr('Counted as') }}</small><b>{{ tr(dev.limit.basisName) }}</b></div>
+        <div class="f-limit"><small>{{ tr('Limit') }}</small><b>{{ dev.limit.limit === null ? tr('Not set') : money(dev.limit.limit) }}</b></div>
+        <div class="f-used"><small>{{ tr('Used') }}</small><b>{{ money(dev.limit.used) }}</b></div>
+        <div class="f-avail"><small>{{ tr('Available') }}</small><b :class="{ 'dv-bad': (dev.limit.left ?? 0) < 0 }">{{ dev.limit.left === null ? '—' : money(dev.limit.left) }}</b></div>
+        <div class="f-method"><small>{{ tr('Available balance calculation method') }}</small><b>{{ tr(dev.limit.basisName) }}</b></div>
       </div>
 
       <div class="fc-tabs cf-sub" role="tablist">
@@ -32,21 +33,11 @@
       <!-- Limit -->
       <div v-if="dev" v-show="tab === 'limit'" class="dv-pane">
         <div class="dv-grid">
-          <div class="dv-f"><span>{{ tr('Limit') }}</span><b class="dv-val">{{ dev.limit.limit === null ? tr('Not set') : money(dev.limit.limit) }}</b></div>
-          <div class="dv-f"><span>{{ tr('Counted as') }}</span><b class="dv-val">{{ tr(dev.limit.basisName) }}</b></div>
-          <div class="dv-f"><span>{{ tr(dev.limit.basis === 'TOTAL' ? 'Paid portfolios, purchase value' : 'Paid portfolios, still due') }}</span>
-            <b class="dv-val">{{ money(dev.limit.basis === 'TOTAL' ? dev.limit.paidTotal : dev.limit.paidOutstanding) }}</b></div>
-          <div class="dv-f"><span>{{ tr('Approved, not paid yet') }}</span><b class="dv-val">{{ money(dev.limit.approvedNotPaid) }}</b></div>
-          <div class="dv-f"><span>{{ tr('Used') }}</span><b class="dv-val">{{ money(dev.limit.used) }}</b></div>
-          <div class="dv-f"><span>{{ tr('Left') }}</span><b class="dv-val" :class="{ 'dv-bad': (dev.limit.left ?? 0) < 0 }">{{ dev.limit.left === null ? '—' : money(dev.limit.left) }}</b></div>
-        </div>
-        <div class="dv-grid">
           <label class="dv-f"><span>{{ tr('Risk level') }}</span>
             <span class="dv-risk"><select v-model="risk" :disabled="!canEdit"><option :value="null">—</option>
               <option v-for="r in dev.riskLevels" :key="r.value" :value="r.value">{{ r.label }}</option></select>
               <button v-if="canEdit && risk !== dev.riskLevelCode" type="button" class="dv-save" :disabled="busy" @click="saveRisk">{{ tr('Save') }}</button></span></label>
         </div>
-        <p class="dv-note"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('A purchased portfolio of this developer is checked against its limit when it is approved. What is counted is set in Purchased Portfolio Settings.') }}</p>
 
         <div v-if="dev.limit.pendingLimit !== null" class="dv-pending">
           <span class="fa fa-clock-o" aria-hidden="true"></span>
@@ -57,7 +48,7 @@
           <div class="dv-grid">
             <label class="dv-f"><span>{{ tr('New limit') }} <b>*</b></span><input v-model.number="newLimit" type="number" min="0" step="0.01">
               <small v-if="errors.amount" class="dv-err">{{ tr(errors.amount) }}</small></label>
-            <label class="dv-f dv-wide"><span>{{ tr('Why') }} <b>*</b></span><input v-model="limitReason" maxlength="500">
+            <label class="dv-f dv-wide"><span>{{ tr('Reason') }} <b>*</b></span><input v-model="limitReason" maxlength="500">
               <small v-if="errors.reason" class="dv-err">{{ tr(errors.reason) }}</small></label>
           </div>
           <div class="dv-actions">
@@ -216,7 +207,14 @@ onMounted(load)
 .dv-facts { display: flex; gap: 12px; margin: 12px 0 14px; }
 .dv-facts > div { flex: 1 1 0; display: grid; gap: 4px; background: #fff; border: 1px solid #e3e8ec; border-radius: 10px; padding: 12px 16px; }
 .dv-facts small { font-size: 13px; color: #5b6b7b; }
-.dv-facts b { font-size: 18px; color: #10223a; }
+.dv-facts b { font-size: 20px; color: #10223a; }
+.dv-facts .f-limit { border-top: 3px solid #2b4c7e; }
+.dv-facts .f-used { border-top: 3px solid #e87722; }
+.dv-facts .f-used b { color: #b4560c; }
+.dv-facts .f-avail { border-top: 3px solid #1f5fa8; }
+.dv-facts .f-avail b { color: #1f5fa8; }
+.dv-facts .f-method { border-top: 3px solid #9fb0c3; }
+.dv-facts .f-method b { font-size: 16px; }
 .dv-tabs { padding-inline: 16px; }
 .dv-pane { padding: 16px 20px 20px; display: grid; gap: 14px; }
 .dv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; }
@@ -235,7 +233,6 @@ onMounted(load)
 .dv-save { display: inline-flex; align-items: center; gap: 8px; background: #E87722; color: #fff; border: 0; border-radius: 6px; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .dv-save:disabled { opacity: .6; cursor: default; }
 .dv-bad { color: #c0392b !important; }
-.dv-note { display: flex; gap: 6px; align-items: center; margin: 0; font-size: 13px; color: #5b6b7b; }
 .dv-pending { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border: 1px solid #f0d9a8; background: #fff8e8; border-radius: 8px; color: #10223a; }
 .dv-h { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: #2b4c7e; }
 .dv-risk { display: flex; gap: 8px; align-items: center; }

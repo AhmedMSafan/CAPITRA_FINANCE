@@ -2766,6 +2766,7 @@ export const AR: Record<string, string> = {
   'Back to Mortgage Workspace': 'العودة إلى مساحة عمل التمويل العقاري',
   'Real Estate Developer': 'مطور عقاري',
   'This developer has no CRM customer: developers are made from CRM.': 'هذا المطور ليس له عميل في إدارة العملاء: يُنشأ المطورون من إدارة العملاء.',
+  'Available balance calculation method': 'طريقة احتساب الرصيد المتاح',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
