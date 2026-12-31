@@ -2767,6 +2767,15 @@ export const AR: Record<string, string> = {
   'Real Estate Developer': 'مطور عقاري',
   'This developer has no CRM customer: developers are made from CRM.': 'هذا المطور ليس له عميل في إدارة العملاء: يُنشأ المطورون من إدارة العملاء.',
   'Available balance calculation method': 'طريقة احتساب الرصيد المتاح',
+  'Process Developer': 'معالجة المطور',
+  'Developer Workspace': 'مساحة عمل المطور',
+  'New Portfolio': 'محفظة جديدة',
+  'COMPANY': 'شركة',
+  'Active portfolios': 'المحافظ النشطة',
+  'No portfolios for this developer yet.': 'لا توجد محافظ لهذا المطور بعد.',
+  'Open Developer Workspace': 'فتح مساحة عمل المطور',
+  'Reg. No.': 'رقم السجل',
+  'Tax No.': 'الرقم الضريبي',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
