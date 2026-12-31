@@ -10,8 +10,17 @@ const rebuilt: Record<number, RouteRecordRaw['component']> = {
   217: () => import('./pages/MtgDisbursementPage.vue')
 }
 
+// the reference lists now in the standard lookup screen (Ahmed, 31 Dec 2026): the old list page opens it
+const lookups: Record<number, string> = {
+  13: 'document-group', 15: 'document-type', 17: 'inquiry-type', 19: 'dd-check-type', 21: 'valuation-type', 25: 'decision-type',
+  27: 'guarantee-type', 29: 'insurance-type', 31: 'risk-level', 33: 'payment-status', 35: 'cheque-status', 39: 'unit-type'
+}
+
 export const mtgRoutes: RouteRecordRaw[] = [
-  ...appPages.map((p) => ({
+  ...appPages.filter((p) => lookups[p.page]).map((p) => ({
+    path: `mortgage/p${p.page}`, name: `mtg-${p.page}`, redirect: { name: 'adm-lookup', params: { lookupName: lookups[p.page] } }
+  }) as RouteRecordRaw),
+  ...appPages.filter((p) => !lookups[p.page]).map((p) => ({
     path: p.page === 1 ? 'mortgage' : `mortgage/p${p.page}`,
     name: `mtg-${p.page}`,
     component: rebuilt[p.page] ?? (() => import('./apex/MtgPage.vue')),

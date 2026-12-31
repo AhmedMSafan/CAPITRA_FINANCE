@@ -2,7 +2,7 @@
 // Administration › Business Lines › Mortgage › Portfolio Purchasing Terms (Ahmed, 31 Dec 2026), as Consumer Finance Terms: the product's
 // rates and its charges on one page. New rates wait for another admin's approval in the Inbox (MPP_TERMS) and apply when approved.
 // The charges are the charge components of the product's accounting rule; they are changed in Accounting rules.
-// Tabs (Ahmed, 31 Dec 2026): Rates and charges · Developer limit · Approvals · Reference lists; the mortgage line has no Line parameters.
+// One page as Consumer Finance Terms (Ahmed, 31 Dec 2026), no tabs: rates, charges, developer limit, reference lists and approvals in cards.
 import { computed, onMounted, reactive, ref } from 'vue'
 import { approvalApi, type ApprovalType } from '@/modules/wfe/services/approvalService'
 import ApprovalTypesTab from '../components/ApprovalTypesTab.vue'
@@ -41,14 +41,6 @@ const reason = ref('')
 const errors = ref<Record<string, string[]>>({})
 const canEdit = hasPermission('ADM.PRODUCT.EDIT')
 
-// ---- tabs
-type TabKey = 'TERMS' | 'LIMIT' | 'APPROVALS' | 'LISTS'
-const tab = ref<TabKey>('TERMS')
-const TABS: { key: TabKey; label: string; icon: string }[] = [
-  { key: 'TERMS', label: 'Rates and charges', icon: 'fa-percent' }, { key: 'LIMIT', label: 'Developer limit', icon: 'fa-building-o' },
-  { key: 'APPROVALS', label: 'Approvals', icon: 'fa-check-square-o' }, { key: 'LISTS', label: 'Reference lists', icon: 'fa-list' }
-]
-
 // ---- developer limit: the MPP setting, changed at once
 const basis = ref<ModuleSetting | null>(null)
 const basisValue = ref('')
@@ -74,9 +66,10 @@ async function loadApprovals() { try { approvalTypes.value = await approvalApi.t
 
 // ---- the reference lists of Purchased Portfolio only (the old mortgage pages); the shared ones are in Administration › Reference Data
 const LISTS = [
-  { page: 17, title: 'Inquiry Types' }, { page: 19, title: 'Due Diligence Check Types' }, { page: 21, title: 'Valuation Types' },
-  { page: 39, title: 'Unit Types' }, { page: 25, title: 'Decision Types' }, { page: 27, title: 'Guarantee Types' },
-  { page: 29, title: 'Insurance Types' }, { page: 31, title: 'Risk Levels' }, { page: 33, title: 'Payment Statuses' }, { page: 35, title: 'Cheque Statuses' }
+  { name: 'inquiry-type', title: 'Inquiry Types' }, { name: 'dd-check-type', title: 'Due Diligence Check Types' }, { name: 'valuation-type', title: 'Valuation Types' },
+  { name: 'unit-type', title: 'Unit Types' }, { name: 'decision-type', title: 'Decision Types' }, { name: 'guarantee-type', title: 'Guarantee Types' },
+  { name: 'insurance-type', title: 'Insurance Types' }, { name: 'risk-level', title: 'Risk Levels' }, { name: 'payment-status', title: 'Payment Statuses' },
+  { name: 'cheque-status', title: 'Cheque Statuses' }
 ]
 
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${Number(v)}%`)
@@ -156,44 +149,7 @@ onMounted(() => { void load(); void loadBasis(); void loadApprovals() })
         <RouterLink to="/workflow/inbox" class="fx-btn fx-btn--sm"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('Open the Inbox') }}</RouterLink>
       </div>
 
-      <div class="mpt-tabs" role="tablist">
-        <button v-for="t in TABS" :key="t.key" type="button" role="tab" class="mpt-tab" :aria-selected="tab === t.key" @click="tab = t.key">
-          <span class="fa" :class="t.icon" aria-hidden="true"></span>{{ tr(t.label) }}
-          <em v-if="t.key === 'APPROVALS'">{{ approvalTypes.length }}</em><em v-else-if="t.key === 'LISTS'">{{ LISTS.length }}</em>
-        </button>
-      </div>
-
-      <section v-if="tab === 'LIMIT'" class="cfl-box mpt-one">
-        <h3><span class="fa fa-building-o" aria-hidden="true"></span>{{ tr('Developer limit') }}</h3>
-        <table class="cfl-rows">
-          <tr>
-            <td class="cfl-l">{{ tr('Developer Available Balance Calculation Method') }}</td>
-            <td class="cfl-v">
-              <select v-if="canEditSettings && basis" v-model="basisValue" class="fx-select" :aria-label="tr('Developer Available Balance Calculation Method')">
-                <option v-for="c in basis.choices" :key="c.value" :value="c.value">{{ tr(c.label) }}</option>
-              </select>
-              <template v-else>{{ tr(basis?.valueLabel ?? '—') }}</template>
-            </td>
-          </tr>
-        </table>
-        <footer v-if="canEditSettings && basis" class="mpt-foot">
-          <button type="button" class="fx-btn fx-btn--primary mpt-save" :disabled="busy || basisValue === basis.value" @click="saveBasis">
-            <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Save') }}</button>
-        </footer>
-      </section>
-
-      <ApprovalTypesTab v-else-if="tab === 'APPROVALS'" module="MPP" :types="approvalTypes" @changed="loadApprovals" />
-
-      <section v-else-if="tab === 'LISTS'" class="cfl-box">
-        <h3><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Reference lists') }}</h3>
-        <div class="mpt-refs">
-          <RouterLink v-for="l in LISTS" :key="l.page" :to="{ name: `mtg-${l.page}` }" class="mpt-ref">
-            <span class="fa fa-list-ul" aria-hidden="true"></span><b>{{ tr(l.title) }}</b><span class="fa fa-angle-right" aria-hidden="true"></span>
-          </RouterLink>
-        </div>
-      </section>
-
-      <div v-else class="mpt-grid">
+      <div class="mpt-grid">
         <section class="cfl-box">
           <h3><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Rates') }}<small v-if="data.pending">{{ tr('In force') }} → {{ tr('waiting') }}</small></h3>
           <table class="cfl-rows">
@@ -219,7 +175,7 @@ onMounted(() => { void load(); void loadBasis(); void loadApprovals() })
           </footer>
         </section>
 
-        <section class="cfl-box t-teal">
+        <section class="cfl-box t-amber">
           <h3><span class="fa fa-money" aria-hidden="true"></span>{{ tr('Charges') }}
             <RouterLink :to="{ path: '/admin/product-event-rules', query: { productId: String(productId) } }" class="cfl-link mpt-rules">{{ tr('Change in Accounting rules') }}</RouterLink></h3>
           <table class="cfl-rows">
@@ -230,6 +186,38 @@ onMounted(() => { void load(); void loadBasis(); void loadApprovals() })
             </tr>
             <tr v-if="!charges.length"><td class="cfl-l" colspan="3">{{ tr('No charges: the Disbursement step takes the charges of the financial review.') }}</td></tr>
           </table>
+        </section>
+
+        <section class="cfl-box t-teal">
+          <h3><span class="fa fa-building-o" aria-hidden="true"></span>{{ tr('Developer limit') }}</h3>
+          <table class="cfl-rows">
+            <tr>
+              <td class="cfl-l">{{ tr('Developer Available Balance Calculation Method') }}</td>
+              <td class="cfl-v">
+                <span v-if="canEditSettings && basis" class="mpt-inline">
+                  <select v-model="basisValue" class="fx-select" :aria-label="tr('Developer Available Balance Calculation Method')">
+                    <option v-for="c in basis.choices" :key="c.value" :value="c.value">{{ tr(c.label) }}</option>
+                  </select>
+                  <button v-if="basisValue !== basis.value" type="button" class="fx-btn fx-btn--sm fx-btn--primary mpt-save" :disabled="busy" @click="saveBasis">{{ tr('Save') }}</button>
+                </span>
+                <template v-else>{{ tr(basis?.valueLabel ?? '—') }}</template>
+              </td>
+            </tr>
+          </table>
+        </section>
+
+        <section class="cfl-box">
+          <h3><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Reference lists') }}<small>{{ LISTS.length }}</small></h3>
+          <div class="mpt-refs">
+            <RouterLink v-for="l in LISTS" :key="l.name" :to="{ name: 'adm-lookup', params: { lookupName: l.name } }" class="mpt-ref">
+              <span class="fa fa-list-ul" aria-hidden="true"></span><b>{{ tr(l.title) }}</b><span class="fa fa-angle-right" aria-hidden="true"></span>
+            </RouterLink>
+          </div>
+        </section>
+
+        <section class="cfl-box t-brown mpt-wide">
+          <h3><span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Approvals') }}<small>{{ approvalTypes.length }}</small></h3>
+          <div class="mpt-appr"><ApprovalTypesTab module="MPP" :types="approvalTypes" @changed="loadApprovals" /></div>
         </section>
       </div>
     </section>
@@ -257,17 +245,11 @@ onMounted(() => { void load(); void loadBasis(); void loadApprovals() })
 .mpt-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid #dde3e9; }
 .mpt-save { background: #e87722; border-color: #e87722; color: #fff; }
 .mpt-rules { margin-inline-start: auto; }
-.mpt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: -10px; border-block-end: 1px solid #d5dde5; }
-.mpt-tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; margin-block-end: -1px; border: 1px solid #d5dde5; border-block-end: 0;
-  border-start-start-radius: 10px; background: #f1f3f5; color: #34495e; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-.mpt-tab:hover { background: #e7ebef; }
-.mpt-tab[aria-selected=true] { background: #dde3e9; color: #10223a; border-color: #c3ced8; }
-.mpt-tab .fa { color: #5b6b7b; }
-.mpt-tab em { font-style: normal; padding: 0 7px; border-radius: 999px; background: #fff; font-size: 11px; color: #34495e; }
-.mpt-one { max-width: 820px; }
-.mpt-one .cfl-rows td.cfl-l { width: 50%; }
-.mpt-refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; padding: 14px; }
-.mpt-ref { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #d5dde5; border-radius: 10px; background: #fff; color: #10223a; text-decoration: none; }
+.mpt-wide { grid-column: 1 / -1; }
+.mpt-appr { padding: 4px 14px 10px; }
+.mpt-inline { display: inline-flex; align-items: center; gap: 8px; }
+.mpt-refs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 14px; }
+.mpt-ref { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #d5dde5; border-radius: 10px; background: #fff; color: #10223a; text-decoration: none; }
 .mpt-ref:hover { border-color: #2b4c7e; background: #f7f9fb; }
 .mpt-ref b { flex: 1; font-weight: 500; font-size: 14px; }
 .mpt-ref .fa { color: #5b6b7b; }

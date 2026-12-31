@@ -1,4 +1,4 @@
-using Capitra.Application.Modules.Adm.Lookups;
+﻿using Capitra.Application.Modules.Adm.Lookups;
 using Capitra.Domain.Common;
 using Capitra.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -29,9 +29,9 @@ public sealed class LookupRegistryTests
         var definition = LookupRegistry.All[lookupName];
         var entity = Model.FindEntityType(definition.EntityType)!;
 
-        Assert.Equal(definition.CodeMaxLength, entity.FindProperty(nameof(LookupEntity.Code))!.GetMaxLength());
-        Assert.Equal(definition.NameMaxLength, entity.FindProperty(nameof(LookupEntity.NameAr))!.GetMaxLength());
-        Assert.Equal(definition.NameMaxLength, entity.FindProperty(nameof(LookupEntity.NameEn))!.GetMaxLength());
+        Assert.Equal(definition.CodeMaxLength, entity.FindProperty(definition.Access.CodeProperty)!.GetMaxLength());
+        Assert.Equal(definition.NameMaxLength, entity.FindProperty(definition.Access.NameArProperty)!.GetMaxLength());
+        Assert.Equal(definition.NameMaxLength, entity.FindProperty(definition.Access.NameEnProperty)!.GetMaxLength());
 
         foreach (var field in definition.Fields)
         {
