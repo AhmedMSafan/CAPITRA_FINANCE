@@ -289,7 +289,7 @@
             <span v-for="(s, i) in sections" :key="i" class="cd-bar" :class="{ 'cd-bar--off': s.length }"></span>
             {{ doneCount }} {{ tr('of') }} {{ sections.length }} {{ tr('sections complete') }}
           </span>
-          <small v-if="!clientId" class="cd-foot-note">{{ tr('A new customer starts as a Client. Add its other roles in Customer 360.') }}</small>
+          <small v-if="!clientId" class="cd-foot-note">{{ tr('A new company starts with no role: add its roles in Customer 360.') }}</small>
           <button type="button" class="cd-btn" :disabled="saving" @click="close">{{ tr('Cancel') }}</button>
           <button type="button" class="cd-btn cd-btn--save" :disabled="saving || loading || reading" @click="save">
             <span class="fa" :class="saving ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></span>{{ tr('Save customer') }}
