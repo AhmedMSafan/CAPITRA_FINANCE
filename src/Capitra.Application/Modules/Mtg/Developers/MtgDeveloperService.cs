@@ -39,6 +39,13 @@ public sealed record MtgDeveloperSaveDto(string DeveloperCode, string LegalNameA
 public sealed record MtgDeveloperLimitRequestDto(decimal Amount, string Reason);
 
 /// <summary>
+/// A portfolio against its developer's limit. State: OK (within), NO_LIMIT (none set), OVER (not asked yet), PENDING (waits in the Inbox),
+/// APPROVED (an admin approved the excess) or REJECTED.
+/// </summary>
+public sealed record MtgPortfolioLimitDto(long DeveloperId, string DeveloperName, decimal? Limit, string BasisName, decimal Used, decimal ThisPortfolio, decimal? LeftAfter,
+    decimal Over, string State, string? DecidedBy, DateTime? DecidedAt);
+
+/// <summary>
 /// Purchased Portfolio › Real Estate Developers in CAPITRA's own screens (Ahmed, 31 Dec 2026): the developer's details, projects, portfolios
 /// and signatories, and its limit (FRD Portfolio acquisition 2 and 3). A new limit waits for approval in the Inbox (MPP_DEVELOPER_LIMIT, any
 /// admin, not the one who asked). What counts against the limit is a setting (Purchased Portfolio Settings, MPP.DEVELOPER_LIMIT_BASIS):
@@ -47,7 +54,12 @@ public sealed record MtgDeveloperLimitRequestDto(decimal Amount, string Reason);
 public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICurrentUser currentUser, IModuleSettings settings, IServiceProvider services)
 {
     public const string LimitApproval = "MPP_DEVELOPER_LIMIT";
-    private const string Approved = "APPROVED";
+
+    /// <summary>A portfolio over the developer's limit, accepted by the board only after an admin approves it (31 Dec 2026).</summary>
+    public const string ExcessApproval = "MPP_LIMIT_EXCESS";
+
+    /// <summary>Approved and not paid yet: accepted by the board (the workflow) or approved through the approval steps.</summary>
+    private static readonly string[] ApprovedStatuses = ["BOARD_REVIEW_ACCEPTED", "APPROVED"];
 
     private string User => currentUser.UserName ?? currentUser.UserId ?? "SYSTEM";
 
@@ -190,6 +202,83 @@ public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICur
             d.LimitAmount - used, d.PendingLimitAmount, d.PendingLimitReason, d.PendingLimitBy, d.PendingLimitAt);
     }
 
+    /// <summary>The portfolio against its developer's limit: what the others use, this portfolio, what is left after it and the approval of an excess.</summary>
+    public async Task<MtgPortfolioLimitDto> PortfolioLimitAsync(long portfolioId, CancellationToken ct)
+    {
+        var p = await db.Set<MtgPurchasedPortfolio>().AsNoTracking().SingleAsync(x => x.PortfolioId == portfolioId, ct);
+        var d = await db.Set<MtgDeveloper>().AsNoTracking().SingleAsync(x => x.DeveloperId == p.DeveloperId, ct);
+        var l = await LimitAsync(d, p.PortfolioId, ct);
+        var left = l.Limit - l.Used - p.ProposedPurchaseValue;
+        var over = left is < 0 ? -left.Value : 0;
+        var state = l.Limit is null ? "NO_LIMIT"
+            : over == 0 ? "OK"
+            : p.LimitExcessStatusCode == "APPROVED" && (p.LimitExcessAmount ?? 0) >= over ? "APPROVED"
+            : p.LimitExcessStatusCode is "PENDING" or "REJECTED" ? p.LimitExcessStatusCode
+            : "OVER";
+        return new(d.DeveloperId, d.LegalNameEn ?? d.LegalNameAr, l.Limit, l.BasisName, l.Used, p.ProposedPurchaseValue, left, over, state, p.LimitExcessDecidedBy,
+            p.LimitExcessDecidedAt);
+    }
+
+    /// <summary>
+    /// The board accepts the portfolio: within the limit, or an excess already approved, it goes on (null). With no limit, or an excess waiting,
+    /// it stops. Over the limit otherwise: the excess is sent to the admins in the Inbox and the message says so (the board accepts again after it).
+    /// </summary>
+    public async Task<string?> BoardAcceptAsync(long portfolioId, CancellationToken ct)
+    {
+        var c = await PortfolioLimitAsync(portfolioId, ct);
+        switch (c.State)
+        {
+            case "OK" or "APPROVED":
+                return null;
+            case "NO_LIMIT":
+                throw new BusinessRuleException($"Set the limit of {c.DeveloperName} first (Real Estate Developers › the developer › Limit).");
+            case "PENDING":
+                throw new BusinessRuleException("This portfolio is over the developer's limit and its approval still waits in the Inbox.");
+        }
+        var p = await db.Set<MtgPurchasedPortfolio>().SingleAsync(x => x.PortfolioId == portfolioId, ct);
+        p.LimitExcessStatusCode = "PENDING";
+        p.LimitExcessAmount = c.Over;
+        p.LimitExcessDecidedBy = null;
+        p.LimitExcessDecidedAt = null;
+        await db.SaveChangesAsync(ct);
+        var over = c.Over.ToString("#,0.00", CultureInfo.InvariantCulture);
+        if (await Approvals.IsNeededAsync(ExcessApproval, ct))
+        {
+            await Approvals.RequestAsync(new(ExcessApproval, p.PortfolioId, p.PortfolioNo, $"{p.PortfolioNo} is {over} over the limit of {c.DeveloperName}", c.Over), ct);
+            return $"Over the developer's limit by {over}: sent to the admins for approval in the Inbox. The board decision is not recorded yet; accept again after it is approved.";
+        }
+        await DecideExcessAsync(p.PortfolioId, true, ct);
+        return null;
+    }
+
+    /// <summary>The Inbox: the excess is approved (the board can accept) or rejected.</summary>
+    internal async Task DecideExcessAsync(long portfolioId, bool approve, CancellationToken ct)
+    {
+        var p = await db.Set<MtgPurchasedPortfolio>().SingleAsync(x => x.PortfolioId == portfolioId, ct);
+        if (p.LimitExcessStatusCode != "PENDING") throw new BusinessRuleException("No excess over the limit waits for this portfolio.");
+        p.LimitExcessStatusCode = approve ? "APPROVED" : "REJECTED";
+        p.LimitExcessDecidedBy = User;
+        p.LimitExcessDecidedAt = clock.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
+    internal async Task<WfeApprovalDetailDto> DescribeExcessAsync(long portfolioId, CancellationToken ct)
+    {
+        var c = await PortfolioLimitAsync(portfolioId, ct);
+        var p = await db.Set<MtgPurchasedPortfolio>().AsNoTracking().SingleAsync(x => x.PortfolioId == portfolioId, ct);
+        string M(decimal? v) => v is null ? "None" : v.Value.ToString("#,0.00", CultureInfo.InvariantCulture);
+        return new(
+        [
+            new("Portfolio", p.PortfolioNo),
+            new("Developer", c.DeveloperName),
+            new("Developer limit", M(c.Limit)),
+            new("Used by its other portfolios", M(c.Used)),
+            new("This portfolio", M(c.ThisPortfolio)),
+            new("Over the limit by", M(p.LimitExcessAmount)),
+            new("Counted as", c.BasisName)
+        ], [], "Open the developer", "mtg-developer", new Dictionary<string, string> { ["developerId"] = c.DeveloperId.ToString(CultureInfo.InvariantCulture) });
+    }
+
     private async Task<string> BasisAsync(CancellationToken ct) =>
         await settings.TextAsync(ModuleSettingCatalog.Codes.MppDeveloperLimitBasis, ct) == "TOTAL" ? "TOTAL" : "OUTSTANDING";
 
@@ -223,7 +312,7 @@ public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICur
         return portfolios.GroupBy(x => x.DeveloperId).ToDictionary(g => g.Key, g => new Use(
             g.Where(x => paid.ContainsKey(x.PortfolioId)).Sum(x => paid[x.PortfolioId].Outstanding),
             g.Where(x => paid.ContainsKey(x.PortfolioId)).Sum(x => paid[x.PortfolioId].Total),
-            g.Where(x => !paid.ContainsKey(x.PortfolioId) && x.PortfolioStatusCode == Approved).Sum(x => x.ProposedPurchaseValue)));
+            g.Where(x => !paid.ContainsKey(x.PortfolioId) && ApprovedStatuses.Contains(x.PortfolioStatusCode)).Sum(x => x.ProposedPurchaseValue)));
     }
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

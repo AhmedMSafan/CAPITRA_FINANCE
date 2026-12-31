@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Adm;
+﻿using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Mtg;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -35,6 +35,9 @@ public sealed class MtgPurchasedPortfolioConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.SelectedOutstandingValue).HasPrecision(18, 2);
         builder.Property(x => x.SelectedPaidValue).HasPrecision(18, 2);
         builder.Property(x => x.LateFeeRate).HasPrecision(9, 6);
+        builder.Property(x => x.LimitExcessStatusCode).HasMaxLength(20);
+        builder.Property(x => x.LimitExcessAmount).HasPrecision(18, 2);
+        builder.Property(x => x.LimitExcessDecidedBy).HasMaxLength(100);
         builder.Property(x => x.PvRate).HasPrecision(9, 6);
         builder.Property(x => x.ReservedAmountPercent).HasPrecision(18, 6);
         builder.Property(x => x.CoveragePct).HasPrecision(9, 6);

@@ -98,7 +98,7 @@
               <tr v-for="p in dev.portfolios" :key="p.portfolioId">
                 <td><RouterLink :to="{ name: 'mtg-203', query: { P203_PORTFOLIO_ID: p.portfolioId } }">{{ p.portfolioNo }}</RouterLink></td>
                 <td>{{ p.project }}</td>
-                <td><span class="gs-st" :class="p.statusCode === 'REJECTED' ? 'grey' : p.statusCode === 'APPROVED' || p.paidOn ? 'navy' : 'amber'">{{ tr(p.status) }}</span></td>
+                <td><span class="gs-st" :class="p.statusCode === 'REJECTED' ? 'grey' : p.statusCode === 'APPROVED' || p.statusCode === 'BOARD_REVIEW_ACCEPTED' || p.paidOn ? 'navy' : 'amber'">{{ tr(p.status) }}</span></td>
                 <td class="fx-r">{{ money(p.amount) }}</td><td>{{ p.paidOn ? formatDate(p.paidOn) : '—' }}</td><td class="fx-r">{{ money(p.outstanding) }}</td>
               </tr>
             </tbody>

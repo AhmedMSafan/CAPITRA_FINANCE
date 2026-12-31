@@ -1,7 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
+using Capitra.Application.Modules.Mtg.Developers;
 using Capitra.Application.Modules.Mtg.Packages;
 using Capitra.Application.Security;
 using Capitra.Domain.Modules.Mtg;
@@ -139,7 +140,7 @@ public sealed class P0215BoardReport(IApexSqlReader reader, ICapitraDbContext db
 }
 
 /// <summary>App 105 page 215, the PL/SQL region "Board Report Details": checks, investors, workflow trail and the board decision.</summary>
-public sealed class P0215BoardReportDetails(IApexSqlReader reader, ICapitraDbContext db, IClock clock) : IApexProcess
+public sealed class P0215BoardReportDetails(IApexSqlReader reader, ICapitraDbContext db, IClock clock, MtgDeveloperService developers) : IApexProcess
 {
     public int App => 105;
 
@@ -215,6 +216,24 @@ public sealed class P0215BoardReportDetails(IApexSqlReader reader, ICapitraDbCon
             h.AppendLine("<li>" + T("No workflow history was found.", "لا يوجد سجل لسير العمل.") + "</li>");
         h.AppendLine("</ol></section>");
 
+        // the developer's limit (Ahmed, 31 Dec 2026): the board sees it before deciding; over it, an admin approves the excess in the Inbox
+        var lim = await developers.PortfolioLimitAsync(p.PortfolioId, ct);
+        string LimState() => lim.State switch
+        {
+            "OK" => "<span class=\"fxd-pill fxd-pill--ok\">" + T("Within the limit", "ضمن الحد") + "</span>",
+            "NO_LIMIT" => "<span class=\"fxd-pill fxd-pill--bad\">" + T("No limit set for the developer: set it before accepting", "لم يُحدد حد للمطور: حدده قبل القبول") + "</span>",
+            "PENDING" => "<span class=\"fxd-pill fxd-pill--warn\">" + T("Over the limit: the approval waits in the Inbox", "تتجاوز الحد: الموافقة في انتظار صندوق المهام") + "</span>",
+            "APPROVED" => "<span class=\"fxd-pill fxd-pill--ok\">" + T("Over the limit, approved by", "تتجاوز الحد، وافق عليها") + " " + E(lim.DecidedBy) + "</span>",
+            "REJECTED" => "<span class=\"fxd-pill fxd-pill--bad\">" + T("Over the limit: the approval was rejected; accepting asks again", "تتجاوز الحد: رُفضت الموافقة؛ القبول يطلبها مجددًا") + "</span>",
+            _ => "<span class=\"fxd-pill fxd-pill--warn\">" + T("Over the limit: accepting sends it to the admins for approval", "تتجاوز الحد: القبول يرسلها للمسؤولين للموافقة") + "</span>"
+        };
+        h.AppendLine("<section class=\"bd-sec\"><h3><span class=\"fa fa-tachometer\" aria-hidden=\"true\"></span> " + T("Developer limit", "حد المطور") + "</h3><div class=\"bd-grid4\">"
+            + BoardHtml.G4(T("Limit", "الحد"), lim.Limit is null ? T("Not set", "غير محدد") : BoardHtml.A2(lim.Limit))
+            + BoardHtml.G4(T("Used by its other portfolios", "المستخدم في محافظه الأخرى"), BoardHtml.A2(lim.Used))
+            + BoardHtml.G4(T("This portfolio", "هذه المحفظة"), BoardHtml.A2(lim.ThisPortfolio))
+            + BoardHtml.G4(T("Left after", "المتبقي بعدها"), lim.LeftAfter is null ? "&ndash;" : (lim.LeftAfter < 0 ? "<span style=\"color:#c0392b\">" + BoardHtml.A2(lim.LeftAfter) + "</span>" : BoardHtml.A2(lim.LeftAfter)))
+            + "</div><p style=\"margin-top:10px\">" + LimState() + " <small style=\"color:var(--muted)\">" + T("Counted as", "يُحتسب على أساس") + ": " + E(lim.BasisName) + "</small></p></section>");
+
         // 7. board decision
         h.AppendLine("<section class=\"bd-sec\"><h3><i>7</i>" + T("Board decision", "قرار المجلس") + "</h3>");
         if (p.BoardDecision is not null)
@@ -260,7 +279,7 @@ public sealed class P0215StepActions(MtgWorkflowSteps steps) : IApexProcess
 }
 
 /// <summary>App 105 page 215, Ajax Callback BOARD_DECISION: records the board decision and moves the Board Review task on.</summary>
-public sealed class P0215BoardDecision(ICapitraDbContext db, MtgWorkflowSteps steps, ICurrentUser user, IClock clock) : IApexProcess
+public sealed class P0215BoardDecision(ICapitraDbContext db, MtgWorkflowSteps steps, ICurrentUser user, IClock clock, MtgDeveloperService developers) : IApexProcess
 {
     public int App => 105;
 
@@ -303,6 +322,9 @@ public sealed class P0215BoardDecision(ICapitraDbContext db, MtgWorkflowSteps st
             throw new ApexProcessException("ORA-20922: No open Board Review task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
+        // the developer's limit (Ahmed, 31 Dec 2026): over it, the excess goes to the admins first and the decision waits
+        if (action == "ACCEPT" && await developers.BoardAcceptAsync(portfolioId!.Value, ct) is { } held)
+            return held;
         await steps.StartAsync(task, ct);
         var p = await db.Set<MtgPurchasedPortfolio>().FirstOrDefaultAsync(x => x.PortfolioId == portfolioId, ct)
             ?? throw new ApexProcessException("ORA-01403: no data found");
