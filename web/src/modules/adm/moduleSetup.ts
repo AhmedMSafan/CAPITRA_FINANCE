@@ -47,6 +47,11 @@ export const MODULE_HUBS: ModuleHub[] = [
     ]
   },
   {
+    // Purchased Portfolio (Ahmed, 31 Dec 2026): what a developer's limit counts, and who approves a limit and a portfolio above it
+    kind: 'LINE', line: 'MORTGAGE', code: 'MPP', title: 'Purchased Portfolio', icon: 'pi pi-building', description: 'Developer limits: what they count and who approves them.',
+    links: [settings('MPP', 'Purchased Portfolio Settings', 'What a developer\'s limit counts, and who approves a limit and a portfolio above it.')]
+  },
+  {
     // Collection and the Cheques Wallet are separate, each with its own product and journal source (Ahmed, 16 Dec 2026)
     kind: 'CORE', code: 'COL', title: 'Collection', icon: 'pi pi-wallet',
     description: 'Bank transfers, returned cheques, the rules for contacting customers, legal cases and their GL entries.',
