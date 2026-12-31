@@ -1,4 +1,4 @@
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Domain.Modules.Trs;
 
@@ -18,6 +18,9 @@ public class TrsLimitOverride : AuditableEntity
     public long? LoanId { get; set; }
 
     public long? DisbursementId { get; set; }
+
+    /// <summary>A purchased portfolio paying its developer (Mortgage, 31 Dec 2026).</summary>
+    public long? PortfolioId { get; set; }
 
     /// <summary>The payment from the limit.</summary>
     public decimal Amount { get; set; }

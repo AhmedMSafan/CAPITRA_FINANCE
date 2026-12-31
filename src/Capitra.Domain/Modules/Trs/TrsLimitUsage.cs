@@ -32,6 +32,9 @@ public class TrsLimitUsage : AuditableEntity
     /// <summary>The factoring disbursement paid (FCT_DISBURSEMENTS), when it is one.</summary>
     public long? DisbursementId { get; set; }
 
+    /// <summary>A purchased portfolio paying its developer (Mortgage, 31 Dec 2026).</summary>
+    public long? PortfolioId { get; set; }
+
     /// <summary>The finance or disbursement number, for the list.</summary>
     public string? Reference { get; set; }
 
