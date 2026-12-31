@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Fct;
@@ -160,6 +160,8 @@ public sealed class CrmClientService(ICapitraDbContext db, ICurrentUser currentU
 
         // the client number cannot be changed once the client exists (disabled in FINOVA's edit dialog)
         Apply(client, dto);
+        // its real estate developer, if it has one, takes the new details (31 Dec 2026)
+        await Mtg.Developers.MtgDeveloperLink.ClientChangedAsync(db, client, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return await GetAsync(clientId, cancellationToken);
     }

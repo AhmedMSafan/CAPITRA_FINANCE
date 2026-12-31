@@ -20,7 +20,12 @@ export const mtgRoutes: RouteRecordRaw[] = [
   ...appPages.filter((p) => lookups[p.page]).map((p) => ({
     path: `mortgage/p${p.page}`, name: `mtg-${p.page}`, redirect: { name: 'adm-lookup', params: { lookupName: lookups[p.page] } }
   }) as RouteRecordRaw),
-  ...appPages.filter((p) => !lookups[p.page]).map((p) => ({
+  // the old developer form (102): developers are made from CRM (31 Dec 2026); it opens the developer page, or the list
+  {
+    path: 'mortgage/p102', name: 'mtg-102',
+    redirect: (to) => to.query.p102_developer_id ? { name: 'mtg-developer', params: { developerId: String(to.query.p102_developer_id) } } : { name: 'mtg-developers' }
+  },
+  ...appPages.filter((p) => !lookups[p.page] && p.page !== 102).map((p) => ({
     path: p.page === 1 ? 'mortgage' : `mortgage/p${p.page}`,
     name: `mtg-${p.page}`,
     component: rebuilt[p.page] ?? (() => import('./apex/MtgPage.vue')),
@@ -30,7 +35,6 @@ export const mtgRoutes: RouteRecordRaw[] = [
   // the Mortgage Workspace (31 Dec 2026): the Mortgage card of Home opens it
   { path: 'mortgage/workspace', name: 'mtg-workspace', component: () => import('./pages/MtgWorkspacePage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Mortgage Workspace' } },
   { path: 'mortgage/developers', name: 'mtg-developers', component: () => import('./pages/MtgDevelopersPage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' } },
-  { path: 'mortgage/developers/new', name: 'mtg-developer-new', component: () => import('./pages/MtgDeveloperPage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' } },
   {
     path: 'mortgage/developers/:developerId(\\d+)', name: 'mtg-developer', component: () => import('./pages/MtgDeveloperPage.vue'),
     props: (r) => ({ developerId: Number(r.params.developerId) }), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' }

@@ -12,7 +12,7 @@ export interface MtgDeveloperLimit {
 }
 export interface MtgDeveloper {
   developerId: number; developerCode: string; legalNameAr: string; legalNameEn: string | null; commercialRegNo: string | null; taxRegNo: string | null
-  incorporationDate: string | null; addressText: string | null; phoneNo: string | null; emailAddress: string | null; riskLevelCode: string | null; isActive: boolean
+  incorporationDate: string | null; addressText: string | null; phoneNo: string | null; emailAddress: string | null; riskLevelCode: string | null; isActive: boolean; clientId: number | null
   limit: MtgDeveloperLimit
   projects: { projectId: number; projectCode: string; name: string; location: string | null; status: string | null; isActive: boolean }[]
   portfolios: { portfolioId: number; portfolioNo: string; project: string; status: string; statusCode: string; amount: number; paidOn: string | null; outstanding: number }[]
@@ -28,7 +28,6 @@ export interface MtgDeveloperSave {
 export const developersApi = {
   list: () => http.get<MtgDeveloperRow[]>('/api/mtg/developers'),
   get: (id: number) => http.get<MtgDeveloper>(`/api/mtg/developers/${id}`),
-  create: (dto: MtgDeveloperSave) => http.post<number>('/api/mtg/developers', dto),
   update: (id: number, dto: MtgDeveloperSave) => http.put<number>(`/api/mtg/developers/${id}`, dto),
   requestLimit: (id: number, amount: number, reason: string) => http.post<void>(`/api/mtg/developers/${id}/limit`, { amount, reason })
 }

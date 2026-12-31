@@ -34,22 +34,25 @@
 
       <!-- Details -->
       <div v-show="tab === 'details'" class="dv-pane">
+        <!-- made from CRM (31 Dec 2026): its details are changed in CRM; only the risk level here -->
+        <p v-if="fromCrm" class="dv-crm"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('The details come from the CRM customer.') }}
+          <RouterLink :to="{ name: 'crm-customer-workspace', params: { clientId: dev!.clientId! } }">{{ tr('Edit in CRM') }}</RouterLink></p>
         <div class="dv-grid">
-          <label class="dv-f"><span>{{ tr('Code') }} <b>*</b></span><input v-model="form.developerCode" maxlength="30" :disabled="!canEdit">
+          <label class="dv-f"><span>{{ tr('Code') }} <b>*</b></span><input v-model="form.developerCode" maxlength="30" :disabled="!canEdit || fromCrm">
             <small v-if="errors.developerCode" class="dv-err">{{ tr(errors.developerCode) }}</small></label>
-          <label class="dv-f"><span>{{ tr('Name in Arabic') }} <b>*</b></span><input v-model="form.legalNameAr" maxlength="300" dir="rtl" :disabled="!canEdit">
+          <label class="dv-f"><span>{{ tr('Name in Arabic') }} <b>*</b></span><input v-model="form.legalNameAr" maxlength="300" dir="rtl" :disabled="!canEdit || fromCrm">
             <small v-if="errors.legalNameAr" class="dv-err">{{ tr(errors.legalNameAr) }}</small></label>
-          <label class="dv-f"><span>{{ tr('Name in English') }}</span><input v-model="form.legalNameEn" maxlength="300" :disabled="!canEdit"></label>
-          <label class="dv-f"><span>{{ tr('Commercial registration') }}</span><input v-model="form.commercialRegNo" maxlength="100" :disabled="!canEdit"></label>
-          <label class="dv-f"><span>{{ tr('Tax registration') }}</span><input v-model="form.taxRegNo" maxlength="100" :disabled="!canEdit"></label>
-          <label class="dv-f"><span>{{ tr('Incorporation date') }}</span><input v-model="form.incorporationDate" type="date" :disabled="!canEdit"></label>
-          <label class="dv-f"><span>{{ tr('Phone') }}</span><input v-model="form.phoneNo" maxlength="100" :disabled="!canEdit"></label>
-          <label class="dv-f"><span>{{ tr('Email') }}</span><input v-model="form.emailAddress" type="email" maxlength="320" :disabled="!canEdit"></label>
+          <label class="dv-f"><span>{{ tr('Name in English') }}</span><input v-model="form.legalNameEn" maxlength="300" :disabled="!canEdit || fromCrm"></label>
+          <label class="dv-f"><span>{{ tr('Commercial registration') }}</span><input v-model="form.commercialRegNo" maxlength="100" :disabled="!canEdit || fromCrm"></label>
+          <label class="dv-f"><span>{{ tr('Tax registration') }}</span><input v-model="form.taxRegNo" maxlength="100" :disabled="!canEdit || fromCrm"></label>
+          <label class="dv-f"><span>{{ tr('Incorporation date') }}</span><input v-model="form.incorporationDate" type="date" :disabled="!canEdit || fromCrm"></label>
+          <label class="dv-f"><span>{{ tr('Phone') }}</span><input v-model="form.phoneNo" maxlength="100" :disabled="!canEdit || fromCrm"></label>
+          <label class="dv-f"><span>{{ tr('Email') }}</span><input v-model="form.emailAddress" type="email" maxlength="320" :disabled="!canEdit || fromCrm"></label>
           <label class="dv-f"><span>{{ tr('Risk level') }}</span>
             <select v-model="form.riskLevelCode" :disabled="!canEdit"><option :value="null">—</option>
               <option v-for="r in dev?.riskLevels ?? riskLevels" :key="r.value" :value="r.value">{{ tr(r.label) }}</option></select></label>
-          <label class="dv-f dv-full"><span>{{ tr('Address') }}</span><input v-model="form.addressText" maxlength="1000" :disabled="!canEdit"></label>
-          <label class="dv-check"><input v-model="form.isActive" type="checkbox" :disabled="!canEdit">{{ tr('Active') }}</label>
+          <label class="dv-f dv-full"><span>{{ tr('Address') }}</span><input v-model="form.addressText" maxlength="1000" :disabled="!canEdit || fromCrm"></label>
+          <label class="dv-check"><input v-model="form.isActive" type="checkbox" :disabled="!canEdit || fromCrm">{{ tr('Active') }}</label>
         </div>
         <div v-if="canEdit" class="dv-actions">
           <button type="button" class="dv-save" :disabled="busy" @click="save"><span class="fa fa-floppy-o" aria-hidden="true"></span>{{ tr('Save') }}</button>
@@ -146,7 +149,6 @@ import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import '@/shared/styles/grid-style.css'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
@@ -154,9 +156,9 @@ import { formatDate } from '@/shared/format/datetime'
 import { developersApi, type MtgDeveloper, type MtgDeveloperSave } from '../api/developers.api'
 
 const props = defineProps<{ developerId?: number }>()
-const router = useRouter()
 const canEdit = hasPermission('MTG.MASTER_DATA.EDIT')
 const isNew = computed(() => !props.developerId)
+const fromCrm = computed(() => !!dev.value?.clientId)
 const dev = ref<MtgDeveloper | null>(null)
 const riskLevels = ref<{ value: string; label: string }[]>([])
 const tab = ref('details')
@@ -210,9 +212,6 @@ async function save() {
       await developersApi.update(props.developerId, form)
       showSuccess(tr('Saved.'))
       await load()
-    } else {
-      const id = await developersApi.create(form)
-      await router.replace({ name: 'mtg-developer', params: { developerId: id } })
     }
     setErrors({})
   } catch (err) {
@@ -260,6 +259,8 @@ onMounted(load)
 .dv-check { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #10223a; }
 .dv-err { color: #c0392b; font-size: 12px; }
 .dv-actions { display: flex; justify-content: flex-end; }
+.dv-crm { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; background: #e6edf7; color: #10223a; font-size: 13.5px; }
+.dv-crm .fa { color: #2b4c7e; }
 .dv-save { display: inline-flex; align-items: center; gap: 8px; background: #E87722; color: #fff; border: 0; border-radius: 6px; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .dv-save:disabled { opacity: .6; cursor: default; }
 .dv-bad { color: #c0392b !important; }

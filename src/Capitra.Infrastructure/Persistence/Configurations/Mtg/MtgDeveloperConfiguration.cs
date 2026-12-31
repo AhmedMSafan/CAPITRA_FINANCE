@@ -12,6 +12,7 @@ public sealed class MtgDeveloperConfiguration : IEntityTypeConfiguration<MtgDeve
         builder.ToTable("MTG_DEVELOPERS");
         builder.HasKey(x => x.DeveloperId);
         builder.HasIndex(x => x.DeveloperCode).IsUnique();
+        builder.HasIndex(x => x.ClientId).IsUnique();
 
         builder.Property(x => x.DeveloperId).UseIdentityByDefaultColumn();
         builder.Property(x => x.DeveloperCode).HasMaxLength(30);
@@ -28,6 +29,7 @@ public sealed class MtgDeveloperConfiguration : IEntityTypeConfiguration<MtgDeve
         builder.Property(x => x.PendingLimitReason).HasMaxLength(500);
         builder.Property(x => x.PendingLimitBy).HasMaxLength(100);
 
+        builder.HasOne<Capitra.Domain.Modules.Crm.CrmClient>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AdmLkpRiskLevel>().WithMany().HasForeignKey(x => x.RiskLevelCode).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();
     }

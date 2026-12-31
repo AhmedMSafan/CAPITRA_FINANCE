@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Adm.Settings;
@@ -581,6 +581,7 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         {
             r.StatusCode = CrmClientRole.Suspended;
             r.Notes = $"Suspended: {string.Join(" ", badge.Reasons)}";
+            if (r.RoleCode == Mtg.Developers.MtgDeveloperLink.Role) await Mtg.Developers.MtgDeveloperLink.RoleChangedAsync(db, c, false, cancellationToken);
         }
     }
 
@@ -616,6 +617,7 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
             throw new BusinessRuleException($"The {RoleLabel(role)} role cannot be activated: {string.Join(" ", blockers)}");
         role.StatusCode = CrmClientRole.Active;
         role.ActiveSinceDate ??= Today;
+        if (role.RoleCode == Mtg.Developers.MtgDeveloperLink.Role) await Mtg.Developers.MtgDeveloperLink.RoleChangedAsync(db, c, true, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -639,6 +641,8 @@ public sealed class CrmCustomer360Service(ICapitraDbContext db, ICurrentUser cur
         }
         role.StatusCode = CrmClientRole.Suspended;
         role.Notes = dto.Notes.Trim();
+        if (role.RoleCode == Mtg.Developers.MtgDeveloperLink.Role)
+            await Mtg.Developers.MtgDeveloperLink.RoleChangedAsync(db, await ClientAsync(clientId, cancellationToken), false, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
