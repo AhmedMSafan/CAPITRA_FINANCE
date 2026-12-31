@@ -27,6 +27,8 @@ export const mtgRoutes: RouteRecordRaw[] = [
     props: rebuilt[p.page] ? {} : { page: p.page },
     meta: { moduleName: 'MORTGAGE', functionName: p.title }
   }) as RouteRecordRaw),
+  // the Mortgage Workspace (31 Dec 2026): the Mortgage card of Home opens it
+  { path: 'mortgage/workspace', name: 'mtg-workspace', component: () => import('./pages/MtgWorkspacePage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Mortgage Workspace' } },
   { path: 'mortgage/developers', name: 'mtg-developers', component: () => import('./pages/MtgDevelopersPage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' } },
   { path: 'mortgage/developers/new', name: 'mtg-developer-new', component: () => import('./pages/MtgDeveloperPage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' } },
   {
