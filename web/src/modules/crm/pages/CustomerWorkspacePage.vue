@@ -100,6 +100,7 @@
           <div v-else-if="tab === 'iscore'" class="c3-tab"><IscorePanel :client-id="clientId" /></div>
           <Crm360Complaints v-else-if="tab === 'complaints'" :client-id="clientId" :can-edit="canEdit" />
 
+          <DeveloperPanel v-else-if="tab === 'developer'" :client-id="clientId" />
           <CfSupplierPanel v-else-if="tab === 'cf-supplier'" :client-id="clientId" :inbox-id="inboxId" @changed="load" @open-tab="tab = $event" />
         </template>
       </div>
@@ -128,6 +129,7 @@ import Crm360Complaints from '../components/Crm360Complaints.vue'
 import Crm360Overview from '../components/Crm360Overview.vue'
 import Crm360Roles from '../components/Crm360Roles.vue'
 import CfSupplierPanel from '../components/CfSupplierPanel.vue'
+import DeveloperPanel from '@/modules/mtg/components/DeveloperPanel.vue'
 import CrmClientDialog from '../components/CrmClientDialog.vue'
 import Crm360Collection from '../components/Crm360Collection.vue'
 import { formatDate } from '@/shared/format/datetime'
@@ -192,7 +194,10 @@ const tabs = computed(() => individual.value ? [
   ...(hasMoney.value ? collectionTabs.value : []),
   // a Consumer Finance Supplier: its application, terms and approval workflow
   ...(data.value?.roles.some((r) => r.byWorkflow) || tab.value === 'cf-supplier'
-    ? [{ key: 'cf-supplier', label: 'Consumer Finance Supplier', icon: 'fa-handshake-o', count: undefined }] : [])
+    ? [{ key: 'cf-supplier', label: 'Consumer Finance Supplier', icon: 'fa-handshake-o', count: undefined }] : []),
+  // a Real Estate Developer (1 Jan 2027): its limit, projects, portfolios and signatories
+  ...(data.value?.roles.some((r) => r.roleCode === 'REAL_ESTATE_DEVELOPER') || tab.value === 'developer'
+    ? [{ key: 'developer', label: 'Real Estate Developer', icon: 'fa-building-o', count: undefined }] : [])
 ])
 
 // a tab an individual does not have (an old link, the overview's shortcuts) opens the Overview

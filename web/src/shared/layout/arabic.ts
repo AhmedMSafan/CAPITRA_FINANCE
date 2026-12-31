@@ -2762,6 +2762,10 @@ export const AR: Record<string, string> = {
   'Personal mortgage customers, their finances and payments.': 'عملاء التمويل العقاري الشخصي وتمويلاتهم ومدفوعاتهم.',
   'Edit in CRM': 'التعديل في إدارة العملاء',
   'The details come from the CRM customer.': 'البيانات مأخوذة من عميل إدارة العملاء.',
+  'Activate the Real Estate Developer role in Roles and Programs: it makes the developer.': 'فعّل دور المطور العقاري من الأدوار والبرامج: ينشئ ذلك المطور.',
+  'Back to Mortgage Workspace': 'العودة إلى مساحة عمل التمويل العقاري',
+  'Real Estate Developer': 'مطور عقاري',
+  'This developer has no CRM customer: developers are made from CRM.': 'هذا المطور ليس له عميل في إدارة العملاء: يُنشأ المطورون من إدارة العملاء.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

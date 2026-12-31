@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Crm.CfSuppliers;
 using Capitra.Application.Modules.Wfe;
@@ -68,7 +68,7 @@ public sealed class CrmCustomerOverviewService(ICapitraDbContext db)
             };
             if (CrmCustomer360Service.ByWorkflow(r) && app is not null && r.StatusCode == CrmClientRole.Onboarding)
                 (detail, step, since) = (SupplierStatus(app.StatusCode), StepOf(app), null);
-            var tab = CrmCustomer360Service.ByWorkflow(r) ? "cf-supplier" : "roles";
+            var tab = CrmCustomer360Service.ByWorkflow(r) ? "cf-supplier" : r.RoleCode == Mtg.Developers.MtgDeveloperLink.Role ? "developer" : "roles";
             return new CrmOverviewRoleDto(r.ClientRoleId, CrmCustomer360Service.RoleLabel(r), r.StatusCode, detail, step, since, tab);
         }).ToList();
 

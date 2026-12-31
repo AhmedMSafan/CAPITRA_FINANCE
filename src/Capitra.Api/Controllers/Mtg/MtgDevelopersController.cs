@@ -14,6 +14,12 @@ public sealed class MtgDevelopersController(MtgDeveloperService service) : Contr
     [HasPermission(Permissions.Mtg.MasterDataView)]
     public Task<IReadOnlyList<MtgDeveloperRowDto>> List(CancellationToken cancellationToken) => service.ListAsync(cancellationToken);
 
+    /// <summary>The developer of a CRM customer; 204 when it has none.</summary>
+    [HttpGet("by-client/{clientId:long}")]
+    [HasPermission(Permissions.Mtg.MasterDataView)]
+    public async Task<ActionResult<MtgDeveloperDto>> ByClient(long clientId, CancellationToken cancellationToken) =>
+        await service.ByClientAsync(clientId, cancellationToken) is { } d ? d : NoContent();
+
     [HttpGet("{developerId:long}")]
     [HasPermission(Permissions.Mtg.MasterDataView)]
     public Task<MtgDeveloperDto> Get(long developerId, CancellationToken cancellationToken) => service.GetAsync(developerId, cancellationToken);

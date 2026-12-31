@@ -4,7 +4,7 @@ import type { CfFunding } from '@/modules/lnd/api/loans.api'
 
 export interface MtgDeveloperRow {
   developerId: number; developerCode: string; name: string; nameAr: string | null; riskLevel: string | null; projects: number; portfolios: number
-  limit: number | null; used: number; left: number | null; isPending: boolean; isActive: boolean
+  limit: number | null; used: number; left: number | null; isPending: boolean; isActive: boolean; clientId: number | null
 }
 export interface MtgDeveloperLimit {
   limit: number | null; basis: 'OUTSTANDING' | 'TOTAL'; basisName: string; paidOutstanding: number; paidTotal: number; approvedNotPaid: number; used: number
@@ -28,6 +28,7 @@ export interface MtgDeveloperSave {
 export const developersApi = {
   list: () => http.get<MtgDeveloperRow[]>('/api/mtg/developers'),
   get: (id: number) => http.get<MtgDeveloper>(`/api/mtg/developers/${id}`),
+  byClient: (clientId: number) => http.get<MtgDeveloper | null>(`/api/mtg/developers/by-client/${clientId}`),
   update: (id: number, dto: MtgDeveloperSave) => http.put<number>(`/api/mtg/developers/${id}`, dto),
   requestLimit: (id: number, amount: number, reason: string) => http.post<void>(`/api/mtg/developers/${id}/limit`, { amount, reason })
 }
