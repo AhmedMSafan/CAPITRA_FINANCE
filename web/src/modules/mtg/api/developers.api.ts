@@ -1,5 +1,6 @@
 // Purchased Portfolio › Real Estate Developers in CAPITRA's own screens (31 Dec 2026): the list, a developer's page and its limit.
 import { http } from '@/shared/api/http'
+import type { CfFunding } from '@/modules/lnd/api/loans.api'
 
 export interface MtgDeveloperRow {
   developerId: number; developerCode: string; name: string; nameAr: string | null; riskLevel: string | null; projects: number; portfolios: number
@@ -30,4 +31,28 @@ export const developersApi = {
   create: (dto: MtgDeveloperSave) => http.post<number>('/api/mtg/developers', dto),
   update: (id: number, dto: MtgDeveloperSave) => http.put<number>(`/api/mtg/developers/${id}`, dto),
   requestLimit: (id: number, amount: number, reason: string) => http.post<void>(`/api/mtg/developers/${id}/limit`, { amount, reason })
+}
+
+// the Disbursement step in CAPITRA's own screen (31 Dec 2026): the package's calculation, the source of funds and Complete
+
+export interface MtgDisbPreview {
+  mode: string
+  portfolio: { id: number; no: string; currency: string; status: string }
+  totals: { disbDate: string; cheques: number; contracts: number; investors: number; face: number; pv: number; funding: number; margin: number; admin: number
+    legal: number; valuation: number; fees: number; payable: number }
+  done?: { tranSetId: string; paymentRef: string; comments: string; by: string; on: string } | null
+  blockers: string[]
+  warnings: string[]
+  contracts: { acc: number; code: string; name: string; n: number; face: number; pv: number; margin: number; fees: number; clientNo: string | null; clientNew: string }[]
+  gl: { j: number; account: string; name: string; dr: number; cr: number; description: string }[]
+  charges: { code: string; name: string; calc: number; amount: number; mode: string; problem: string | null }[]
+}
+export interface MtgDisbScreen { preview: MtgDisbPreview; funding: CfFunding; payable: number }
+export interface MtgDisbComplete {
+  disbDate: string; marginMode: string | null; source: unknown; paymentRef: string; comment: string; taskId: number | null
+}
+
+export const disbursementApi = {
+  get: (id: number, disbDate?: string) => http.get<MtgDisbScreen>(`/api/mtg/portfolios/${id}/disbursement${disbDate ? `?disbDate=${disbDate}` : ''}`),
+  complete: (id: number, dto: MtgDisbComplete) => http.post<{ tranSetId: string | null; message: string | null }>(`/api/mtg/portfolios/${id}/disbursement/complete`, dto)
 }

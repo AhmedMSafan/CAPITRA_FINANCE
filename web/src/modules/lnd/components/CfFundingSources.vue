@@ -24,7 +24,7 @@
     </table>
 
     <template v-else>
-      <div class="cff-modes" role="radiogroup" :aria-label="tr('How the supplier is paid')">
+      <div class="cff-modes" role="radiogroup" :aria-label="tr(developer ? 'How the developer is paid' : 'How the supplier is paid')">
         <button v-for="m in MODES" :key="m.key" type="button" role="radio" class="cff-mode" :class="{ on: mode === m.key }" :aria-checked="mode === m.key"
                 @click="mode = m.key">
           <span class="cff-radio" aria-hidden="true"></span>
@@ -36,8 +36,8 @@
       <div v-if="mode === 'BANK'" class="cff-pad">
         <div v-if="saved?.approvalStatus === 'PENDING'" class="cff-bar warn">
           {{ tr('Going above the rule is waiting for approval') }}<template v-if="saved.approvalWith"> · {{ tr('with') }} {{ saved.approvalWith }}</template>.
-          {{ tr('Accept again once it is approved.') }}</div>
-        <div v-else-if="saved?.approvalStatus === 'APPROVED'" class="cff-bar plain">{{ tr('Going above the rule is approved. Accept to pay the supplier.') }}</div>
+          {{ tr(developer ? 'Complete again once it is approved.' : 'Accept again once it is approved.') }}</div>
+        <div v-else-if="saved?.approvalStatus === 'APPROVED'" class="cff-bar plain">{{ tr(developer ? 'Going above the rule is approved. Complete to pay the developer.' : 'Going above the rule is approved. Accept to pay the supplier.') }}</div>
 
         <label class="fc-field"><span>{{ tr('Bank limit') }}<b> *</b></span>
           <select v-model="facilityId" class="fx-select" @change="propose">
@@ -96,7 +96,7 @@
           </div>
           <p v-if="Math.abs(splitTotal - net) > 0.005" class="cff-msg bad">{{ tr('The tranches must add up to the net to pay.') }} {{ money(net) }}</p>
           <p v-else-if="aboveShare && limit.lineBreachCode === 'OVERRIDE' && saved?.approvalStatus !== 'APPROVED' && saved?.approvalStatus !== 'PENDING'" class="cff-msg warn">
-            {{ tr('This payment goes above the') }} {{ limit.lineName }} {{ tr('limit') }}: {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('Accept sends it for approval; the approver attaches the approval document.') }}</p>
+            {{ tr('This payment goes above the') }} {{ limit.lineName }} {{ tr('limit') }}: {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr(developer ? 'Complete sends it for approval; the approver attaches the approval document.' : 'Accept sends it for approval; the approver attaches the approval document.') }}</p>
           <p v-else-if="aboveShare && limit.lineBreachCode === 'BLOCK'" class="cff-msg bad">
             {{ tr('This payment goes above the') }} {{ limit.lineName }} {{ tr('limit') }}: {{ money(limit.lineAvailable ?? 0) }} {{ tr('left') }}. {{ tr('The rule does not allow it.') }}</p>
         </template>
@@ -136,7 +136,8 @@ import { formatAmount } from '@/shared/format/money'
 import { tr } from '@/shared/layout/language'
 import type { CfFunding } from '../api/loans.api'
 
-const props = defineProps<{ loanId: number; funding: CfFunding; net: number; view?: boolean; error?: string | null }>()
+// developer: the same screen paying a purchased portfolio's developer (Mortgage, 31 Dec 2026): its words say developer and Complete
+const props = defineProps<{ loanId: number; funding: CfFunding; net: number; view?: boolean; error?: string | null; developer?: boolean }>()
 
 type Mode = 'BANK' | 'OWN_FUNDS'
 const MODES: { key: Mode; label: string; hint: string }[] = [
