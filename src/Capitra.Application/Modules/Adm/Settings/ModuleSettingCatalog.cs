@@ -86,6 +86,9 @@ public static class ModuleSettingCatalog
 
         public const string GlAutoOpenPeriod = "GL.AUTO_OPEN_PERIOD";
 
+        // Purchased Portfolio (Ahmed, 31 Dec 2026): what a developer's limit counts
+        public const string MppDeveloperLimitBasis = "MPP.DEVELOPER_LIMIT_BASIS";
+
         public const string EodHolidayInterest = "EOD.HOLIDAY_INTEREST";
         public const string EodHolidayPosting = "EOD.HOLIDAY_POSTING";
 
@@ -108,6 +111,7 @@ public static class ModuleSettingCatalog
         new("CHW", "Cheques Wallet", "The settings of the clients' cheques in custody (none yet).", "fa-folder-open-o"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
         new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
+        new("MPP", "Purchased Portfolio", "What a developer's limit counts, and who approves a limit and a portfolio above it (Approvals).", "fa-building-o"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
@@ -212,6 +216,10 @@ public static class ModuleSettingCatalog
             "Yes: the Checks tab warns when an owner or board member is not screened or is a match.", ModuleSettingType.YesNo, "true"),
 
         // Treasury's approvals are approval types now (Treasury Settings, Approvals tab; Ahmed, 19 Dec 2026)
+        new("MPP", Codes.MppDeveloperLimitBasis, "Developer limit", "Developer limit counts",
+            "What is counted against a developer's limit when a purchased portfolio is approved. Current outstanding: what is still due on the developer's paid portfolios, plus the approved ones not paid yet; repayments free the limit again. Total purchased amount: everything paid or approved for the developer; repayments do not free it.",
+            ModuleSettingType.Choice, "OUTSTANDING",
+            Choices: [new("OUTSTANDING", "Current outstanding"), new("TOTAL", "Total purchased amount")]),
         new("TRS", Codes.TrsSuggestOrder, "Source of funds", "Suggest fills first",
             "The order the Suggest button on Treasury Disburse uses to share the net amount.",
             ModuleSettingType.Choice, "BANK_FIRST",

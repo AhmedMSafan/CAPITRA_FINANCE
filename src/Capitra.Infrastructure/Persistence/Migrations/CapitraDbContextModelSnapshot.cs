@@ -40433,6 +40433,30 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("LEGAL_NAME_EN");
 
+                    b.Property<decimal?>("LimitAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("LIMIT_AMOUNT");
+
+                    b.Property<decimal?>("PendingLimitAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("PENDING_LIMIT_AMOUNT");
+
+                    b.Property<DateTime?>("PendingLimitAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("PENDING_LIMIT_AT");
+
+                    b.Property<string>("PendingLimitBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("PENDING_LIMIT_BY");
+
+                    b.Property<string>("PendingLimitReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("PENDING_LIMIT_REASON");
+
                     b.Property<string>("PhoneNo")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")

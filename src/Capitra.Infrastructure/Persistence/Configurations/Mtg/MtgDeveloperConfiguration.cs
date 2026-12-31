@@ -1,4 +1,4 @@
-using Capitra.Domain.Modules.Adm;
+﻿using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Mtg;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,6 +23,10 @@ public sealed class MtgDeveloperConfiguration : IEntityTypeConfiguration<MtgDeve
         builder.Property(x => x.PhoneNo).HasMaxLength(100);
         builder.Property(x => x.EmailAddress).HasMaxLength(320);
         builder.Property(x => x.RiskLevelCode).HasMaxLength(20);
+        builder.Property(x => x.LimitAmount).HasPrecision(18, 2);
+        builder.Property(x => x.PendingLimitAmount).HasPrecision(18, 2);
+        builder.Property(x => x.PendingLimitReason).HasMaxLength(500);
+        builder.Property(x => x.PendingLimitBy).HasMaxLength(100);
 
         builder.HasOne<AdmLkpRiskLevel>().WithMany().HasForeignKey(x => x.RiskLevelCode).OnDelete(DeleteBehavior.Restrict);
         builder.ConfigureAudit();
