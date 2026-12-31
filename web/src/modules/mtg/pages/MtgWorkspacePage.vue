@@ -120,7 +120,11 @@ useFeedback({ errors: [error] })
 
 const egp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const money = (n: number) => egp.format(n)
-const dev = (developerId: number) => ({ name: 'mtg-developer', params: { developerId } })
+// the developer is set up in CRM (1 Jan 2027): Customer 360 › Real Estate Developer
+const dev = (developerId: number) => {
+  const clientId = rows.value.find((d) => d.developerId === developerId)?.clientId
+  return clientId ? { name: 'crm-customer-workspace', params: { clientId }, query: { tab: 'developer' } } : { name: 'mtg-developer', params: { developerId } }
+}
 
 const name = ref('')
 const code = ref('')

@@ -14,7 +14,7 @@ namespace Capitra.Application.Modules.Mtg.Developers;
 
 /// <summary>A developer on the Real Estate Developers list.</summary>
 public sealed record MtgDeveloperRowDto(long DeveloperId, string DeveloperCode, string Name, string? NameAr, string? RiskLevel, int Projects, int Portfolios,
-    decimal? Limit, decimal Used, decimal? Left, bool IsPending, bool IsActive);
+    decimal? Limit, decimal Used, decimal? Left, bool IsPending, bool IsActive, long? ClientId = null);
 
 /// <summary>The developer's limit: the limit, what is counted against it, what is left and the change waiting for approval.</summary>
 public sealed record MtgDeveloperLimitDto(decimal? Limit, string Basis, string BasisName, decimal PaidOutstanding, decimal PaidTotal, decimal ApprovedNotPaid, decimal Used,
@@ -81,8 +81,15 @@ public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICur
             var usedAmount = basis == "TOTAL" ? u.PaidTotal + u.ApprovedNotPaid : u.PaidOutstanding + u.ApprovedNotPaid;
             return new MtgDeveloperRowDto(d.DeveloperId, d.DeveloperCode, d.LegalNameEn ?? d.LegalNameAr, d.LegalNameAr,
                 d.RiskLevelCode is null ? null : risks.GetValueOrDefault(d.RiskLevelCode, d.RiskLevelCode), projects.GetValueOrDefault(d.DeveloperId),
-                portfolios.GetValueOrDefault(d.DeveloperId), d.LimitAmount, usedAmount, d.LimitAmount - usedAmount, d.PendingLimitAmount is not null, d.IsActive);
+                portfolios.GetValueOrDefault(d.DeveloperId), d.LimitAmount, usedAmount, d.LimitAmount - usedAmount, d.PendingLimitAmount is not null, d.IsActive, d.ClientId);
         })];
+    }
+
+    /// <summary>The developer of a CRM customer (Customer 360 › Real Estate Developer, 1 Jan 2027); null when the role has not made one yet.</summary>
+    public async Task<MtgDeveloperDto?> ByClientAsync(long clientId, CancellationToken ct)
+    {
+        var id = await db.Set<MtgDeveloper>().Where(x => x.ClientId == clientId).Select(x => (long?)x.DeveloperId).FirstOrDefaultAsync(ct);
+        return id is null ? null : await GetAsync(id.Value, ct);
     }
 
     public async Task<MtgDeveloperDto> GetAsync(long developerId, CancellationToken ct)
