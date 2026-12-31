@@ -8,11 +8,10 @@
         <nav class="fc-crumbs" :aria-label="tr('Breadcrumb')">
           <RouterLink to="/">{{ tr('Home') }}</RouterLink><span aria-hidden="true">›</span>
           <RouterLink :to="{ name: 'adm-home' }">{{ tr('Administration') }}</RouterLink><span aria-hidden="true">›</span>
-          <template v-if="lineCrumb"><RouterLink :to="{ name: 'adm-products' }">{{ tr('Business Lines') }}</RouterLink><span aria-hidden="true">›</span></template>
           <RouterLink :to="hubLink">{{ tr(hubTitle) }}</RouterLink><span aria-hidden="true">›</span>
           <b>{{ tr(pageTitle) }}</b>
         </nav>
-        <h1><template v-if="lineCrumb">{{ tr('Mortgage') }} · </template>{{ tr(pageTitle) }}<small v-if="tab === 'history'" class="ms-sub"> · {{ tr('History') }}</small></h1>
+        <h1>{{ tr(pageTitle) }}<small v-if="tab === 'history'" class="ms-sub"> · {{ tr('History') }}</small></h1>
       </div>
       <div class="fx-actions">
         <button type="button" class="fx-btn" @click="openManual"><span class="fa fa-question-circle" aria-hidden="true"></span>{{ tr('Help') }}</button>
@@ -32,7 +31,7 @@
 
           <div v-if="!groups.length" class="fx-empty"><span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('No settings yet.') }}</div>
           <!-- each group is a tab, so the page stays short (Ahmed, 19 Dec 2026) -->
-          <div v-if="groups.length + (approvalTypes.length ? 1 : 0) + (refLists.length ? 1 : 0) > 1" class="ms-tabs" role="tablist">
+          <div v-if="groups.length + (approvalTypes.length ? 1 : 0) > 1" class="ms-tabs" role="tablist">
             <!-- the module's approvals (Ahmed, 19 Dec 2026, Preview 42e): first, when it has any -->
             <button v-if="approvalTypes.length" type="button" role="tab" class="ms-tab" :aria-selected="shownGroup === APPROVALS" @click="groupTab = APPROVALS">
               <span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Approvals') }}<em>{{ approvalTypes.length }}</em>
@@ -42,21 +41,9 @@
               <span class="fa" :class="GROUP_ICONS[g.name] ?? module.icon" aria-hidden="true"></span>{{ tr(g.name) }}<em>{{ g.settings.length }}</em>
               <em v-if="g.settings.some((x) => x.pendingValue !== null)" class="ms-tab-wait">{{ g.settings.filter((x) => x.pendingValue !== null).length }} {{ tr('waiting') }}</em>
             </button>
-            <button v-if="refLists.length" type="button" role="tab" class="ms-tab" :aria-selected="groupTab === REF_LISTS" @click="groupTab = REF_LISTS">
-              <span class="fa fa-list" aria-hidden="true"></span>{{ tr('Reference lists') }}<em>{{ refLists.length }}</em>
-            </button>
           </div>
-          <!-- Mortgage › Line parameters (Ahmed, 31 Dec 2026): the mortgage lists, each opens its own page -->
-          <section v-if="groupTab === REF_LISTS && refLists.length" class="c3-panel">
-            <header class="c3-panel-head"><h3><span class="fa fa-list" aria-hidden="true"></span>{{ tr('Reference lists') }}</h3></header>
-            <div class="ms-refs">
-              <RouterLink v-for="l in refLists" :key="l.page" :to="{ name: `mtg-${l.page}` }" class="ms-ref">
-                <span class="fa fa-list-ul" aria-hidden="true"></span><b>{{ tr(l.title) }}</b><span class="fa fa-angle-right" aria-hidden="true"></span>
-              </RouterLink>
-            </div>
-          </section>
-          <ApprovalTypesTab v-if="groupTab !== REF_LISTS && approvalTypes.length && shownGroup === APPROVALS" :module="module.code" :types="approvalTypes" @changed="loadApprovals" />
-          <section v-for="g in groups.filter((x) => groupTab !== REF_LISTS && ((groups.length === 1 && !approvalTypes.length) || x.name === shownGroup))" :key="g.name" class="c3-panel">
+          <ApprovalTypesTab v-if="approvalTypes.length && shownGroup === APPROVALS" :module="module.code" :types="approvalTypes" @changed="loadApprovals" />
+          <section v-for="g in groups.filter((x) => (groups.length === 1 && !approvalTypes.length) || x.name === shownGroup)" :key="g.name" class="c3-panel">
             <header class="c3-panel-head"><h3><span class="fa" :class="GROUP_ICONS[g.name] ?? module.icon" aria-hidden="true"></span>{{ tr(g.name) }}</h3></header>
             <div class="ms-list">
               <article v-for="s in g.settings" :key="s.code" class="ms-row" :class="{ 'ms-row--child': s.shownWhen, 'ms-row--pending': s.pendingValue !== null }">
@@ -151,14 +138,11 @@ const props = defineProps<{ code: string }>()
 const tab = ref(props.code)
 // a service whose card opens this page directly goes back to Core Services
 const direct = computed(() => !!hubOf(props.code)?.direct)
-// Mortgage: the line's settings are its Line parameters, opened from Business Lines › Mortgage (Ahmed, 31 Dec 2026)
-const lineOf: Record<string, string> = { MPP: 'MORTGAGE' }
-const lineCrumb = computed(() => lineOf[props.code] ?? null)
-const hubTitle = computed(() => lineCrumb.value ? 'Mortgage' : direct.value ? 'Core Services'
+const hubTitle = computed(() => direct.value ? 'Core Services'
   : hubOf(props.code)?.title ?? data.value?.modules.find((m) => m.code === props.code)?.title ?? props.code)
-const hubLink = computed(() => lineCrumb.value ? { name: 'adm-products-line', params: { line: lineCrumb.value } } : direct.value ? { name: 'adm-core-services' }
+const hubLink = computed(() => direct.value ? { name: 'adm-core-services' }
   : hubOf(props.code) ? { name: 'adm-module', params: { code: props.code.toLowerCase() } } : { name: 'adm-home' })
-const pageTitle = computed(() => lineCrumb.value ? 'Line parameters' : hubOf(props.code)?.links.find((l) => typeof l.to === 'object' && 'name' in l.to && l.to.name === 'adm-module-settings-one')?.title
+const pageTitle = computed(() => hubOf(props.code)?.links.find((l) => typeof l.to === 'object' && 'name' in l.to && l.to.name === 'adm-module-settings-one')?.title
   ?? `${hubTitle.value} Settings`)
 const module = computed(() => data.value?.modules.find((m) => m.code === tab.value) ?? null)
 const history = computed(() => (data.value?.history ?? []).filter((h) => h.code.startsWith(`${props.code}.`)))
@@ -182,15 +166,6 @@ const groups = computed(() => {
 
 const groupTab = ref('')
 const APPROVALS = '__approvals'
-const REF_LISTS = '__lists'
-/** The mortgage reference lists (the pages of the mortgage menu's Reference Data). */
-const refLists = computed(() => props.code !== 'MPP' ? [] : [
-  { page: 11, title: 'Portfolio Status' }, { page: 13, title: 'Document Groups' }, { page: 15, title: 'Document Types' },
-  { page: 17, title: 'Inquiry Types' }, { page: 19, title: 'Due Diligence Check Types' }, { page: 21, title: 'Valuation Types' },
-  { page: 23, title: 'Approval Steps' }, { page: 25, title: 'Decision Types' }, { page: 27, title: 'Guarantee Types' },
-  { page: 29, title: 'Insurance Types' }, { page: 31, title: 'Risk Levels' }, { page: 33, title: 'Payment Statuses' },
-  { page: 35, title: 'Cheque Statuses' }, { page: 39, title: 'Unit Types' }
-])
 const approvalTypes = ref<ApprovalType[]>([])
 async function loadApprovals() {
   const code = module.value?.code
@@ -299,10 +274,5 @@ onMounted(load)
 .ms-tab[aria-selected=true] { background: #dde3e9; color: #10223a; border-color: #c3ced8; }
 .ms-tab .fa { color: #5b6b7b; }
 .ms-tab em { font-style: normal; padding: 0 7px; border-radius: 999px; background: #fff; font-size: 11px; color: #34495e; }
-.ms-refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; padding: 14px; }
-.ms-ref { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #d5dde5; border-radius: 10px; background: #fff; color: #10223a; text-decoration: none; }
-.ms-ref:hover { border-color: #2b4c7e; background: #f7f9fb; }
-.ms-ref b { flex: 1; font-weight: 500; font-size: 14px; }
-.ms-ref .fa { color: #5b6b7b; }
 .ms-tab em.ms-tab-wait { background: #fff1e6; color: #b4560c; }
 </style>
