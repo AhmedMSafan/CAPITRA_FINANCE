@@ -47,7 +47,7 @@
           <span class="fc-muted">{{ tr('Show') }} {{ PAGE_SIZE }} {{ tr('entries per page') }}</span>
         </div>
         <div class="fx-table-wrap">
-          <table class="fx-table gs">
+          <table class="fx-table">
             <thead>
               <tr>
                 <th class="fc-no">#</th><th>{{ tr('Developer code') }}</th><th>{{ tr('Developer name') }}</th>
@@ -67,7 +67,7 @@
                 <td class="fx-r">{{ d.used ? money(d.used) : '-' }}</td>
                 <td class="fx-r" :class="{ 'mw-bad': d.left !== null && d.left < 0 }">{{ d.left === null ? '-' : money(d.left) }}</td>
                 <td>
-                  <span class="gs-st" :class="d.isActive ? 'navy' : 'grey'">{{ tr(d.isActive ? 'Active' : 'Inactive') }}</span>
+                  <span class="fx-chip" :class="d.isActive ? 'fx-chip--ok' : 'fx-chip--bad'">{{ tr(d.isActive ? 'Active' : 'Inactive') }}</span>
                   <small v-if="d.isPending" class="mw-sub">{{ tr('New limit waits for approval') }}</small>
                 </td>
                 <td class="fx-r">
@@ -105,7 +105,6 @@
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
-import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useFeedback } from '@/shared/feedback/useFeedback'
 import { tr } from '@/shared/layout/language'
