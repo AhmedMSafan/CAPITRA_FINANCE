@@ -5,7 +5,9 @@ import { appPages } from './apex/pages'
 
 // pages rebuilt in CAPITRA's own screens (Ahmed, 31 Dec 2026: one code standard, as in consumer finance); the APEX page's link opens them
 const rebuilt: Record<number, RouteRecordRaw['component']> = {
-  101: () => import('./pages/MtgDevelopersPage.vue')
+  101: () => import('./pages/MtgDevelopersPage.vue'),
+  // the Disbursement step: pay the developer from a bank limit or our own funds (31 Dec 2026)
+  217: () => import('./pages/MtgDisbursementPage.vue')
 }
 
 export const mtgRoutes: RouteRecordRaw[] = [

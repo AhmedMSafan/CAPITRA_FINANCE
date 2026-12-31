@@ -48072,6 +48072,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("LOAN_ID");
 
+                    b.Property<long?>("PortfolioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PORTFOLIO_ID");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
@@ -48168,6 +48172,10 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                     b.Property<long?>("LoanId")
                         .HasColumnType("bigint")
                         .HasColumnName("LOAN_ID");
+
+                    b.Property<long?>("PortfolioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PORTFOLIO_ID");
 
                     b.Property<string>("Reference")
                         .HasMaxLength(60)

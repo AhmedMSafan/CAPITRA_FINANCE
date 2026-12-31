@@ -58,7 +58,7 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
     /// and the line's share. What the payment itself holds (its loan or disbursement) is left out.
     /// </summary>
     public async Task<List<TrsLimitOptionDto>> OptionsAsync(string currencyCode, string businessLine, long? loanId, long? disbursementId,
-        CancellationToken ct, long? onlyFacilityId = null)
+        CancellationToken ct, long? onlyFacilityId = null, long? portfolioId = null)
     {
         var facilities = await db.Set<TrsCreditFacility>().AsNoTracking()
             .Where(x => x.FacilityStatus != "CLOSED" && x.CurrencyCode == currencyCode && (onlyFacilityId == null || x.FacilityId == onlyFacilityId))
@@ -74,6 +74,7 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
             .Where(x => ids.Contains(x.FacilityId) && x.StatusCode != "RELEASED")
             .Where(x => loanId == null || x.LoanId == null || x.LoanId != loanId)
             .Where(x => disbursementId == null || x.DisbursementId == null || x.DisbursementId != disbursementId)
+            .Where(x => portfolioId == null || x.PortfolioId == null || x.PortfolioId != portfolioId)
             .Select(x => new { x.FacilityId, x.TrancheId, x.BusinessLineCode, x.Amount }).ToListAsync(ct);
         var rules = await db.Set<TrsBankRule>().AsNoTracking()
             .Where(x => x.FacilityId != null && ids.Contains(x.FacilityId.Value) && x.StatusCode == "ACTIVE").ToListAsync(ct);
@@ -189,9 +190,9 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
     /// and the business line's share. Refuses a Block breach; reports a Needs approval breach. No split: the proposed one.
     /// </summary>
     public async Task<TrsLimitCheckResult> CheckAsync(long facilityId, IReadOnlyList<TrsLimitSplitDto>? splits, decimal amount, string currencyCode,
-        string businessLine, long? loanId, long? disbursementId, CancellationToken ct)
+        string businessLine, long? loanId, long? disbursementId, CancellationToken ct, long? portfolioId = null)
     {
-        var limit = (await OptionsAsync(currencyCode, businessLine, loanId, disbursementId, ct, facilityId)).FirstOrDefault()
+        var limit = (await OptionsAsync(currencyCode, businessLine, loanId, disbursementId, ct, facilityId, portfolioId)).FirstOrDefault()
             ?? throw BusinessValidationException.For("sources", "The bank limit was not found in this currency.");
         if (limit.Unavailable is { } why) throw BusinessValidationException.For("sources", $"{limit.FacilityRef} cannot pay. {why}");
         var lines = (splits is null || splits.Count == 0 ? Propose(limit, amount) : splits.ToList())
@@ -227,32 +228,35 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
     }
 
     /// <summary>Holds what the payment takes: one RESERVED usage per tranche.</summary>
-    public async Task ReserveAsync(TrsLimitCheckResult check, string businessLine, long? loanId, long? disbursementId, string reference, CancellationToken ct)
+    public async Task ReserveAsync(TrsLimitCheckResult check, string businessLine, long? loanId, long? disbursementId, string reference, CancellationToken ct,
+        long? portfolioId = null)
     {
         var today = DateOnly.FromDateTime(clock.UtcNow);
         foreach (var s in check.Splits)
             db.Set<TrsLimitUsage>().Add(new TrsLimitUsage
             {
                 FacilityId = check.Limit.FacilityId, TrancheId = s.TrancheId, BusinessLineCode = businessLine, Amount = s.Amount, StatusCode = "RESERVED",
-                UsageDate = today, LoanId = loanId, DisbursementId = disbursementId, Reference = reference.Length > 60 ? reference[..60] : reference,
+                UsageDate = today, LoanId = loanId, DisbursementId = disbursementId, PortfolioId = portfolioId, Reference = reference.Length > 60 ? reference[..60] : reference,
             });
         await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Gives back what a payment held: its RESERVED usages become RELEASED.</summary>
-    public async Task ReleaseAsync(long? loanId, long? disbursementId, CancellationToken ct)
+    public async Task ReleaseAsync(long? loanId, long? disbursementId, CancellationToken ct, long? portfolioId = null)
     {
         foreach (var u in await db.Set<TrsLimitUsage>().Where(x => x.StatusCode == "RESERVED"
-                     && ((loanId != null && x.LoanId == loanId) || (disbursementId != null && x.DisbursementId == disbursementId))).ToListAsync(ct))
+                     && ((loanId != null && x.LoanId == loanId) || (disbursementId != null && x.DisbursementId == disbursementId)
+                         || (portfolioId != null && x.PortfolioId == portfolioId))).ToListAsync(ct))
             u.StatusCode = "RELEASED";
         await db.SaveChangesAsync(ct);
     }
 
     /// <summary>The payment is made: its RESERVED usages become USED, with the GL transaction set.</summary>
-    public async Task UseAsync(long? loanId, long? disbursementId, string glTranSetId, CancellationToken ct)
+    public async Task UseAsync(long? loanId, long? disbursementId, string glTranSetId, CancellationToken ct, long? portfolioId = null)
     {
         foreach (var u in await db.Set<TrsLimitUsage>().Where(x => x.StatusCode == "RESERVED"
-                     && ((loanId != null && x.LoanId == loanId) || (disbursementId != null && x.DisbursementId == disbursementId))).ToListAsync(ct))
+                     && ((loanId != null && x.LoanId == loanId) || (disbursementId != null && x.DisbursementId == disbursementId)
+                         || (portfolioId != null && x.PortfolioId == portfolioId))).ToListAsync(ct))
         {
             u.StatusCode = "USED";
             u.GlTranSetId = glTranSetId;
@@ -261,9 +265,10 @@ public sealed class TrsLimitFunding(ICapitraDbContext db, IClock clock)
     }
 
     /// <summary>What a payment holds now, by tranche (its RESERVED usages).</summary>
-    public async Task<List<TrsLimitSplitDto>> HeldAsync(long? loanId, long? disbursementId, CancellationToken ct) =>
+    public async Task<List<TrsLimitSplitDto>> HeldAsync(long? loanId, long? disbursementId, CancellationToken ct, long? portfolioId = null) =>
         await db.Set<TrsLimitUsage>().AsNoTracking().Where(x => x.StatusCode == "RESERVED"
-                && ((loanId != null && x.LoanId == loanId) || (disbursementId != null && x.DisbursementId == disbursementId)))
+                && ((loanId != null && x.LoanId == loanId) || (disbursementId != null && x.DisbursementId == disbursementId)
+                    || (portfolioId != null && x.PortfolioId == portfolioId)))
             .OrderBy(x => x.UsageId).Select(x => new TrsLimitSplitDto(x.TrancheId, x.Amount)).ToListAsync(ct);
 
     /// <summary>The same split: the same tranches and amounts.</summary>

@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +22,9 @@ public static class TrsAccountBook
     public const string BankTransferReversed = "COL_BANK_TRANSFER_REVERSE";
     public const string ChequesCollected = "COL_CHEQUES";
     public const string CfSupplierPayment = "CF_SUPPLIER_PAYMENT";
+
+    /// <summary>A purchased portfolio's developer paid (Mortgage, 31 Dec 2026).</summary>
+    public const string MtgDeveloperPayment = "MTG_DEVELOPER_PAYMENT";
     public const string ReturnedChequeCharge = "CHQ_RETURN_CHARGE";
 
     /// <summary>Money in (+) or out (-) of one current account: its balance moves and the movement is recorded.</summary>

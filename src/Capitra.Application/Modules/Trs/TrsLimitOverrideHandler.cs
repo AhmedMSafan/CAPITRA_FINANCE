@@ -1,10 +1,11 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Application.Modules.Wfe;
 using Capitra.Domain.Modules.Adm;
 using Capitra.Domain.Modules.Crm;
 using Capitra.Domain.Modules.Lnd;
+using Capitra.Domain.Modules.Mtg;
 using Capitra.Domain.Modules.Trs;
 using Microsoft.EntityFrameworkCore;
 
@@ -46,6 +47,11 @@ public sealed class TrsLimitOverrideHandler(ICapitraDbContext db, IClock clock) 
             route = "lnd-loan";
             args = new Dictionary<string, string> { ["loanId"] = loanId.ToString(CultureInfo.InvariantCulture) };
         }
+        if (o.PortfolioId is long portfolioId)
+        {
+            var no = await db.Set<MtgPurchasedPortfolio>().AsNoTracking().Where(x => x.PortfolioId == portfolioId).Select(x => x.PortfolioNo).FirstOrDefaultAsync(cancellationToken);
+            facts.Insert(0, new("Purchased portfolio", no ?? portfolioId.ToString(CultureInfo.InvariantCulture)));
+        }
         var changes = o.StatusCode == "WITHDRAWN" ? new List<string> { "The source of funds was changed; this request no longer applies. Reject it." } : new List<string>();
         return new WfeApprovalDetailDto(facts, changes, label, route, args);
     }
@@ -76,6 +82,9 @@ public sealed class TrsLimitOverrideHandler(ICapitraDbContext db, IClock clock) 
                 foreach (var f in await db.Set<LndCfFunding>().Where(x => x.LoanId == loanId && x.StatusCode == "RESERVED").ToListAsync(cancellationToken))
                     f.StatusCode = "RELEASED";
             }
+            if (o.PortfolioId is long portfolioId)
+                foreach (var u in await db.Set<TrsLimitUsage>().Where(x => x.PortfolioId == portfolioId && x.StatusCode == "RESERVED").ToListAsync(cancellationToken))
+                    u.StatusCode = "RELEASED";
         }
         await db.SaveChangesAsync(cancellationToken);
     }

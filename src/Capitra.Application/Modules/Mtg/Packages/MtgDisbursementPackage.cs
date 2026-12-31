@@ -1233,6 +1233,9 @@ public sealed class MtgDisbursementPackage(
         return await ToJsonAsync(g, ct);
     }
 
+    /// <summary>What the developer is paid (the board price less the charges kept), for the source of funds (31 Dec 2026).</summary>
+    public async Task<decimal> PayableAsync(MtgDisbursementInput p, CancellationToken ct) => (await ComputeAsync(p, ct)).Price;
+
     // ------------------------------------------------------------------------------------------------ public: complete
 
     /// <summary>complete: books the disbursement; returns the TRAN_SET_ID and the next workflow task. It does not commit.</summary>
