@@ -2743,6 +2743,10 @@ export const AR: Record<string, string> = {
   'How the document types are grouped.': 'كيفية تجميع أنواع المستندات.',
   'Charge Types': 'أنواع الرسوم',
   'Global code list.': 'قائمة رموز عامة.',
+  'Mandatory': 'إلزامي',
+  'Expiry date required': 'تاريخ الانتهاء مطلوب',
+  'Max file size (MB)': 'أقصى حجم للملف (ميجابايت)',
+  'Allowed extensions': 'الامتدادات المسموح بها',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

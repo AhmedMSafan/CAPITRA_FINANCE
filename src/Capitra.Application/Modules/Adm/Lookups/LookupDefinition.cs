@@ -1,5 +1,4 @@
-using Capitra.Application.Abstractions;
-using Capitra.Domain.Common;
+﻿using Capitra.Domain.Common;
 
 namespace Capitra.Application.Modules.Adm.Lookups;
 
@@ -12,10 +11,10 @@ public sealed record LookupDefinition(
     string Module,
     string Title,
     string ApexPages,
-    Type EntityType,
-    Func<ICapitraDbContext, IQueryable<LookupEntity>> Query,
-    Func<LookupEntity> Create)
+    LookupAccess Access)
 {
+    public Type EntityType => Access.EntityType;
+
     public int CodeMaxLength { get; init; } = LookupEntity.CodeMaxLength;
 
     public int NameMaxLength { get; init; } = 200;
@@ -33,5 +32,16 @@ public sealed record LookupDefinition(
 
     public static LookupDefinition For<TEntity>(string lookupName, string module, string title, string apexPages)
         where TEntity : LookupEntity, new() =>
-        new(lookupName, module, title, apexPages, typeof(TEntity), db => db.Set<TEntity>(), () => new TEntity());
+        new(lookupName, module, title, apexPages, new LookupAccess<TEntity>(nameof(LookupEntity.Code), nameof(LookupEntity.NameAr), nameof(LookupEntity.NameEn),
+            nameof(LookupEntity.DisplayOrder), nameof(LookupEntity.Description)));
+
+    /// <summary>A table copied from APEX, with its own column names (31 Dec 2026); without an order column the screen hides the order.</summary>
+    public static LookupDefinition Mapped<TEntity>(string lookupName, string module, string title, string apexPages, string code, string nameAr, string nameEn,
+        string? order = null, string? description = null)
+        where TEntity : AuditableEntity, new() =>
+        new(lookupName, module, title, apexPages, new LookupAccess<TEntity>(code, nameAr, nameEn, order, description))
+        {
+            ShowDisplayOrder = order is not null,
+            ShowDescription = description is not null,
+        };
 }

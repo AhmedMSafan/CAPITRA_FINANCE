@@ -60,13 +60,8 @@ getLookupDefinitions()
 // Currencies have their own page (ADM_LKP_CURRENCIES has its own columns, not the generic lookup ones).
 const CURRENCIES: HubTile = { title: 'Currencies', description: 'Global code list.', icon: ICONS.currency!, to: '/admin/reference-data/currencies', apexPages: '37/38' }
 
-// Document types and groups (ADM_LKP, shared by Purchased Portfolio and Factoring) keep their own pages (Ahmed, 31 Dec 2026)
-const DOCS: HubTile[] = [
-  { title: 'Document Types', description: 'Global code list.', icon: ICONS['document-type']!, to: '/mortgage/p15', apexPages: '15' },
-  { title: 'Document Groups', description: 'Global code list.', icon: ICONS['document-group']!, to: '/mortgage/p13', apexPages: '13' }
-]
 const tiles = computed<HubTile[]>(() => [
-  ...(props.module === 'ADM' ? [CURRENCIES, ...DOCS] : []),
+  ...(props.module === 'ADM' ? [CURRENCIES] : []),
   ...definitions.value.filter(d => d.module === props.module).map(d => ({
     title: d.title,
     description: `${d.module === 'MTG' ? 'Portfolio acquisition' : d.module === 'GL' ? 'General ledger' : 'Global'} code list.`,

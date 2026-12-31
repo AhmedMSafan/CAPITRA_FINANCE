@@ -194,7 +194,7 @@ function toValues(row: LookupRow): FormValues {
     :can-edit="canEdit"
   >
     <template #actions>
-      <RouterLink :to="definition.module === 'MTG' ? '/mortgage/reference-data' : definition.module === 'GL' ? '/gl/reference-data' : '/admin/reference-data'" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr('Reference Data') }}</span></RouterLink>
+      <RouterLink :to="definition.module === 'MTG' ? { name: 'adm-mpp-terms' } : definition.module === 'GL' ? '/gl/reference-data' : '/admin/reference-data'" class="fx-btn fx-btn--ghost"><i class="pi pi-arrow-left"></i><span>{{ tr(definition.module === 'MTG' ? 'Portfolio Purchasing Terms' : 'Reference Data') }}</span></RouterLink>
     </template>
   </CrudPage>
 </template>

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Capitra.Application.Abstractions;
@@ -19,16 +19,7 @@ public sealed partial class AdmLookupService(ICapitraDbContext db) : IAdmLookupS
         string lookupName, bool includeInactive, CancellationToken cancellationToken)
     {
         var definition = Resolve(lookupName);
-        var query = definition.Query(db).AsNoTracking();
-
-        if (!includeInactive)
-            query = query.Where(x => x.IsActive);
-
-        var rows = await query
-            .OrderBy(x => x.DisplayOrder)
-            .ThenBy(x => x.NameEn)
-            .ToListAsync(cancellationToken);
-
+        var rows = await definition.Access.ListAsync(db, includeInactive, cancellationToken);
         return [.. rows.Select(x => ToDto(definition, x))];
     }
 
@@ -48,12 +39,12 @@ public sealed partial class AdmLookupService(ICapitraDbContext db) : IAdmLookupS
         var extras = await ReadExtrasAsync(definition, request, existing: null, errors, cancellationToken);
         ThrowIfAny(errors);
 
-        var exists = await definition.Query(db).AnyAsync(x => x.Code == code, cancellationToken);
+        var exists = await definition.Access.ExistsAsync(db, code, activeOnly: false, cancellationToken);
         if (exists)
             throw new ConflictException($"{definition.Title}: '{code}' already exists.");
 
-        var entity = definition.Create();
-        entity.Code = code;
+        var entity = definition.Access.New();
+        definition.Access.SetCode(entity, code);
         Apply(definition, entity, request, extras);
 
         db.Add(entity);
@@ -122,14 +113,10 @@ public sealed partial class AdmLookupService(ICapitraDbContext db) : IAdmLookupS
             ? definition
             : throw new NotFoundException($"Lookup '{lookupName}' does not exist.");
 
-    private async Task<LookupEntity> FindAsync(
+    private async Task<AuditableEntity> FindAsync(
         LookupDefinition definition, string code, bool tracking, CancellationToken cancellationToken)
     {
-        var query = definition.Query(db);
-        if (!tracking)
-            query = query.AsNoTracking();
-
-        return await query.FirstOrDefaultAsync(x => x.Code == code, cancellationToken)
+        return await definition.Access.FindAsync(db, code, tracking, cancellationToken)
             ?? throw new NotFoundException($"{definition.Title}: '{code}' was not found.");
     }
 
@@ -167,7 +154,7 @@ public sealed partial class AdmLookupService(ICapitraDbContext db) : IAdmLookupS
     private async Task<Dictionary<string, object?>> ReadExtrasAsync(
         LookupDefinition definition,
         SaveLookupRequest request,
-        LookupEntity? existing,
+        AuditableEntity? existing,
         Dictionary<string, string[]> errors,
         CancellationToken cancellationToken)
     {
@@ -221,7 +208,7 @@ public sealed partial class AdmLookupService(ICapitraDbContext db) : IAdmLookupS
                     var code = json.ValueKind == JsonValueKind.String ? NormalizeCode(json.GetString()) : string.Empty;
                     var unchanged = existing is not null && Equals(Property(definition, field).GetValue(existing), code);
                     var target = LookupRegistry.All[field.LookupName!];
-                    if (!unchanged && !await target.Query(db).AnyAsync(x => x.Code == code && x.IsActive, cancellationToken))
+                    if (!unchanged && !await target.Access.ExistsAsync(db, code, activeOnly: true, cancellationToken))
                         errors[field.Name] = [$"{field.Label} '{code}' is not an active {target.Title} value."];
                     values[field.Name] = code;
                     break;
@@ -241,15 +228,13 @@ public sealed partial class AdmLookupService(ICapitraDbContext db) : IAdmLookupS
     }
 
     private static void Apply(
-        LookupDefinition definition, LookupEntity entity, SaveLookupRequest request, Dictionary<string, object?> extras)
+        LookupDefinition definition, AuditableEntity entity, SaveLookupRequest request, Dictionary<string, object?> extras)
     {
-        entity.NameAr = request.NameAr.Trim();
-        entity.NameEn = request.NameEn.Trim();
-        entity.Description = definition.ShowDescription && !string.IsNullOrWhiteSpace(request.Description)
-            ? request.Description.Trim()
-            : null;
-        entity.DisplayOrder = definition.ShowDisplayOrder ? request.DisplayOrder : 0;
-        entity.IsActive = request.IsActive;
+        var a = definition.Access;
+        a.SetNames(entity, request.NameAr.Trim(), request.NameEn.Trim());
+        a.SetDescription(entity, definition.ShowDescription && !string.IsNullOrWhiteSpace(request.Description) ? request.Description.Trim() : null);
+        a.SetOrder(entity, definition.ShowDisplayOrder ? request.DisplayOrder : 0);
+        a.SetActive(entity, request.IsActive);
 
         foreach (var field in definition.Fields)
             Property(definition, field).SetValue(entity, extras[field.Name]);
@@ -259,8 +244,9 @@ public sealed partial class AdmLookupService(ICapitraDbContext db) : IAdmLookupS
         definition.EntityType.GetProperty(field.PropertyName)
         ?? throw new InvalidOperationException($"{definition.EntityType.Name} has no property {field.PropertyName}.");
 
-    private static LookupDto ToDto(LookupDefinition definition, LookupEntity x) =>
-        new(x.Code, x.NameAr, x.NameEn, x.Description, x.DisplayOrder, x.IsActive, x.RowVersion,
+    private static LookupDto ToDto(LookupDefinition definition, AuditableEntity x) =>
+        new(definition.Access.Code(x), definition.Access.NameAr(x), definition.Access.NameEn(x), definition.Access.Description(x),
+            definition.Access.Order(x), definition.Access.IsActive(x), x.RowVersion,
             definition.Fields.ToDictionary(f => f.Name, f => Property(definition, f).GetValue(x)));
 
     private static LookupDefinitionDto ToDefinitionDto(LookupDefinition d) =>
