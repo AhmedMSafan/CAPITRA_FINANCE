@@ -98,7 +98,10 @@ const sections: SetupSection[] = [
     title: 'Reference Data / Lookups', description: 'Maintain common reference data used throughout CAPITRA.', icon: 'pi pi-list', color: '#0E7490', tint: '#E0F2F7',
     items: [
       { title: 'Currencies', description: 'Maintain supported currencies and currency information.', icon: 'pi pi-money-bill', route: '/admin/reference-data/currencies' },
-      { title: 'Countries', description: 'Maintain country codes and country information.', icon: 'pi pi-globe', route: '/admin/reference-data/country' }
+      { title: 'Countries', description: 'Maintain country codes and country information.', icon: 'pi pi-globe', route: '/admin/reference-data/country' },
+      // shared by Purchased Portfolio and Factoring (Ahmed, 31 Dec 2026)
+      { title: 'Document Types', description: 'The documents asked for in Purchased Portfolio and Factoring.', icon: 'pi pi-file', route: '/mortgage/p15' },
+      { title: 'Document Groups', description: 'How the document types are grouped.', icon: 'pi pi-folder', route: '/mortgage/p13' }
     ],
     viewAll: '/admin/reference-data'
   },

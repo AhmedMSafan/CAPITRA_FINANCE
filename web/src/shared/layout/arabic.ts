@@ -2737,6 +2737,12 @@ export const AR: Record<string, string> = {
   'Rates': 'المعدلات',
   'Rates and charges of the product': 'معدلات المنتج ورسومه',
   'Reference lists': 'القوائم المرجعية',
+  'Rates and charges': 'المعدلات والرسوم',
+  'Developer Available Balance Calculation Method': 'طريقة احتساب الرصيد المتاح للمطور',
+  'The documents asked for in Purchased Portfolio and Factoring.': 'المستندات المطلوبة في شراء المحافظ والتخصيم.',
+  'How the document types are grouped.': 'كيفية تجميع أنواع المستندات.',
+  'Charge Types': 'أنواع الرسوم',
+  'Global code list.': 'قائمة رموز عامة.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

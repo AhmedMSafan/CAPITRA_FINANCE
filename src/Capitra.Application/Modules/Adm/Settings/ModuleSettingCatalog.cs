@@ -111,7 +111,7 @@ public static class ModuleSettingCatalog
         new("CHW", "Cheques Wallet", "The settings of the clients' cheques in custody (none yet).", "fa-folder-open-o"),
         new("GL", "General ledger", "How accounting periods open.", "fa-book"),
         new("EOD", "End of Day", "How the night batch covers weekends and holidays.", "fa-moon-o"),
-        new("MPP", "Mortgage", "The settings of the whole mortgage line: what a developer's limit counts, the approvals and the reference lists.", "fa-building-o"),
+        new("MPP", "Purchased Portfolio", "The developer limit and the approvals of the Portfolio Purchasing product (Portfolio Purchasing Terms).", "fa-building-o"),
     ];
 
     public static readonly IReadOnlyList<ModuleSettingDefinition> All =
@@ -216,8 +216,7 @@ public static class ModuleSettingCatalog
             "Yes: the Checks tab warns when an owner or board member is not screened or is a match.", ModuleSettingType.YesNo, "true"),
 
         // Treasury's approvals are approval types now (Treasury Settings, Approvals tab; Ahmed, 19 Dec 2026)
-        new("MPP", Codes.MppDeveloperLimitBasis, "Developer limit", "Developer limit counts",
-            "What is counted against a developer's limit when a purchased portfolio is approved. Current outstanding: what is still due on the developer's paid portfolios, plus the approved ones not paid yet; repayments free the limit again. Total purchased amount: everything paid or approved for the developer; repayments do not free it.",
+        new("MPP", Codes.MppDeveloperLimitBasis, "Developer limit", "Developer Available Balance Calculation Method", "",
             ModuleSettingType.Choice, "OUTSTANDING",
             Choices: [new("OUTSTANDING", "Current outstanding"), new("TOTAL", "Total purchased amount")]),
         new("TRS", Codes.TrsSuggestOrder, "Source of funds", "Suggest fills first",
