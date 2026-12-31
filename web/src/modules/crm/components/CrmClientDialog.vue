@@ -276,10 +276,6 @@
                 <span class="cd-in"><span class="fa fa-money" aria-hidden="true"></span>
                   <select v-model.number="form.baseCurrencyId"><option :value="0" disabled>{{ tr('Select currency') }}</option><option v-for="c in options.currencies" :key="c.value" :value="Number(c.value)">{{ c.label }}</option></select></span>
               </label>
-              <label class="cd-f" :class="mark('statusId')">
-                <span>{{ tr('Status ID') }}</span>
-                <span class="cd-in"><span class="fa fa-circle-o" aria-hidden="true"></span><input v-model.number="form.statusId" type="number" min="0"></span>
-              </label>
             </div>
             <div class="cd-toggles">
               <label class="cd-tg"><input v-model="form.isActive" type="checkbox"><b aria-hidden="true"></b>{{ tr('Active') }}</label>
