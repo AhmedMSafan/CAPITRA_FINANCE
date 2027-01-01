@@ -76,3 +76,18 @@ export const projectsApi = {
   /** true when deleted; false when the project has portfolios or units and was made inactive */
   remove: (projectId: number) => http.delete<boolean>(`/api/mtg/projects/${projectId}`)
 }
+
+/** A purchased portfolio's details (1 Jan 2027), as FINOVA's Portfolio Details (page 202). */
+export type MtgPortfolioForm = {
+  portfolioNo: string; requestDate: string | null; projectId: number | null; currencyCode: string; termMonths: number | null; comments: string | null
+  coveragePct: number | null; marginPct: number | null; reservedPct: number | null; pvRate: number | null; lateFeeRate: number | null
+  adminExpensePct: number | null; legalFeePerUnit: number | null; valuationFeePerUnit: number | null; rowVersion: number
+}
+export const portfolioFormApi = {
+  /** the figures a new portfolio starts from (Portfolio Purchasing Terms) */
+  defaults: () => http.get<MtgPortfolioForm>('/api/mtg/portfolios/defaults'),
+  get: (portfolioId: number) => http.get<{ portfolioId: number; developerId: number; statusCode: string; hasAccounts: boolean; form: MtgPortfolioForm }>(`/api/mtg/portfolios/${portfolioId}/form`),
+  create: (developerId: number, f: MtgPortfolioForm) => http.post<number>(`/api/mtg/developers/${developerId}/portfolios`, f),
+  update: (portfolioId: number, f: MtgPortfolioForm) => http.put<void>(`/api/mtg/portfolios/${portfolioId}/form`, f),
+  remove: (portfolioId: number) => http.delete<void>(`/api/mtg/portfolios/${portfolioId}/form`)
+}

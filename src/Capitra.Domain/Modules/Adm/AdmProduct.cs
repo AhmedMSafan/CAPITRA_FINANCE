@@ -57,6 +57,18 @@ public class AdmProduct : AuditableEntity
     /// <summary>Mortgage Portfolio Purchasing: investor payment, in percent.</summary>
     public decimal MppInvestorPaymentPct { get; set; }
 
+    // New portfolio defaults (Ahmed, 1 Jan 2027): the figures a new purchased portfolio starts from, changed there per portfolio.
+    public decimal MppCoveragePct { get; set; }
+    public decimal MppMarginPct { get; set; }
+    public decimal MppAdminExpensePct { get; set; }
+    public decimal MppLegalFeePerUnit { get; set; }
+    public decimal MppValuationFeePerUnit { get; set; }
+    public decimal? MppPendingCoveragePct { get; set; }
+    public decimal? MppPendingMarginPct { get; set; }
+    public decimal? MppPendingAdminExpensePct { get; set; }
+    public decimal? MppPendingLegalFeePerUnit { get; set; }
+    public decimal? MppPendingValuationFeePerUnit { get; set; }
+
     // Portfolio Purchasing Terms (Ahmed, 31 Dec 2026): the new terms waiting for approval (MPP_TERMS); they apply when approved.
     public decimal? MppPendingPvRate { get; set; }
     public decimal? MppPendingLateFeeRate { get; set; }
