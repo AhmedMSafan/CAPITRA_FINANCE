@@ -22,7 +22,7 @@ public sealed record MtgDeveloperLimitDto(decimal? Limit, string Basis, string B
 
 /// <summary>A purchased portfolio of the developer (a tranche of one of its projects).</summary>
 public sealed record MtgDeveloperPortfolioDto(long PortfolioId, string PortfolioNo, string Project, string Status, string StatusCode, decimal Amount, DateOnly? PaidOn,
-    decimal Outstanding);
+    decimal Outstanding, bool WorkflowStarted = false);
 
 public sealed record MtgDeveloperProjectDto(long ProjectId, string ProjectCode, string Name, string? Location, string? Status, bool IsActive,
     string? NameEn = null, string? NameAr = null);
@@ -114,7 +114,7 @@ public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICur
             {
                 var p = paid.GetValueOrDefault(x.PortfolioId);
                 return new MtgDeveloperPortfolioDto(x.PortfolioId, x.PortfolioNo, names.GetValueOrDefault(x.ProjectId, ""), statuses.GetValueOrDefault(x.PortfolioStatusCode, x.PortfolioStatusCode),
-                    x.PortfolioStatusCode, p?.Total ?? x.ProposedPurchaseValue, p?.PaidOn, p?.Outstanding ?? 0);
+                    x.PortfolioStatusCode, p?.Total ?? x.ProposedPurchaseValue, p?.PaidOn, p?.Outstanding ?? 0, x.WorkflowInstanceId is not null);
             })],
             signatories, risks, canRecall, d.ClientId);
     }

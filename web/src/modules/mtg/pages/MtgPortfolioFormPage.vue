@@ -129,10 +129,10 @@ async function save() {
       showSuccess(tr('Saved.'))
       await router.push(back.value)
     } else {
-      const id = await portfolioFormApi.create(devId.value, form)
-      showSuccess(tr('The portfolio was created: now load its accounts.'))
-      // step 2: the portfolio's Excel accounts
-      await router.push({ name: 'mtg-208', query: { p208_portfolio_id: String(id) } })
+      await portfolioFormApi.create(devId.value, form)
+      showSuccess(tr('The portfolio was created: start its workflow from the Portfolios tab.'))
+      // back to the developer's portfolios: Start workflow, then Load Excel (the workflow's first task)
+      await router.push({ name: 'mtg-developer', params: { developerId: devId.value }, query: { tab: 'portfolios' } })
     }
   } catch (err) {
     setErrors(err)

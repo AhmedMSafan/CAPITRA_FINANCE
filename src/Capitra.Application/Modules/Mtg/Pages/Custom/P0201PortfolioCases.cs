@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -145,10 +145,10 @@ public sealed class P0201PortfolioCaseBoard(IApexSqlReader reader) : IApexProces
 }
 
 /// <summary>
-/// App 105 page 201, Ajax Callback START_PORTFOLIO_WF (x01 = portfolio id): starts PURCHASED_PORTFOLIO_WF for the
-/// portfolio on the Capitra workflow engine and keeps the instance and first task on the portfolio.
+/// App 105 page 201, Ajax Callback START_PORTFOLIO_WF (x01 = portfolio id): starts PURCHASED_PORTFOLIO_WF for the portfolio, as the Developer
+/// Workspace does (MtgPortfolioFormService.StartWorkflowAsync).
 /// </summary>
-public sealed class P0201StartPortfolioWorkflow(ICapitraDbContext db, WfeRuntime runtime, ICurrentUser user) : IApexProcess
+public sealed class P0201StartPortfolioWorkflow(ICapitraDbContext db, Developers.MtgPortfolioFormService portfolios) : IApexProcess
 {
     public int App => 105;
 
@@ -162,36 +162,15 @@ public sealed class P0201StartPortfolioWorkflow(ICapitraDbContext db, WfeRuntime
     {
         if (!long.TryParse(request.X01, NumberStyles.Integer, CultureInfo.InvariantCulture, out var portfolioId))
             return new { success = false, message = "Portfolio was not found." };
-        await using var tx = await db.BeginTransactionAsync(ct);
         try
         {
-            var portfolio = await db.Set<MtgPurchasedPortfolio>().FirstOrDefaultAsync(p => p.PortfolioId == portfolioId, ct);
-            if (portfolio is null)
-                return new { success = false, message = "Portfolio was not found." };
-            if (portfolio.WorkflowInstanceId is { } started)
-                return new { success = true, alreadyStarted = true, instanceId = started };
-
-            var name = user.UserName ?? string.Empty;
-            var variables = new Dictionary<string, string?>
-            {
-                ["ENTITY_ID"] = portfolioId.ToString(CultureInfo.InvariantCulture),
-                ["ENTITY_REF"] = portfolio.PortfolioNo,
-                ["ENTITY_TYPE"] = "PURCHASED_PORTFOLIO",
-                ["MODULE_CODE"] = "MORTGAGE",
-            };
-            var instance = await runtime.StartAsync("PURCHASED_PORTFOLIO_WF", portfolio.PortfolioNo, variables, name, ct);
-            var task = await db.Set<Domain.Modules.Wfe.WfeTask>()
-                .Where(t => t.StepInstance!.WorkflowInstanceId == instance.WorkflowInstanceId && t.TaskStatus == WfeRuntime.Open)
-                .OrderBy(t => t.TaskId).Select(t => (long?)t.TaskId).FirstOrDefaultAsync(ct);
-            portfolio.WorkflowInstanceId = instance.WorkflowInstanceId;
-            portfolio.WorkflowTaskId = task;
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-            return new { success = true, alreadyStarted = false, instanceId = instance.WorkflowInstanceId, taskId = task };
+            var started = await db.Set<MtgPurchasedPortfolio>().Where(p => p.PortfolioId == portfolioId).Select(p => p.WorkflowInstanceId).FirstOrDefaultAsync(ct);
+            var task = await portfolios.StartWorkflowAsync(portfolioId, ct);
+            var instance = await db.Set<MtgPurchasedPortfolio>().Where(p => p.PortfolioId == portfolioId).Select(p => p.WorkflowInstanceId).FirstOrDefaultAsync(ct);
+            return new { success = true, alreadyStarted = started is not null, instanceId = instance, taskId = task };
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            await tx.RollbackAsync(ct);
             return new { success = false, message = e.Message };
         }
     }
