@@ -69,11 +69,6 @@ export const navMenu: NavItem[] = [
     ]
   },
   {
-    "label": "Import Accounts",
-    "page": 208,
-    "icon": "fa-upload"
-  },
-  {
     "label": "Acquisition Settlement",
     "page": 608,
     "icon": "fa-handshake-o"

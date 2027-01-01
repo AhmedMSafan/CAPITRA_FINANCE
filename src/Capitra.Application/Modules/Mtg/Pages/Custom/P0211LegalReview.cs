@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -40,7 +40,7 @@ public sealed class P0211LegalReview(IApexSqlReader reader, ICapitraDbContext db
         var portfolioId = request.Item("P211_PORTFOLIO_ID");
         var pid = MtgAjax.Long(portfolioId);
         var pno = head.Text("PORTFOLIO_NO");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
         var dev = head.Text("DEV");
         var project = head.Text("PROJECT");
         var lr = await db.Set<MtgLegalReview>().AsNoTracking().Where(x => x.PortfolioId == pid).OrderByDescending(x => x.LegalReviewId).FirstOrDefaultAsync(ct);
@@ -105,13 +105,13 @@ public sealed class P0211LegalReview(IApexSqlReader reader, ICapitraDbContext db
             string? en = r.Text("FULL_NAME_EN"), ar = r.Text("FULL_NAME_AR"), code = r.Text("INVESTOR_CODE"), contract = r.Text("SELLER_CONTRACT_NO"), unit = r.Text("UNIT_CODE");
             var dec = r.Text("DEC");
             decimal cv = r.Number("CV") ?? 0, pv = r.Number("PV") ?? 0, ov = r.Number("OV") ?? 0;
-            h.AppendLine("<li class=\"wb-row lr" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" data-acc=\"" + P0203Html.Num(r.Number("PORTFOLIO_ACCOUNT_ID")) + "\" data-dec=\"" + dec + "\" data-cv=\"" + P0203Html.Num(cv) + "\" data-ov=\"" + P0203Html.Num(ov) + "\""
+            h.AppendLine("<li class=\"wb-row lr" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" data-acc=\"" + MtgHtml.Num(r.Number("PORTFOLIO_ACCOUNT_ID")) + "\" data-dec=\"" + dec + "\" data-cv=\"" + MtgHtml.Num(cv) + "\" data-ov=\"" + MtgHtml.Num(ov) + "\""
                 + " data-q=\"" + Attr((code + " " + en + " " + ar + " " + contract + " " + unit).ToLowerInvariant()) + "\">"
                 + "<div class=\"wb-person\"><span class=\"wb-av\" style=\"background:" + Colors[(n - 1) % 8] + "\">" + E(Initials(en ?? code)) + "</span><div class=\"wb-who\"><strong>" + E(en ?? ar) + "</strong>"
                 + (en is not null && ar is not null ? "<small style=\"font-family:Cairo,sans-serif;direction:rtl;text-align:left\">" + E(ar) + "</small>" : string.Empty)
                 + "<div class=\"wb-codes\"><span class=\"wb-code\">" + E(code) + "</span>" + (contract is not null ? "<span class=\"wb-code\">" + E(contract) + "</span>" : string.Empty)
                 + (unit is not null ? "<span class=\"wb-code\">" + T("Unit", "وحدة") + " " + E(unit) + "</span>" : string.Empty) + "</div></div></div>"
-                + "<div class=\"wb-money\"><b>" + Money(ov) + "</b><small>" + T("of", "من") + " " + Money(cv) + (cv > 0 ? " &middot; " + P0203Html.Num(P0203Html.Round(pv / cv * 100)) + "% " + T("paid", "مسدد") : string.Empty) + "</small></div>"
+                + "<div class=\"wb-money\"><b>" + Money(ov) + "</b><small>" + T("of", "من") + " " + Money(cv) + (cv > 0 ? " &middot; " + MtgHtml.Num(MtgHtml.Round(pv / cv * 100)) + "% " + T("paid", "مسدد") : string.Empty) + "</small></div>"
                 + "<div><div class=\"wb-toggle\" role=\"group\" aria-label=\"Deal decision\"><button type=\"button\" class=\"in\" data-dec=\"SELECTED\" aria-pressed=\"" + (dec != "EXCLUDED" ? "true" : "false") + "\">" + T("Include", "إدراج") + "</button>"
                 + "<button type=\"button\" class=\"out\" data-dec=\"EXCLUDED\" aria-pressed=\"" + (dec == "EXCLUDED" ? "true" : "false") + "\">" + T("Exclude", "استبعاد") + "</button></div><span class=\"wb-saved\"></span></div></li>");
         }
@@ -193,7 +193,7 @@ public sealed class P0211LegalDecision(ICapitraDbContext db, MtgWorkflowSteps st
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20221: No open Legal Review task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20221: No open Legal Review task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         await steps.StartAsync(task, ct);

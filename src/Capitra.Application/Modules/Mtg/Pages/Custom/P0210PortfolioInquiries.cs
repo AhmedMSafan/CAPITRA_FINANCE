@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -43,7 +43,7 @@ public sealed class P0210PortfolioInquiries(IApexSqlReader reader, IClock clock)
 
         var portfolioId = request.Item("P210_PORTFOLIO_ID");
         var pno = head.Text("PORTFOLIO_NO");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
         var dev = head.Text("DEV");
         var project = head.Text("PROJECT");
         var taskUrl = ApexPages.Url(105, 921, "P921_TASK_ID", request.Item("P210_TASK_ID"), null);
@@ -82,16 +82,16 @@ public sealed class P0210PortfolioInquiries(IApexSqlReader reader, IClock clock)
         foreach (var r in await reader.QueryAsync(MtgApexPageSql.P210_INQUIRIES, items, ct))
         {
             q++;
-            var id = P0203Html.Num(r.Number("INQUIRY_ID"));
+            var id = MtgHtml.Num(r.Number("INQUIRY_ID"));
             var result = r.Text("RESULT_CODE");
             var risk = r.Text("RISK_LEVEL_CODE");
             var details = r.Text("DETAILS");
             var subjName = r.Text("SUBJ_NAME");
             var subjId = r.Number("SUBJECT_ID");
             h.AppendLine("<tr data-id=\"" + id + "\" data-result=\"" + (result is null ? "N" : "Y") + "\" data-risk=\"" + risk + "\">"
-                + "<td><strong>" + E(P0203Html.Nice(r.Text("INQUIRY_TYPE"))) + "</strong><small>" + E(r.Text("REFERENCE_NO") ?? string.Empty) + "</small></td>"
-                + "<td>" + E(P0203Html.Nice(r.Text("SUBJECT_TYPE")))
-                + (subjName is not null ? "<small class=\"sn\">" + E(subjName) + "</small>" : subjId is not null ? " <span class=\"wb-code\">#" + P0203Html.Num(subjId) + "</span>" : string.Empty) + "</td>"
+                + "<td><strong>" + E(MtgHtml.Nice(r.Text("INQUIRY_TYPE"))) + "</strong><small>" + E(r.Text("REFERENCE_NO") ?? string.Empty) + "</small></td>"
+                + "<td>" + E(MtgHtml.Nice(r.Text("SUBJECT_TYPE")))
+                + (subjName is not null ? "<small class=\"sn\">" + E(subjName) + "</small>" : subjId is not null ? " <span class=\"wb-code\">#" + MtgHtml.Num(subjId) + "</span>" : string.Empty) + "</td>"
                 + "<td class=\"fxd-num\">" + (r.Date("INQUIRY_DATE")?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "&ndash;") + "</td>"
                 + "<td>" + (result is null ? "<span class=\"fxd-pill fxd-pill--warn\">" + T("Awaiting result", "بانتظار النتيجة") + "</span>" : "<strong>" + E(result) + "</strong>")
                 + (details is not null ? "<small>" + E(details) + "</small>" : string.Empty) + "</td>"
@@ -116,20 +116,20 @@ public sealed class P0210PortfolioInquiries(IApexSqlReader reader, IClock clock)
             n++;
             string? en = r.Text("FULL_NAME_EN"), ar = r.Text("FULL_NAME_AR"), code = r.Text("INVESTOR_CODE"), contract = r.Text("SELLER_CONTRACT_NO"), unit = r.Text("UNIT_CODE");
             var dec = r.Text("DEC");
-            var acc = P0203Html.Num(r.Number("PORTFOLIO_ACCOUNT_ID"));
+            var acc = MtgHtml.Num(r.Number("PORTFOLIO_ACCOUNT_ID"));
             var inqN = r.Number("INQ_N") ?? 0;
             var inqRisk = r.Text("INQ_RISK");
             decimal cv = r.Number("CV") ?? 0, pv = r.Number("PV") ?? 0, ov = r.Number("OV") ?? 0;
-            h.AppendLine("<li class=\"wb-row" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" style=\"grid-template-columns:minmax(0,1.6fr) 150px 190px\" data-acc=\"" + acc + "\" data-dec=\"" + dec + "\" data-cv=\"" + P0203Html.Num(cv) + "\" data-ov=\"" + P0203Html.Num(ov) + "\""
+            h.AppendLine("<li class=\"wb-row" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" style=\"grid-template-columns:minmax(0,1.6fr) 150px 190px\" data-acc=\"" + acc + "\" data-dec=\"" + dec + "\" data-cv=\"" + MtgHtml.Num(cv) + "\" data-ov=\"" + MtgHtml.Num(ov) + "\""
                 + " data-name=\"" + Attr(en ?? ar) + "\" data-q=\"" + Attr((code + " " + en + " " + ar + " " + contract + " " + unit).ToLowerInvariant()) + "\">"
                 + "<div class=\"wb-person\"><span class=\"wb-av\" style=\"background:" + Colors[(n - 1) % 8] + "\">" + E(Initials(en ?? code)) + "</span><div class=\"wb-who\"><strong>" + E(en ?? ar) + "</strong>"
                 + (en is not null && ar is not null ? "<small style=\"font-family:Cairo,sans-serif;unicode-bidi:plaintext;text-align:start\">" + E(ar) + "</small>" : string.Empty)
                 + "<div class=\"wb-codes\"><span class=\"wb-code\">" + E(code) + "</span>" + (contract is not null ? "<span class=\"wb-code\">" + E(contract) + "</span>" : string.Empty)
                 + (unit is not null ? "<span class=\"wb-code\">" + T("Unit", "وحدة") + " " + E(unit) + "</span>" : string.Empty) + "</div>"
-                + "<div class=\"wb-inq\"><span class=\"n" + (inqN > 0 ? " has" : string.Empty) + "\">" + P0203Html.Num(inqN) + " " + (inqN == 1 ? T("inquiry", "استعلام") : T("inquiries", "استعلامات")) + "</span>"
+                + "<div class=\"wb-inq\"><span class=\"n" + (inqN > 0 ? " has" : string.Empty) + "\">" + MtgHtml.Num(inqN) + " " + (inqN == 1 ? T("inquiry", "استعلام") : T("inquiries", "استعلامات")) + "</span>"
                 + (inqRisk is not null ? "<span class=\"wb-risk " + inqRisk + "\">" + E(InitCap(inqRisk)) + "</span>" : string.Empty)
-                + "<button type=\"button\" class=\"wb-link\" data-inq-inv=\"" + P0203Html.Num(r.Number("INVESTOR_ID")) + "\"><span class=\"fa fa-plus\" aria-hidden=\"true\"></span>" + T("Add inquiry", "إضافة استعلام") + "</button></div></div></div>"
-                + "<div class=\"wb-money\"><b>" + Money(ov) + "</b><small>" + T("of", "من") + " " + Money(cv) + (cv > 0 ? " &middot; " + P0203Html.Num(P0203Html.Round(pv / cv * 100)) + "% " + T("paid", "مسدد") : string.Empty) + "</small></div>"
+                + "<button type=\"button\" class=\"wb-link\" data-inq-inv=\"" + MtgHtml.Num(r.Number("INVESTOR_ID")) + "\"><span class=\"fa fa-plus\" aria-hidden=\"true\"></span>" + T("Add inquiry", "إضافة استعلام") + "</button></div></div></div>"
+                + "<div class=\"wb-money\"><b>" + Money(ov) + "</b><small>" + T("of", "من") + " " + Money(cv) + (cv > 0 ? " &middot; " + MtgHtml.Num(MtgHtml.Round(pv / cv * 100)) + "% " + T("paid", "مسدد") : string.Empty) + "</small></div>"
                 + "<div class=\"wb-dec\">" + (dec == "EXCLUDED" ? "<span class=\"wb-lock\"><span class=\"fa fa-lock\" aria-hidden=\"true\"></span>" + T("Excluded", "مستبعد") + "</span>"
                     : "<div class=\"wb-toggle\" role=\"group\" aria-label=\"Deal decision\"><button type=\"button\" class=\"in\" aria-pressed=\"true\" disabled>" + T("Included", "مُدرج") + "</button>"
                     + "<button type=\"button\" class=\"out\" data-exclude=\"" + acc + "\" aria-pressed=\"false\">" + T("Exclude", "استبعاد") + "</button></div>") + "<span class=\"wb-saved\"></span></div></li>");
@@ -166,10 +166,10 @@ public sealed class P0210PortfolioInquiries(IApexSqlReader reader, IClock clock)
             + "<div class=\"wb-f wide\"><span class=\"wb-f-l\">" + T("Risk level", "مستوى المخاطر") + "</span>" + Chips("wbRisk", "=Not set;LOW=Low;MEDIUM=Medium;HIGH=High;CRITICAL=Critical", string.Empty) + "</div>"
             + "<div class=\"wb-f wide\"><label for=\"wbDet\">" + T("Result details", "تفاصيل النتيجة") + "</label><textarea id=\"wbDet\" rows=\"4\"></textarea></div></div></div>"
             + "<div class=\"wb-dr-f\"><button type=\"button\" class=\"fxd-btn fxd-btn--ghost\" data-close-drawer>" + T("Cancel", "إلغاء") + "</button><button type=\"button\" class=\"fxd-btn fxd-btn--teal\" id=\"wbSave\">" + T("Save inquiry", "حفظ الاستعلام") + "</button></div></aside>");
-        h.AppendLine("<div id=\"wbSubjData\" hidden data-pf=\"" + portfolioId + "\" data-pf-n=\"" + Attr(pno) + "\" data-dev=\"" + P0203Html.Num(head.Number("DEVELOPER_ID")) + "\" data-dev-n=\"" + Attr(dev) + "\""
-            + " data-prj=\"" + P0203Html.Num(head.Number("PROJECT_ID")) + "\" data-prj-n=\"" + Attr(project) + "\">");
+        h.AppendLine("<div id=\"wbSubjData\" hidden data-pf=\"" + portfolioId + "\" data-pf-n=\"" + Attr(pno) + "\" data-dev=\"" + MtgHtml.Num(head.Number("DEVELOPER_ID")) + "\" data-dev-n=\"" + Attr(dev) + "\""
+            + " data-prj=\"" + MtgHtml.Num(head.Number("PROJECT_ID")) + "\" data-prj-n=\"" + Attr(project) + "\">");
         foreach (var s in await reader.QueryAsync(MtgApexPageSql.P210_SUBJECTS, items, ct))
-            h.AppendLine("<i data-id=\"" + P0203Html.Num(s.Number("INVESTOR_ID")) + "\" data-n=\"" + Attr(s.Text("CODE") + " - " + s.Text("NM")) + "\"></i>");
+            h.AppendLine("<i data-id=\"" + MtgHtml.Num(s.Number("INVESTOR_ID")) + "\" data-n=\"" + Attr(s.Text("CODE") + " - " + s.Text("NM")) + "\"></i>");
         h.AppendLine("</div>");
 
         // shared overlays: drawer scrim, modal, toasts
@@ -238,7 +238,7 @@ public sealed class P0210InqComplete(ICapitraDbContext db, MtgWorkflowSteps step
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20120: No open Portfolio Inquiry task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20120: No open Portfolio Inquiry task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         await steps.StartAsync(task, ct);

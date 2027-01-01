@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -38,7 +38,7 @@ public sealed class P0214FinancialReview(IApexSqlReader reader, ICapitraDbContex
         var portfolioId = request.Item("P214_PORTFOLIO_ID");
         var pid = MtgAjax.Long(portfolioId);
         var pno = head.Text("PORTFOLIO_NO");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
         var dev = head.Text("DEV");
         var cur = head.Text("CURRENCY_CODE");
         var rate = head.Number("PV_RATE");
@@ -67,9 +67,9 @@ public sealed class P0214FinancialReview(IApexSqlReader reader, ICapitraDbContex
                 + "<a href=\"" + Url(203, "P203_PORTFOLIO_ID", portfolioId) + "\">" + T("Back to portfolio", "العودة إلى المحفظة") + " &rsaquo;</a></div>");
         }
 
-        h.AppendLine("<div class=\"fxd\" id=\"frRoot\" data-inbox=\"" + Attr(inboxUrl) + "\" data-cur=\"" + E(cur) + "\" data-rate=\"" + (rate is not null ? P0203Html.Num(rate) : string.Empty) + "\""
-            + " data-marg=\"" + P0203Html.Num(marg ?? 0) + "\" data-admp=\"" + P0203Html.Num(head.Number("ADMIN_EXPENSE_PERCENT") ?? 0) + "\" data-legal=\"" + P0203Html.Num(head.Number("LEGAL_FEE_PER_UNIT") ?? 0) + "\" data-valfee=\"" + P0203Html.Num(head.Number("VALUATION_FEE_PER_UNIT") ?? 0) + "\""
-            + " data-out=\"" + P0203Html.Num(sel?.Number("OV") ?? 0) + "\" data-face=\"" + P0203Html.Num(sel?.Number("FACE") ?? 0) + "\" data-units=\"" + P0203Html.Num(units) + "\""
+        h.AppendLine("<div class=\"fxd\" id=\"frRoot\" data-inbox=\"" + Attr(inboxUrl) + "\" data-cur=\"" + E(cur) + "\" data-rate=\"" + (rate is not null ? MtgHtml.Num(rate) : string.Empty) + "\""
+            + " data-marg=\"" + MtgHtml.Num(marg ?? 0) + "\" data-admp=\"" + MtgHtml.Num(head.Number("ADMIN_EXPENSE_PERCENT") ?? 0) + "\" data-legal=\"" + MtgHtml.Num(head.Number("LEGAL_FEE_PER_UNIT") ?? 0) + "\" data-valfee=\"" + MtgHtml.Num(head.Number("VALUATION_FEE_PER_UNIT") ?? 0) + "\""
+            + " data-out=\"" + MtgHtml.Num(sel?.Number("OV") ?? 0) + "\" data-face=\"" + MtgHtml.Num(sel?.Number("FACE") ?? 0) + "\" data-units=\"" + MtgHtml.Num(units) + "\""
             + " data-pvm=\"" + pvm + "\" data-mb=\"" + mb + "\" data-ab=\"" + ab + "\" data-saved=\"" + E(saved) + "\""
             + " data-ac=\"" + Opt(fr?.AdminCalcAmount) + "\" data-af=\"" + Opt(fr?.AdminFinalAmount) + "\" data-ai=\"" + Yn(fr?.IsAdminIncluded) + "\""
             + " data-lc=\"" + Opt(fr?.LegalCalcAmount) + "\" data-lf=\"" + Opt(fr?.LegalFinalAmount) + "\" data-li=\"" + Yn(fr?.IsLegalIncluded) + "\""
@@ -104,8 +104,8 @@ public sealed class P0214FinancialReview(IApexSqlReader reader, ICapitraDbContex
             n++;
             var due = c.Date("DUE_DATE");
             var (d, m) = FinancialReviewMath.Period(due, today);
-            h.AppendLine("<tr data-amt=\"" + P0203Html.Num(c.Number("CHEQUE_AMOUNT") ?? 0) + "\" data-d=\"" + P0203Html.Num(d) + "\" data-m=\"" + P0203Html.Num(m) + "\"><td>" + E(c.Text("INV")) + "</td><td><span class=\"wb-code\">" + E(c.Text("CHEQUE_NO")) + "</span></td>"
-                + "<td>" + E(due?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "-") + "</td><td class=\"fxd-num\">" + P0203Html.Num(d) + "</td><td class=\"fxd-num\">" + P0213ChequeCoverageReview.Amt(c.Number("CHEQUE_AMOUNT")) + "</td><td class=\"fxd-num\"><b class=\"fr-pv\"></b></td></tr>");
+            h.AppendLine("<tr data-amt=\"" + MtgHtml.Num(c.Number("CHEQUE_AMOUNT") ?? 0) + "\" data-d=\"" + MtgHtml.Num(d) + "\" data-m=\"" + MtgHtml.Num(m) + "\"><td>" + E(c.Text("INV")) + "</td><td><span class=\"wb-code\">" + E(c.Text("CHEQUE_NO")) + "</span></td>"
+                + "<td>" + E(due?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "-") + "</td><td class=\"fxd-num\">" + MtgHtml.Num(d) + "</td><td class=\"fxd-num\">" + P0213ChequeCoverageReview.Amt(c.Number("CHEQUE_AMOUNT")) + "</td><td class=\"fxd-num\"><b class=\"fr-pv\"></b></td></tr>");
         }
 
         h.AppendLine("</tbody></table>" + (n == 0 ? "<div class=\"wb-empty\"><span class=\"fa fa-money\" aria-hidden=\"true\"></span>" + T("No cheques were entered for the included investors.", "لم يتم إدخال شيكات للمستثمرين المدرجين.") + "</div>" : string.Empty) + "</div></section>");
@@ -117,7 +117,7 @@ public sealed class P0214FinancialReview(IApexSqlReader reader, ICapitraDbContex
             + "<div class=\"fr-line\"><span id=\"frMarginTxt\"></span><b id=\"frMargin\"></b></div></section>");
 
         // 3. charges
-        h.AppendLine("<section class=\"fxd-card\"><div class=\"fxd-card-h\"><h2><span class=\"fa fa-file-text-o\" aria-hidden=\"true\"></span>" + T("Charges", "المصروفات") + "</h2><span class=\"fr-chip\">" + P0203Html.Num(units) + " " + T("units", "وحدات") + "</span></div>"
+        h.AppendLine("<section class=\"fxd-card\"><div class=\"fxd-card-h\"><h2><span class=\"fa fa-file-text-o\" aria-hidden=\"true\"></span>" + T("Charges", "المصروفات") + "</h2><span class=\"fr-chip\">" + MtgHtml.Num(units) + " " + T("units", "وحدات") + "</span></div>"
             + "<div class=\"wb-tbl-wrap\"><table class=\"wb-tbl fr-ch\"><thead><tr><th>" + T("Charge", "المصروف") + "</th><th class=\"fxd-num\">" + T("Calculated", "المحسوب") + "</th><th class=\"fxd-num\">" + T("Final amount", "المبلغ النهائي") + "</th><th>" + T("Deduct", "خصم") + "</th></tr></thead><tbody>"
             + "<tr data-ch=\"A\"><td><strong>" + T("Admin expense", "المصروفات الإدارية") + "</strong><small id=\"frAdminTxt\"></small><select id=\"frAb\" aria-label=\"Admin expense base\">"
             + Option("SELECTED_OUTSTANDING", ab, "of selected outstanding", "من الرصيد القائم المختار") + Option("SELECTED_FACE", ab, "of selected face value", "من القيمة الاسمية المختارة")
@@ -155,7 +155,7 @@ public sealed class P0214FinancialReview(IApexSqlReader reader, ICapitraDbContex
         return new { ok = true, html = h.ToString() };
     }
 
-    private static string Opt(decimal? p) => p is null ? string.Empty : P0203Html.Num(p);
+    private static string Opt(decimal? p) => p is null ? string.Empty : MtgHtml.Num(p);
 
     private static string Yn(bool? p) => p == false ? "N" : "Y";
 
@@ -178,14 +178,14 @@ internal static class FinancialReviewMath
     public static decimal PresentValue(decimal amount, decimal r, string method, decimal days, decimal months)
     {
         if (r <= 0)
-            return P0203Html.Round(amount, 2);
+            return MtgHtml.Round(amount, 2);
         var pv = method switch
         {
             "MONTHLY" => (double)amount / Math.Pow(1 + (double)r / 12, (double)months),
             "SIMPLE" => (double)(amount / (1 + r * days / 365)),
             _ => (double)amount / Math.Pow(1 + (double)r, (double)days / 365),
         };
-        return P0203Html.Round((decimal)pv, 2);
+        return MtgHtml.Round((decimal)pv, 2);
     }
 }
 
@@ -232,7 +232,7 @@ public sealed class P0214FrDecision(ICapitraDbContext db, MtgWorkflowSteps steps
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20822: No open Financial Review task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20822: No open Financial Review task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         await steps.StartAsync(task, ct);
@@ -332,19 +332,19 @@ public sealed class P0214FrSave(ICapitraDbContext db, IClock clock) : IApexProce
         }
 
         var mba = mb == "CHEQUES_PV" ? pv : outstanding;
-        var m = P0203Html.Round(mba * marg / 100, 2);
+        var m = MtgHtml.Round(mba * marg / 100, 2);
         var aba = ab switch { "SELECTED_FACE" => face, "CHEQUES_PV" => pv, "PROPOSED_PURCHASE" => pv - m, _ => outstanding };
-        var ac = P0203Html.Round(aba * admp / 100, 2);
-        var lc = P0203Html.Round(legal * units, 2);
-        var vc = P0203Html.Round(valfee * units, 2);
+        var ac = MtgHtml.Round(aba * admp / 100, 2);
+        var lc = MtgHtml.Round(legal * units, 2);
+        var vc = MtgHtml.Round(valfee * units, 2);
         var af = Final(request.X05) ?? ac;
         var lf = Final(request.X07) ?? lc;
         var vf = Final(request.X09) ?? vc;
         if (af < 0 || lf < 0 || vf < 0)
             throw new ApexProcessException("ORA-20807: Charges cannot be negative.");
         var tot = (ai == "Y" ? af : 0) + (li == "Y" ? lf : 0) + (vi == "Y" ? vf : 0);
-        var price = P0203Html.Round(pv - m - tot, 2);
-        var er = P0203Html.Round(fv - price, 2);   // expected return = what the cheques pay minus what we pay for the portfolio
+        var price = MtgHtml.Round(pv - m - tot, 2);
+        var er = MtgHtml.Round(fv - price, 2);   // expected return = what the cheques pay minus what we pay for the portfolio
 
         var fr = await db.Set<MtgPurchasedPortfolioFinancialReview>().FirstOrDefaultAsync(x => x.PortfolioId == pf, ct);
         if (fr is null)
@@ -389,5 +389,5 @@ public sealed class P0214FrSave(ICapitraDbContext db, IClock clock) : IApexProce
     }, ct);
 
     /// <summary>round(n(p), 2): an entered final amount, null when empty.</summary>
-    private static decimal? Final(string? p) => MtgAjax.Number(p) is { } d ? P0203Html.Round(d, 2) : null;
+    private static decimal? Final(string? p) => MtgAjax.Number(p) is { } d ? MtgHtml.Round(d, 2) : null;
 }

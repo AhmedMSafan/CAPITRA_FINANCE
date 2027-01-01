@@ -32,7 +32,7 @@ internal static class BoardHtml
 
     public static string Yn(bool p, string l) => "<li" + (p ? string.Empty : " class=\"no\"") + ">" + l + "</li>";
 
-    public static string N(decimal? p) => P0203Html.Num(p ?? 0);
+    public static string N(decimal? p) => MtgHtml.Num(p ?? 0);
 }
 
 /// <summary>App 105 page 215 "Portfolio Board Review": the PL/SQL region "Board Report", ported.</summary>
@@ -64,7 +64,7 @@ public sealed class P0215BoardReport(IApexSqlReader reader, ICapitraDbContext db
         var pid = MtgAjax.Long(portfolioId);
         var p = await db.Set<MtgPurchasedPortfolio>().AsNoTracking().FirstAsync(x => x.PortfolioId == pid, ct);
         var cur = head.Text("CURRENCY_CODE");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
         var taskUrl = ApexPages.Url(105, 921, "P921_TASK_ID", request.Item("P215_TASK_ID"), null);
         var acc = await reader.RowAsync(MtgApexPageSql.P215_ACCOUNTS, items, ct);
         var chq = await reader.RowAsync(MtgApexPageSql.P215_CHEQUES, items, ct);
@@ -118,9 +118,9 @@ public sealed class P0215BoardReport(IApexSqlReader reader, ICapitraDbContext db
         {
             h.AppendLine("<table class=\"bd-tbl\"><tbody>"
                 + "<tr><td>" + T("Cheques face amount", "القيمة الاسمية للشيكات") + " <small style=\"color:var(--muted)\">(" + r.ChequeCount + ")</small></td><td class=\"n\">" + BoardHtml.A2(r.ChequesFaceAmount) + "</td></tr>"
-                + "<tr><td>" + T("Present value", "القيمة الحالية") + " <small style=\"color:var(--muted)\">" + P0203Html.Nice(r.PvMethod) + " &middot; " + BoardHtml.Pc(r.PvRate) + "</small></td><td class=\"n\"><b>" + BoardHtml.A2(r.ChequesPvAmount) + "</b></td></tr>"
-                + "<tr class=\"minus\"><td>" + T("Margin", "الهامش") + " <small style=\"color:var(--muted)\">" + BoardHtml.Pc(r.MarginPercentage) + " &times; " + P0203Html.Nice(r.MarginBase) + "</small></td><td class=\"n\">&minus; " + BoardHtml.A2(r.MarginAmount) + "</td></tr>"
-                + "<tr class=\"minus" + (r.IsAdminIncluded ? string.Empty : " off") + "\"><td>" + T("Admin expense", "المصروفات الإدارية") + " <small style=\"color:var(--muted)\">" + BoardHtml.Pc(r.AdminExpensePercent) + " &times; " + P0203Html.Nice(r.AdminBase) + "</small></td><td class=\"n\">&minus; " + BoardHtml.A2(r.AdminFinalAmount) + "</td></tr>"
+                + "<tr><td>" + T("Present value", "القيمة الحالية") + " <small style=\"color:var(--muted)\">" + MtgHtml.Nice(r.PvMethod) + " &middot; " + BoardHtml.Pc(r.PvRate) + "</small></td><td class=\"n\"><b>" + BoardHtml.A2(r.ChequesPvAmount) + "</b></td></tr>"
+                + "<tr class=\"minus\"><td>" + T("Margin", "الهامش") + " <small style=\"color:var(--muted)\">" + BoardHtml.Pc(r.MarginPercentage) + " &times; " + MtgHtml.Nice(r.MarginBase) + "</small></td><td class=\"n\">&minus; " + BoardHtml.A2(r.MarginAmount) + "</td></tr>"
+                + "<tr class=\"minus" + (r.IsAdminIncluded ? string.Empty : " off") + "\"><td>" + T("Admin expense", "المصروفات الإدارية") + " <small style=\"color:var(--muted)\">" + BoardHtml.Pc(r.AdminExpensePercent) + " &times; " + MtgHtml.Nice(r.AdminBase) + "</small></td><td class=\"n\">&minus; " + BoardHtml.A2(r.AdminFinalAmount) + "</td></tr>"
                 + "<tr class=\"minus" + (r.IsLegalIncluded ? string.Empty : " off") + "\"><td>" + T("Legal fees", "الرسوم القانونية") + " <small style=\"color:var(--muted)\">" + BoardHtml.A2(r.LegalFeePerUnit) + " &times; " + r.UnitsCount + "</small></td><td class=\"n\">&minus; " + BoardHtml.A2(r.LegalFinalAmount) + "</td></tr>"
                 + "<tr class=\"minus" + (r.IsValuationIncluded ? string.Empty : " off") + "\"><td>" + T("Valuation expense", "مصروفات التقييم") + " <small style=\"color:var(--muted)\">" + BoardHtml.A2(r.ValuationFeePerUnit) + " &times; " + r.UnitsCount + "</small></td><td class=\"n\">&minus; " + BoardHtml.A2(r.ValuationFinalAmount) + "</td></tr>"
                 + "<tr class=\"tot\"><td>" + T("Proposed purchase value", "قيمة الشراء المقترحة") + "</td><td class=\"n\">" + BoardHtml.A2(r.ProposedPurchaseValue) + " " + E(cur) + "</td></tr></tbody></table>");
@@ -206,8 +206,8 @@ public sealed class P0215BoardReportDetails(IApexSqlReader reader, ICapitraDbCon
         foreach (var s in trail)
         {
             var bad = (s.Outcome ?? string.Empty).StartsWith("REJECT", StringComparison.OrdinalIgnoreCase);
-            h.AppendLine("<li class=\"" + (bad ? "bad" : s.CompletedAt is null ? "now" : string.Empty) + "\"><b>" + E(s.StepName ?? P0203Html.Nice(s.StepCode)) + "</b><span>"
-                + (s.CompletedAt is null ? "<span class=\"fxd-pill fxd-pill--warn\">" + T("In progress", "قيد التنفيذ") + "</span>" : "<span class=\"fxd-pill fxd-pill--" + (bad ? "bad" : "ok") + "\">" + E(P0203Html.Nice(s.Outcome)) + "</span>")
+            h.AppendLine("<li class=\"" + (bad ? "bad" : s.CompletedAt is null ? "now" : string.Empty) + "\"><b>" + E(s.StepName ?? MtgHtml.Nice(s.StepCode)) + "</b><span>"
+                + (s.CompletedAt is null ? "<span class=\"fxd-pill fxd-pill--warn\">" + T("In progress", "قيد التنفيذ") + "</span>" : "<span class=\"fxd-pill fxd-pill--" + (bad ? "bad" : "ok") + "\">" + E(MtgHtml.Nice(s.Outcome)) + "</span>")
                 + "</span><small>" + (s.CompletedAt is not null ? E(s.CompletedBy) + " &middot; " + MtgAjax.Cairo(s.CompletedAt)!.Value.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture)
                     : T("Started", "بدأ") + " " + MtgAjax.Cairo(s.EnteredAt)!.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)) + "</small></li>");
         }
@@ -240,7 +240,7 @@ public sealed class P0215BoardReportDetails(IApexSqlReader reader, ICapitraDbCon
         {
             var rej = p.BoardDecision.StartsWith("REJECT", StringComparison.OrdinalIgnoreCase);
             h.AppendLine("<div class=\"bd-done " + (rej ? "bad" : "ok") + "\"><span class=\"fa " + (rej ? "fa-times-circle" : "fa-check-circle") + "\" style=\"font-size:24px\" aria-hidden=\"true\"></span>"
-                + "<div><b>" + E(P0203Html.Nice(p.BoardDecision)) + "</b><br>" + T("Decision no.", "رقم القرار") + " " + E(p.BoardDecisionNo) + " &middot; " + BoardHtml.Dt(p.BoardDecisionDate)
+                + "<div><b>" + E(MtgHtml.Nice(p.BoardDecision)) + "</b><br>" + T("Decision no.", "رقم القرار") + " " + E(p.BoardDecisionNo) + " &middot; " + BoardHtml.Dt(p.BoardDecisionDate)
                 + (p.ApprovedAt is not null ? " &middot; " + T("Approved", "الاعتماد") + " " + BoardHtml.Dt(MtgAjax.Cairo(p.ApprovedAt)) : string.Empty) + "</div></div>");
         }
 
@@ -319,7 +319,7 @@ public sealed class P0215BoardDecision(ICapitraDbContext db, MtgWorkflowSteps st
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20922: No open Board Review task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20922: No open Board Review task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         // the developer's limit (Ahmed, 31 Dec 2026): over it, the excess goes to the admins first and the decision waits

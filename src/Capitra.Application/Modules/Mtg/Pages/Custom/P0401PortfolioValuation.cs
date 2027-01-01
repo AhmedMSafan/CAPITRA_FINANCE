@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -37,7 +37,7 @@ public sealed class P0401PortfolioValuation(IApexSqlReader reader) : IApexProces
 
         var portfolioId = request.Item("P401_PORTFOLIO_ID");
         var pno = head.Text("PORTFOLIO_NO");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
         var dev = head.Text("DEV");
         var project = head.Text("PROJECT");
         var face = head.Number("FACE_VALUE");
@@ -51,14 +51,14 @@ public sealed class P0401PortfolioValuation(IApexSqlReader reader) : IApexProces
         foreach (var u in await reader.QueryAsync(MtgApexPageSql.P401_UNITS, items, ct))
         {
             if (units.Length < 30000)
-                units.Append("<option value=\"" + P0203Html.Num(u.Number("UNIT_ID")) + "\">" + E(u.Text("D")) + "</option>");
+                units.Append("<option value=\"" + MtgHtml.Num(u.Number("UNIT_ID")) + "\">" + E(u.Text("D")) + "</option>");
         }
 
         var docs = new StringBuilder();
         foreach (var d in await reader.QueryAsync(MtgApexPageSql.P401_DOCS, items, ct))
         {
             if (docs.Length < 30000)
-                docs.Append("<option value=\"" + P0203Html.Num(d.Number("DOCUMENT_ID")) + "\">" + E(d.Text("D")) + "</option>");
+                docs.Append("<option value=\"" + MtgHtml.Num(d.Number("DOCUMENT_ID")) + "\">" + E(d.Text("D")) + "</option>");
         }
 
         var taskUrl = ApexPages.Url(105, 921, "P921_TASK_ID", request.Item("P401_TASK_ID"), null);
@@ -76,7 +76,7 @@ public sealed class P0401PortfolioValuation(IApexSqlReader reader) : IApexProces
                 + "<a href=\"" + Url(203, "P203_PORTFOLIO_ID", portfolioId) + "\">" + T("Back to portfolio", "العودة إلى المحفظة") + " &rsaquo;</a></div>");
         }
 
-        h.AppendLine("<div class=\"fxd\" id=\"wbVal\" data-inbox=\"" + Attr(inboxUrl) + "\" data-face=\"" + P0203Html.Num(face ?? 0) + "\" data-out=\"" + P0203Html.Num(outstanding ?? 0) + "\" data-ppv=\"" + P0203Html.Num(head.Number("PROPOSED_PURCHASE_VALUE") ?? 0) + "\" data-cur=\"" + E(cur) + "\">");
+        h.AppendLine("<div class=\"fxd\" id=\"wbVal\" data-inbox=\"" + Attr(inboxUrl) + "\" data-face=\"" + MtgHtml.Num(face ?? 0) + "\" data-out=\"" + MtgHtml.Num(outstanding ?? 0) + "\" data-ppv=\"" + MtgHtml.Num(head.Number("PROPOSED_PURCHASE_VALUE") ?? 0) + "\" data-cur=\"" + E(cur) + "\">");
         h.AppendLine("<header class=\"fxd-hero\"><nav class=\"wb-crumbs\" aria-label=\"Breadcrumb\"><a href=\"" + Attr(taskUrl) + "\"><span class=\"fa fa-arrow-left\" aria-hidden=\"true\"></span> "
             + T("Back to task", "العودة إلى المهمة") + "</a><span>/</span><span>" + T("Valuation", "التقييم") + "</span></nav>");
         h.AppendLine("<div class=\"fxd-row\"><div class=\"fxd-anim\"><div class=\"fxd-eyebrow\"><i></i>" + T("Purchased Portfolio Workflow", "سير عمل المحافظ المشتراة") + "</div><h1 class=\"fxd-h1\">" + T("Portfolio valuation", "تقييم المحفظة") + "</h1>"
@@ -95,7 +95,7 @@ public sealed class P0401PortfolioValuation(IApexSqlReader reader) : IApexProces
         foreach (var v in await reader.QueryAsync(MtgApexPageSql.P401_VALUATIONS, items, ct))
         {
             n++;
-            var id = P0203Html.Num(v.Number("VALUATION_ID"));
+            var id = MtgHtml.Num(v.Number("VALUATION_ID"));
             var mv = v.Number("MARKET_VALUE");
             var rv = v.Number("RECOMMENDED_VALUE");
             var pct = v.Number("PROJECT_COMPLETION_PCT");
@@ -103,13 +103,13 @@ public sealed class P0401PortfolioValuation(IApexSqlReader reader) : IApexProces
             var unit = v.Text("UNIT_CODE");
             var approved = v.Date("APPROVED_DATE");
             var hasDoc = v.Number("REPORT_DOCUMENT_ID") is not null;
-            h.AppendLine("<tr data-id=\"" + id + "\" data-mv=\"" + P0203Html.Num(mv ?? 0) + "\" data-rv=\"" + (rv is null ? string.Empty : P0203Html.Num(rv)) + "\""
-                + " data-doc=\"" + (hasDoc ? "Y" : "N") + "\" data-pct=\"" + P0203Html.Num(pct ?? 0) + "\" data-date=\"" + v.Date("VALUATION_DATE")?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "\">"
+            h.AppendLine("<tr data-id=\"" + id + "\" data-mv=\"" + MtgHtml.Num(mv ?? 0) + "\" data-rv=\"" + (rv is null ? string.Empty : MtgHtml.Num(rv)) + "\""
+                + " data-doc=\"" + (hasDoc ? "Y" : "N") + "\" data-pct=\"" + MtgHtml.Num(pct ?? 0) + "\" data-date=\"" + v.Date("VALUATION_DATE")?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "\">"
                 + "<td><strong>" + E(v.Text("VTYPE")) + "</strong><small>" + E(v.Text("VALUER_NAME")) + (reg is not null ? " &middot; " + E(reg) : string.Empty) + "</small></td>"
                 + "<td>" + (unit is null ? T("Whole project", "المشروع بالكامل") : T("Unit", "وحدة") + " <span class=\"wb-code\">" + E(unit) + "</span>") + "</td>"
                 + "<td class=\"fxd-num\">" + (v.Date("VALUATION_DATE")?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "&ndash;") + "</td>"
                 + "<td><div class=\"vl-val\"><b>" + Money(mv) + "</b><small>" + (rv is null ? T("No recommended value", "لا توجد قيمة موصى بها") : Money(rv) + " " + T("recommended", "موصى بها")) + "</small></div></td>"
-                + "<td>" + (pct is null ? "&ndash;" : "<div class=\"vl-pct\"><i style=\"--w:" + P0203Html.Num(Math.Min(100, Math.Max(0, pct.Value))) + "%\"></i><span>" + P0203Html.Num(P0203Html.Round(pct.Value)) + "%</span></div>") + "</td>"
+                + "<td>" + (pct is null ? "&ndash;" : "<div class=\"vl-pct\"><i style=\"--w:" + MtgHtml.Num(Math.Min(100, Math.Max(0, pct.Value))) + "%\"></i><span>" + MtgHtml.Num(MtgHtml.Round(pct.Value)) + "%</span></div>") + "</td>"
                 + "<td>" + (hasDoc ? "<span class=\"vl-doc\"><span class=\"fa fa-file-text-o\" aria-hidden=\"true\"></span>" + T("Attached", "مرفق") + "</span>"
                     : "<span class=\"vl-doc no\"><span class=\"fa fa-exclamation-circle\" aria-hidden=\"true\"></span>" + T("Missing", "غير مرفق") + "</span>")
                 + (approved is not null ? "<small>" + T("Approved", "معتمد") + " " + approved.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) + "</small>" : string.Empty) + "</td>"
@@ -236,7 +236,7 @@ public sealed class P0401ValComplete(ICapitraDbContext db, MtgWorkflowSteps step
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20421: No open Valuation task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20421: No open Valuation task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         await steps.StartAsync(task, ct);
@@ -319,9 +319,9 @@ public sealed class P0401ValGet(ICapitraDbContext db) : IApexProcess
                 valuerName = r.ValuerName,
                 valuerRegistrationNo = r.ValuerRegistrationNo,
                 valuationDate = r.ValuationDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                marketValue = r.MarketValue is null ? null : P0203Html.Num(r.MarketValue),
-                recommendedValue = r.RecommendedValue is null ? null : P0203Html.Num(r.RecommendedValue),
-                projectCompletionPct = r.ProjectCompletionPct is null ? null : P0203Html.Num(r.ProjectCompletionPct),
+                marketValue = r.MarketValue is null ? null : MtgHtml.Num(r.MarketValue),
+                recommendedValue = r.RecommendedValue is null ? null : MtgHtml.Num(r.RecommendedValue),
+                projectCompletionPct = r.ProjectCompletionPct is null ? null : MtgHtml.Num(r.ProjectCompletionPct),
                 facilitiesStatus = r.FacilitiesStatus,
                 reportDocumentId = r.ReportDocumentId,
                 approvedBy = r.ApprovedBy,

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -39,8 +39,8 @@ public sealed class P0209AmlReview(IApexSqlReader reader, IClock clock) : IApexP
 
         var pno = head.Text("PORTFOLIO_NO");
         var status = head.Text("PORTFOLIO_STATUS_CODE");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(status);
-        var devId = P0203Html.Num(head.Number("DEVELOPER_ID"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(status);
+        var devId = MtgHtml.Num(head.Number("DEVELOPER_ID"));
         var dev = head.Text("DEV");
         var project = head.Text("PROJECT");
         var devStatus = (await reader.RowAsync(MtgApexPageSql.P209_DEV_STATUS, new Dictionary<string, string?>(items) { ["DEVELOPER_ID"] = devId }, ct))?.Text("RESULT_CODE") ?? "NOT_SCREENED";
@@ -92,16 +92,16 @@ public sealed class P0209AmlReview(IApexSqlReader reader, IClock clock) : IApexP
             var dec = r.Text("DEAL_DECISION_CODE");
             var aml = r.Text("AML_STATUS");
             decimal cv = r.Number("CV") ?? 0, pv = r.Number("PV") ?? 0, ov = r.Number("OV") ?? 0;
-            h.AppendLine("<li class=\"wb-row" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" data-acc=\"" + P0203Html.Num(r.Number("PORTFOLIO_ACCOUNT_ID")) + "\" data-inv=\"" + P0203Html.Num(r.Number("INVESTOR_ID")) + "\" data-status=\"" + aml + "\""
-                + " data-dec=\"" + dec + "\" data-cv=\"" + P0203Html.Num(cv) + "\" data-ov=\"" + P0203Html.Num(ov) + "\" data-name=\"" + Attr(en ?? ar) + "\""
+            h.AppendLine("<li class=\"wb-row" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" data-acc=\"" + MtgHtml.Num(r.Number("PORTFOLIO_ACCOUNT_ID")) + "\" data-inv=\"" + MtgHtml.Num(r.Number("INVESTOR_ID")) + "\" data-status=\"" + aml + "\""
+                + " data-dec=\"" + dec + "\" data-cv=\"" + MtgHtml.Num(cv) + "\" data-ov=\"" + MtgHtml.Num(ov) + "\" data-name=\"" + Attr(en ?? ar) + "\""
                 + " data-q=\"" + Attr((code + " " + en + " " + ar + " " + contract + " " + unit).ToLowerInvariant()) + "\">"
                 + "<div class=\"wb-person\"><span class=\"wb-av\" style=\"background:" + Colors[(n - 1) % 8] + "\">" + E(Initials(en ?? code)) + "</span><div class=\"wb-who\"><strong>" + E(en ?? ar) + "</strong>"
                 + (en is not null && ar is not null ? "<small style=\"font-family:Cairo,sans-serif;unicode-bidi:plaintext;text-align:start\">" + E(ar) + "</small>" : string.Empty)
                 + "<div class=\"wb-codes\"><span class=\"wb-code\">" + E(code) + "</span>" + (contract is not null ? "<span class=\"wb-code\">" + E(contract) + "</span>" : string.Empty)
                 + (unit is not null ? "<span class=\"wb-code\">" + T("Unit", "وحدة") + " " + E(unit) + "</span>" : string.Empty) + "</div></div></div>"
-                + "<div class=\"wb-aml\">" + Pill(aml) + "<button type=\"button\" class=\"wb-link\" data-screen=\"INVESTOR:" + P0203Html.Num(r.Number("INVESTOR_ID")) + "\"><span class=\"fa fa-plus\" aria-hidden=\"true\"></span>"
+                + "<div class=\"wb-aml\">" + Pill(aml) + "<button type=\"button\" class=\"wb-link\" data-screen=\"INVESTOR:" + MtgHtml.Num(r.Number("INVESTOR_ID")) + "\"><span class=\"fa fa-plus\" aria-hidden=\"true\"></span>"
                 + (aml == "NOT_SCREENED" ? T("Screen now", "افحص الآن") : T("Add check", "إضافة فحص")) + "</button></div>"
-                + "<div class=\"wb-money\"><b>" + Money(ov) + "</b><small>" + T("of", "من") + " " + Money(cv) + (cv > 0 ? " &middot; " + P0203Html.Num(P0203Html.Round(pv / cv * 100)) + "% " + T("paid", "مسدد") : string.Empty) + "</small></div>"
+                + "<div class=\"wb-money\"><b>" + Money(ov) + "</b><small>" + T("of", "من") + " " + Money(cv) + (cv > 0 ? " &middot; " + MtgHtml.Num(MtgHtml.Round(pv / cv * 100)) + "% " + T("paid", "مسدد") : string.Empty) + "</small></div>"
                 + "<div><div class=\"wb-toggle\" role=\"group\" aria-label=\"Deal decision\"><button type=\"button\" class=\"in\" data-dec=\"SELECTED\" aria-pressed=\"" + (dec == "SELECTED" ? "true" : "false") + "\">" + T("Include", "إدراج") + "</button>"
                 + "<button type=\"button\" class=\"out\" data-dec=\"EXCLUDED\" aria-pressed=\"" + (dec == "EXCLUDED" ? "true" : "false") + "\">" + T("Exclude", "استبعاد") + "</button></div><span class=\"wb-saved\"></span></div></li>");
         }
@@ -118,7 +118,7 @@ public sealed class P0209AmlReview(IApexSqlReader reader, IClock clock) : IApexP
         {
             var risk = a.Text("RISK_LEVEL_CODE");
             var score = a.Number("MATCH_SCORE_PCT");
-            h.AppendLine("<tr data-subject=\"" + a.Text("SUBJECT_TYPE") + ":" + P0203Html.Num(a.Number("SUBJECT_ID")) + "\" data-type=\"" + Attr(P0203Html.Nice(a.Text("AML_TYPE_CODE"))) + "\" data-details=\"" + Attr(a.Text("DETAILS")) + "\"><td><strong>" + E(a.Text("SUBJECT_NAME")) + "</strong></td><td>" + E(P0203Html.Nice(a.Text("AML_TYPE_CODE"))) + "</td>"
+            h.AppendLine("<tr data-subject=\"" + a.Text("SUBJECT_TYPE") + ":" + MtgHtml.Num(a.Number("SUBJECT_ID")) + "\" data-type=\"" + Attr(MtgHtml.Nice(a.Text("AML_TYPE_CODE"))) + "\" data-details=\"" + Attr(a.Text("DETAILS")) + "\"><td><strong>" + E(a.Text("SUBJECT_NAME")) + "</strong></td><td>" + E(MtgHtml.Nice(a.Text("AML_TYPE_CODE"))) + "</td>"
                 + "<td>" + Pill(a.Text("RESULT_CODE")) + "</td><td><span class=\"wb-risk " + risk + "\">" + E(risk is null ? "-" : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(risk.ToLowerInvariant())) + "</span></td>"
                 + "<td class=\"fxd-num\">" + (score is null ? "&ndash;" : ToChar(score, "FM990D0") + "%") + "</td>"
                 + "<td class=\"fxd-num\">" + a.Date("SCREENING_DATE")?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) + "</td><td><span class=\"wb-code\">" + E(a.Text("REFERENCE_NO") ?? "-") + "</span></td></tr>");
@@ -279,7 +279,7 @@ public sealed class P0209AmlDecision(ICapitraDbContext db, MtgWorkflowSteps step
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20022: No open AML Review task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20022: No open AML Review task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         await steps.StartAsync(task, ct);

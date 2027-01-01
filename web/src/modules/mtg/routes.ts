@@ -6,7 +6,10 @@ import { appPages } from './apex/pages'
 // pages rebuilt in CAPITRA's own screens (Ahmed, 31 Dec 2026: one code standard, as in consumer finance); the APEX page's link opens them
 const rebuilt: Record<number, RouteRecordRaw['component']> = {
   // the Disbursement step: pay the developer from a bank limit or our own funds (31 Dec 2026)
-  217: () => import('./pages/MtgDisbursementPage.vue')
+  217: () => import('./pages/MtgDisbursementPage.vue'),
+  // the Portfolio screen and Load portfolio data (1 Jan 2027): the portfolio's figures and where its workflow stands; the seller workbook
+  203: () => import('./pages/MtgPortfolioPage.vue'),
+  208: () => import('./pages/MtgPortfolioImportPage.vue')
 }
 
 // the reference lists now in the standard lookup screen (Ahmed, 31 Dec 2026): the old list page opens it
