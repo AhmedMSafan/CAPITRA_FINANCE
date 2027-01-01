@@ -1,4 +1,4 @@
-namespace Capitra.Application.Modules.Apex;
+﻿namespace Capitra.Application.Modules.Apex;
 
 /// <summary>
 /// Where each copied APEX page lives in the Capitra web app, so links that APEX built with
@@ -40,7 +40,6 @@ public static class ApexPages
     public static string Url(int app, int page) =>
         Routes.TryGetValue((app, page), out var route) ? route
         : app == 105 ? (page == 1 ? "/mortgage" : page is 920 or 604 ? "/workflow/inbox" : $"/mortgage/p{page}")
-        : app == 110 ? (page == 1 ? "/mortgage-finance" : $"/mortgage-finance/p{page}")
         : app == 122 ? (page == 1 ? "/cheque-wallet" : $"/cheque-wallet/p{page}")
         : $"/apex/{app}/{page}";
 

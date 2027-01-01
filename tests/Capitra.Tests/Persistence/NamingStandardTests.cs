@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Capitra.Domain.Common;
 using Capitra.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +14,7 @@ namespace Capitra.Tests.Persistence;
 public sealed partial class NamingStandardTests
 {
     private static readonly string[] ModulePrefixes =
-        ["ADM_", "EOD_", "CHQ_", "MTG_", "MFF_", "FCT_", "FIN_", "GL_", "WFE_", "CHW_", "COL_", "CRM_", "LND_", "TRS_", "TLS_", "SEC_", "SCR_", "CMC_", "RPT_", "SYS_", "REG_"];
+        ["ADM_", "EOD_", "CHQ_", "MTG_", "FCT_", "FIN_", "GL_", "WFE_", "CHW_", "COL_", "CRM_", "LND_", "TRS_", "TLS_", "SEC_", "SCR_", "CMC_", "RPT_", "SYS_", "REG_"];
 
     private static readonly string[] AuditColumns = ["CREATED_BY", "CREATED_AT", "UPDATED_BY", "UPDATED_AT", "ROW_VERSION"];
 

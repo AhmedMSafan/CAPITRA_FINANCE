@@ -75,7 +75,7 @@
     </section>
 
     <div class="fm-sec">
-      <h2>{{ tr(group === 'mortgage' ? 'Mortgage applications' : group === 'collection' ? 'Collection and repayments' : group === 'lending' ? 'Consumer Finance' : group === 'treasury' ? 'Treasury' : 'Business applications') }}</h2>
+      <h2>{{ tr(group === 'collection' ? 'Collection and repayments' : group === 'lending' ? 'Consumer Finance' : group === 'treasury' ? 'Treasury' : 'Business applications') }}</h2>
       <router-link v-if="group" to="/" class="fm-back"><span v-html="icon(BACK, 15)"></span>{{ tr('All applications') }}</router-link>
     </div>
     <div class="fm-grid fm-grid--1">
@@ -112,11 +112,11 @@ import { getUser } from '@/shared/auth/session'
 import { language, tr } from '@/shared/layout/language'
 import { workflowService } from '@/modules/wfe/services/workflowService'
 
-type App = { tier: 1 | 2 | 'mortgage' | 'collection' | 'lending' | 'treasury'; name: string; short: string; descr: string; to: string | null; color: string; tint: string; icon: string; feats: string[]; inbox?: boolean }
+type App = { tier: 1 | 2 | 'collection' | 'lending' | 'treasury'; name: string; short: string; descr: string; to: string | null; color: string; tint: string; icon: string; feats: string[]; inbox?: boolean }
 
-// group 'mortgage' (route /mortgage-applications) shows the three mortgage applications behind the Mortgage card;
+// the Mortgage card opens the Mortgage Workspace (1 Jan 2027);
 // group 'collection' (route /collection-repayments) the two APEX App 136 functions behind the Collection and Repayments card
-const props = defineProps<{ group?: 'mortgage' | 'collection' | 'lending' | 'treasury' }>()
+const props = defineProps<{ group?: 'collection' | 'lending' | 'treasury' }>()
 
 const user = getUser()
 const displayName = user?.fullName?.trim() || user?.userName?.trim() || 'CAPITRA User'
@@ -130,8 +130,8 @@ const BACK = '<path d="M19 12H5M11 19l-7-7 7-7"/>'
 const icon = (paths: string, size = 24) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
 
-// Home shows two business cards, Mortgage and Factoring, with the FINOVA_FINANCEING home texts; Mortgage opens the APEX page's
-// three mortgage cards (reg calls), each pointed at this app's module. Personal Mortgage is not built here yet.
+// Home shows the business cards, with the FINOVA_FINANCEING home texts.
+// Mortgage opens the Mortgage Workspace (1 Jan 2027): Purchased Portfolio and Personal Mortgage (not built yet).
 const apps: App[] = [
   { tier: 1, name: 'Mortgage', short: 'Mortgage', descr: 'Mortgage portfolio purchase, approvals, disbursement, repayment schedules and monitoring.',
     to: '/mortgage/workspace', color: '#E87722', tint: '#FFF1E6', icon: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
@@ -184,12 +184,6 @@ const apps: App[] = [
   { tier: 'treasury', name: 'Transaction Posting', short: 'Transaction Posting', descr: 'Capital increase and insurance premium to the insurer, approved by a second user.',
     to: '/trs/transaction-posting', color: '#E87722', tint: '#FFF1E6',
     icon: '<path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>', feats: [] },
-  { tier: 'mortgage', name: 'Portfolio Acquisition', short: 'Portfolio', descr: 'Evaluate, screen and acquire real-estate financing portfolios through one controlled, fully audited workflow.',
-    to: '/mortgage', color: '#E87722', tint: '#FFF1E6', icon: '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01M15 10h.01"/>',
-    feats: ['Due diligence & AML screening', 'Committee approval', 'Acquisition tracking'] },
-  { tier: 'mortgage', name: 'Personal Mortgage', short: 'Mortgage', descr: 'Standard mortgage finance: calculation, offer, origination, credit, booking, servicing and collections.',
-    to: null, color: '#5B5BD6', tint: '#EEEEFC', icon: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 17l2-2 2 1.5 3-3.5"/>',
-    feats: ['Calculator & customer offers', 'Origination, credit & booking', 'Servicing & collections'] },
   { tier: 2, name: 'Finance Calculator', short: 'Calculator', descr: 'Repayment schedules with saved scenarios, starting from the rate in force in Rate Maintenance.',
     to: '/tools/loan-calculator', color: '#B4570E', tint: '#FFF1E6',
     icon: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h8"/>', feats: [] },
