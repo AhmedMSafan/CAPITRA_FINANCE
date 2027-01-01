@@ -13,7 +13,6 @@
       </div>
       <div v-if="tab === 'PP'" class="mw-top">
         <RouterLink :to="{ name: 'mtg-201' }" class="fx-btn"><span class="fa fa-briefcase" aria-hidden="true"></span>{{ tr('All portfolios') }}</RouterLink>
-        <RouterLink :to="{ name: 'mtg-1' }" class="fx-btn"><span class="fa fa-bar-chart" aria-hidden="true"></span>{{ tr('Portfolio Dashboard') }}</RouterLink>
       </div>
     </div>
 

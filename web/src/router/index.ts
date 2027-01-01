@@ -2,7 +2,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '@/shared/layout/AppLayout.vue'
 import { isAuthenticated, isCompanyUser, mustChangePassword } from '@/shared/auth/session'
 import { mtgRoutes } from '@/modules/mtg/routes'
-import { mffRoutes } from '@/modules/mff/routes'
 import { chqRoutes } from '@/modules/chq/routes'
 import { crmRoutes } from '@/modules/crm/routes'
 import { fctRoutes } from '@/modules/fct/routes'
@@ -86,7 +85,6 @@ const router = createRouter({
         // Mortgage (APEX App 105).
         ...mtgRoutes,
         // Mortgage Finance (APEX App 110).
-        ...mffRoutes,
         ...chqRoutes,
         // CRM and Factoring (FINOVA_FINANCEING).
         ...crmRoutes,

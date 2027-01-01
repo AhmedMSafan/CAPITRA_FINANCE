@@ -5,7 +5,6 @@ import { appPages } from './apex/pages'
 
 // pages rebuilt in CAPITRA's own screens (Ahmed, 31 Dec 2026: one code standard, as in consumer finance); the APEX page's link opens them
 const rebuilt: Record<number, RouteRecordRaw['component']> = {
-  101: () => import('./pages/MtgDevelopersPage.vue'),
   // the Disbursement step: pay the developer from a bank limit or our own funds (31 Dec 2026)
   217: () => import('./pages/MtgDisbursementPage.vue')
 }
@@ -16,17 +15,22 @@ const lookups: Record<number, string> = {
   27: 'guarantee-type', 29: 'insurance-type', 31: 'risk-level', 33: 'payment-status', 35: 'cheque-status', 39: 'unit-type'
 }
 
+// the old APEX pages removed from CAPITRA (Ahmed, 1 Jan 2027: old home, dashboards, lists and reports nothing opens); an old link opens the
+// Mortgage Workspace, a reference list its lookup screen, the developer form the developer
+const removed = [1,2,3,4,5,6,7,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,46,101,102,103,104,206,207,301,303,305,306,403,407,501,503,505,606,607,702,704,705,712,714,715,722,733,735,737,738,739,741,742,743,744,745,746,747,749]
+
 export const mtgRoutes: RouteRecordRaw[] = [
-  ...appPages.filter((p) => lookups[p.page]).map((p) => ({
-    path: `mortgage/p${p.page}`, name: `mtg-${p.page}`, redirect: { name: 'adm-lookup', params: { lookupName: lookups[p.page] } }
-  }) as RouteRecordRaw),
-  // the old developer form (102): developers are made from CRM (31 Dec 2026); it opens the developer page, or the list
+  { path: 'mortgage', name: 'mtg-1', redirect: { name: 'mtg-workspace' } },
   {
     path: 'mortgage/p102', name: 'mtg-102',
     redirect: (to) => to.query.p102_developer_id ? { name: 'mtg-developer', params: { developerId: String(to.query.p102_developer_id) } } : { name: 'mtg-developers' }
   },
-  ...appPages.filter((p) => !lookups[p.page] && p.page !== 102).map((p) => ({
-    path: p.page === 1 ? 'mortgage' : `mortgage/p${p.page}`,
+  ...removed.filter((p) => p !== 1 && p !== 102).map((p) => ({
+    path: `mortgage/p${p}`, name: `mtg-${p}`,
+    redirect: lookups[p] ? { name: 'adm-lookup', params: { lookupName: lookups[p] } } : { name: 'mtg-workspace' }
+  }) as RouteRecordRaw),
+  ...appPages.map((p) => ({
+    path: `mortgage/p${p.page}`,
     name: `mtg-${p.page}`,
     component: rebuilt[p.page] ?? (() => import('./apex/MtgPage.vue')),
     props: rebuilt[p.page] ? {} : { page: p.page },
