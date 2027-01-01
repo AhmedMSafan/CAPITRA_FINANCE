@@ -1,4 +1,4 @@
-using Capitra.Api.Security;
+﻿using Capitra.Api.Security;
 using Capitra.Application.Modules.Mtg.Developers;
 using Capitra.Application.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +24,11 @@ public sealed class MtgPortfolioFormController(MtgPortfolioFormService service) 
     [HttpPut("api/mtg/portfolios/{portfolioId:long}/form")]
     [HasPermission(Permissions.Mtg.PortfolioEdit)]
     public Task Update(long portfolioId, MtgPortfolioFormDto dto, CancellationToken cancellationToken) => service.UpdateAsync(portfolioId, dto, cancellationToken);
+
+    /// <summary>Start workflow (FINOVA page 201): the first task, Loading Excel Data, waits in the Inbox.</summary>
+    [HttpPost("api/mtg/portfolios/{portfolioId:long}/start-workflow")]
+    [HasPermission(Permissions.Mtg.PortfolioEdit)]
+    public Task<long?> StartWorkflow(long portfolioId, CancellationToken cancellationToken) => service.StartWorkflowAsync(portfolioId, cancellationToken);
 
     [HttpDelete("api/mtg/portfolios/{portfolioId:long}/form")]
     [HasPermission(Permissions.Mtg.PortfolioEdit)]

@@ -66,7 +66,14 @@
               <td class="fx-r">{{ money(p.amount) }}</td>
               <td>{{ p.paidOn ? formatDate(p.paidOn) : '—' }}</td>
               <td class="fx-r">{{ money(p.outstanding) }}</td>
-              <td class="fx-r"><RouterLink :to="portfolio(p.portfolioId)" class="fx-btn fx-btn--sm">{{ tr('Open') }}</RouterLink></td>
+              <!-- FINOVA's row actions (1 Jan 2027): open, start the workflow, load the Excel accounts (its first task) -->
+              <td class="fx-r lw-acts">
+                <RouterLink :to="portfolio(p.portfolioId)" class="fx-btn fx-btn--sm" :title="tr('View the portfolio')"><span class="fa fa-folder-open-o" aria-hidden="true"></span>{{ tr('Open') }}</RouterLink>
+                <button v-if="canEdit && !p.workflowStarted" type="button" class="fx-btn fx-btn--sm fx-btn--teal" @click="askStart(p)"><span class="fa fa-play" aria-hidden="true"></span>{{ tr('Start workflow') }}</button>
+                <RouterLink v-if="canEdit && p.workflowStarted" :to="{ name: 'mtg-208', query: { p208_portfolio_id: String(p.portfolioId) } }" class="fx-btn fx-btn--sm">
+                  <span class="fa fa-file-excel-o" aria-hidden="true"></span>{{ tr('Load Excel') }}</RouterLink>
+                <button v-else-if="canEdit" type="button" class="fx-btn fx-btn--sm" disabled :title="tr('Start the workflow first.')"><span class="fa fa-file-excel-o" aria-hidden="true"></span>{{ tr('Load Excel') }}</button>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -102,6 +109,16 @@
         <div v-else class="fx-empty"><span class="fa fa-user-o" aria-hidden="true"></span>{{ tr('No signatories yet.') }}</div>
       </div>
     </section>
+
+    <!-- Start workflow, as on FINOVA's Portfolio Case Board: the documents are confirmed first -->
+    <Crm360Dialog v-model:visible="startOpen" :title="`${tr('Start workflow')} · ${starting?.portfolioNo ?? ''}`" icon="fa-play" :busy="busy" :width="520">
+      <p class="lw-dlg-p">{{ tr('The first step, Loading Excel Data, goes to the Inbox. Then load the Excel accounts from this row.') }}</p>
+      <label class="lw-dlg-chk"><input v-model="docsLoaded" type="checkbox"> {{ tr('All documents are loaded') }}</label>
+      <template #footer>
+        <button type="button" class="fx-btn" :disabled="busy" @click="startOpen = false">{{ tr('Cancel') }}</button>
+        <button type="button" class="fx-btn fx-btn--teal" :disabled="busy || !docsLoaded" @click="start"><span class="fa fa-play" aria-hidden="true"></span>{{ tr('Start workflow') }}</button>
+      </template>
+    </Crm360Dialog>
   </div>
 </template>
 
@@ -113,10 +130,11 @@ import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { hasPermission } from '@/shared/auth/session'
-import { showError } from '@/shared/feedback/feedback'
+import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
-import { developersApi, statusOf, type MtgDeveloper } from '../api/developers.api'
+import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import { developersApi, portfolioFormApi, statusOf, type MtgDeveloper } from '../api/developers.api'
 
 const props = defineProps<{ developerId: number }>()
 const canEdit = hasPermission('MTG.PORTFOLIO.EDIT')
@@ -138,6 +156,31 @@ const tabs = computed(() => [
   { key: 'projects', label: 'Projects', icon: 'fa-map-marker', count: dev.value?.projects.length ?? 0 },
   { key: 'signatories', label: 'Signatories', icon: 'fa-pencil-square-o', count: dev.value?.signatories.length ?? 0 }
 ])
+
+type Row = MtgDeveloper['portfolios'][number]
+const starting = ref<Row | null>(null)
+const startOpen = ref(false)
+const docsLoaded = ref(false)
+const busy = ref(false)
+function askStart(p: Row) {
+  starting.value = p
+  docsLoaded.value = false
+  startOpen.value = true
+}
+async function start() {
+  if (!starting.value) return
+  busy.value = true
+  try {
+    await portfolioFormApi.startWorkflow(starting.value.portfolioId)
+    showSuccess(tr('The workflow started: load the Excel accounts.'))
+    startOpen.value = false
+    dev.value = await developersApi.get(props.developerId)
+  } catch (err) {
+    showError(err instanceof Error ? err.message : String(err))
+  } finally {
+    busy.value = false
+  }
+}
 
 onMounted(async () => {
   try {
@@ -168,6 +211,11 @@ onMounted(async () => {
 .lw-kpi b { font-size: 17px; }
 .lw-kpi--bad b { color: var(--fin-danger, #b42318); }
 .lw-num { white-space: nowrap; }
+.lw-acts { white-space: nowrap; }
+.lw-acts > * + * { margin-inline-start: 6px; }
+.lw-dlg-p { margin: 0 0 14px; color: #5b6b7b; font-size: 14px; }
+.lw-dlg-chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #10223a; }
+
 .lw-add { display: flex; justify-content: flex-end; padding: 0 16px 10px; }
 .lw-num a { font-weight: 500; color: #2b4c7e; }
 </style>

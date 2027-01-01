@@ -20,8 +20,37 @@ public sealed record MtgPortfolioEditDto(long PortfolioId, long DeveloperId, str
 /// Workspace. A new portfolio starts from the New portfolio defaults of Portfolio Purchasing Terms and is changed there per portfolio. Only a
 /// draft without accounts is deleted; its developer and project stay once accounts are loaded.
 /// </summary>
-public sealed class MtgPortfolioFormService(ICapitraDbContext db, MtgPurchasedPortfolioPackage portfolios, ICurrentUser user, IClock clock)
+public sealed class MtgPortfolioFormService(ICapitraDbContext db, MtgPurchasedPortfolioPackage portfolios, ICurrentUser user, IClock clock,
+    Wfe.WfeRuntime runtime)
 {
+    /// <summary>
+    /// Starts PURCHASED_PORTFOLIO_WF for the portfolio (FINOVA's Start workflow, page 201): its first task, Loading Excel Data, waits in the Inbox
+    /// and the Excel import completes it. Returns the first task.
+    /// </summary>
+    public async Task<long?> StartWorkflowAsync(long portfolioId, CancellationToken ct)
+    {
+        await using var tx = db.CurrentTransaction is null ? await db.BeginTransactionAsync(ct) : null;
+        var portfolio = await db.Set<MtgPurchasedPortfolio>().FirstOrDefaultAsync(p => p.PortfolioId == portfolioId, ct)
+            ?? throw new NotFoundException($"Portfolio {portfolioId} was not found.");
+        if (portfolio.WorkflowInstanceId is not null) return portfolio.WorkflowTaskId;
+        var variables = new Dictionary<string, string?>
+        {
+            ["ENTITY_ID"] = portfolioId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["ENTITY_REF"] = portfolio.PortfolioNo,
+            ["ENTITY_TYPE"] = "PURCHASED_PORTFOLIO",
+            ["MODULE_CODE"] = "MORTGAGE",
+        };
+        var instance = await runtime.StartAsync("PURCHASED_PORTFOLIO_WF", portfolio.PortfolioNo, variables, user.UserName ?? string.Empty, ct);
+        var task = await db.Set<Domain.Modules.Wfe.WfeTask>()
+            .Where(t => t.StepInstance!.WorkflowInstanceId == instance.WorkflowInstanceId && t.TaskStatus == Wfe.WfeRuntime.Open)
+            .OrderBy(t => t.TaskId).Select(t => (long?)t.TaskId).FirstOrDefaultAsync(ct);
+        portfolio.WorkflowInstanceId = instance.WorkflowInstanceId;
+        portfolio.WorkflowTaskId = task;
+        await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return task;
+    }
+
     /// <summary>The figures a new portfolio starts from (Portfolio Purchasing Terms).</summary>
     public async Task<MtgPortfolioFormDto> DefaultsAsync(CancellationToken ct)
     {

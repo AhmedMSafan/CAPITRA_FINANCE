@@ -2817,8 +2817,15 @@ export const AR: Record<string, string> = {
   'Only projects that take new portfolios.': 'المشروعات التي تقبل محافظ جديدة فقط.',
   'The project stays once the accounts are loaded.': 'لا يتغير المشروع بعد تحميل الحسابات.',
   'From Portfolio Purchasing Terms: change them for this portfolio if needed.': 'من شروط شراء المحافظ: غيّرها لهذه المحفظة عند الحاجة.',
-  'The portfolio was created: now load its accounts.': 'تم إنشاء المحفظة: حمّل حساباتها الآن.',
   'The draft portfolio was deleted.': 'تم حذف مسودة المحفظة.',
+  'View the portfolio': 'عرض المحفظة',
+  'Start workflow': 'بدء سير العمل',
+  'Load Excel': 'تحميل ملف Excel',
+  'Start the workflow first.': 'ابدأ سير العمل أولًا.',
+  'The first step, Loading Excel Data, goes to the Inbox. Then load the Excel accounts from this row.': 'تذهب الخطوة الأولى، تحميل بيانات Excel، إلى صندوق الوارد. ثم حمّل حسابات Excel من هذا الصف.',
+  'All documents are loaded': 'تم تحميل جميع المستندات',
+  'The workflow started: load the Excel accounts.': 'بدأ سير العمل: حمّل حسابات Excel.',
+  'The portfolio was created: start its workflow from the Portfolios tab.': 'تم إنشاء المحفظة: ابدأ سير العمل من تبويب المحافظ.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

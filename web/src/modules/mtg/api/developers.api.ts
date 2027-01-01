@@ -15,7 +15,7 @@ export interface MtgDeveloper {
   incorporationDate: string | null; addressText: string | null; phoneNo: string | null; emailAddress: string | null; riskLevelCode: string | null; isActive: boolean; clientId: number | null
   limit: MtgDeveloperLimit
   projects: { projectId: number; projectCode: string; name: string; location: string | null; status: string | null; isActive: boolean; nameEn: string | null; nameAr: string | null }[]
-  portfolios: { portfolioId: number; portfolioNo: string; project: string; status: string; statusCode: string; amount: number; paidOn: string | null; outstanding: number }[]
+  portfolios: { portfolioId: number; portfolioNo: string; project: string; status: string; statusCode: string; amount: number; paidOn: string | null; outstanding: number; workflowStarted: boolean }[]
   signatories: { signatoryId: number; name: string; nationalId: string | null; jobTitle: string | null; validFrom: string | null; validTo: string | null; isActive: boolean }[]
   riskLevels: { value: string; label: string }[]
   canRecall: boolean
@@ -89,5 +89,7 @@ export const portfolioFormApi = {
   get: (portfolioId: number) => http.get<{ portfolioId: number; developerId: number; statusCode: string; hasAccounts: boolean; form: MtgPortfolioForm }>(`/api/mtg/portfolios/${portfolioId}/form`),
   create: (developerId: number, f: MtgPortfolioForm) => http.post<number>(`/api/mtg/developers/${developerId}/portfolios`, f),
   update: (portfolioId: number, f: MtgPortfolioForm) => http.put<void>(`/api/mtg/portfolios/${portfolioId}/form`, f),
-  remove: (portfolioId: number) => http.delete<void>(`/api/mtg/portfolios/${portfolioId}/form`)
+  remove: (portfolioId: number) => http.delete<void>(`/api/mtg/portfolios/${portfolioId}/form`),
+  /** Start workflow: the first task, Loading Excel Data, waits in the Inbox */
+  startWorkflow: (portfolioId: number) => http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/start-workflow`, {})
 }
