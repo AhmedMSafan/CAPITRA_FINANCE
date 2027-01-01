@@ -1,4 +1,4 @@
-namespace Capitra.Application.Security;
+﻿namespace Capitra.Application.Security;
 
 /// <summary>
 /// Permission codes, {MODULE}.{AREA}.{ACTION} (naming standard, section 7).
@@ -78,15 +78,6 @@ public static class Permissions
 
         /// <summary>Upload cheques, move them and apply their actions (App 122).</summary>
         public const string Edit = "CHQ.EDIT";
-    }
-
-    public static class Mff
-    {
-        /// <summary>Read the mortgage finance applications, loans, collections and reports (App 110).</summary>
-        public const string View = "MFF.VIEW";
-
-        /// <summary>Create and change mortgage finance applications, loans and their servicing (App 110).</summary>
-        public const string Edit = "MFF.EDIT";
     }
 
     public static class Crm
