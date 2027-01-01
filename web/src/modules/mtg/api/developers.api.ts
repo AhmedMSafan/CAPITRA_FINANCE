@@ -155,10 +155,11 @@ export interface MtgAmlCheck {
 }
 export interface MtgAmlScreen {
   portfolioId: number; developerId: number; portfolioNo: string; developer: string; project: string; statusCode: string; statusName: string
-  taskId: number | null; canAccept: boolean; canReject: boolean; developerAml: string; rows: MtgAmlRow[]; checks: MtgAmlCheck[]
+  taskId: number | null; canAccept: boolean; canReject: boolean; developerClientId: number | null
+  developerCompliance: { code: string; label: string; reasons: string[] }; rows: MtgAmlRow[]; checks: MtgAmlCheck[]
 }
 export interface MtgAmlCheckRequest {
-  subjectType: 'DEVELOPER' | 'INVESTOR'; subjectId: number; checkType: string; result: string; risk: string; matchScore: number | null
+  subjectId: number; checkType: string; result: string; risk: string; matchScore: number | null
   screeningDate: string; referenceNo: string | null; details: string | null
 }
 /** The AML Review step (1 Jan 2027). */

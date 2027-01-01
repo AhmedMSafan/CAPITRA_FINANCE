@@ -1,6 +1,7 @@
 <template>
   <!-- Purchased Portfolio › AML review (Ahmed, 1 Jan 2027), CAPITRA's own screen in place of FINOVA's page 209, the second workflow step: screen the
-       developer and every investor, include or exclude each contract, then accept or reject the review. Done, it opens the portfolio. -->
+       investors, include or exclude each contract, then accept or reject the review. Done, it opens the portfolio. The developer is a CRM customer:
+       its compliance there (Customer 360) is shown, not screened again, and must be Clear or Due for review (1 Jan 2027). -->
   <div class="fx fc">
     <div class="fx-head">
       <div>
@@ -40,12 +41,15 @@
           <section class="fx-card">
             <div class="am-dev">
               <span class="am-ic" aria-hidden="true"><span class="fa fa-building-o"></span></span>
-              <div class="am-dev-who"><b>{{ sc.developer }}</b><small>{{ tr('Developer') }}</small></div>
-              <span class="am-res" :class="resClass(sc.developerAml)">{{ tr(RESULT[sc.developerAml] ?? 'Not screened') }}</span>
-              <button v-if="editable" type="button" class="fx-btn" :class="{ 'fx-btn--teal': sc.developerAml === 'NOT_SCREENED' }" @click="openCheck('DEVELOPER', sc.developerId, sc.developer)">
-                <span class="fa fa-plus" aria-hidden="true"></span>{{ tr(sc.developerAml === 'NOT_SCREENED' ? 'Screen developer' : 'Add check') }}
-              </button>
+              <div class="am-dev-who"><b>{{ sc.developer }}</b><small>{{ tr('Developer') }} · {{ tr('compliance in CRM') }}</small></div>
+              <span class="am-comp" :class="{ 'am-comp--ok': devOk, 'am-bad': !devOk }">{{ tr(sc.developerCompliance.label) }}</span>
+              <RouterLink v-if="sc.developerClientId" :to="{ name: 'crm-customer-workspace', params: { clientId: sc.developerClientId } }" class="fx-btn">
+                <span class="fa fa-external-link" aria-hidden="true"></span>{{ tr('Customer 360') }}
+              </RouterLink>
             </div>
+            <ul v-if="sc.developerCompliance.reasons.length" class="am-reasons" :class="{ 'am-bad': !devOk }">
+              <li v-for="r in sc.developerCompliance.reasons" :key="r">{{ tr(r) }}</li>
+            </ul>
             <div class="am-tools">
               <h3 class="am-h"><span class="fa fa-users" aria-hidden="true"></span>{{ tr('Investors and contracts') }}</h3>
               <div class="am-seg" role="group" :aria-label="tr('Filter')">
@@ -67,7 +71,7 @@
                     <td>{{ r.contractNo ?? '—' }}</td><td>{{ r.unitCode ?? '—' }}</td>
                     <td class="fx-r">{{ money(r.outstanding) }}<small class="am-sub">{{ tr('of') }} {{ money(r.contractValue) }}</small></td>
                     <td><span class="am-res" :class="resClass(r.aml)">{{ tr(RESULT[r.aml] ?? 'Not screened') }}</span></td>
-                    <td v-if="editable"><button type="button" class="fx-btn fx-btn--sm" @click="openCheck('INVESTOR', r.investorId, r.investor)">{{ tr(r.aml === 'NOT_SCREENED' ? 'Screen now' : 'Add check') }}</button></td>
+                    <td v-if="editable"><button type="button" class="fx-btn fx-btn--sm" @click="openCheck(r.investorId, r.investor)">{{ tr(r.aml === 'NOT_SCREENED' ? 'Screen now' : 'Add check') }}</button></td>
                     <td>
                       <div v-if="editable" class="am-tg" role="group" :aria-label="tr('Deal decision')">
                         <button type="button" :aria-pressed="r.decision === 'SELECTED'" :disabled="busy" @click="decide([r.accountId], 'SELECTED')">{{ tr('Include') }}</button>
@@ -145,7 +149,7 @@
     </template>
 
     <!-- a screening of the developer or an investor -->
-    <Crm360Dialog v-model:visible="checkOpen" :title="`${tr('Screening')} · ${subject?.name ?? ''}`" :subtitle="tr(subject?.type === 'DEVELOPER' ? 'Developer' : 'Investor')" icon="fa-shield" :busy="busy" :width="720">
+    <Crm360Dialog v-model:visible="checkOpen" :title="`${tr('Screening')} · ${subject?.name ?? ''}`" :subtitle="tr('Investor')" icon="fa-shield" :busy="busy" :width="720">
       <div class="am-form">
         <div class="am-f am-wide"><span>{{ tr('Check type') }} <b>*</b></span>
           <div class="am-chips"><button v-for="t in TYPES" :key="t.code" type="button" :aria-pressed="form.checkType === t.code" @click="form.checkType = t.code">{{ tr(t.label) }}</button></div></div>
@@ -216,6 +220,8 @@ const nice = (code: string) => code.toLowerCase().replace(/_/g, ' ').replace(/^\
 const resClass = (code: string) => code === 'CONFIRMED_MATCH' ? 'am-res--bad' : code === 'NOT_SCREENED' ? 'am-res--none' : ''
 
 const editable = computed(() => !view && !!sc.value?.taskId)
+// the review can be accepted while the developer's compliance in CRM is Clear or Due for review
+const devOk = computed(() => ['CLEAR', 'DUE'].includes(sc.value?.developerCompliance.code ?? ''))
 const match = (key: string, r: MtgAmlScreen['rows'][number]) =>
   key === 'ALL' || (key === 'UNSCREENED' && r.aml === 'NOT_SCREENED') || (key === 'FLAGGED' && FLAGGED.includes(r.aml)) || (key === 'EXCLUDED' && r.decision === 'EXCLUDED')
 const count = (key: string) => sc.value?.rows.filter((r) => match(key, r)).length ?? 0
@@ -238,7 +244,7 @@ const ready = computed(() => {
   const unscreened = investors.filter((i) => s.rows.find((r) => r.investorId === i)?.aml === 'NOT_SCREENED').length
   const undecided = s.rows.filter((r) => r.decision !== 'SELECTED' && r.decision !== 'EXCLUDED').length
   return [
-    { ok: s.developerAml !== 'NOT_SCREENED', t: 'Developer screened', d: tr(s.developerAml !== 'NOT_SCREENED' ? 'At least one check recorded' : 'Run at least one check on the developer') },
+    { ok: devOk.value, t: 'Developer compliance clear in CRM', d: tr(s.developerCompliance.label) },
     { ok: unscreened === 0, t: 'Every investor screened', d: unscreened ? `${unscreened} ${tr('of')} ${investors.length} ${tr('still need a check')}` : tr('All investors have a result') },
     { ok: undecided === 0, t: 'Every contract included or excluded', d: undecided ? `${undecided} ${tr('contract(s) without a decision')}` : tr('All contracts decided') }
   ]
@@ -247,13 +253,13 @@ const allReady = computed(() => ready.value.every((x) => x.ok))
 
 // the screening dialog
 const checkOpen = ref(false)
-const subject = ref<{ type: 'DEVELOPER' | 'INVESTOR'; id: number; name: string } | null>(null)
+const subject = ref<{ id: number; name: string } | null>(null)
 const today = () => new Date().toISOString().slice(0, 10)
 const form = reactive({ checkType: 'AML_SCREENING', result: 'CLEAR', risk: 'LOW', screeningDate: today(), matchScore: 0 as number | null, referenceNo: '', details: '' })
 const errors = reactive<Record<string, string>>({})
-const previous = computed(() => sc.value?.checks.filter((c) => c.subjectType === subject.value?.type && c.subjectId === subject.value?.id) ?? [])
-function openCheck(type: 'DEVELOPER' | 'INVESTOR', id: number, name: string) {
-  subject.value = { type, id, name }
+const previous = computed(() => sc.value?.checks.filter((c) => c.subjectType === 'INVESTOR' && c.subjectId === subject.value?.id) ?? [])
+function openCheck(id: number, name: string) {
+  subject.value = { id, name }
   Object.assign(form, { checkType: 'AML_SCREENING', result: 'CLEAR', risk: 'LOW', screeningDate: today(), matchScore: 0, referenceNo: '', details: '' })
   Object.keys(errors).forEach((k) => delete errors[k])
   checkOpen.value = true
@@ -285,7 +291,7 @@ async function saveCheck() {
   busy.value = true
   try {
     await amlApi.addCheck(portfolioId, {
-      subjectType: subject.value.type, subjectId: subject.value.id, checkType: form.checkType, result: form.result, risk: form.risk,
+      subjectId: subject.value.id, checkType: form.checkType, result: form.result, risk: form.risk,
       matchScore: form.matchScore === null || Number.isNaN(form.matchScore) ? null : form.matchScore, screeningDate: form.screeningDate,
       referenceNo: form.referenceNo || null, details: form.details || null
     })
@@ -365,6 +371,9 @@ onMounted(load)
 .am-search input { border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; width: 160px; }
 .am-bulk { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 18px 10px; padding: 8px 12px; border-radius: 8px; background: #fdecea; border: 1px solid #f2b8b0; color: #c0392b; font-size: 13.5px; }
 .am-res { font-size: 13px; color: #10223a; }
+.am-comp { font-size: 14px; font-weight: 600; }
+.am-comp--ok { color: #2b4c7e; }
+.am-reasons { margin: 0; padding: 8px 18px 12px 40px; border-bottom: 1px solid var(--fin-line); font-size: 13px; color: #34495e; display: grid; gap: 3px; }
 .am-res--bad { color: #c0392b; font-weight: 600; }
 .am-res--none { color: #6b7b88; }
 .am-sub { display: block; color: var(--fin-muted); font-size: 12px; }
