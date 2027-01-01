@@ -52,7 +52,7 @@
           <section v-if="loadable" class="fx-card im-box">
             <h3 class="im-h"><span class="fa fa-cloud-upload" aria-hidden="true"></span>{{ tr(result ? 'Upload a corrected workbook' : 'Upload the workbook') }}<small>.xlsx</small></h3>
             <label class="im-drop" :class="{ 'im-drop--on': dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
-              <input ref="picker" type="file" accept=".xlsx" class="im-file" @change="pick">
+              <input type="file" accept=".xlsx" class="im-file" @change="pick">
               <span class="im-drop-ic" aria-hidden="true"><span class="fa fa-file-excel-o"></span></span>
               <b v-if="file">{{ file.name }}</b>
               <b v-else>{{ tr('Choose the seller workbook or drop it here') }}</b>
@@ -161,13 +161,14 @@ import '@/shared/styles/apex-fx-inbox.css'
 import '@/modules/fct/pages/factoring.css'
 import '@/shared/styles/grid-style.css'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
 import { portfolioApi, type MtgImportScreen, type MtgImportValidation } from '../api/developers.api'
 
 const route = useRoute()
+const router = useRouter()
 // the workflow task opens the page with p208_portfolio_id in the query; request=VIEW opens it view only
 const portfolioId = Number(route.query.p208_portfolio_id ?? route.query.P208_PORTFOLIO_ID ?? 0) || 0
 const view = String(route.query.request ?? '').toUpperCase() === 'VIEW'
@@ -175,7 +176,6 @@ const sc = ref<MtgImportScreen | null>(null)
 const loading = ref(true)
 const busy = ref(false)
 const file = ref<File | null>(null)
-const picker = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
 const result = ref<MtgImportValidation | null>(null)
 const filter = ref<'ALL' | 'ERROR' | 'VALID'>('ALL')
@@ -256,10 +256,8 @@ async function importNow() {
   try {
     const r = await portfolioApi.importWorkbook(portfolioId, file.value)
     showSuccess(`${tr('The workbook was imported and the step completed')} · ${r.imported} ${tr('contracts')}`)
-    result.value = null
-    file.value = null
-    if (picker.value) picker.value.value = ''
-    await load()
+    // done: the portfolio shows where its workflow stands now
+    await router.push({ name: 'mtg-203', query: { P203_PORTFOLIO_ID: String(portfolioId) } })
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err))
   } finally {

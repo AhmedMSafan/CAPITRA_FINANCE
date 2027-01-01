@@ -163,8 +163,9 @@ async function complete() {
       held.value = r.message
       await load()
     } else {
-      showSuccess(`${tr('The developer was paid')} · GL ${r.tranSetId}`, () => router.push({ name: 'workflow-inbox' }))
-      await load()
+      showSuccess(`${tr('The developer was paid')} · GL ${r.tranSetId}`)
+      // done: the portfolio shows where its workflow stands now
+      await router.push({ name: 'mtg-203', query: { P203_PORTFOLIO_ID: String(portfolioId) } })
     }
   } catch (err) {
     const found = (err as { problem?: { errors?: Record<string, string[]> } } | null)?.problem?.errors
