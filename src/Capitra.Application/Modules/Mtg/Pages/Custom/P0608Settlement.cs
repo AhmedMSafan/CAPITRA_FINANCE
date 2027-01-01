@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Mtg.Packages;
@@ -86,7 +86,7 @@ public sealed class P0608LoadSettlement(ICapitraDbContext db, IClock clock) : IA
         return new { ok = true, items = set };
     }
 
-    private static string? Num(decimal? n) => n is null ? null : P0203Html.Num(n);
+    private static string? Num(decimal? n) => n is null ? null : MtgHtml.Num(n);
 
     internal static string? D(DateOnly? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

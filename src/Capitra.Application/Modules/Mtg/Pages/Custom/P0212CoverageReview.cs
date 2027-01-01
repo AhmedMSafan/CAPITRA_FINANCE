@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Modules.Mtg.Packages;
@@ -38,7 +38,7 @@ public sealed class P0212CoverageReview(IApexSqlReader reader) : IApexProcess
 
         var portfolioId = request.Item("P212_PORTFOLIO_ID");
         var pno = head.Text("PORTFOLIO_NO");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
         var dev = head.Text("DEV");
         var req = head.Number("COVERAGE_PCT");
         var cur = head.Text("CURRENCY_CODE");
@@ -58,7 +58,7 @@ public sealed class P0212CoverageReview(IApexSqlReader reader) : IApexProcess
                 + "<a href=\"" + Url(203, "P203_PORTFOLIO_ID", portfolioId) + "\">" + T("Back to portfolio", "العودة إلى المحفظة") + " &rsaquo;</a></div>");
         }
 
-        h.AppendLine("<div class=\"fxd\" id=\"cvRoot\" data-inbox=\"" + Attr(inboxUrl) + "\" data-req=\"" + (req is not null ? P0203Html.Num(req) : string.Empty) + "\">");
+        h.AppendLine("<div class=\"fxd\" id=\"cvRoot\" data-inbox=\"" + Attr(inboxUrl) + "\" data-req=\"" + (req is not null ? MtgHtml.Num(req) : string.Empty) + "\">");
         h.AppendLine("<header class=\"fxd-hero\"><nav class=\"wb-crumbs\" aria-label=\"Breadcrumb\"><a href=\"" + Attr(taskUrl) + "\"><span class=\"fa fa-arrow-left\" aria-hidden=\"true\"></span> "
             + T("Back to task", "العودة إلى المهمة") + "</a><span>/</span><span>" + T("Coverage review", "مراجعة التغطية") + "</span></nav>");
         h.AppendLine("<div class=\"fxd-row\"><div class=\"fxd-anim\"><div class=\"fxd-eyebrow\"><i></i>" + T("Purchased Portfolio Workflow", "سير عمل المحافظ المشتراة") + "</div><h1 class=\"fxd-h1\">" + T("Coverage review", "مراجعة التغطية") + "</h1>"
@@ -81,7 +81,7 @@ public sealed class P0212CoverageReview(IApexSqlReader reader) : IApexProcess
                 + "<a href=\"" + Attr(editUrl) + "\">" + T("Set it on the portfolio", "حددها في بيانات المحفظة") + " &rsaquo;</a></div>");
         }
 
-        h.AppendLine("<div class=\"cv-spread\"><div class=\"fxd-label\" style=\"margin-bottom:22px\">" + T("Coverage spread", "توزيع التغطية") + "</div><div class=\"cv-track\" id=\"cvTrack\" style=\"--t:" + P0203Html.Num(Clamp(req)) + "%\">"
+        h.AppendLine("<div class=\"cv-spread\"><div class=\"fxd-label\" style=\"margin-bottom:22px\">" + T("Coverage spread", "توزيع التغطية") + "</div><div class=\"cv-track\" id=\"cvTrack\" style=\"--t:" + MtgHtml.Num(Clamp(req)) + "%\">"
             + (req is not null ? "<div class=\"thr\"><span>" + ToChar(req, "FM990D0") + "%</span></div>" : string.Empty) + "</div><div class=\"cv-axis\"><span>0%</span><span>50%</span><span>100%</span></div></div></section>");
 
         // investors
@@ -99,19 +99,19 @@ public sealed class P0212CoverageReview(IApexSqlReader reader) : IApexProcess
         {
             n++;
             string? en = r.Text("FULL_NAME_EN"), ar = r.Text("FULL_NAME_AR"), code = r.Text("INVESTOR_CODE");
-            var investorId = P0203Html.Num(r.Number("INVESTOR_ID"));
+            var investorId = MtgHtml.Num(r.Number("INVESTOR_ID"));
             decimal cv = r.Number("CV") ?? 0, pv = r.Number("PV") ?? 0, count = r.Number("N") ?? 0, exc = r.Number("EXC") ?? 0;
-            decimal? cov = cv > 0 ? P0203Html.Round(pv / cv * 100, 2) : null;
+            decimal? cov = cv > 0 ? MtgHtml.Round(pv / cv * 100, 2) : null;
             var rec = req is null || cov is null ? "NA" : cov < req ? "EXCLUDE" : "KEEP";
             var dec = exc == 0 ? "SELECTED" : exc == count ? "EXCLUDED" : "MIXED";
             var keys = (code + " " + en + " " + ar + " " + r.Text("KEYS")).ToLowerInvariant();
-            h.AppendLine("<li class=\"wb-row cv" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" data-inv=\"" + investorId + "\" data-dec=\"" + dec + "\" data-rec=\"" + rec + "\" data-cov=\"" + P0203Html.Num(cov ?? 0) + "\""
-                + " data-cv=\"" + P0203Html.Num(cv) + "\" data-pv=\"" + P0203Html.Num(pv) + "\" data-name=\"" + Attr(en ?? ar) + "\""
+            h.AppendLine("<li class=\"wb-row cv" + (dec == "EXCLUDED" ? " is-out" : string.Empty) + "\" data-inv=\"" + investorId + "\" data-dec=\"" + dec + "\" data-rec=\"" + rec + "\" data-cov=\"" + MtgHtml.Num(cov ?? 0) + "\""
+                + " data-cv=\"" + MtgHtml.Num(cv) + "\" data-pv=\"" + MtgHtml.Num(pv) + "\" data-name=\"" + Attr(en ?? ar) + "\""
                 + " data-q=\"" + Attr(keys.Length > 1500 ? keys[..1500] : keys) + "\">"
                 + "<div class=\"wb-person\"><span class=\"wb-av\" style=\"background:" + Colors[(n - 1) % 8] + "\">" + E(Initials(en ?? code)) + "</span><div class=\"wb-who\"><strong>" + E(en ?? ar) + "</strong>"
                 + (en is not null && ar is not null ? "<small style=\"font-family:Cairo,sans-serif;unicode-bidi:plaintext;text-align:start\">" + E(ar) + "</small>" : string.Empty)
-                + "<div class=\"wb-codes\"><span class=\"wb-code\">" + E(code) + "</span><span class=\"wb-code\">" + P0203Html.Num(count) + " " + (count == 1 ? T("contract", "عقد") : T("contracts", "عقود")) + "</span></div></div></div>"
-                + "<div><div class=\"cv-meter\" style=\"--v:" + P0203Html.Num(Clamp(cov)) + "%;--t:" + P0203Html.Num(Clamp(req)) + "%\"><i></i>" + (req is not null ? "<b></b>" : string.Empty) + "</div>"
+                + "<div class=\"wb-codes\"><span class=\"wb-code\">" + E(code) + "</span><span class=\"wb-code\">" + MtgHtml.Num(count) + " " + (count == 1 ? T("contract", "عقد") : T("contracts", "عقود")) + "</span></div></div></div>"
+                + "<div><div class=\"cv-meter\" style=\"--v:" + MtgHtml.Num(Clamp(cov)) + "%;--t:" + MtgHtml.Num(Clamp(req)) + "%\"><i></i>" + (req is not null ? "<b></b>" : string.Empty) + "</div>"
                 + "<div class=\"cv-val\"><b>" + Pct(cov) + "</b><span>" + Money(pv) + " " + T("of", "من") + " " + Money(cv) + "</span></div></div>"
                 + "<div class=\"cv-rec\">" + rec switch
                 {
@@ -121,13 +121,13 @@ public sealed class P0212CoverageReview(IApexSqlReader reader) : IApexProcess
                 } + "</div>"
                 + "<div><div class=\"wb-toggle\" role=\"group\" aria-label=\"Deal decision\"><button type=\"button\" class=\"in\" data-dec=\"SELECTED\" aria-pressed=\"" + (dec == "SELECTED" ? "true" : "false") + "\">" + T("Include", "إدراج") + "</button>"
                 + "<button type=\"button\" class=\"out\" data-dec=\"EXCLUDED\" aria-pressed=\"" + (dec == "EXCLUDED" ? "true" : "false") + "\">" + T("Exclude", "استبعاد") + "</button></div><span class=\"wb-saved\">" + (dec == "MIXED" ? T("Partly excluded", "مستبعد جزئياً") : string.Empty) + "</span></div>"
-                + "<details class=\"cv-more\"><summary>" + T("Contracts", "العقود") + " (" + P0203Html.Num(count) + ")</summary><div class=\"wb-tbl-wrap\"><table class=\"wb-tbl\"><thead><tr><th>" + T("Contract", "العقد") + "</th><th>" + T("Unit", "الوحدة") + "</th>"
+                + "<details class=\"cv-more\"><summary>" + T("Contracts", "العقود") + " (" + MtgHtml.Num(count) + ")</summary><div class=\"wb-tbl-wrap\"><table class=\"wb-tbl\"><thead><tr><th>" + T("Contract", "العقد") + "</th><th>" + T("Unit", "الوحدة") + "</th>"
                 + "<th class=\"fxd-num\">" + T("Contract value", "قيمة العقد") + "</th><th class=\"fxd-num\">" + T("Paid", "المسدد") + "</th><th class=\"fxd-num\">" + T("Coverage", "التغطية") + "</th><th>" + T("Decision", "القرار") + "</th></tr></thead><tbody>");
             foreach (var c in await reader.QueryAsync(MtgApexPageSql.P212_CONTRACTS, new Dictionary<string, string?>(items) { ["INVESTOR_ID"] = investorId }, ct))
             {
                 decimal ccv = c.Number("CV") ?? 0, cpv = c.Number("PV") ?? 0;
                 h.AppendLine("<tr><td><span class=\"wb-code\">" + E(c.Text("SELLER_CONTRACT_NO") ?? "-") + "</span></td><td>" + E(c.Text("UNIT_CODE") ?? "-") + "</td><td class=\"fxd-num\">" + ToChar(ccv, "FM999G999G999G990") + "</td>"
-                    + "<td class=\"fxd-num\">" + ToChar(cpv, "FM999G999G999G990") + "</td><td class=\"fxd-num\">" + (ccv > 0 ? Pct(P0203Html.Round(cpv / ccv * 100, 2)) : "&ndash;") + "</td>"
+                    + "<td class=\"fxd-num\">" + ToChar(cpv, "FM999G999G999G990") + "</td><td class=\"fxd-num\">" + (ccv > 0 ? Pct(MtgHtml.Round(cpv / ccv * 100, 2)) : "&ndash;") + "</td>"
                     + "<td>" + (c.Text("DEC") == "EXCLUDED" ? "<span class=\"fxd-pill fxd-pill--bad\">" + T("Excluded", "مستبعد") + "</span>" : "<span class=\"fxd-pill fxd-pill--ok\">" + T("Included", "مُدرج") + "</span>") + "</td></tr>");
             }
 
@@ -247,7 +247,7 @@ public sealed class P0212CovDecision(ICapitraDbContext db, MtgWorkflowSteps step
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20622: No open Coverage Review task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20622: No open Coverage Review task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         await steps.StartAsync(task, ct);

@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
 using Capitra.Application.Security;
@@ -159,9 +159,9 @@ public sealed class P0109InvestorDirectory(IApexSqlReader reader) : IApexProcess
     private static string Mask(string p) =>
         p.Length <= 6 ? p : p[..4] + (p.Length - 8 > 0 ? new string('•', p.Length - 8) : string.Empty) + p[^4..];
 
-    private static string Num(decimal? n) => P0203Html.Num(n);
+    private static string Num(decimal? n) => MtgHtml.Num(n);
 
-    private static decimal Round(decimal n, int d = 0) => P0203Html.Round(n, d);
+    private static decimal Round(decimal n, int d = 0) => MtgHtml.Round(n, d);
 
     private const string Script = """
         (function(){

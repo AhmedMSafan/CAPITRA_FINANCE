@@ -105,6 +105,12 @@ public sealed class MtgWorkflowSteps(ICapitraDbContext db, WfeRuntime runtime, W
             taskId = await OpenTasks(instanceId).Where(t => t.Route == route).MaxAsync(t => (long?)t.TaskId, ct);
         }
 
+        return await MyActionsAsync(taskId, ct);
+    }
+
+    /// <summary>The action codes of the task in the signed-in user's inbox; none when it is not theirs or is closed.</summary>
+    public async Task<IReadOnlyList<string>> MyActionsAsync(long? taskId, CancellationToken ct)
+    {
         return (await inbox.MyInboxAsync(ct)).Where(x => x.TaskId == taskId)
             .SelectMany(x => (x.AllowedActions ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Select(c => c.ToUpperInvariant()).Distinct().ToList();

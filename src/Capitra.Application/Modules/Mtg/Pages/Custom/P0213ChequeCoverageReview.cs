@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -40,7 +40,7 @@ public sealed class P0213ChequeCoverageReview(IApexSqlReader reader) : IApexProc
 
         var portfolioId = request.Item("P213_PORTFOLIO_ID");
         var pno = head.Text("PORTFOLIO_NO");
-        var statusName = head.Text("STATUS_NAME") ?? P0203Html.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
+        var statusName = head.Text("STATUS_NAME") ?? MtgHtml.Nice(head.Text("PORTFOLIO_STATUS_CODE"));
         var dev = head.Text("DEV");
         var cur = head.Text("CURRENCY_CODE");
         var taskUrl = ApexPages.Url(105, 921, "P921_TASK_ID", request.Item("P213_TASK_ID"), null);
@@ -62,7 +62,7 @@ public sealed class P0213ChequeCoverageReview(IApexSqlReader reader) : IApexProc
                 + "<a href=\"" + Url(203, "P203_PORTFOLIO_ID", portfolioId) + "\">" + T("Back to portfolio", "العودة إلى المحفظة") + " &rsaquo;</a></div>");
         }
 
-        h.AppendLine("<div class=\"fxd\" id=\"chRoot\" data-inbox=\"" + Attr(inboxUrl) + "\" data-pf=\"" + portfolioId + "\" data-cur=\"" + E(cur) + "\" data-other=\"" + P0203Html.Num(other) + "\">");
+        h.AppendLine("<div class=\"fxd\" id=\"chRoot\" data-inbox=\"" + Attr(inboxUrl) + "\" data-pf=\"" + portfolioId + "\" data-cur=\"" + E(cur) + "\" data-other=\"" + MtgHtml.Num(other) + "\">");
         h.AppendLine("<header class=\"fxd-hero\"><nav class=\"wb-crumbs\" aria-label=\"Breadcrumb\"><a href=\"" + Attr(taskUrl) + "\"><span class=\"fa fa-arrow-left\" aria-hidden=\"true\"></span> "
             + T("Back to task", "العودة إلى المهمة") + "</a><span>/</span><span>" + T("Cheque coverage review", "مراجعة تغطية الشيكات") + "</span></nav>");
         h.AppendLine("<div class=\"fxd-row\"><div class=\"fxd-anim\"><div class=\"fxd-eyebrow\"><i></i>" + T("Purchased Portfolio Workflow", "سير عمل المحافظ المشتراة") + "</div><h1 class=\"fxd-h1\">" + T("Cheque coverage review", "مراجعة تغطية الشيكات") + "</h1>"
@@ -99,12 +99,12 @@ public sealed class P0213ChequeCoverageReview(IApexSqlReader reader) : IApexProc
             var count = r.Number("N") ?? 0;
             var keys = (code + " " + en + " " + ar + " " + r.Text("KEYS")).ToLowerInvariant();
             var color = Colors[(n - 1) % 8];
-            h.AppendLine("<li class=\"wb-row ch\" tabindex=\"0\" aria-selected=\"false\" data-inv=\"" + P0203Html.Num(r.Number("INVESTOR_ID")) + "\" data-out=\"" + P0203Html.Num(r.Number("OV") ?? 0) + "\" data-av=\"" + color + "\""
+            h.AppendLine("<li class=\"wb-row ch\" tabindex=\"0\" aria-selected=\"false\" data-inv=\"" + MtgHtml.Num(r.Number("INVESTOR_ID")) + "\" data-out=\"" + MtgHtml.Num(r.Number("OV") ?? 0) + "\" data-av=\"" + color + "\""
                 + " data-name=\"" + Attr(en ?? ar) + "\" data-code=\"" + Attr(code) + "\""
                 + " data-q=\"" + Attr(keys.Length > 1500 ? keys[..1500] : keys) + "\">"
                 + "<div class=\"wb-person\"><span class=\"wb-av\" style=\"background:" + color + "\">" + E(Initials(en ?? code)) + "</span><div class=\"wb-who\"><strong>" + E(en ?? ar) + "</strong>"
                 + (en is not null && ar is not null ? "<small style=\"font-family:Cairo,sans-serif;unicode-bidi:plaintext;text-align:start\">" + E(ar) + "</small>" : string.Empty)
-                + "<div class=\"wb-codes\"><span class=\"wb-code\">" + E(code) + "</span><span class=\"wb-code\">" + P0203Html.Num(count) + " " + (count == 1 ? T("contract", "عقد") : T("contracts", "عقود")) + "</span></div></div></div>"
+                + "<div class=\"wb-codes\"><span class=\"wb-code\">" + E(code) + "</span><span class=\"wb-code\">" + MtgHtml.Num(count) + " " + (count == 1 ? T("contract", "عقد") : T("contracts", "عقود")) + "</span></div></div></div>"
                 + "<div class=\"ch-cov\"></div><div class=\"ch-st\"></div><button type=\"button\" class=\"wb-link ch-open\"><span class=\"fa fa-money\" aria-hidden=\"true\"></span><span class=\"ch-nc\"></span></button></li>");
         }
 
@@ -125,12 +125,12 @@ public sealed class P0213ChequeCoverageReview(IApexSqlReader reader) : IApexProc
             var st = c.Text("CHEQUE_STATUS_CODE");
             var unit = c.Text("UNIT_CODE");
             var due = c.Date("DUE_DATE");
-            h.AppendLine("<tr data-inv=\"" + P0203Html.Num(c.Number("INVESTOR_ID")) + "\" data-id=\"" + P0203Html.Num(c.Number("CHEQUE_ID")) + "\" data-acc=\"" + P0203Html.Num(c.Number("PORTFOLIO_ACCOUNT_ID")) + "\" data-amt=\"" + P0203Html.Num(c.Number("CHEQUE_AMOUNT") ?? 0) + "\" data-no=\"" + Attr(c.Text("CHEQUE_NO")) + "\""
+            h.AppendLine("<tr data-inv=\"" + MtgHtml.Num(c.Number("INVESTOR_ID")) + "\" data-id=\"" + MtgHtml.Num(c.Number("CHEQUE_ID")) + "\" data-acc=\"" + MtgHtml.Num(c.Number("PORTFOLIO_ACCOUNT_ID")) + "\" data-amt=\"" + MtgHtml.Num(c.Number("CHEQUE_AMOUNT") ?? 0) + "\" data-no=\"" + Attr(c.Text("CHEQUE_NO")) + "\""
                 + " data-bank=\"" + Attr(c.Text("BANK_NAME")) + "\" data-cd=\"" + Dt(c.Date("CHEQUE_DATE")) + "\" data-dd=\"" + Dt(due) + "\" data-end=\"" + c.Text("ENDORSED") + "\" data-st=\"" + E(st) + "\""
                 + " data-clr=\"" + Dt(c.Date("CLEARING_DATE")) + "\" data-rr=\"" + Attr(c.Text("RETURN_REASON")) + "\" hidden>"
                 + "<td><span class=\"wb-code\">" + E(c.Text("CHEQUE_NO")) + "</span></td><td>" + E(c.Text("SELLER_CONTRACT_NO") ?? "-") + (unit is not null ? "<small>" + E(unit) + "</small>" : string.Empty) + "</td>"
                 + "<td>" + E(c.Text("BANK_NAME") ?? "-") + "</td><td>" + E(due?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "-") + "</td><td class=\"fxd-num\"><b>" + Amt(c.Number("CHEQUE_AMOUNT")) + "</b></td>"
-                + "<td>" + (c.Text("ENDORSED") == "Y" ? T("Yes", "نعم") : T("No", "لا")) + "</td><td><span class=\"fxd-pill fxd-pill--" + st switch { "CLEARED" => "ok", "RETURNED" => "bad", "PENDING" => "warn", _ => "mute" } + "\">" + E(P0203Html.Nice(st)) + "</span></td>"
+                + "<td>" + (c.Text("ENDORSED") == "Y" ? T("Yes", "نعم") : T("No", "لا")) + "</td><td><span class=\"fxd-pill fxd-pill--" + st switch { "CLEARED" => "ok", "RETURNED" => "bad", "PENDING" => "warn", _ => "mute" } + "\">" + E(MtgHtml.Nice(st)) + "</span></td>"
                 + "<td><span class=\"ch-act\"><button type=\"button\" class=\"wb-icon-btn\" data-edit title=\"Edit\" aria-label=\"Edit cheque\"><span class=\"fa fa-pencil\" aria-hidden=\"true\"></span></button>"
                 + "<button type=\"button\" class=\"wb-icon-btn del\" data-del title=\"Delete\" aria-label=\"Delete cheque\"><span class=\"fa fa-trash-o\" aria-hidden=\"true\"></span></button></span></td></tr>");
         }
@@ -163,16 +163,16 @@ public sealed class P0213ChequeCoverageReview(IApexSqlReader reader) : IApexProc
             + "<div class=\"wb-f\"><span class=\"wb-f-l\">" + T("Endorsed to company", "مظهّر للشركة") + " *</span><div class=\"wb-chips\" id=\"chFEnd\"><button type=\"button\" data-v=\"Y\" aria-pressed=\"false\">" + T("Yes", "نعم") + "</button><button type=\"button\" data-v=\"N\" aria-pressed=\"true\">" + T("No", "لا") + "</button></div></div>"
             + "<div class=\"wb-f\"><label for=\"chFSt\">" + T("Cheque status", "حالة الشيك") + " *</label><select id=\"chFSt\">");
         foreach (var s in await reader.QueryAsync(MtgApexPageSql.P213_STATUSES, items, ct))
-            h.AppendLine("<option value=\"" + E(s.Text("CHEQUE_STATUS_CODE")) + "\">" + E(P0203Html.Nice(s.Text("CHEQUE_STATUS_CODE"))) + "</option>");
+            h.AppendLine("<option value=\"" + E(s.Text("CHEQUE_STATUS_CODE")) + "\">" + E(MtgHtml.Nice(s.Text("CHEQUE_STATUS_CODE"))) + "</option>");
         h.AppendLine("</select></div><div class=\"wb-f\"><label for=\"chFClr\">" + T("Clearing date", "تاريخ التحصيل") + "</label><input id=\"chFClr\" type=\"date\"></div>"
             + "<div class=\"wb-f wide\"><label for=\"chFRr\">" + T("Return reason", "سبب الارتجاع") + "</label><textarea id=\"chFRr\" maxlength=\"1000\"></textarea></div></div></div>"
             + "<div class=\"wb-dr-f\"><button type=\"button\" class=\"fxd-btn fxd-btn--ghost\" data-close-drawer>" + T("Cancel", "إلغاء") + "</button><button type=\"button\" class=\"fxd-btn fxd-btn--teal\" id=\"chSave\"><span class=\"fa fa-check\" aria-hidden=\"true\"></span>" + T("Save cheque", "حفظ الشيك") + "</button></div></div>");
         h.AppendLine("<select id=\"chAccTpl\" hidden>");
         foreach (var a in await reader.QueryAsync(MtgApexPageSql.P213_ACCOUNTS, items, ct))
         {
-            var acc = P0203Html.Num(a.Number("PORTFOLIO_ACCOUNT_ID"));
+            var acc = MtgHtml.Num(a.Number("PORTFOLIO_ACCOUNT_ID"));
             var unit = a.Text("UNIT_CODE");
-            h.AppendLine("<option value=\"" + acc + "\" data-inv=\"" + P0203Html.Num(a.Number("INVESTOR_ID")) + "\">" + E(a.Text("SELLER_CONTRACT_NO") ?? "#" + acc) + (unit is not null ? " &middot; " + E(unit) : string.Empty) + " &middot; " + Amt(a.Number("OV")) + "</option>");
+            h.AppendLine("<option value=\"" + acc + "\" data-inv=\"" + MtgHtml.Num(a.Number("INVESTOR_ID")) + "\">" + E(a.Text("SELLER_CONTRACT_NO") ?? "#" + acc) + (unit is not null ? " &middot; " + E(unit) : string.Empty) + " &middot; " + Amt(a.Number("OV")) + "</option>");
         }
 
         h.AppendLine("</select>");
@@ -235,7 +235,7 @@ public sealed class P0213ChqDecision(ICapitraDbContext db, MtgWorkflowSteps step
         if (task is null)
         {
             var open = portfolioId is null ? null : await steps.OpenTasksTextAsync(portfolioId.Value, ct);
-            throw new ApexProcessException("ORA-20722: No open Cheque Coverage Review task was found for portfolio " + P0203Html.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
+            throw new ApexProcessException("ORA-20722: No open Cheque Coverage Review task was found for portfolio " + MtgHtml.Num(portfolioId) + ". Open tasks for it: " + (open is null ? "none" : open[..Math.Min(300, open.Length)]) + ".");
         }
 
         await steps.StartAsync(task, ct);
@@ -362,7 +362,7 @@ public sealed class P0213ChqSave(ICapitraDbContext db) : IApexProcess
         row.BankName = bank;
         row.ChequeDate = cd;
         row.DueDate = dd;
-        row.ChequeAmount = P0203Html.Round(amount.Value, 2);
+        row.ChequeAmount = MtgHtml.Round(amount.Value, 2);
         row.IsEndorsedToCompany = endorsed == "Y";
         row.ChequeStatusCode = status;
         row.ClearingDate = clr;

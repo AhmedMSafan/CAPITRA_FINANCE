@@ -93,3 +93,54 @@ export const portfolioFormApi = {
   /** Start workflow: the first task, Loading Excel Data, waits in the Inbox */
   startWorkflow: (portfolioId: number) => http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/start-workflow`, {})
 }
+
+/** One step of the Purchased Portfolio workflow: DONE (opens view only), OPEN (waiting now, done from the Inbox), LATER (not reached). */
+export interface MtgPortfolioStep {
+  stepCode: string; stepName: string; role: string | null; route: string | null; status: 'DONE' | 'OPEN' | 'LATER'; outcome: string | null
+  doneBy: string | null; doneAt: string | null; since: string | null
+}
+export interface MtgPortfolioSummary {
+  portfolioId: number; developerId: number; portfolioNo: string; statusCode: string; statusName: string; developer: string; project: string
+  projectAr: string | null; projectCode: string; currencyCode: string; requestDate: string; workflowStarted: boolean
+  value: {
+    faceValue: number; outstanding: number; proposedPurchase: number; expectedReturn: number; arrears: number; accounts: number; investors: number
+    excluded: number; selectedAccounts: number; selectedFaceValue: number; selectedOutstanding: number; selectedPaid: number
+  }
+  terms: {
+    termMonths: number | null; coveragePct: number | null; marginPct: number | null; reservedPct: number; pvRate: number; lateFeeRate: number
+    adminExpensePct: number | null; legalFeePerUnit: number | null; valuationFeePerUnit: number | null
+  }
+  decision: {
+    boardDecision: string | null; boardDecisionNo: string | null; boardDecisionDate: string | null; submittedAt: string | null; approvedAt: string | null
+    rejectionReason: string | null; comments: string | null
+  }
+  steps: MtgPortfolioStep[]
+  investors: { code: string; name: string; nameAr: string | null; nationalId: string | null; contracts: number; contractValue: number; paid: number; outstanding: number; decision: string; aml: string }[]
+  accounts: {
+    investorCode: string; investor: string; unitCode: string; unitType: string | null; contractNo: string | null; contractDate: string | null; contractValue: number
+    paid: number; outstanding: number; installment: number | null; regularMonths: number; arrears: number; status: string | null; decision: string
+  }[]
+  history: { from: string | null; to: string; at: string; by: string; comments: string | null }[]
+}
+export interface MtgImportScreen {
+  portfolioId: number; developerId: number; portfolioNo: string; developer: string; project: string; projectCode: string; statusCode: string; statusName: string
+  workflowStarted: boolean; taskId: number | null; canImport: boolean; approves: boolean; lastStatus: string | null; lastFile: string | null
+  kpis: { accounts: number; investors: number; units: number; contractValue: number; paid: number; outstanding: number; arrears: number }
+}
+export interface MtgImportRow { sheet: string; row: number; code: string | null; name: string | null; valid: boolean; message: string }
+export interface MtgImportValidation {
+  status: 'VALIDATED' | 'ERROR'; total: number; valid: number; errors: number
+  sheets: { sheet: string; total: number; valid: number; errors: number }[]; rows: MtgImportRow[]
+}
+const workbook = (file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return form
+}
+/** The Portfolio screen and Load portfolio data (1 Jan 2027). */
+export const portfolioApi = {
+  summary: (portfolioId: number) => http.get<MtgPortfolioSummary>(`/api/mtg/portfolios/${portfolioId}/summary`),
+  importScreen: (portfolioId: number) => http.get<MtgImportScreen>(`/api/mtg/portfolios/${portfolioId}/import`),
+  validate: (portfolioId: number, file: File) => http.upload<MtgImportValidation>(`/api/mtg/portfolios/${portfolioId}/import/validate`, workbook(file)),
+  importWorkbook: (portfolioId: number, file: File) => http.upload<{ imported: number; nextTaskId: number | null }>(`/api/mtg/portfolios/${portfolioId}/import`, workbook(file))
+}

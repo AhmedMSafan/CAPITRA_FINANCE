@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Capitra.Application.Abstractions;
 using Capitra.Application.Modules.Apex;
@@ -36,7 +36,7 @@ internal sealed class Agreement
 
     public static string Pc(decimal? p) => p is null ? Bl : "<span class=\"ct-num\">" + ToChar(p, "FM990D00") + "%</span>";
 
-    public static string N0(decimal? p) => "<span class=\"ct-num\">" + P0203Html.Num(p ?? 0) + "</span>";
+    public static string N0(decimal? p) => "<span class=\"ct-num\">" + MtgHtml.Num(p ?? 0) + "</span>";
 
     public static string V(string? p) => p is null ? Bl : "<b>" + E(p) + "</b>";
 
