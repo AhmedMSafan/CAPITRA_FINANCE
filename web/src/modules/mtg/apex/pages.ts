@@ -2,8 +2,6 @@
 export type AppPage = { page: number; title: string; modal: boolean; wizard: boolean }
 
 export const appPages: AppPage[] = [
-  { page: 105, title: 'Projects', modal: false, wizard: true },
-  { page: 106, title: 'Projects Details', modal: true, wizard: true },
   { page: 107, title: 'Project Units', modal: false, wizard: true },
   { page: 108, title: 'Project Units Details', modal: true, wizard: true },
   { page: 109, title: 'Investors', modal: false, wizard: true },

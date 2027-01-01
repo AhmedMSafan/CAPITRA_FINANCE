@@ -25,8 +25,6 @@ public static class MtgApexSql
 
     public static readonly IReadOnlyList<ApexSqlLov> Lovs =
     [
-        new(105, 106, "P106_ACTIVE_FLAG", Permissions.Mtg.MasterDataView, Q.LOV_FNV_YES_NO),
-        new(105, 106, "P106_DEVELOPER_ID", Permissions.Mtg.MasterDataView, Q.LOV_FNV_DEVELOPER),
         new(105, 108, "P108_ACTIVE_FLAG", Permissions.Mtg.MasterDataView, Q.LOV_FNV_YES_NO),
         new(105, 108, "P108_PROJECT_ID", Permissions.Mtg.MasterDataView, Q.LOV_FNV_PROJECT),
         new(105, 108, "P108_UNIT_TYPE_CODE", Permissions.Mtg.MasterDataView, Q.LOV_FNV_UNIT_TYPE),
