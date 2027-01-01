@@ -9,28 +9,6 @@ namespace Capitra.Application.Modules.Mtg.Pages;
 /// <summary>The wizard-built reports and forms of App 105 and the tables behind them.</summary>
 public static class MtgApexRegions
 {
-    private static readonly ApexTable FnvProject = new("FNV_PROJECT", typeof(MtgProject), "PROJECT_ID",
-    [
-        new("PROJECT_ID", "ProjectId", K.Number),
-        new("DEVELOPER_ID", "DeveloperId", K.Number),
-        new("PROJECT_CODE", "ProjectCode", K.Text),
-        new("PROJECT_NAME_AR", "ProjectNameAr", K.Text),
-        new("PROJECT_NAME_EN", "ProjectNameEn", K.Text),
-        new("LOCATION_TEXT", "LocationText", K.Text),
-        new("LAND_AREA", "LandArea", K.Number),
-        new("TITLE_DEED_NO", "TitleDeedNo", K.Text),
-        new("BUILDING_LICENSE_NO", "BuildingLicenseNo", K.Text),
-        new("BUILDING_LICENSE_DATE", "BuildingLicenseDate", K.Date),
-        new("PROJECT_COMPLETION_PCT", "ProjectCompletionPct", K.Number),
-        new("PROJECT_STATUS", "ProjectStatus", K.Text),
-        new("ACTIVE_FLAG", "IsActive", K.Flag),
-        new("CREATED_BY", "CreatedBy", K.Audit),
-        new("CREATED_ON", "CreatedAt", K.Audit),
-        new("UPDATED_BY", "UpdatedBy", K.Audit),
-        new("UPDATED_ON", "UpdatedAt", K.Audit),
-        new("ROW_VERSION_NO", "RowVersion", K.Audit),
-    ]);
-
     private static readonly ApexTable FnvProjectUnit = new("FNV_PROJECT_UNIT", typeof(MtgProjectUnit), "UNIT_ID",
     [
         new("UNIT_ID", "UnitId", K.Number),
@@ -329,8 +307,6 @@ public static class MtgApexRegions
 
     public static readonly IReadOnlyList<ApexRegion> All =
     [
-        new(105, 105, "PROJECTS", FnvProject, Permissions.Mtg.MasterDataView, null),
-        new(105, 106, "PROJECTS_DETAILS", FnvProject, Permissions.Mtg.MasterDataView, Permissions.Mtg.MasterDataEdit),
         new(105, 107, "PROJECT_UNITS", FnvProjectUnit, Permissions.Mtg.MasterDataView, null),
         new(105, 108, "PROJECT_UNITS_DETAILS", FnvProjectUnit, Permissions.Mtg.MasterDataView, Permissions.Mtg.MasterDataEdit),
         new(105, 109, "INVESTORS", FnvInvestor, Permissions.Mtg.MasterDataView, null),

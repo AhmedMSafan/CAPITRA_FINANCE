@@ -16,8 +16,8 @@ const lookups: Record<number, string> = {
 }
 
 // the old APEX pages removed from CAPITRA (Ahmed, 1 Jan 2027: old home, dashboards, lists and reports nothing opens); an old link opens the
-// Mortgage Workspace, a reference list its lookup screen, the developer form the developer
-const removed = [1,2,3,4,5,6,7,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,46,101,102,103,104,206,207,301,303,305,306,403,407,501,503,505,606,607,702,704,705,712,714,715,722,733,735,737,738,739,741,742,743,744,745,746,747,749]
+// Mortgage Workspace, a reference list its lookup screen, the developer form the developer (105, 106 Projects: 1 Jan 2027, the Project page)
+const removed = [1, 105, 106,2,3,4,5,6,7,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,46,101,102,103,104,206,207,301,303,305,306,403,407,501,503,505,606,607,702,704,705,712,714,715,722,733,735,737,738,739,741,742,743,744,745,746,747,749]
 
 export const mtgRoutes: RouteRecordRaw[] = [
   { path: 'mortgage', name: 'mtg-1', redirect: { name: 'mtg-workspace' } },
@@ -38,6 +38,9 @@ export const mtgRoutes: RouteRecordRaw[] = [
   }) as RouteRecordRaw),
   // the Mortgage Workspace (31 Dec 2026): the Mortgage card of Home opens it
   { path: 'mortgage/workspace', name: 'mtg-workspace', component: () => import('./pages/MtgWorkspacePage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Mortgage Workspace' } },
+  // a developer's project (1 Jan 2027), in place of FINOVA's Projects Details (page 106)
+  { path: 'mortgage/developers/:developerId/projects/new', name: 'mtg-project-new', component: () => import('./pages/MtgProjectPage.vue'), props: (r) => ({ developerId: Number(r.params.developerId) }), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' } },
+  { path: 'mortgage/developers/:developerId/projects/:projectId', name: 'mtg-project', component: () => import('./pages/MtgProjectPage.vue'), props: (r) => ({ developerId: Number(r.params.developerId), projectId: Number(r.params.projectId) }), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' } },
   { path: 'mortgage/developers', name: 'mtg-developers', component: () => import('./pages/MtgDevelopersPage.vue'), meta: { moduleName: 'MORTGAGE', functionName: 'Real Estate Developers' } },
   {
     path: 'mortgage/developers/:developerId(\\d+)', name: 'mtg-developer', component: () => import('./pages/MtgDeveloperPage.vue'),

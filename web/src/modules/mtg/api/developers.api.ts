@@ -56,3 +56,17 @@ export const disbursementApi = {
   get: (id: number, disbDate?: string) => http.get<MtgDisbScreen>(`/api/mtg/portfolios/${id}/disbursement${disbDate ? `?disbDate=${disbDate}` : ''}`),
   complete: (id: number, dto: MtgDisbComplete) => http.post<{ tranSetId: string | null; message: string | null }>(`/api/mtg/portfolios/${id}/disbursement/complete`, dto)
 }
+
+/** A developer's project (1 Jan 2027), as FINOVA's Projects Details (page 106). */
+export type MtgProjectForm = {
+  projectCode: string; projectNameAr: string; projectNameEn: string | null; locationText: string | null; landArea: number | null
+  titleDeedNo: string | null; buildingLicenseNo: string | null; buildingLicenseDate: string | null; projectCompletionPct: number | null
+  projectStatus: string | null; isActive: boolean; rowVersion: number
+}
+export const projectsApi = {
+  get: (projectId: number) => http.get<MtgProjectForm>(`/api/mtg/projects/${projectId}`),
+  create: (developerId: number, f: MtgProjectForm) => http.post<number>(`/api/mtg/developers/${developerId}/projects`, f),
+  update: (projectId: number, f: MtgProjectForm) => http.put<void>(`/api/mtg/projects/${projectId}`, f),
+  /** true when deleted; false when the project has portfolios or units and was made inactive */
+  remove: (projectId: number) => http.delete<boolean>(`/api/mtg/projects/${projectId}`)
+}

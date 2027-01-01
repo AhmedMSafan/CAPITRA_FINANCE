@@ -118,11 +118,6 @@ export const navMenu: NavItem[] = [
     "icon": "fa-building",
     "children": [
       {
-        "label": "Projects",
-        "page": 105,
-        "icon": "fa-building"
-      },
-      {
         "label": "Project Units",
         "page": 107,
         "icon": "fa-home"
