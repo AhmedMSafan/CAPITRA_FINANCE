@@ -4,16 +4,6 @@ export type NavItem = { label: string; page: number | null; clear?: string; icon
 
 export const navMenu: NavItem[] = [
   {
-    "label": "Home",
-    "page": 1,
-    "icon": "fa-home"
-  },
-  {
-    "label": "Portfolio Dashboard",
-    "page": 2,
-    "icon": "fa-dashboard"
-  },
-  {
     "label": "My Inbox",
     "page": 920,
     "clear": "RP,920",
@@ -33,11 +23,6 @@ export const navMenu: NavItem[] = [
         ]
       }
     ]
-  },
-  {
-    "label": "Developer Workspace",
-    "page": 7,
-    "icon": "fa-building-o"
   },
   {
     "label": "Portfolio Cases",
@@ -95,28 +80,13 @@ export const navMenu: NavItem[] = [
   },
   {
     "label": "Operational Monitoring",
-    "page": 5,
+    "page": null,
     "icon": "fa-heartbeat",
     "children": [
-      {
-        "label": "Open Exceptions",
-        "page": 702,
-        "icon": "fa-warning"
-      },
       {
         "label": "Document Expiry",
         "page": 703,
         "icon": "fa-calendar-times-o"
-      },
-      {
-        "label": "Payment Performance",
-        "page": 704,
-        "icon": "fa-credit-card"
-      },
-      {
-        "label": "Cheque Coverage",
-        "page": 705,
-        "icon": "fa-check-square-o"
       },
       {
         "label": "Readiness Matrix",
@@ -136,72 +106,17 @@ export const navMenu: NavItem[] = [
         "icon": "fa-building"
       },
       {
-        "label": "Project Exposure",
-        "page": 712,
-        "icon": "fa-home"
-      },
-      {
         "label": "Pipeline Aging",
         "page": 713,
         "icon": "fa-clock-o"
-      },
-      {
-        "label": "Approval TAT",
-        "page": 714,
-        "icon": "fa-hourglass-half"
-      },
-      {
-        "label": "Exception Summary",
-        "page": 715,
-        "icon": "fa-exclamation-circle"
       }
     ]
   },
   {
-    "label": "Report Catalogue",
-    "page": 6,
-    "icon": "fa-table",
-    "current": [
-      6,
-      46,
-      720,
-      721,
-      722,
-      730,
-      731,
-      732,
-      733,
-      735,
-      736,
-      737,
-      738,
-      739,
-      741,
-      742,
-      743,
-      744,
-      745,
-      746,
-      747,
-      748,
-      749
-    ]
-  },
-  {
     "label": "Master Data",
-    "page": 4,
+    "page": null,
     "icon": "fa-building",
     "children": [
-      {
-        "label": "Real Estate Developers",
-        "page": 101,
-        "icon": "fa-building-o"
-      },
-      {
-        "label": "Developer Signatories",
-        "page": 103,
-        "icon": "fa-user-check"
-      },
       {
         "label": "Projects",
         "page": 105,
@@ -216,88 +131,6 @@ export const navMenu: NavItem[] = [
         "label": "Investors",
         "page": 109,
         "icon": "fa-users"
-      }
-    ]
-  },
-  {
-    "label": "Reference Data",
-    "page": 3,
-    "icon": "fa-database",
-    "children": [
-      {
-        "label": "Portfolio Status",
-        "page": 11,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Document Groups",
-        "page": 13,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Document Types",
-        "page": 15,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Inquiry Types",
-        "page": 17,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Due Diligence Check Types",
-        "page": 19,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Valuation Types",
-        "page": 21,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Approval Steps",
-        "page": 23,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Decision Types",
-        "page": 25,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Guarantee Types",
-        "page": 27,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Insurance Types",
-        "page": 29,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Risk Levels",
-        "page": 31,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Payment Statuses",
-        "page": 33,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Cheque Statuses",
-        "page": 35,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Currencies",
-        "page": 37,
-        "icon": "fa-angle-right"
-      },
-      {
-        "label": "Unit Types",
-        "page": 39,
-        "icon": "fa-angle-right"
       }
     ]
   }

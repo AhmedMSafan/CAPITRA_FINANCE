@@ -11,7 +11,7 @@ function pageOf(item: NavItem): number | null {
   return item.page ?? item.children?.find((c) => c.page !== null)?.page ?? null
 }
 
-function fromNav(items: NavItem[], prefix: 'mtg' | 'mff', skip: string[], take: number): MenuLink[] {
+function fromNav(items: NavItem[], prefix: 'mtg', skip: string[], take: number): MenuLink[] {
   return items
     .filter((i) => !skip.includes(i.label) && pageOf(i) !== null)
     .slice(0, take)
