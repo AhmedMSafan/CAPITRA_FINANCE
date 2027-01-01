@@ -1,4 +1,4 @@
-using Capitra.Application.Abstractions;
+﻿using Capitra.Application.Abstractions;
 using Capitra.Application.Common.Exceptions;
 using Capitra.Domain.Modules.Mtg;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +12,19 @@ public sealed record MtgProjectFormDto(string ProjectCode, string ProjectNameAr,
 
 /// <summary>
 /// Projects of a real estate developer (Ahmed, 1 Jan 2027), in place of FINOVA's Projects and Projects Details pages (105, 106): opened from
-/// the Developer Workspace. A project with portfolios or units is not deleted but made inactive.
+/// the Developer Workspace. Its status decides whether it takes new portfolios. A project with portfolios or units is not deleted but closed.
 /// </summary>
 public sealed class MtgProjectService(ICapitraDbContext db)
 {
+    /// <summary>
+    /// The project statuses (Ahmed, 1 Jan 2027), a list in place of FINOVA's free text: a project takes new portfolios (is active) while it is
+    /// planned, under construction or completed; on hold or closed it does not.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, bool> Statuses = new Dictionary<string, bool>
+    {
+        ["PLANNED"] = true, ["UNDER_CONSTRUCTION"] = true, ["COMPLETED"] = true, ["ON_HOLD"] = false, ["CLOSED"] = false,
+    };
+
     public async Task<MtgProjectFormDto> GetAsync(long projectId, CancellationToken ct)
     {
         var p = await db.Set<MtgProject>().AsNoTracking().SingleOrDefaultAsync(x => x.ProjectId == projectId, ct)
@@ -53,6 +62,7 @@ public sealed class MtgProjectService(ICapitraDbContext db)
         if (used)
         {
             p.IsActive = false;
+            p.ProjectStatus = "CLOSED";
             await db.SaveChangesAsync(ct);
             return false;
         }
@@ -69,6 +79,7 @@ public sealed class MtgProjectService(ICapitraDbContext db)
         else if (code.Length > 30) errors["projectCode"] = ["The code is at most 30 characters."];
         else if (await db.Set<MtgProject>().AnyAsync(x => x.ProjectCode == code && x.ProjectId != p.ProjectId, ct)) errors["projectCode"] = ["Another project has this code."];
         if (string.IsNullOrWhiteSpace(dto.ProjectNameAr)) errors["projectNameAr"] = ["Enter the Arabic name."];
+        if (dto.ProjectStatus is null || !Statuses.ContainsKey(dto.ProjectStatus)) errors["projectStatus"] = ["Choose the project status."];
         if (dto.ProjectCompletionPct is < 0 or > 100) errors["projectCompletionPct"] = ["Enter 0 to 100."];
         if (dto.LandArea is < 0) errors["landArea"] = ["The land area cannot be negative."];
         if (errors.Count > 0) throw new BusinessValidationException(errors);
@@ -81,8 +92,8 @@ public sealed class MtgProjectService(ICapitraDbContext db)
         p.BuildingLicenseNo = Clean(dto.BuildingLicenseNo);
         p.BuildingLicenseDate = dto.BuildingLicenseDate;
         p.ProjectCompletionPct = dto.ProjectCompletionPct;
-        p.ProjectStatus = Clean(dto.ProjectStatus);
-        p.IsActive = dto.IsActive;
+        p.ProjectStatus = dto.ProjectStatus;
+        p.IsActive = Statuses[dto.ProjectStatus!];
     }
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
