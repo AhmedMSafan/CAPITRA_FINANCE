@@ -24,7 +24,8 @@ public sealed record MtgDeveloperLimitDto(decimal? Limit, string Basis, string B
 public sealed record MtgDeveloperPortfolioDto(long PortfolioId, string PortfolioNo, string Project, string Status, string StatusCode, decimal Amount, DateOnly? PaidOn,
     decimal Outstanding);
 
-public sealed record MtgDeveloperProjectDto(long ProjectId, string ProjectCode, string Name, string? Location, string? Status, bool IsActive);
+public sealed record MtgDeveloperProjectDto(long ProjectId, string ProjectCode, string Name, string? Location, string? Status, bool IsActive,
+    string? NameEn = null, string? NameAr = null);
 
 public sealed record MtgDeveloperSignatoryDto(long SignatoryId, string Name, string? NationalId, string? JobTitle, DateOnly? ValidFrom, DateOnly? ValidTo, bool IsActive);
 
@@ -107,7 +108,8 @@ public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICur
         var canRecall = d.PendingLimitAmount is not null && string.Equals(d.PendingLimitBy, User, StringComparison.OrdinalIgnoreCase);
         return new(d.DeveloperId, d.DeveloperCode, d.LegalNameAr, d.LegalNameEn, d.CommercialRegNo, d.TaxRegNo, d.IncorporationDate, d.AddressText, d.PhoneNo,
             d.EmailAddress, d.RiskLevelCode, d.IsActive, await LimitAsync(d, null, ct),
-            [.. projects.Select(x => new MtgDeveloperProjectDto(x.ProjectId, x.ProjectCode, x.ProjectNameEn ?? x.ProjectNameAr, x.LocationText, x.ProjectStatus, x.IsActive))],
+            [.. projects.Select(x => new MtgDeveloperProjectDto(x.ProjectId, x.ProjectCode, x.ProjectNameEn ?? x.ProjectNameAr, x.LocationText, x.ProjectStatus, x.IsActive,
+                x.ProjectNameEn, x.ProjectNameAr))],
             [.. portfolios.Select(x =>
             {
                 var p = paid.GetValueOrDefault(x.PortfolioId);

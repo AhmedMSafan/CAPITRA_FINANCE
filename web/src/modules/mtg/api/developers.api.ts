@@ -14,7 +14,7 @@ export interface MtgDeveloper {
   developerId: number; developerCode: string; legalNameAr: string; legalNameEn: string | null; commercialRegNo: string | null; taxRegNo: string | null
   incorporationDate: string | null; addressText: string | null; phoneNo: string | null; emailAddress: string | null; riskLevelCode: string | null; isActive: boolean; clientId: number | null
   limit: MtgDeveloperLimit
-  projects: { projectId: number; projectCode: string; name: string; location: string | null; status: string | null; isActive: boolean }[]
+  projects: { projectId: number; projectCode: string; name: string; location: string | null; status: string | null; isActive: boolean; nameEn: string | null; nameAr: string | null }[]
   portfolios: { portfolioId: number; portfolioNo: string; project: string; status: string; statusCode: string; amount: number; paidOn: string | null; outstanding: number }[]
   signatories: { signatoryId: number; name: string; nationalId: string | null; jobTitle: string | null; validFrom: string | null; validTo: string | null; isActive: boolean }[]
   riskLevels: { value: string; label: string }[]
@@ -63,6 +63,12 @@ export type MtgProjectForm = {
   titleDeedNo: string | null; buildingLicenseNo: string | null; buildingLicenseDate: string | null; projectCompletionPct: number | null
   projectStatus: string | null; isActive: boolean; rowVersion: number
 }
+/** The project statuses (1 Jan 2027): a project takes new portfolios while planned, under construction or completed. */
+export const PROJECT_STATUSES = [
+  { value: 'PLANNED', label: 'Planned', active: true }, { value: 'UNDER_CONSTRUCTION', label: 'Under construction', active: true },
+  { value: 'COMPLETED', label: 'Completed', active: true }, { value: 'ON_HOLD', label: 'On hold', active: false }, { value: 'CLOSED', label: 'Closed', active: false }
+]
+export const statusOf = (code: string | null) => PROJECT_STATUSES.find((s) => s.value === code) ?? { value: code ?? '', label: code ?? '—', active: false }
 export const projectsApi = {
   get: (projectId: number) => http.get<MtgProjectForm>(`/api/mtg/projects/${projectId}`),
   create: (developerId: number, f: MtgProjectForm) => http.post<number>(`/api/mtg/developers/${developerId}/projects`, f),

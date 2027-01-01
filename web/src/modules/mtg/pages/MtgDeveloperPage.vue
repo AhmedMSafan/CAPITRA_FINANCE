@@ -77,11 +77,11 @@
         <div v-if="canEditData" class="lw-add"><RouterLink :to="{ name: 'mtg-project-new', params: { developerId } }" class="fx-btn fx-btn--teal fx-btn--sm">
           <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New Project') }}</RouterLink></div>
         <table v-if="dev?.projects.length" class="fx-table gs">
-          <thead><tr><th>{{ tr('Project') }}</th><th>{{ tr('Name') }}</th><th>{{ tr('Location') }}</th><th>{{ tr('Status') }}</th></tr></thead>
+          <thead><tr><th>{{ tr('Project') }}</th><th>{{ tr('Name EN') }}</th><th>{{ tr('Name AR') }}</th><th>{{ tr('Location') }}</th><th>{{ tr('Status') }}</th></tr></thead>
           <tbody>
             <tr v-for="p in dev.projects" :key="p.projectId">
-              <td class="lw-num"><RouterLink :to="{ name: 'mtg-project', params: { developerId, projectId: p.projectId } }">{{ p.projectCode }}</RouterLink></td><td>{{ p.name }}</td><td>{{ p.location ?? '—' }}</td>
-              <td><span class="gs-st" :class="p.isActive ? 'navy' : 'grey'">{{ tr(p.status ?? (p.isActive ? 'Active' : 'Inactive')) }}</span></td>
+              <td class="lw-num"><RouterLink :to="{ name: 'mtg-project', params: { developerId, projectId: p.projectId } }">{{ p.projectCode }}</RouterLink></td><td>{{ p.nameEn ?? '—' }}</td><td dir="rtl">{{ p.nameAr }}</td><td>{{ p.location ?? '—' }}</td>
+              <td><span class="gs-st" :class="p.isActive ? 'navy' : 'grey'">{{ tr(statusOf(p.status).label) }}</span></td>
             </tr>
           </tbody>
         </table>
@@ -116,7 +116,7 @@ import { hasPermission } from '@/shared/auth/session'
 import { showError } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
-import { developersApi, type MtgDeveloper } from '../api/developers.api'
+import { developersApi, statusOf, type MtgDeveloper } from '../api/developers.api'
 
 const props = defineProps<{ developerId: number }>()
 const canEdit = hasPermission('MTG.PORTFOLIO.EDIT')
