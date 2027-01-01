@@ -1349,6 +1349,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("IS_RECOURSE");
 
+                    b.Property<decimal>("MppAdminExpensePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_ADMIN_EXPENSE_PCT");
+
+                    b.Property<decimal>("MppCoveragePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_COVERAGE_PCT");
+
                     b.Property<decimal>("MppInvestorPaymentPct")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
@@ -1359,6 +1369,21 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("MPP_LATE_FEE_RATE");
 
+                    b.Property<decimal>("MppLegalFeePerUnit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("MPP_LEGAL_FEE_PER_UNIT");
+
+                    b.Property<decimal>("MppMarginPct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_MARGIN_PCT");
+
+                    b.Property<decimal?>("MppPendingAdminExpensePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_PENDING_ADMIN_EXPENSE_PCT");
+
                     b.Property<DateTime?>("MppPendingAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("MPP_PENDING_AT");
@@ -1367,6 +1392,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("MPP_PENDING_BY");
+
+                    b.Property<decimal?>("MppPendingCoveragePct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_PENDING_COVERAGE_PCT");
 
                     b.Property<decimal?>("MppPendingInvestorPaymentPct")
                         .HasPrecision(9, 6)
@@ -1377,6 +1407,16 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("MPP_PENDING_LATE_FEE_RATE");
+
+                    b.Property<decimal?>("MppPendingLegalFeePerUnit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("MPP_PENDING_LEGAL_FEE_PER_UNIT");
+
+                    b.Property<decimal?>("MppPendingMarginPct")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("MPP_PENDING_MARGIN_PCT");
 
                     b.Property<decimal?>("MppPendingPvRate")
                         .HasPrecision(9, 6)
@@ -1393,6 +1433,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("MPP_PENDING_RESERVED_AMOUNT_PCT");
 
+                    b.Property<decimal?>("MppPendingValuationFeePerUnit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("MPP_PENDING_VALUATION_FEE_PER_UNIT");
+
                     b.Property<decimal>("MppPvRate")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
@@ -1402,6 +1447,11 @@ namespace Capitra.Infrastructure.Persistence.Migrations
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("MPP_RESERVED_AMOUNT_PCT");
+
+                    b.Property<decimal>("MppValuationFeePerUnit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("MPP_VALUATION_FEE_PER_UNIT");
 
                     b.Property<string>("ProductCode")
                         .IsRequired()

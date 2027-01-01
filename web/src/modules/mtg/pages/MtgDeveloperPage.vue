@@ -13,7 +13,7 @@
         <h1>{{ tr('Developer Workspace') }}</h1>
       </div>
       <div class="fx-actions">
-        <RouterLink v-if="canEdit && dev?.isActive" :to="{ name: 'mtg-202', query: { p202_developer_id: String(developerId) } }" class="fx-btn fx-btn--teal">
+        <RouterLink v-if="canEdit && dev?.isActive" :to="{ name: 'mtg-portfolio-new', params: { developerId } }" class="fx-btn fx-btn--teal">
           <span class="fa fa-plus" aria-hidden="true"></span>{{ tr('New Portfolio') }}
         </RouterLink>
         <RouterLink :to="{ name: 'mtg-workspace' }" class="fx-btn"><span class="fa fa-arrow-left" aria-hidden="true"></span>{{ tr('Back to Mortgage Workspace') }}</RouterLink>

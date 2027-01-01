@@ -36,7 +36,17 @@ const productId = computed(() => data.value?.productId ?? 0)
 const loading = ref(true)
 const busy = ref(false)
 const editing = ref(false)
-const form = reactive<Record<Key, string>>({ pvRate: '', lateFeeRate: '', reservedAmountPct: '', investorPaymentPct: '' })
+// New portfolio defaults (Ahmed, 1 Jan 2027): what a new portfolio starts from, changed there per portfolio; PV rate, late fees and reserved
+// amount come from the Rates
+const DEFAULTS: { key: Key; label: string; unit: string }[] = [
+  { key: 'coveragePct', label: 'Coverage Percentage', unit: '%' }, { key: 'marginPct', label: 'Margin Percentage', unit: '%' },
+  { key: 'adminExpensePct', label: 'Admin Expense %', unit: '%' }, { key: 'legalFeePerUnit', label: 'Legal Fees per Unit', unit: 'EGP' },
+  { key: 'valuationFeePerUnit', label: 'Valuation Expense per Unit', unit: 'EGP' }
+]
+const form = reactive<Record<Key, string>>({ pvRate: '', lateFeeRate: '', reservedAmountPct: '', investorPaymentPct: '', coveragePct: '', marginPct: '',
+  adminExpensePct: '', legalFeePerUnit: '', valuationFeePerUnit: '' })
+const shown = (k: Key, v: number | null | undefined) => (v == null ? '—' : DEFAULTS.find((d) => d.key === k)?.unit === 'EGP'
+  ? Number(v).toLocaleString('en-US', { minimumFractionDigits: 2 }) : `${Number(v)}%`)
 const reason = ref('')
 const errors = ref<Record<string, string[]>>({})
 const canEdit = hasPermission('ADM.PRODUCT.EDIT')
@@ -93,7 +103,7 @@ async function load() {
 
 function startEdit() {
   if (!data.value) return
-  for (const r of RATES) form[r.key] = String(data.value.rates[r.key])
+  for (const r of [...RATES, ...DEFAULTS]) form[r.key] = String(data.value.rates[r.key])
   reason.value = ''
   errors.value = {}
   editing.value = true
@@ -106,7 +116,8 @@ async function send() {
   const num = (k: Key) => (form[k] === '' ? null : Number(form[k]))
   try {
     data.value = await mppTermsApi.send({ pvRate: num('pvRate'), lateFeeRate: num('lateFeeRate'), reservedAmountPct: num('reservedAmountPct'),
-      investorPaymentPct: num('investorPaymentPct'), reason: reason.value, rowVersion: data.value.rowVersion })
+      investorPaymentPct: num('investorPaymentPct'), coveragePct: num('coveragePct'), marginPct: num('marginPct'), adminExpensePct: num('adminExpensePct'),
+      legalFeePerUnit: num('legalFeePerUnit'), valuationFeePerUnit: num('valuationFeePerUnit'), reason: reason.value, rowVersion: data.value.rowVersion })
     editing.value = false
     showSuccess(tr(data.value.pending ? 'The new terms wait for approval in the Inbox.' : 'The new terms apply now.'))
   } catch (e) {
@@ -164,8 +175,8 @@ onMounted(() => { void load(); void loadBasis(); void loadApprovals() })
               </td>
             </tr>
             <tr v-if="editing">
-              <td class="cfl-l">{{ tr('Why') }}<b> *</b></td>
-              <td class="cfl-v"><input v-model="reason" type="text" maxlength="500" class="fx-search mpt-why" :aria-label="tr('Why')">
+              <td class="cfl-l">{{ tr('Reason') }}<b> *</b></td>
+              <td class="cfl-v"><input v-model="reason" type="text" maxlength="500" class="fx-search mpt-why" :aria-label="tr('Reason')">
                 <small v-if="errors.reason" class="mpt-err">{{ errors.reason.join(' ') }}</small></td>
             </tr>
           </table>
@@ -173,6 +184,23 @@ onMounted(() => { void load(); void loadBasis(); void loadApprovals() })
             <button type="button" class="fx-btn" :disabled="busy" @click="editing = false">{{ tr('Cancel') }}</button>
             <button type="button" class="fx-btn fx-btn--primary mpt-save" :disabled="busy" @click="send"><span class="fa fa-paper-plane" aria-hidden="true"></span>{{ tr('Send for approval') }}</button>
           </footer>
+        </section>
+
+        <section class="cfl-box">
+          <h3><span class="fa fa-briefcase" aria-hidden="true"></span>{{ tr('New portfolio defaults') }}<small v-if="data.pending">{{ tr('In force') }} → {{ tr('waiting') }}</small></h3>
+          <table class="cfl-rows">
+            <tr v-for="r in DEFAULTS" :key="r.key" :class="{ chg: editing && changed(r.key) }">
+              <td class="cfl-l">{{ tr(r.label) }}</td>
+              <td class="cfl-v">
+                <template v-if="editing">
+                  <input v-model="form[r.key]" type="number" min="0" step="0.01" class="fx-search" :class="{ chg: changed(r.key) }" :aria-label="tr(r.label)">
+                  <small v-if="errors[r.key]" class="mpt-err">{{ errors[r.key]!.join(' ') }}</small>
+                </template>
+                <template v-else>{{ shown(r.key, data.rates[r.key]) }}<span v-if="data.pending && data.pending[r.key] !== data.rates[r.key]" class="mpt-new"> → {{ shown(r.key, data.pending[r.key]) }}</span></template>
+              </td>
+            </tr>
+          </table>
+          <p class="mpt-note">{{ tr('A new portfolio starts from these figures and the Rates (PV rate, late fees rate, reserved amount); they can be changed for each portfolio.') }}</p>
         </section>
 
         <section class="cfl-box t-amber">
@@ -246,6 +274,7 @@ onMounted(() => { void load(); void loadBasis(); void loadApprovals() })
 .mpt-save { background: #e87722; border-color: #e87722; color: #fff; }
 .mpt-rules { margin-inline-start: auto; }
 .mpt-wide { grid-column: 1 / -1; }
+.mpt-note { margin: 0; padding: 8px 14px 12px; color: #5b6b7b; font-size: 12.5px; }
 .mpt-appr { padding: 4px 14px 10px; }
 .mpt-inline { display: inline-flex; align-items: center; gap: 8px; }
 .mpt-refs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 14px; }

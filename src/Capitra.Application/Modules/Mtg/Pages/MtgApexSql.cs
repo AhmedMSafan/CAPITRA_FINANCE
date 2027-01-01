@@ -29,9 +29,6 @@ public static class MtgApexSql
         new(105, 108, "P108_PROJECT_ID", Permissions.Mtg.MasterDataView, Q.LOV_FNV_PROJECT),
         new(105, 108, "P108_UNIT_TYPE_CODE", Permissions.Mtg.MasterDataView, Q.LOV_FNV_UNIT_TYPE),
         new(105, 110, "P110_ACTIVE_FLAG", Permissions.Mtg.MasterDataView, Q.LOV_FNV_YES_NO),
-        new(105, 202, "P202_CURRENCY_CODE", Permissions.Mtg.PortfolioView, Q.LOV_FNV_CURRENCY),
-        new(105, 202, "P202_DEVELOPER_ID", Permissions.Mtg.PortfolioView, Q.LOV_FNV_DEVELOPER),
-        new(105, 202, "P202_PROJECT_ID", Permissions.Mtg.PortfolioView, Q.LOV_FNV_PROJECT_BY_DEVELOPER),
         new(105, 205, "P205_INVESTOR_ID", Permissions.Mtg.PortfolioView, Q.LOV_FNV_INVESTOR),
         new(105, 205, "P205_UNIT_ID", Permissions.Mtg.PortfolioView, Q.LOV_FNV_PROJECT_UNIT_BY_PORTFOLIO),
         new(105, 302, "P302_DOCUMENT_TYPE_CODE", Permissions.Mtg.PortfolioView, Q.LOV_FNV_DOCUMENT_TYPE),
@@ -92,7 +89,6 @@ public static class MtgApexSql
     public static readonly IReadOnlyList<ApexSqlLoad> Loads =
     [
         new(105, 201, Permissions.Mtg.PortfolioView, Q.LOAD_P201),
-        new(105, 202, Permissions.Mtg.PortfolioView, Q.LOAD_P202),
         new(105, 203, Permissions.Mtg.PortfolioView, Q.LOAD_P203),
         new(105, 405, Permissions.Mtg.PortfolioView, Q.LOAD_P405),
         new(105, 605, Permissions.Mtg.PortfolioView, Q.LOAD_P605),
@@ -189,11 +185,6 @@ public static class MtgApexSql
         from "FNV_V_PORTFOLIO_WORKLIST" where (@P201_DEVELOPER_ID::bigint is null or "DEVELOPER_ID" = @P201_DEVELOPER_ID::bigint)) "P201_DUE_DILIGENCE", (select coalesce(sum(case when upper(coalesce("STATUS_NAME_EN", '-')) = 'PENDING APPROVAL' then 1 else 0 end), 0)
         from "FNV_V_PORTFOLIO_WORKLIST" where (@P201_DEVELOPER_ID::bigint is null or "DEVELOPER_ID" = @P201_DEVELOPER_ID::bigint)) "P201_PENDING_APPROVAL", (select coalesce(sum(case when upper(coalesce("READY_FOR_SUBMISSION_FLAG", 'N')) = 'Y' then 1 else 0 end), 0)
         from "FNV_V_PORTFOLIO_WORKLIST" where (@P201_DEVELOPER_ID::bigint is null or "DEVELOPER_ID" = @P201_DEVELOPER_ID::bigint)) "P201_READY_COUNT"
-        """;
-
-        public const string LOAD_P202 = """
-        select p."PORTFOLIO_NO" "P202_PORTFOLIO_NO", p."DEVELOPER_ID" "P202_DEVELOPER_ID", p."PROJECT_ID" "P202_PROJECT_ID", to_char(coalesce(p."REQUEST_DATE", case when @P202_PORTFOLIO_ID::bigint is null then localtimestamp end), 'YYYY-MM-DD') "P202_REQUEST_DATE", p."TERM_MONTHS" "P202_TERM_MONTHS", case when @P202_PORTFOLIO_ID::bigint is null then 'EGP' else p."CURRENCY_CODE" end "P202_CURRENCY_CODE", p."COMMENTS" "P202_COMMENTS", case when @P202_PORTFOLIO_ID::bigint is null then 20 else p."COVERAGE_PCT" end "P202_COVERAGE_PCT", case when @P202_PORTFOLIO_ID::bigint is null then 5 else p."RESERVED_AMOUNT_PERCENT" end "P202_RESERVED_AMOUNT_PERCENT", case when @P202_PORTFOLIO_ID::bigint is null then 13 else p."PV_RATE" end "P202_PV_RATE", case when @P202_PORTFOLIO_ID::bigint is null then 15 else p."LATE_FEE_RATE" end "P202_LATE_FEE_RATE", case when @P202_PORTFOLIO_ID::bigint is null then 3 else p."MARGIN_PERCENTAGE" end "P202_MARGIN_PERCENTAGE", case when @P202_PORTFOLIO_ID::bigint is null then 1 else p."ADMIN_EXPENSE_PERCENT" end "P202_ADMIN_EXPENSE_PERCENT", case when @P202_PORTFOLIO_ID::bigint is null then 300 else p."LEGAL_FEE_PER_UNIT" end "P202_LEGAL_FEE_PER_UNIT", case when @P202_PORTFOLIO_ID::bigint is null then 500 else p."VALUATION_FEE_PER_UNIT" end "P202_VALUATION_FEE_PER_UNIT" from (select 1 "X") d
-        left join "MTG_PURCHASED_PORTFOLIOS" p on p."PORTFOLIO_ID" = @P202_PORTFOLIO_ID::bigint
         """;
 
         public const string LOAD_P203 = """
@@ -370,13 +361,6 @@ public static class MtgApexSql
         order by "CHEQUE_STATUS_EN"
         """;
 
-        public const string LOV_FNV_CURRENCY = """
-        select concat("CURRENCY_NAME_EN", ' (', "CURRENCY_CODE", ')') "D", "CURRENCY_CODE" "R"
-        from "ADM_LKP_CURRENCIES"
-        where "IS_ACTIVE"
-        order by "CURRENCY_CODE"
-        """;
-
         public const string LOV_FNV_DD_CHECK_TYPE = """
         select "CHECK_NAME_EN" "D", "CHECK_TYPE_CODE" "R"
         from "MTG_LKP_DD_CHECK_TYPES"
@@ -389,13 +373,6 @@ public static class MtgApexSql
         from "ADM_LKP_DECISION_TYPES"
         where "IS_ACTIVE"
         order by "DECISION_NAME_EN"
-        """;
-
-        public const string LOV_FNV_DEVELOPER = """
-        select concat(coalesce("LEGAL_NAME_EN", '-'), ' (', "DEVELOPER_CODE", ')') "D", "DEVELOPER_ID" "R"
-        from "MTG_DEVELOPERS"
-        where "IS_ACTIVE"
-        order by coalesce("LEGAL_NAME_EN", "LEGAL_NAME_AR")
         """;
 
         public const string LOV_FNV_DOCUMENT_TYPE = """
@@ -480,13 +457,6 @@ public static class MtgApexSql
         select concat(coalesce("PROJECT_NAME_EN", '-'), ' (', "PROJECT_CODE", ')') "D", "PROJECT_ID" "R"
         from "MTG_PROJECTS"
         where "IS_ACTIVE"
-        order by coalesce("PROJECT_NAME_EN", "PROJECT_NAME_AR")
-        """;
-
-        public const string LOV_FNV_PROJECT_BY_DEVELOPER = """
-        select concat(coalesce("PROJECT_NAME_EN", '-'), ' (', "PROJECT_CODE", ')') "D", "PROJECT_ID" "R"
-        from "MTG_PROJECTS"
-        where "IS_ACTIVE" and "DEVELOPER_ID" = @P202_DEVELOPER_ID::bigint
         order by coalesce("PROJECT_NAME_EN", "PROJECT_NAME_AR")
         """;
 

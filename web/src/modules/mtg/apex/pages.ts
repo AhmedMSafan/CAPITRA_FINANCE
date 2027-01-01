@@ -7,7 +7,6 @@ export const appPages: AppPage[] = [
   { page: 109, title: 'Investors', modal: false, wizard: true },
   { page: 110, title: 'Investors Details', modal: true, wizard: true },
   { page: 201, title: 'Portfolio Cases', modal: false, wizard: true },
-  { page: 202, title: 'Portfolio Details', modal: true, wizard: true },
   { page: 203, title: 'Portfolio Overview', modal: false, wizard: true },
   { page: 205, title: 'Portfolio Account Details', modal: true, wizard: true },
   { page: 208, title: 'Portfolio Excel Import & Validation', modal: false, wizard: true },

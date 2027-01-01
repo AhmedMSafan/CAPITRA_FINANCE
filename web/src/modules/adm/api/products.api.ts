@@ -322,13 +322,16 @@ export const labelOf = (options: { value: string; label: string }[], code: strin
   options.find(o => o.value === code)?.label ?? code ?? ''
 
 /** Portfolio Purchasing Terms (31 Dec 2026): the four rates in force and new rates waiting for approval. */
-export type MppRates = { pvRate: number; lateFeeRate: number; reservedAmountPct: number; investorPaymentPct: number }
+export type MppRates = {
+  pvRate: number; lateFeeRate: number; reservedAmountPct: number; investorPaymentPct: number
+  coveragePct: number; marginPct: number; adminExpensePct: number; legalFeePerUnit: number; valuationFeePerUnit: number
+}
 export type MppTerms = {
   productId: number; productCode: string; productName: string; isActive: boolean; rates: MppRates; pending: MppRates | null
   pendingReason: string | null; pendingBy: string | null; pendingAt: string | null; rowVersion: number
 }
 export const mppTermsApi = {
   get: () => http.get<MppTerms>('/api/mtg/portfolio-purchasing-terms'),
-  send: (b: { pvRate: number | null; lateFeeRate: number | null; reservedAmountPct: number | null; investorPaymentPct: number | null; reason: string; rowVersion: number }) =>
+  send: (b: Record<keyof MppRates, number | null> & { reason: string; rowVersion: number }) =>
     http.post<MppTerms>('/api/mtg/portfolio-purchasing-terms', b)
 }
