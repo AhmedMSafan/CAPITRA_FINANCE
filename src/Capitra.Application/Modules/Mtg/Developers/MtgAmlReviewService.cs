@@ -14,12 +14,16 @@ public sealed record MtgAmlRowDto(long AccountId, long InvestorId, string Invest
 public sealed record MtgAmlCheckDto(string SubjectType, long SubjectId, string SubjectName, string CheckType, string Result, string? Risk, decimal? MatchScore,
     DateOnly ScreeningDate, string? ReferenceNo, string? Details);
 
-/// <summary>The AML review screen: the portfolio, its AML Review task, the developer, the contracts and the screenings.</summary>
+/// <summary>
+/// The AML review screen: the portfolio, its AML Review task, the developer's compliance in CRM (its customer, the Customer 360 badge), the
+/// contracts and the screenings.
+/// </summary>
 public sealed record MtgAmlScreenDto(long PortfolioId, long DeveloperId, string PortfolioNo, string Developer, string Project, string StatusCode, string StatusName,
-    long? TaskId, bool CanAccept, bool CanReject, string DeveloperAml, IReadOnlyList<MtgAmlRowDto> Rows, IReadOnlyList<MtgAmlCheckDto> Checks);
+    long? TaskId, bool CanAccept, bool CanReject, long? DeveloperClientId, Crm.CrmBadgeDto DeveloperCompliance, IReadOnlyList<MtgAmlRowDto> Rows,
+    IReadOnlyList<MtgAmlCheckDto> Checks);
 
-/// <summary>A screening to record.</summary>
-public sealed record MtgAmlCheckRequest(string SubjectType, long SubjectId, string CheckType, string Result, string Risk, decimal? MatchScore, DateOnly? ScreeningDate,
+/// <summary>A screening of an investor to record.</summary>
+public sealed record MtgAmlCheckRequest(long SubjectId, string CheckType, string Result, string Risk, decimal? MatchScore, DateOnly? ScreeningDate,
     string? ReferenceNo, string? Details);
 
 /// <summary>Include (SELECTED) or exclude (EXCLUDED) contracts from the deal.</summary>
@@ -29,12 +33,14 @@ public sealed record MtgAmlDecisionRequest(IReadOnlyList<long> AccountIds, strin
 public sealed record MtgAmlCompleteRequest(string Action, string? Comment);
 
 /// <summary>
-/// The AML review (Ahmed, 1 Jan 2027), CAPITRA's own screen in place of FINOVA's page 209, the second workflow step: the developer and every
-/// investor are screened, each contract is included or excluded, then the review is accepted (the selected balances are kept on the portfolio)
-/// or rejected. The rules are FINOVA's.
+/// The AML review (Ahmed, 1 Jan 2027), CAPITRA's own screen in place of FINOVA's page 209, the second workflow step: every investor is screened
+/// (the developer is a CRM customer, screened there: its compliance must be Clear or Due for review), each contract is included or excluded,
+/// then the review is accepted (the selected balances are kept on the portfolio) or rejected. The other rules are FINOVA's.
 /// </summary>
-public sealed class MtgAmlReviewService(ICapitraDbContext db, MtgWorkflowSteps steps, ICurrentUser user, IClock clock)
+public sealed class MtgAmlReviewService(ICapitraDbContext db, MtgWorkflowSteps steps, ICurrentUser user, IClock clock, Crm.CrmCustomer360Service crm)
 {
+    /// <summary>The CRM compliance statuses that let the review be accepted (Ahmed, 1 Jan 2027).</summary>
+    private static readonly string[] CompliantCodes = ["CLEAR", "DUE"];
     public const string Developer = "DEVELOPER";
     public const string Investor = "INVESTOR";
     public const string NotScreened = "NOT_SCREENED";
@@ -65,10 +71,11 @@ public sealed class MtgAmlReviewService(ICapitraDbContext db, MtgWorkflowSteps s
         string Latest(string type, long id) => checks.FirstOrDefault(c => c.SubjectType == type && c.SubjectId == id)?.ResultCode ?? NotScreened;
         var names = rows.GroupBy(r => r.a.InvestorId).ToDictionary(g => g.Key, g => g.First().FullNameEn ?? g.First().FullNameAr);
 
+        var (clientId, compliance) = await DeveloperComplianceAsync(p.DeveloperId, ct);
         var task = p.WorkflowInstanceId is null ? null : await steps.OpenTaskAsync(portfolioId, StepCode, p.WorkflowTaskId, ct, page: 209);
         IReadOnlyList<string> actions = task is null ? [] : await steps.MyActionsAsync(task.TaskId, ct);
         return new(p.PortfolioId, p.DeveloperId, p.PortfolioNo, p.Developer ?? string.Empty, p.Project ?? string.Empty, p.PortfolioStatusCode, p.Status ?? p.PortfolioStatusCode,
-            task?.TaskId, actions.Contains("APPROVE") || actions.Contains("COMPLETE"), actions.Contains("REJECT"), Latest(Developer, p.DeveloperId),
+            task?.TaskId, actions.Contains("APPROVE") || actions.Contains("COMPLETE"), actions.Contains("REJECT"), clientId, compliance,
             [.. rows.Select(r => new MtgAmlRowDto(r.a.PortfolioAccountId, r.a.InvestorId, r.InvestorCode, r.FullNameEn ?? r.FullNameAr, r.FullNameEn is null ? null : r.FullNameAr,
                 r.a.SellerContractNo, r.UnitCode, r.a.ContractValue, r.a.PaidValue, r.a.OutstandingValue, r.a.DealDecisionCode, Latest(Investor, r.a.InvestorId)))],
             [.. checks.Select(c => new MtgAmlCheckDto(c.SubjectType, c.SubjectId,
@@ -76,7 +83,7 @@ public sealed class MtgAmlReviewService(ICapitraDbContext db, MtgWorkflowSteps s
                 c.AmlTypeCode, c.ResultCode, c.RiskLevelCode, c.MatchScorePct, c.ScreeningDate, c.ReferenceNo, c.ResultDetails))]);
     }
 
-    /// <summary>Records a screening of the portfolio's developer or one of its investors.</summary>
+    /// <summary>Records a screening of one of the portfolio's investors.</summary>
     public async Task AddCheckAsync(long portfolioId, MtgAmlCheckRequest r, CancellationToken ct)
     {
         await OpenTaskAsync(portfolioId, ct);
@@ -87,17 +94,12 @@ public sealed class MtgAmlReviewService(ICapitraDbContext db, MtgWorkflowSteps s
         if (r.MatchScore is < 0 or > 100) errors["matchScore"] = ["The match score is between 0 and 100."];
         if (r.ScreeningDate is null) errors["screeningDate"] = ["Enter the screening date."];
         if (errors.Count > 0) throw new BusinessValidationException(errors);
-        var belongs = r.SubjectType switch
-        {
-            Developer => await db.Set<MtgPurchasedPortfolio>().AnyAsync(p => p.PortfolioId == portfolioId && p.DeveloperId == r.SubjectId, ct),
-            Investor => await db.Set<MtgPurchasedPortfolioAccount>().AnyAsync(a => a.PortfolioId == portfolioId && a.InvestorId == r.SubjectId, ct),
-            _ => false,
-        };
-        if (!belongs) throw new BusinessRuleException("This developer or investor is not in the portfolio.");
+        if (!await db.Set<MtgPurchasedPortfolioAccount>().AnyAsync(a => a.PortfolioId == portfolioId && a.InvestorId == r.SubjectId, ct))
+            throw new BusinessRuleException("This investor is not in the portfolio.");
         db.Set<MtgAmlResult>().Add(new MtgAmlResult
         {
             PortfolioId = portfolioId,
-            SubjectType = r.SubjectType,
+            SubjectType = Investor,
             SubjectId = r.SubjectId,
             AmlTypeCode = r.CheckType,
             ScreeningDate = r.ScreeningDate!.Value,
@@ -143,8 +145,9 @@ public sealed class MtgAmlReviewService(ICapitraDbContext db, MtgWorkflowSteps s
         }
         else
         {
-            if (!await db.Set<MtgAmlResult>().AnyAsync(a => a.PortfolioId == portfolioId && a.SubjectType == Developer && a.SubjectId == p.DeveloperId, ct))
-                throw new BusinessRuleException("Screen the developer first.");
+            var (_, compliance) = await DeveloperComplianceAsync(p.DeveloperId, ct);
+            if (!CompliantCodes.Contains(compliance.Code))
+                throw new BusinessRuleException($"The developer's compliance in CRM is {compliance.Label}: " + string.Join(" ", compliance.Reasons));
             var accounts = db.Set<MtgPurchasedPortfolioAccount>().Where(a => a.PortfolioId == portfolioId);
             if (await accounts.Select(a => a.InvestorId).Distinct()
                     .AnyAsync(i => !db.Set<MtgAmlResult>().Any(a => a.PortfolioId == portfolioId && a.SubjectType == Investor && a.SubjectId == i), ct))
@@ -174,6 +177,15 @@ public sealed class MtgAmlReviewService(ICapitraDbContext db, MtgWorkflowSteps s
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return p.WorkflowTaskId;
+    }
+
+    // the developer's compliance badge of its CRM customer (Customer 360)
+    private async Task<(long? ClientId, Crm.CrmBadgeDto Badge)> DeveloperComplianceAsync(long developerId, CancellationToken ct)
+    {
+        var clientId = await db.Set<MtgDeveloper>().AsNoTracking().Where(d => d.DeveloperId == developerId).Select(d => d.ClientId).FirstOrDefaultAsync(ct);
+        return clientId is { } id
+            ? (id, await crm.ComplianceBadgeAsync(id, ct))
+            : (null, new Crm.CrmBadgeDto("NOT_LINKED", "Not linked", ["The developer is not linked to a CRM customer."]));
     }
 
     // changes are made only while the portfolio's AML Review task is open

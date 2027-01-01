@@ -2967,6 +2967,15 @@ export const AR: Record<string, string> = {
   'contract(s) belong to investors with a confirmed match but are not excluded.': 'عقد لمستثمرين بتطابق مؤكد ولم يتم استبعادهم.',
   'contract(s) without a decision': 'عقد بدون قرار',
   'still need a check': 'ما زالوا بحاجة لفحص',
+  'compliance in CRM': 'الامتثال في إدارة العملاء',
+  'Customer 360': 'العميل 360',
+  'Developer compliance clear in CRM': 'امتثال المطور سليم في إدارة العملاء',
+  'Due for review': 'مستحق المراجعة',
+  'Enhanced due diligence': 'العناية الواجبة المعززة',
+  'Expired': 'منتهي',
+  'Blocked': 'محظور',
+  'Not linked': 'غير مرتبط',
+  'The developer is not linked to a CRM customer.': 'المطور غير مرتبط بعميل في إدارة العملاء.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',
