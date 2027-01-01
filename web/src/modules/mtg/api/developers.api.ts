@@ -144,3 +144,29 @@ export const portfolioApi = {
   validate: (portfolioId: number, file: File) => http.upload<MtgImportValidation>(`/api/mtg/portfolios/${portfolioId}/import/validate`, workbook(file)),
   importWorkbook: (portfolioId: number, file: File) => http.upload<{ imported: number; nextTaskId: number | null }>(`/api/mtg/portfolios/${portfolioId}/import`, workbook(file))
 }
+
+export interface MtgAmlRow {
+  accountId: number; investorId: number; investorCode: string; investor: string; investorAr: string | null; contractNo: string | null; unitCode: string | null
+  contractValue: number; paid: number; outstanding: number; decision: string | null; aml: string
+}
+export interface MtgAmlCheck {
+  subjectType: 'DEVELOPER' | 'INVESTOR'; subjectId: number; subjectName: string; checkType: string; result: string; risk: string | null; matchScore: number | null
+  screeningDate: string; referenceNo: string | null; details: string | null
+}
+export interface MtgAmlScreen {
+  portfolioId: number; developerId: number; portfolioNo: string; developer: string; project: string; statusCode: string; statusName: string
+  taskId: number | null; canAccept: boolean; canReject: boolean; developerAml: string; rows: MtgAmlRow[]; checks: MtgAmlCheck[]
+}
+export interface MtgAmlCheckRequest {
+  subjectType: 'DEVELOPER' | 'INVESTOR'; subjectId: number; checkType: string; result: string; risk: string; matchScore: number | null
+  screeningDate: string; referenceNo: string | null; details: string | null
+}
+/** The AML Review step (1 Jan 2027). */
+export const amlApi = {
+  get: (portfolioId: number) => http.get<MtgAmlScreen>(`/api/mtg/portfolios/${portfolioId}/aml`),
+  addCheck: (portfolioId: number, body: MtgAmlCheckRequest) => http.post<void>(`/api/mtg/portfolios/${portfolioId}/aml/checks`, body),
+  decide: (portfolioId: number, accountIds: number[], decision: 'SELECTED' | 'EXCLUDED') =>
+    http.put<void>(`/api/mtg/portfolios/${portfolioId}/aml/decisions`, { accountIds, decision }),
+  complete: (portfolioId: number, action: 'ACCEPT' | 'REJECT', comment: string) =>
+    http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/aml/complete`, { action, comment })
+}
