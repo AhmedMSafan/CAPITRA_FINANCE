@@ -201,3 +201,24 @@ export const inquiryApi = {
   complete: (portfolioId: number, action: 'APPROVE' | 'REJECT', comment: string | null) =>
     http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/inquiries/complete`, { action, comment })
 }
+
+export interface MtgLegalReview {
+  ownership: boolean; buildingLicense: boolean; registration: boolean; mortgage: boolean; encumbranceFree: boolean; titleDeed: boolean
+  findings: string | null; recommendation: string | null; reviewedBy: string | null; reviewDate: string | null; approvedBy: string | null; approvedDate: string | null
+}
+export interface MtgLegalRow {
+  accountId: number; investorCode: string; investor: string; investorAr: string | null; contractNo: string | null; unitCode: string | null
+  contractValue: number; outstanding: number; decision: string | null
+}
+export interface MtgLegalScreen {
+  portfolioId: number; developerId: number; portfolioNo: string; developer: string; project: string; statusCode: string; statusName: string
+  taskId: number | null; canAccept: boolean; canReject: boolean; userName: string | null; review: MtgLegalReview | null; rows: MtgLegalRow[]
+}
+/** The Legal Review step (2 Jan 2027). */
+export const legalApi = {
+  get: (portfolioId: number) => http.get<MtgLegalScreen>(`/api/mtg/portfolios/${portfolioId}/legal`),
+  save: (portfolioId: number, body: MtgLegalReview) => http.put<void>(`/api/mtg/portfolios/${portfolioId}/legal`, body),
+  decide: (portfolioId: number, accountId: number, decision: 'SELECTED' | 'EXCLUDED') => http.put<void>(`/api/mtg/portfolios/${portfolioId}/legal/decision`, { accountId, decision }),
+  complete: (portfolioId: number, action: 'ACCEPT' | 'REJECT', comment: string | null) =>
+    http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/legal/complete`, { action, comment })
+}

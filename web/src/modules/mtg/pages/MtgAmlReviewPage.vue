@@ -110,8 +110,10 @@
 
         <aside class="am-rail">
           <section class="fx-card am-box">
-            <h3 class="am-h"><span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Ready to accept?') }}
-              <span class="am-state">{{ ready.filter((x) => x.ok).length }} / {{ ready.length }}</span></h3>
+            <h3 class="am-h"><span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Ready to accept?') }}</h3>
+            <ProgressRing :done="ready.filter((x) => x.ok).length" :total="ready.length" :label="tr('checks')">
+              {{ allReady ? tr('Ready to accept.') : tr('Finish the checklist to accept.') }}
+            </ProgressRing>
             <ul class="am-checks">
               <li v-for="x in ready" :key="x.t" :class="{ ok: x.ok }">
                 <span class="fa" :class="x.ok ? 'fa-check-circle' : 'fa-circle-o'" aria-hidden="true"></span>
@@ -142,7 +144,6 @@
                 <span class="fa fa-check" aria-hidden="true"></span>{{ tr('Accept and continue') }}
               </button>
             </div>
-            <small v-if="!allReady" class="am-note">{{ tr('Finish the checklist to accept.') }}</small>
           </section>
         </aside>
       </div>
@@ -188,6 +189,7 @@ import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import ProgressRing from '../components/ProgressRing.vue'
 import { amlApi, type MtgAmlScreen } from '../api/developers.api'
 
 const route = useRoute()
@@ -383,7 +385,6 @@ onMounted(load)
 .am-tg button + button { border-inline-start: 1px solid #9fb0c3; }
 .am-tg button[aria-pressed='true'] { background: #2b4c7e; color: #fff; }
 .am-tg button.out[aria-pressed='true'] { background: #c0392b; }
-.am-state { margin-inline-start: auto; padding: 2px 9px; border-radius: 999px; background: #f2f4f6; color: #5b6b78; font-size: 11.5px; font-weight: 600; }
 .am-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .am-checks li { display: flex; gap: 10px; color: #6b7b88; }
 .am-checks li.ok { color: #2b4c7e; }
