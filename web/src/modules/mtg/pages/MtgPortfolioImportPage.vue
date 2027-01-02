@@ -111,7 +111,7 @@
             <h3 class="im-h"><span class="fa fa-check-square-o" aria-hidden="true"></span>{{ tr('Validation') }}
               <span class="im-state" :class="{ 'im-bad': state === 'Has errors' }">{{ tr(state) }}</span></h3>
             <template v-if="result">
-              <p class="im-big"><b>{{ result.valid }}</b> {{ tr('of') }} {{ result.total }} {{ tr('rows are valid') }}</p>
+              <ProgressRing :done="result.valid" :total="result.total" :label="tr('valid')">{{ result.valid }} {{ tr('of') }} {{ result.total }} {{ tr('rows are valid') }}</ProgressRing>
               <div v-for="s in result.sheets" :key="s.sheet" class="im-sheet">
                 <div class="im-sheet-top"><b>{{ s.sheet }}</b><span>{{ s.valid }} {{ tr('valid') }}<template v-if="s.errors"> · <span class="im-bad">{{ s.errors }} {{ tr('errors') }}</span></template></span></div>
                 <div class="im-bar"><i class="v" :style="{ width: share(s.valid, s.total) }"></i><i class="e" :style="{ width: share(s.errors, s.total) }"></i></div>
@@ -165,6 +165,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { showError, showSuccess } from '@/shared/feedback/feedback'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import ProgressRing from '../components/ProgressRing.vue'
 import { portfolioApi, type MtgImportScreen, type MtgImportValidation } from '../api/developers.api'
 
 const route = useRoute()
@@ -310,8 +311,6 @@ onMounted(load)
 .im-kpis small { color: var(--fin-muted); font-size: 12px; }
 .im-kpis b { font-size: 16px; }
 .im-state { margin-inline-start: auto; padding: 2px 9px; border-radius: 999px; background: #f2f4f6; color: #5b6b78; font-size: 11.5px; font-weight: 600; }
-.im-big { margin: 0 0 12px; color: #5b6b7b; font-size: 13.5px; }
-.im-big b { font-size: 22px; color: #10223a; }
 .im-sheet { margin-bottom: 10px; }
 .im-sheet-top { display: flex; justify-content: space-between; font-size: 13px; color: #5b6b7b; margin-bottom: 4px; }
 .im-sheet-top b { color: #10223a; font-weight: 600; }

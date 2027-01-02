@@ -100,8 +100,10 @@
 
         <aside class="iq-rail">
           <section class="fx-card iq-box">
-            <h3 class="iq-h"><span class="fa fa-tasks" aria-hidden="true"></span>{{ tr('Progress') }}
-              <span class="iq-state">{{ progress.filter((x) => x.ok).length }} / {{ progress.length }}</span></h3>
+            <h3 class="iq-h"><span class="fa fa-tasks" aria-hidden="true"></span>{{ tr('Progress') }}</h3>
+            <ProgressRing :done="progress.filter((x) => x.ok).length" :total="progress.length" :label="tr('done')">
+              {{ tr(progress.every((x) => x.ok) ? 'Ready to complete.' : 'You can still complete the step, but these items are open.') }}
+            </ProgressRing>
             <ul class="iq-checks">
               <li v-for="x in progress" :key="x.t" :class="{ ok: x.ok }">
                 <span class="fa" :class="x.ok ? 'fa-check-circle' : 'fa-circle-o'" aria-hidden="true"></span>
@@ -109,7 +111,6 @@
               </li>
             </ul>
             <p v-if="highRisk" class="iq-note iq-bad">{{ highRisk }} {{ tr('inquiries with high or critical risk.') }}</p>
-            <p class="iq-note">{{ tr(progress.every((x) => x.ok) ? 'Ready to complete.' : 'You can still complete the step, but these items are open.') }}</p>
           </section>
 
           <section class="fx-card iq-box">
@@ -176,6 +177,7 @@ import { askConfirm, showError, showSuccess } from '@/shared/feedback/feedback'
 import { formatDate } from '@/shared/format/datetime'
 import { tr } from '@/shared/layout/language'
 import Crm360Dialog from '@/modules/crm/components/Crm360Dialog.vue'
+import ProgressRing from '../components/ProgressRing.vue'
 import { inquiryApi, type MtgInquiry, type MtgInquiryRow, type MtgInquiryScreen } from '../api/developers.api'
 
 const route = useRoute()
@@ -341,7 +343,6 @@ onMounted(load)
 .iq-acts { white-space: nowrap; }
 .iq-acts > * + * { margin-inline-start: 6px; }
 .iq-ex { margin-inline-start: 10px; }
-.iq-state { margin-inline-start: auto; padding: 2px 9px; border-radius: 999px; background: #f2f4f6; color: #5b6b78; font-size: 11.5px; font-weight: 600; }
 .iq-checks { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 10px; }
 .iq-checks li { display: flex; gap: 10px; color: #6b7b88; }
 .iq-checks li.ok { color: #2b4c7e; }
