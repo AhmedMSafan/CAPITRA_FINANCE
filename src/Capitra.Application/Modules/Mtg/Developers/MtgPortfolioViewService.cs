@@ -38,13 +38,13 @@ public sealed record MtgPortfolioHistoryDto(string? From, string To, DateTime At
 public sealed record MtgPortfolioSummaryDto(long PortfolioId, long DeveloperId, string PortfolioNo, string StatusCode, string StatusName, string Developer,
     string Project, string? ProjectAr, string ProjectCode, string CurrencyCode, DateOnly RequestDate, bool WorkflowStarted, MtgPortfolioValueDto Value,
     MtgPortfolioTermsDto Terms, MtgPortfolioDecisionDto Decision, IReadOnlyList<MtgPortfolioStepDto> Steps, IReadOnlyList<MtgPortfolioInvestorDto> Investors,
-    IReadOnlyList<MtgPortfolioAccountDto> Accounts, IReadOnlyList<MtgPortfolioHistoryDto> History);
+    IReadOnlyList<MtgPortfolioAccountDto> Accounts, IReadOnlyList<MtgPortfolioHistoryDto> History, MtgDeveloperLimitDto DeveloperLimit);
 
 /// <summary>
 /// The Portfolio screen (Ahmed, 1 Jan 2027), CAPITRA's own in place of FINOVA's Portfolio Workspace (page 203), read only. The steps come from the
 /// workflow's diagram in order, as the consumer finance steps strip: completed steps open their screen view only.
 /// </summary>
-public sealed class MtgPortfolioViewService(ICapitraDbContext db)
+public sealed class MtgPortfolioViewService(ICapitraDbContext db, MtgDeveloperService developers)
 {
     public const string Done = "DONE";
     public const string Open = "OPEN";
@@ -100,7 +100,7 @@ public sealed class MtgPortfolioViewService(ICapitraDbContext db)
             p.CurrencyCode, p.RequestDate, p.WorkflowInstanceId is not null, value,
             new(p.TermMonths, p.CoveragePct, p.MarginPercentage, p.ReservedAmountPercent, p.PvRate, p.LateFeeRate, p.AdminExpensePercent, p.LegalFeePerUnit, p.ValuationFeePerUnit),
             new(p.BoardDecision, p.BoardDecisionNo, p.BoardDecisionDate, p.SubmittedAt, p.ApprovedAt, p.RejectionReason, p.Comments),
-            await StepsAsync(p.WorkflowInstanceId, ct), investors, accounts, history);
+            await StepsAsync(p.WorkflowInstanceId, ct), investors, accounts, history, await developers.LimitOfAsync(p.DeveloperId, ct));
     }
 
     /// <summary>The workflow's human steps in the diagram's order, each DONE, OPEN or LATER.</summary>

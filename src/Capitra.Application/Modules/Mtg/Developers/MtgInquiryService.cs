@@ -103,6 +103,10 @@ public sealed class MtgInquiryService(ICapitraDbContext db, MtgWorkflowSteps ste
         if (subject == Investor && (r.SubjectId is null
                 || !await db.Set<MtgPurchasedPortfolioAccount>().AnyAsync(a => a.PortfolioId == portfolioId && a.InvestorId == r.SubjectId, ct)))
             errors["subjectId"] = ["Choose the investor for this inquiry."];
+        // an excluded investor is not checked any more (Ahmed, 2 Jan 2027): a new inquiry needs one of its contracts still included
+        else if (subject == Investor && inquiryId is null
+                 && !await db.Set<MtgPurchasedPortfolioAccount>().AnyAsync(a => a.PortfolioId == portfolioId && a.InvestorId == r.SubjectId && a.DealDecisionCode != "EXCLUDED", ct))
+            errors["subjectId"] = ["This investor is excluded from the deal."];
         if (risk is not null && !Risks.Contains(risk)) errors["risk"] = ["Choose the risk level."];
         if (errors.Count > 0) throw new BusinessValidationException(errors);
 

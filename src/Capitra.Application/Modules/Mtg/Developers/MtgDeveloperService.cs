@@ -208,6 +208,13 @@ public sealed class MtgDeveloperService(ICapitraDbContext db, IClock clock, ICur
         return await LimitAsync(d, excludePortfolioId, ct);
     }
 
+    /// <summary>The developer's limit, used and available, as the Developer Workspace shows them (for the Portfolio screen, 2 Jan 2027).</summary>
+    public async Task<MtgDeveloperLimitDto> LimitOfAsync(long developerId, CancellationToken ct)
+    {
+        var d = await db.Set<MtgDeveloper>().AsNoTracking().SingleAsync(x => x.DeveloperId == developerId, ct);
+        return await LimitAsync(d, null, ct);
+    }
+
     private async Task<MtgDeveloperLimitDto> LimitAsync(MtgDeveloper d, long? excludePortfolioId, CancellationToken ct)
     {
         var basis = await BasisAsync(ct);
