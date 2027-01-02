@@ -1,0 +1,19 @@
+/* The finance page's lower cards (Ahmed, 20 Dec 2026, the style of Preview 49b): Documents, Finance, Payments, Schedule, Events, Write-off and
+   Status history get a clear border, a navy title bar with room around it, and the same margins inside. The step card and the steps strip
+   have their own style. */
+.lnp section.fx-card:not(.cfs):not(.cst) { padding: 0 !important; border: 1px solid #8ea4c2; border-radius: 9px; overflow: hidden; margin-bottom: 16px; }
+.lnp section.fx-card:not(.cfs):not(.cst) > header.c3-panel-head,
+.lnp section.fx-card:not(.cfs):not(.cst) > h3.ln-h,
+.lnp section.fx-card:not(.cfs):not(.cst) > header.ld-head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 !important; padding: 10px 18px; min-height: 48px; box-sizing: border-box;
+  background: #e6edf7; border-bottom: 1px solid #b9c8dc; color: #2b4c7e;
+}
+.lnp section.fx-card:not(.cfs):not(.cst) > header h3,
+.lnp section.fx-card:not(.cfs):not(.cst) > h3.ln-h { margin: 0; font-size: 15px; font-weight: 600; color: #2b4c7e; }
+.lnp section.fx-card:not(.cfs):not(.cst) > header h3 .fa,
+.lnp section.fx-card:not(.cfs):not(.cst) > h3.ln-h .fa { color: #2b4c7e; }
+/* what is under the title bar: 18px from the sides, 14px from the bar and the bottom */
+.lnp section.fx-card:not(.cfs):not(.cst) > :not(header):not(h3.ln-h) { margin: 14px 18px !important; }
+.lnp section.fx-card:not(.cfs):not(.cst) > :not(header):not(h3.ln-h):empty { display: none; }
+.lnp section.fx-card:not(.cfs):not(.cst) .fx-table-wrap { border: 1px solid #a9b6c3; border-radius: 8px; }
+.lnp section.fx-card:not(.cfs):not(.cst) .fx-table th { background: #e6edf7; color: #2b4c7e; }
