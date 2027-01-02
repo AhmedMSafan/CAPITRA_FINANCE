@@ -25,9 +25,9 @@
         <span>{{ notice.detail }}</span>
         <ul v-if="notice.failed.length" class="ib-note-list"><li v-for="f in notice.failed" :key="f">{{ f }}</li></ul>
       </div>
-      <RouterLink v-if="notice.open" class="fx-btn fx-btn--teal fx-btn--sm" :to="taskLink(notice.open)">
+      <button v-if="notice.open" type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="open(notice.open)">
         <span class="fa fa-play" aria-hidden="true"></span>{{ tr('Open task') }}
-      </RouterLink>
+      </button>
       <button type="button" class="ib-note-x" :aria-label="tr('Close')" @click="notice = null"><span class="fa fa-times" aria-hidden="true"></span></button>
     </section>
 
@@ -74,7 +74,9 @@
             <tr v-for="r in shown" :key="r.t.inboxId" :class="{ 'ib-od': r.rank === 0 }">
               <td><input v-if="r.claimable && view !== 'approval'" v-model="selected" type="checkbox" class="fx-check" :value="r.t.inboxId" :aria-label="`Select ${r.ref}`"></td>
               <td>
-                <RouterLink :to="taskLink(r.t)"><b>{{ r.t.entityRef || r.t.subject || r.ref }}</b></RouterLink>
+                <!-- the reference: an approval opens its screen; my task opens its working screen; any other shows its details -->
+                <RouterLink v-if="view === 'approval'" :to="taskLink(r.t)"><b>{{ r.t.entityRef || r.t.subject || r.ref }}</b></RouterLink>
+                <a v-else href="#" @click.prevent="r.t.isClaimedByMe && view !== 'done' ? open(r.t) : showInfo(r.t)"><b>{{ r.t.entityRef || r.t.subject || r.ref }}</b></a>
                 <span v-if="r.t.workflowName" class="ib-wtag">{{ r.t.workflowName }}</span>
                 <span v-if="r.t.onBehalfOf" class="ib-for">{{ tr('For') }} {{ r.t.onBehalfOf }}</span>
               </td>
@@ -93,7 +95,10 @@
               </td>
               <td><b v-if="r.t.isClaimedByMe" class="ib-me">{{ tr('You') }}</b><template v-else>{{ r.t.claimedByName || r.t.claimedBy || '—' }}</template></td>
               <td class="fx-r">
-                <RouterLink v-if="view === 'done'" class="fx-btn fx-btn--sm" :to="taskLink(r.t)">{{ tr('View') }}</RouterLink>
+                <!-- the task page is merged into the Inbox (Ahmed, 2 Jan 2027): Info shows its details here; Claim, then Open the working screen -->
+                <button v-if="view !== 'approval'" type="button" class="fx-btn fx-btn--sm ib-gap" :title="tr('Task details')" :aria-label="tr('Task details')" @click="showInfo(r.t)">
+                  <span class="fa fa-info-circle" aria-hidden="true"></span>{{ tr('Info') }}</button>
+                <template v-if="view === 'done'"></template>
                 <!-- an approval task: Approve or Reject on the line (Ahmed, 21 Dec 2026) -->
                 <template v-else-if="view === 'approval'">
                   <RouterLink class="fx-btn fx-btn--sm ib-gap" :to="taskLink(r.t)">{{ tr('Details') }}</RouterLink>
@@ -103,9 +108,9 @@
                 <template v-else-if="r.claimable">
                   <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="claim([r.t.inboxId])">{{ r.t.claimedBy ? tr('Take over') : tr('Claim') }}</button>
                 </template>
-                <template v-else>
-                  <button v-if="r.t.isClaimedByMe" type="button" class="fx-btn fx-btn--sm" style="margin-inline-end: 6px" :disabled="busy" :title="tr('Give the task back to the shared list')" @click="release(r.t)">{{ tr('Release') }}</button>
-                  <RouterLink class="fx-btn fx-btn--teal fx-btn--sm" :to="taskLink(r.t)">{{ tr('Open') }} ›</RouterLink>
+                <template v-else-if="r.t.isClaimedByMe">
+                  <button type="button" class="fx-btn fx-btn--sm ib-gap" :disabled="busy" :title="tr('Give the task back to the shared list')" @click="release(r.t)">{{ tr('Release') }}</button>
+                  <button type="button" class="fx-btn fx-btn--teal fx-btn--sm" :disabled="busy" @click="open(r.t)">{{ tr('Open') }} ›</button>
                 </template>
               </td>
             </tr>
@@ -114,6 +119,37 @@
       </div>
       <div v-if="!shown.length" class="fx-empty"><span class="fa fa-inbox" aria-hidden="true"></span>{{ tr('No tasks match these filters.') }}</div>
     </div>
+
+    <!-- a task's details (the former task page, 2 Jan 2027) -->
+    <Crm360Dialog v-model:visible="infoOpen" :title="info ? info.stepName || info.stepCode || tr('Task') : ''" :subtitle="info ? [info.workflowName, info.entityRef].filter(Boolean).join(' · ') : ''"
+                  icon="fa-info-circle" :width="760">
+      <template v-if="info">
+        <dl class="ib-info">
+          <dt>{{ tr('Reference') }}</dt><dd>{{ info.entityRef || info.subject || '#' + info.taskId }}</dd>
+          <dt>{{ tr('Customer') }}</dt><dd>{{ info.clientName || '—' }}<template v-if="info.clientNumber"> · {{ info.clientNumber }}</template></dd>
+          <dt>{{ tr('Amount') }}</dt><dd>{{ full(info.amount, info.currencyCode) }}</dd>
+          <dt>{{ tr('Module') }}</dt><dd>{{ info.moduleCode || '—' }}</dd>
+          <dt>{{ tr('Received') }}</dt><dd>{{ received(info.createdOn) }} <span class="fx-cell-sub">{{ age(info.createdOn) }}</span></dd>
+          <dt>{{ tr('Priority') }}</dt><dd>{{ tr(info.priority || 'NORMAL') }}</dd>
+          <dt>{{ tr('Due') }}</dt><dd>{{ info.dueDate ? dueLabel(new Date(info.dueDate)) : '—' }}</dd>
+          <dt>{{ tr('Assigned to') }}</dt><dd>{{ tr(roleName(info.assignedRole)) || info.assignedUserName || info.assignedTo || '—' }}</dd>
+          <dt>{{ tr('Claimed by') }}</dt><dd>{{ info.isClaimedByMe ? tr('You') : info.claimedByName || info.claimedBy || '—' }}</dd>
+          <template v-if="info.escalatedFrom"><dt>{{ tr('Escalated from') }}</dt><dd>{{ info.escalatedFrom }}</dd></template>
+          <template v-if="info.completedOn"><dt>{{ tr('Completed') }}</dt><dd>{{ received(info.completedOn) }}<template v-if="info.outcome"> · {{ tr(info.outcome) }}</template></dd></template>
+        </dl>
+        <p v-if="info.instructions" class="ib-info-note"><span class="fa fa-info-circle" aria-hidden="true"></span> {{ info.instructions }}</p>
+        <h4 class="ib-info-h">{{ tr('Workflow data') }}</h4>
+        <div v-if="infoData === undefined" class="fx-cell-sub">{{ tr('Loading...') }}</div>
+        <div v-else-if="infoData && (infoData.fields.length || infoData.other.length)" class="ib-info-data">
+          <div v-for="f in [...infoData.fields, ...infoData.other]" :key="f.name"><small>{{ f.label || f.name }}</small><b>{{ f.value || '—' }}</b></div>
+        </div>
+        <div v-else class="fx-cell-sub">{{ tr('No workflow data.') }}</div>
+      </template>
+      <template #footer>
+        <button type="button" class="fx-btn" @click="infoOpen = false">{{ tr('Close') }}</button>
+        <button v-if="info && info.isClaimedByMe && !info.completedOn" type="button" class="fx-btn fx-btn--teal" :disabled="busy" @click="open(info)">{{ tr('Open') }} ›</button>
+      </template>
+    </Crm360Dialog>
 
     <Crm360Dialog v-model:visible="rejecting" :title="tr('Reject')" :subtitle="rejectTask ? rejectTask.subject || rejectTask.entityRef || '' : ''" icon="fa-times" :busy="busy" :width="520">
       <label class="fc-field ib-why"><span>{{ tr('Why') }}<b> *</b></span><textarea v-model="rejectWhy" class="fx-search" rows="3"></textarea></label>
@@ -128,10 +164,13 @@
 <script setup lang="ts">
 import 'font-awesome/css/font-awesome.min.css'
 import '@/shared/styles/apex-fx-inbox.css'
+// the dialog shell (Info, Reject) is styled there
+import '@/modules/fct/pages/factoring.css'
 import { openWorkflowManual } from '../utils/manual'
 import { computed, onMounted, ref, watch } from 'vue'
 import type { WorkflowInboxTask } from '../models/workflow'
-import { workflowService } from '../services/workflowService'
+import { workflowService, type WorkflowInstanceData } from '../services/workflowService'
+import { taskTarget } from '../utils/taskTarget'
 import { outOfOfficeApi, type CoverInfo } from '../services/outOfOfficeService'
 import { tr } from '@/shared/layout/language'
 import { useRouter } from 'vue-router'
@@ -327,6 +366,26 @@ async function reject() {
   } catch (e) { showError(err(e)) } finally { busy.value = false }
 }
 
+// Open (2 Jan 2027): my task's working screen, started the first time; a step without a screen of its own (a designer form step)
+// still opens the task page, where its form is
+async function open(t: WorkflowInboxTask) {
+  busy.value = true
+  try {
+    const task = (t.status || '').toUpperCase() === 'CLAIMED' && t.route ? await workflowService.start(t.inboxId) : t
+    await router.push(taskTarget(task) ?? taskLink(t))
+  } catch (e) { showError(err(e)) } finally { busy.value = false }
+}
+// Info: the task's details and its workflow data, in a window
+const infoOpen = ref(false)
+const info = ref<WorkflowInboxTask | null>(null)
+const infoData = ref<WorkflowInstanceData | null | undefined>(undefined)
+function showInfo(t: WorkflowInboxTask) {
+  info.value = t
+  infoData.value = undefined
+  infoOpen.value = true
+  workflowService.getTaskData(t.inboxId).then((d) => (infoData.value = d)).catch(() => (infoData.value = null))
+}
+
 async function release(t: WorkflowInboxTask) {
   busy.value = true
   try {
@@ -410,6 +469,16 @@ tr.ib-od td:first-child { box-shadow: inset 3px 0 #c0392b; }
 .ib-tab--ap { margin-inline-start: auto; }
 .ib-what { display: block; margin-top: 3px; color: #10223a; font-size: 13px; }
 .ib-gap { margin-inline-end: 6px; }
+.ib-info { display: grid; grid-template-columns: 160px 1fr; gap: 8px 16px; margin: 0; padding: 16px 20px 6px; font-size: 14px; }
+.ib-info dt { color: #5b6b7b; font-size: 13px; }
+.ib-info dd { margin: 0; color: #10223a; }
+.ib-info-note { margin: 8px 20px 0; padding: 8px 12px; border-radius: 8px; background: #f7f9fb; border: 1px solid #d6dee6; font-size: 13px; color: #34495e; }
+.ib-info-h { margin: 14px 20px 8px; font-size: 14px; font-weight: 600; color: #2b4c7e; }
+.ib-info-data { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; padding: 0 20px 16px; }
+.ib-info-data div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid #e3e9ef; border-radius: 8px; }
+.ib-info-data small { color: #5b6b7b; font-size: 12px; }
+.ib-info-data b { font-weight: 600; font-size: 13.5px; color: #10223a; overflow-wrap: anywhere; }
+.ib-info + .fx-cell-sub, .ib-info-h + .fx-cell-sub { padding: 0 20px 16px; }
 .ib-why { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; }
 .ib-approve { margin-inline-start: 6px; background: #e87722; border-color: #e87722; color: #fff; }
 </style>
