@@ -161,6 +161,7 @@ public static class DependencyInjection
         services.AddScoped<Modules.Mtg.Developers.MtgAmlReviewService>();
         services.AddScoped<Modules.Mtg.Developers.MtgInquiryService>();
         services.AddScoped<Modules.Mtg.Developers.MtgLegalReviewService>();
+        services.AddScoped<Modules.Mtg.Developers.MtgValuationService>();
         services.AddScoped<Modules.Mtg.Developers.MtgPortfolioFundingService>();
         services.AddScoped<Modules.Wfe.IWfeApprovalHandler, Modules.Crm.CrmApprovalHandler>();
         // payments from bank limits (Ahmed, 19 Dec 2026): the checks and usages, and Going above a rule

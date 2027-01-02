@@ -222,3 +222,33 @@ export const legalApi = {
   complete: (portfolioId: number, action: 'ACCEPT' | 'REJECT', comment: string | null) =>
     http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/legal/complete`, { action, comment })
 }
+
+export interface MtgValuation {
+  valuationId: number; typeCode: string; typeName: string; unitId: number | null; unitCode: string | null; valuerName: string | null; valuerRegistrationNo: string | null
+  valuationDate: string | null; marketValue: number | null; recommendedValue: number | null; completionPct: number | null; facilitiesStatus: string | null
+  reportDocumentId: number | null; reportName: string | null; approvedBy: string | null; approvedDate: string | null
+}
+export interface MtgValuationScreen {
+  portfolioId: number; developerId: number; portfolioNo: string; developer: string; project: string; statusCode: string; statusName: string; currencyCode: string
+  faceValue: number; outstanding: number; taskId: number | null; canComplete: boolean; types: { value: string; name: string }[]; units: { value: string; name: string }[]
+  valuations: MtgValuation[]
+}
+export interface MtgValuationRequest {
+  typeCode: string; unitId: number | null; valuerName: string | null; valuerRegistrationNo: string | null; valuationDate: string | null; marketValue: number | null
+  recommendedValue: number | null; completionPct: number | null; facilitiesStatus: string | null; approvedBy: string | null; approvedDate: string | null
+}
+/** The Portfolio Valuation step (2 Jan 2027). */
+export const valuationApi = {
+  get: (portfolioId: number) => http.get<MtgValuationScreen>(`/api/mtg/portfolios/${portfolioId}/valuations`),
+  save: (portfolioId: number, valuationId: number | null, body: MtgValuationRequest) => valuationId
+    ? http.put<number>(`/api/mtg/portfolios/${portfolioId}/valuations/${valuationId}`, body)
+    : http.post<number>(`/api/mtg/portfolios/${portfolioId}/valuations`, body),
+  remove: (portfolioId: number, valuationId: number) => http.delete<void>(`/api/mtg/portfolios/${portfolioId}/valuations/${valuationId}`),
+  upload: (portfolioId: number, valuationId: number, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return http.upload<void>(`/api/mtg/portfolios/${portfolioId}/valuations/${valuationId}/report`, form)
+  },
+  report: (portfolioId: number, valuationId: number) => http.blob(`/api/mtg/portfolios/${portfolioId}/valuations/${valuationId}/report`),
+  complete: (portfolioId: number, comment: string | null) => http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/valuations/complete`, { comment })
+}
