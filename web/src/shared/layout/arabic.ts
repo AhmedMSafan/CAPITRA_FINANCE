@@ -3017,6 +3017,13 @@ export const AR: Record<string, string> = {
   'Guarantee': 'الضمان',
   'Delete': 'حذف',
   'This investor is excluded from the deal.': 'هذا المستثمر مستبعد من الصفقة.',
+  'Info': 'معلومات',
+  'Task details': 'تفاصيل المهمة',
+  'Workflow data': 'بيانات سير العمل',
+  'No workflow data.': 'لا توجد بيانات لسير العمل.',
+  'Priority': 'الأولوية',
+  'Module': 'الوحدة',
+  'NORMAL': 'عادية',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

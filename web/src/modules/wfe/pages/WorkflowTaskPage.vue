@@ -208,6 +208,7 @@
   import WorkflowFormView from '../components/WorkflowFormView.vue'
   import CfStepsStrip from '@/modules/lnd/components/CfStepsStrip.vue'
 import { openWorkflowManual } from '../utils/manual'
+import { taskTarget } from '../utils/taskTarget'
   import '../styles/workflow.css'
 
   const route = useRoute()
@@ -434,6 +435,14 @@ function formatDateTime(value?: string | null) {
         await router.replace({ name: 'workflow-approval', params: { inboxId: inboxId.value } })
         return
       }
+      // a task of mine with its own screen opens that screen directly (Ahmed, 2 Jan 2027): links from the bell or the Home page
+      // skip this page too; it is started the first time
+      const t = task.value
+      if (t?.route && t.isClaimedByMe && (t.status === 'CLAIMED' || t.status === 'IN_PROGRESS')) {
+        if (t.status === 'CLAIMED') task.value = await workflowService.start(t.inboxId)
+        openBusinessScreen(true)
+        return
+      }
       // the data panel is extra: the task works without it
       workflowService.getTaskData(inboxId.value).then(x => (data.value = x)).catch(() => (data.value = null))
       await loadForm()
@@ -495,54 +504,9 @@ function formatDateTime(value?: string | null) {
     }
   }
 
-  function openBusinessScreen() {
-    if (!task.value?.route)
-      return
-
-    const params: Record<string, string> = {}
-
-    if (task.value.routeParameters) {
-      try {
-        const routeParams = JSON.parse(task.value.routeParameters) as Array<{
-          Name?: string
-          Value?: string | number | null
-          name?: string
-          value?: string | number | null
-        }>
-
-        for (const parameter of routeParams) {
-          const name = (parameter.name ?? parameter.Name)?.trim()
-          const value = parameter.value ?? parameter.Value
-
-          if (
-            name &&
-            value !== null &&
-            value !== undefined &&
-            String(value).trim() !== ''
-          ) {
-            params[name] = String(value)
-          }
-        }
-      } catch {
-        // Keep navigation available even when optional route metadata is malformed.
-      }
-    }
-
-    // Parameters named as a page item (P209_PORTFOLIO_ID) travel in the query as copied APEX pages read them
-    // (?p209_portfolio_id=); any other parameter fills the route's own path parameter.
-    const items = Object.fromEntries(
-      Object.entries(params).filter(([name]) => /^P\d+_/i.test(name)).map(([name, value]) => [name.toLowerCase(), value])
-    )
-    const pathParams = Object.fromEntries(Object.entries(params).filter(([name]) => !/^P\d+_/i.test(name)))
-
-    router.push({
-      name: task.value.route,
-      params: Object.keys(pathParams).length > 0 ? pathParams : undefined,
-      query: {
-        ...items,
-        inboxId: String(task.value.inboxId)
-      }
-    })
+  function openBusinessScreen(replace = false) {
+    const target = task.value ? taskTarget(task.value) : null
+    if (target) void (replace ? router.replace(target) : router.push(target))
   }
 
   async function executeTaskAction(action: string) {
