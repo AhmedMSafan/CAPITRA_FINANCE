@@ -171,3 +171,32 @@ export const amlApi = {
   complete: (portfolioId: number, action: 'ACCEPT' | 'REJECT', comment: string) =>
     http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/aml/complete`, { action, comment })
 }
+
+export interface MtgInquiry {
+  inquiryId: number; inquiryTypeCode: string; inquiryType: string; subjectType: string; subjectId: number | null; subjectName: string | null
+  inquiryDate: string | null; referenceNo: string | null; result: string | null; risk: string | null; details: string | null
+}
+export interface MtgInquiryRow {
+  accountId: number; investorId: number; investorCode: string; investor: string; investorAr: string | null; contractNo: string | null; unitCode: string | null
+  contractValue: number; paid: number; outstanding: number; decision: string; inquiries: number; lastRisk: string | null
+}
+export interface MtgInquiryScreen {
+  portfolioId: number; developerId: number; projectId: number; portfolioNo: string; developer: string; project: string; statusCode: string; statusName: string
+  taskId: number | null; canApprove: boolean; canReject: boolean; types: { code: string; name: string; nameAr: string | null }[]
+  inquiries: MtgInquiry[]; rows: MtgInquiryRow[]
+}
+export interface MtgInquiryRequest {
+  inquiryTypeCode: string; subjectType: string; subjectId: number | null; inquiryDate: string | null; referenceNo: string | null; result: string | null
+  risk: string | null; details: string | null
+}
+/** The Portfolio Inquiry step (2 Jan 2027). */
+export const inquiryApi = {
+  get: (portfolioId: number) => http.get<MtgInquiryScreen>(`/api/mtg/portfolios/${portfolioId}/inquiries`),
+  save: (portfolioId: number, inquiryId: number | null, body: MtgInquiryRequest) => inquiryId
+    ? http.put<void>(`/api/mtg/portfolios/${portfolioId}/inquiries/${inquiryId}`, body)
+    : http.post<void>(`/api/mtg/portfolios/${portfolioId}/inquiries`, body),
+  remove: (portfolioId: number, inquiryId: number) => http.delete<void>(`/api/mtg/portfolios/${portfolioId}/inquiries/${inquiryId}`),
+  exclude: (portfolioId: number, accountId: number) => http.post<void>(`/api/mtg/portfolios/${portfolioId}/inquiries/exclude/${accountId}`, {}),
+  complete: (portfolioId: number, action: 'APPROVE' | 'REJECT', comment: string | null) =>
+    http.post<number | null>(`/api/mtg/portfolios/${portfolioId}/inquiries/complete`, { action, comment })
+}
