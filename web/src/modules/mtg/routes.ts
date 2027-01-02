@@ -11,7 +11,9 @@ const rebuilt: Record<number, RouteRecordRaw['component']> = {
   203: () => import('./pages/MtgPortfolioPage.vue'),
   208: () => import('./pages/MtgPortfolioImportPage.vue'),
   // the AML Review step: screen the developer and the investors, include or exclude contracts, accept or reject (1 Jan 2027)
-  209: () => import('./pages/MtgAmlReviewPage.vue')
+  209: () => import('./pages/MtgAmlReviewPage.vue'),
+  // the Portfolio Inquiry step: record the inquiries and their results, exclude contracts, approve or reject (2 Jan 2027)
+  210: () => import('./pages/MtgInquiryPage.vue')
 }
 
 // the reference lists now in the standard lookup screen (Ahmed, 31 Dec 2026): the old list page opens it
