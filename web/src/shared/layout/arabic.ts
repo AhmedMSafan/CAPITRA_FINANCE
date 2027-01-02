@@ -3016,6 +3016,7 @@ export const AR: Record<string, string> = {
   'Signatory': 'المفوض بالتوقيع',
   'Guarantee': 'الضمان',
   'Delete': 'حذف',
+  'This investor is excluded from the deal.': 'هذا المستثمر مستبعد من الصفقة.',
   // Administration > Module Settings
   // Admin > Module Setup: one page per module (11 Dec 2026)
   'Accounting periods': 'الفترات المحاسبية',

@@ -63,6 +63,17 @@
             <dt>{{ tr('Face value kept') }}</dt><dd>{{ pct(pf.value.selectedFaceValue, pf.value.faceValue) }}</dd>
           </dl>
         </section>
+        <!-- the developer's limit, as the Developer Workspace shows it (Ahmed, 2 Jan 2027) -->
+        <section class="fx-card pw-box">
+          <h3 class="pw-h"><span class="fa fa-tachometer" aria-hidden="true"></span>{{ tr('Developer limit') }}</h3>
+          <dl class="pw-kv">
+            <dt>{{ tr('Limit') }}</dt><dd>{{ pf.developerLimit.limit === null ? tr('Not set') : money(pf.developerLimit.limit) }}</dd>
+            <dt>{{ tr('Used') }}</dt><dd>{{ money(pf.developerLimit.used) }}</dd>
+            <dt>{{ tr('Available') }}</dt>
+            <dd :class="{ 'pw-bad': (pf.developerLimit.left ?? 0) < 0 }">{{ pf.developerLimit.left === null ? '—' : money(pf.developerLimit.left) }}</dd>
+          </dl>
+          <p class="pw-note">{{ tr('Available balance calculation method') }}: <b>{{ tr(pf.developerLimit.basisName) }}</b></p>
+        </section>
         <section class="fx-card pw-box">
           <h3 class="pw-h"><span class="fa fa-percent" aria-hidden="true"></span>{{ tr('Rates and fees') }}</h3>
           <dl class="pw-kv">
@@ -219,13 +230,14 @@ onMounted(async () => {
 .pw-kpi small { color: var(--fin-muted); font-size: 12px; }
 .pw-kpi b { font-size: 17px; }
 .pw-kpi em { font-style: normal; color: var(--fin-muted); font-size: 12px; }
-.pw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.pw-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .pw-box { padding: 14px 18px; }
 .pw-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--fin-ink); }
 .pw-kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin: 0; font-size: 13.5px; }
 .pw-kv dt { color: #5b6b7b; }
 .pw-kv dd { margin: 0; text-align: end; color: #10223a; }
 .pw-note { margin: 12px 0 0; font-size: 13px; color: #34495e; }
+@media (max-width: 1300px) { .pw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pw-tabs { display: flex; align-items: center; padding-inline-end: 12px; }
 .pw-search { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; padding: 0 10px; height: 34px; border: 1px solid #9fb0c3; border-radius: 6px; background: #f7f9fb; color: #5b6b7b; }
 .pw-search input { border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; width: 200px; }

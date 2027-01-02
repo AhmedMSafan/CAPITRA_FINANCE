@@ -121,6 +121,7 @@ export interface MtgPortfolioSummary {
     paid: number; outstanding: number; installment: number | null; regularMonths: number; arrears: number; status: string | null; decision: string
   }[]
   history: { from: string | null; to: string; at: string; by: string; comments: string | null }[]
+  developerLimit: MtgDeveloperLimit
 }
 export interface MtgImportScreen {
   portfolioId: number; developerId: number; portfolioNo: string; developer: string; project: string; projectCode: string; statusCode: string; statusName: string

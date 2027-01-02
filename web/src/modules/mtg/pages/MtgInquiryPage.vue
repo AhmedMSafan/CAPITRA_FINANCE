@@ -204,9 +204,11 @@ const rows = computed(() => {
   const q = search.value.trim().toLowerCase()
   return (sc.value?.rows ?? []).filter((r) => !q || [r.investor, r.investorAr, r.investorCode, r.contractNo, r.unitCode].some((x) => (x ?? '').toLowerCase().includes(q)))
 })
+// only investors still in the deal are checked (2 Jan 2027); an inquiry being edited keeps its investor
 const investors = computed(() => {
   const m = new Map<number, { id: number; code: string; name: string }>()
-  for (const r of sc.value?.rows ?? []) m.set(r.investorId, { id: r.investorId, code: r.investorCode, name: r.investor })
+  for (const r of sc.value?.rows ?? [])
+    if (r.decision !== 'EXCLUDED' || (editing.value && r.investorId === form.subjectId)) m.set(r.investorId, { id: r.investorId, code: r.investorCode, name: r.investor })
   return [...m.values()]
 })
 const totalOut = computed(() => sc.value?.rows.reduce((a, r) => a + r.outstanding, 0) ?? 0)
